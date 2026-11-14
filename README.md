@@ -27,6 +27,8 @@ Foydalanuvchi har bir yangi do'sti qo'shilganda «Takliflaringiz: 3/5» kabi xab
 
 ## Admin panel (`/admin` yoki «⚙️ Admin panel»)
 
+📖 Batafsil qo'llanma: [docs/ADMIN_QOLLANMA.md](docs/ADMIN_QOLLANMA.md)
+
 - **📊 Statistika** — foydalanuvchilar, bloklaganlar, bugungi yangi, takliflar, qozon hajmi.
 - **📥 Foydalanuvchilar (Excel)** — barcha foydalanuvchilar ro'yxati (ID, ism, username, qo'shilgan vaqt,
   kim taklif qilgan, takliflar soni) CSV faylda; Excel yoki Google Sheets'da ochiladi.
