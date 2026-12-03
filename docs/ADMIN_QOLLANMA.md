@@ -176,6 +176,17 @@ Yopiq kanal uchun ID raqamidan keyin probel qo'yib, taklif havolasini ham yozing
 -1001234567890 https://t.me/+AbCdEf
 ```
 
+### Instagram sahifasini qo'shish
+
+**➕ Kanal qo'shish** ni bosib, Instagram sahifa havolasini yuboring. Probeldan keyin tugmada ko'rinadigan nomni ham yozish mumkin:
+```
+https://instagram.com/sahifa Bizning Instagram
+```
+
+Foydalanuvchi obuna oynasida **📸 Bizning Instagram** tugmasini ko'radi.
+
+> **Muhim.** Telegram boti Instagram obunasini tekshira olmaydi. Shuning uchun foydalanuvchi oynadagi **✅ Tekshirish** ni bosgach, Instagram sahifasi bajarilgan hisoblanadi. Telegram kanallari esa avvalgidek haqiqatan tekshiriladi. Statistikada Instagram uchun «Tekshirish» ni bosganlar soni ko'rsatiladi. Tugma yozuvini **📝 Bot matnlari → Tugma: Instagram sahifasi** dan o'zgartirasiz.
+
 ### Kanalni o'chirish
 
 Ro'yxatdagi **🗑 Kanal nomi** tugmasini bosing. Kanal darhol o'chadi, tasdiqlash so'ralmaydi.

@@ -34,7 +34,10 @@ def main_menu(db: Database, is_admin: bool = False) -> ReplyKeyboardMarkup:
 
 def subscribe_kb(db: Database, channels: list[Channel]) -> InlineKeyboardMarkup:
     rows = [
-        [InlineKeyboardButton(text=texts.render(db, "btn_channel", title=ch.title), url=ch.invite_link)]
+        [InlineKeyboardButton(
+            text=texts.render(db, "btn_instagram" if ch.is_instagram else "btn_channel", title=ch.title),
+            url=ch.invite_link,
+        )]
         for ch in channels
     ]
     rows.append([InlineKeyboardButton(text=texts.get(db, "btn_check_sub"), callback_data="check_sub")])

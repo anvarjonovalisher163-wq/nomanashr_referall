@@ -241,7 +241,8 @@ async def post_choose(call: CallbackQuery, db: Database, state: FSMContext) -> N
         await call.answer("G'oliblar hali aniqlanmagan.", show_alert=True)
         return
     await state.set_state(AdminStates.post_chat)
-    rows = [[(f"📢 {ch.title[:40]}", f"ct:pv:{ch.chat_id}")] for ch in await db.channels()]
+    rows = [[(f"📢 {ch.title[:40]}", f"ct:pv:{ch.chat_id}")] for ch in await db.channels()
+            if not ch.is_instagram]
     rows.append([("❌ Bekor qilish", "adm:cancel")])
     await show(
         call,

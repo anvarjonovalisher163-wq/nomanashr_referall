@@ -58,6 +58,14 @@ async def channels_stats(bot: Bot, db: Database) -> str:
     bases = await db.channel_base_counts()
     lines = [f"📡 <b>Majburiy kanallar</b> ({len(channels)} ta):"]
     for ch in channels:
+        if ch.is_instagram:
+            total, today = joins.get(ch.chat_id, (0, 0))
+            lines.append(
+                f"\n📸 <b>{html.escape(ch.title)}</b> (Instagram)\n"
+                f"• «Tekshirish» ni bosganlar: <b>{total}</b> (bugun: {today})\n"
+                "  <i>Instagram obunachilarini bot ko'ra olmaydi</i>"
+            )
+            continue
         try:
             members = await bot.get_chat_member_count(ch.chat_id)
         except TelegramAPIError:

@@ -60,6 +60,8 @@ async def cmd_start(message: Message, bot: Bot, db: Database, is_admin: bool) ->
 @router.callback_query(F.data == "check_sub")
 async def check_sub(call: CallbackQuery, bot: Bot, db: Database, is_admin: bool) -> None:
     subscription.invalidate(call.from_user.id)
+    # Instagram sahifalarini tekshirib bo'lmaydi — «Tekshirish» bosilgani bajarilgan deb hisoblanadi
+    await db.mark_joined(call.from_user.id, [ch.chat_id for ch in await db.channels() if ch.is_instagram])
     missing = await subscription.unsubscribed_channels(bot, db, call.from_user.id, use_cache=False)
     if not is_admin:
         await db.track_subscriptions(call.from_user.id, {ch.chat_id for ch in missing})

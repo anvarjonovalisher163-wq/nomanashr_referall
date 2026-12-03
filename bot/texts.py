@@ -35,6 +35,7 @@ _DEFS: list[TextDef] = [
     TextDef("btn_about", "Tugma: konkurs haqida", "ℹ️ Konkurs haqida", "button"),
     TextDef("btn_winners", "Tugma: g'oliblar", "🎁 G'oliblar", "button"),
     TextDef("btn_channel", "Tugma: kanalga obuna", "➕ {title}", "button", ("title",)),
+    TextDef("btn_instagram", "Tugma: Instagram sahifasi", "📸 {title}", "button", ("title",)),
     TextDef("btn_check_sub", "Tugma: obunani tekshirish", "✅ Tekshirish", "button"),
     TextDef("btn_share", "Tugma: do'stlarga ulashish", "📤 Do'stlarga ulashish", "button"),
     # ---------------------------------------------------------------- asosiy xabarlar
