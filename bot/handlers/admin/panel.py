@@ -14,7 +14,7 @@ from bot.config import Config
 from bot.db import Database
 from bot.handlers.admin.common import IsAdmin, show
 from bot.keyboards import ADMIN_BUTTON, admin_main_kb, back_kb
-from bot.services.contest import draw_at_text
+from bot.services.contest import draw_at_text, rounds_done, rounds_total
 from bot.services.export import build_users_file
 
 router = Router(name="admin_panel")
@@ -88,6 +88,9 @@ async def channels_stats(bot: Bot, db: Database) -> str:
 @router.callback_query(F.data == "adm:stats")
 async def stats(call: CallbackQuery, bot: Bot, db: Database, config: Config) -> None:
     s = await db.stats()
+    rounds_line = ""
+    if rounds_total(db) > 1:
+        rounds_line = f"🔁 O'yinlar: <b>{rounds_done(db)}/{rounds_total(db)}</b> o'tkazildi\n"
     state = "🟢 Faol" if db.get_bool("contest_active") else (
         "🏁 Yakunlangan" if db.get_bool("contest_drawn") else "⏸ To'xtatilgan"
     )
@@ -105,7 +108,8 @@ async def stats(call: CallbackQuery, bot: Bot, db: Database, config: Config) -> 
         f"👥 Tasdiqlangan takliflar: <b>{s['refs_total']}</b>\n"
         f"⏳ Obunani kutayotgan takliflar: <b>{s['refs_pending']}</b>\n"
         f"🎲 Random qozonda: <b>{s['pool']}</b> kishi\n"
-        f"📅 G'oliblar sanasi: <b>{draw_at_text(db, config)}</b>\n\n"
+        + rounds_line
+        + f"📅 Keyingi g'oliblar sanasi: <b>{draw_at_text(db, config)}</b>\n\n"
         + await channels_stats(bot, db)
     )
     await show(call, text, back_kb())

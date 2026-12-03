@@ -132,14 +132,36 @@ Telegram cheklovi sababli bot sekundiga taxminan 25 ta xabar yuboradi. 1 000 kis
 |---|---|
 | ▶️ Boshlash / ⏸ To'xtatish | Konkursni yoqadi yoki to'xtatadi. Boshlash uchun kelajakdagi sana belgilangan bo'lishi kerak |
 | 👥 Takliflar soni (N) | Qozonga kirish uchun kerakli takliflar soni |
-| 🏆 G'oliblar soni | Nechta g'olib tanlanadi |
-| 📅 Sana | G'oliblar aniqlanadigan vaqt. Format: `31.12.2026 20:00` yoki `2026-12-31 20:00` (Toshkent vaqti) |
+| 🔁 Kunlar soni | G'oliblar necha kun davomida aniqlanadi (bir martalik konkurs uchun — 1) |
+| 🏆 Har kuni g'oliblar soni | Har bir o'yinda (kunda) nechta g'olib tanlanadi |
+| 📅 Sana | Keyingi (birinchi) o'yin vaqti. Format: `31.12.2026 20:00` yoki `2026-12-31 20:00` (Toshkent vaqti). Keyingi o'yinlar har kuni shu vaqtda o'tadi |
 | 🎁 Sovg'a matni | Sovg'alar haqida matn. «Konkurs haqida» bo'limida va g'olibga boradigan xabarda chiqadi |
 | 📥 Qozon ro'yxati (CSV) | Qozondagilar ro'yxati faylda |
-| 🎲 Hozir g'oliblarni aniqlash | Sanani kutmasdan g'oliblarni darhol tanlaydi. **Bu amalni qaytarib bo'lmaydi** |
+| 🎲 Hozir g'oliblarni aniqlash / N-o'yinni hozir o'tkazish | Sanani kutmasdan navbatdagi o'yin g'oliblarini darhol tanlaydi. **Bu amalni qaytarib bo'lmaydi** |
 | 🏆 G'oliblar | G'oliblar ro'yxati: profil havolasi, @username, ID va «✍️ Yozish» tugmalari |
-| 📢 Kanalga e'lon qilish | G'oliblarni tanlangan kanalga joylaydi |
+| 📢 Kanalga e'lon qilish | Oxirgi o'tkazilgan o'yin g'oliblarini tanlangan kanalga joylaydi |
 | 🔄 Yangi konkurs boshlash | Takliflar hisobini noldan boshlaydi. N, g'oliblar soni va sovg'a matni saqlanib qoladi, sanani esa qayta belgilash kerak |
+
+### Bir necha kun davomida g'olib aniqlash
+
+Masalan, 20 ta sovg'ani 5 kun davomida har kuni 4 tadan berish uchun:
+
+1. **🔁 Kunlar soni** → `5`.
+2. **🏆 Har kuni g'oliblar soni** → `4`. Menyuda «jami 20» ko'rinadi.
+3. **📅 Sana** → birinchi o'yin vaqti, masalan `10.12.2026 20:00`. O'yinlar 10–14-dekabr kunlari soat 20:00 da o'tadi.
+4. **▶️ Boshlash**.
+
+Qanday ishlaydi:
+
+- Har kuni belgilangan vaqtda bot qozondan 4 ta g'olib tanlaydi va keyingi o'yin sanasini o'zi 1 kunga suradi.
+- **Oldingi kunlarda yutganlar keyingi o'yinlarda qatnashmaydi**, shuning uchun bir kishi ikkita sovg'a olmaydi.
+- Qozon har kuni yangilanadi: konkurs davomida N ga yetgan yangi ishtirokchilar keyingi o'yinlarda qatnashadi.
+- Har o'yindan keyin g'oliblarga tabrik, adminlarga ro'yxat boradi, sozlama yoqilgan bo'lsa natija hammaga e'lon qilinadi.
+- **🎁 G'oliblar** tugmasi birinchi o'yindan keyin paydo bo'ladi va g'oliblarni kunlar bo'yicha ko'rsatadi.
+- Oxirgi o'yindan keyin konkurs yakunlanadi.
+- O'yin vaqtini o'zgartirish uchun **📅 Sana** ga keyingi o'yin vaqtini yozing.
+- Konkursni erta tugatish uchun **🔁 Kunlar soni** ga o'tkazilgan o'yinlar sonini yozing.
+- Kun sarlavhasi («📅 1-kun») va «Konkurs haqida» dagi jadval matnini **📝 Bot matnlari** dan o'zgartirish mumkin.
 
 ### Taklif qachon sanaladi
 
@@ -304,7 +326,7 @@ Bu odam oldin botga `/start` bosgan bo'lishi kerak. Qo'shimcha admin panelning b
    - hammaning menyusida **🎁 G'oliblar** tugmasi paydo bo'ladi;
    - kanalga e'lon qilishni o'zingiz qilasiz (5-bo'limga qarang).
 
-G'oliblarni ikkinchi marta aniqlab bo'lmaydi. Yangi konkurs o'tkazish uchun **🔄 Yangi konkurs boshlash** ni bosing.
+Bir necha kunlik konkursda shu jarayon har kuni takrorlanadi, oldingi g'oliblar qayta tanlanmaydi (5-bo'limga qarang). Bitta o'yin g'oliblarini ikkinchi marta aniqlab bo'lmaydi. Yangi konkurs o'tkazish uchun **🔄 Yangi konkurs boshlash** ni bosing.
 
 ### Sana kelishidan oldin tekshiring
 

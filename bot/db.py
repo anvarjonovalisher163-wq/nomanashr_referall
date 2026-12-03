@@ -80,7 +80,9 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "contest_active": "0",
     "contest_drawn": "0",
     "required_refs": "5",
-    "winners_count": "3",
+    "winners_count": "3",  # bitta o'yinda (kunda) tanlanadigan g'oliblar soni
+    "rounds": "1",  # o'yinlar (kunlar) soni: g'oliblar shuncha kun, har kuni bir martadan aniqlanadi
+    "round_done": "0",  # joriy konkursda o'tkazilgan o'yinlar soni
     "draw_at": "",
     "bot_enabled": "1",
     "check_sub_on_draw": "1",
@@ -157,6 +159,11 @@ class Database:
             # telegram — obuna get_chat_member orqali tekshiriladi;
             # instagram — tekshirib bo'lmaydi, «Tekshirish» bosilgach bajarilgan hisoblanadi
             await self._conn.execute("ALTER TABLE channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'telegram'")
+        async with self._conn.execute("PRAGMA table_info(winners)") as cur:
+            columns = {row[1] async for row in cur}
+        if "round" not in columns:
+            # Qaysi o'yinda (kunda) yutgani
+            await self._conn.execute("ALTER TABLE winners ADD COLUMN round INTEGER NOT NULL DEFAULT 1")
         for key, value in DEFAULT_SETTINGS.items():
             await self._conn.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (key, value)
@@ -423,20 +430,31 @@ class Database:
             return await cur.fetchall()
 
     # ----------------------------------------------------------------- winners
-    async def save_winners(self, contest_id: int, user_ids: list[int]) -> None:
-        await self.conn.execute("DELETE FROM winners WHERE contest_id = ?", (contest_id,))
+    async def add_winners(self, contest_id: int, round_no: int, user_ids: list[int]) -> None:
+        """O'yin g'oliblarini qo'shadi (oldingi o'yinlarning g'oliblari saqlanib qoladi)."""
+        async with self.conn.execute(
+            "SELECT COALESCE(MAX(place), 0) FROM winners WHERE contest_id = ?", (contest_id,)
+        ) as cur:
+            last_place = (await cur.fetchone())[0]
         await self.conn.executemany(
-            "INSERT INTO winners (contest_id, user_id, place, created_at) VALUES (?, ?, ?, ?)",
-            [(contest_id, uid, place, now_iso()) for place, uid in enumerate(user_ids, start=1)],
+            "INSERT OR IGNORE INTO winners (contest_id, user_id, place, created_at, round) VALUES (?, ?, ?, ?, ?)",
+            [
+                (contest_id, uid, last_place + i, now_iso(), round_no)
+                for i, uid in enumerate(user_ids, start=1)
+            ],
         )
         await self.conn.commit()
 
-    async def winners(self, contest_id: int) -> list[aiosqlite.Row]:
-        async with self.conn.execute(
-            "SELECT w.place, w.user_id, u.full_name, u.username FROM winners w "
-            "LEFT JOIN users u ON u.user_id = w.user_id WHERE w.contest_id = ? ORDER BY w.place",
-            (contest_id,),
-        ) as cur:
+    async def winners(self, contest_id: int, round_no: int | None = None) -> list[aiosqlite.Row]:
+        sql = (
+            "SELECT w.place, w.round, w.user_id, u.full_name, u.username FROM winners w "
+            "LEFT JOIN users u ON u.user_id = w.user_id WHERE w.contest_id = ?"
+        )
+        args: tuple = (contest_id,)
+        if round_no is not None:
+            sql += " AND w.round = ?"
+            args += (round_no,)
+        async with self.conn.execute(sql + " ORDER BY w.round, w.place", args) as cur:
             return await cur.fetchall()
 
     # ---------------------------------------------------------------- channels

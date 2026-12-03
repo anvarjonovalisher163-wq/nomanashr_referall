@@ -19,7 +19,10 @@ from bot.db import Database
 from bot.handlers.admin.common import AdminStates, IsAdmin, show
 from bot.keyboards import cancel_kb, ikb
 from bot.services.rich import send_rich
-from bot.services.contest import DATE_FORMAT, admin_winners_message, results_text, draw_at_text, parse_date, run_draw
+from bot.services.contest import (
+    DATE_FORMAT, admin_winners_message, draw_at_text, has_results, parse_date, results_text, rounds_done,
+    rounds_total, run_draw, schedule_text, total_winners,
+)
 
 router = Router(name="admin_contest")
 router.message.filter(IsAdmin())
@@ -35,13 +38,33 @@ async def _text(db: Database, config: Config) -> str:
         state = "⏸ To'xtatilgan"
     required = db.get_int("required_refs")
     pool = await db.pool(db.contest_id, required)
+    won = {r["user_id"] for r in await db.winners(db.contest_id)}
+    left_in_pool = len([uid for uid in pool if uid not in won])
+    rounds, done = rounds_total(db), rounds_done(db)
+    if rounds > 1:
+        rounds_block = (
+            f"🔁 O'yinlar (kunlar) soni: <b>{rounds}</b> — o'tkazildi: <b>{done}</b>\n"
+            f"🏆 Har o'yinda g'oliblar: <b>{db.get_int('winners_count')}</b> (jami <b>{total_winners(db)}</b>)\n"
+        )
+    else:
+        rounds_block = (
+            f"🔁 O'yinlar (kunlar) soni: <b>1</b>\n"
+            f"🏆 G'oliblar soni: <b>{db.get_int('winners_count')}</b>\n"
+        )
+    date_block = ""
+    if not db.get_bool("contest_drawn"):
+        date_block = f"📅 Keyingi o'yin: <b>{draw_at_text(db, config)}</b>\n"
+        if rounds - done > 1:
+            date_block += f"🗓 Jadval: {schedule_text(db, config)}\n"
+    pool_line = f"🎲 Random qozonda: <b>{len(pool)}</b> kishi"
+    if won:
+        pool_line += f" (yutmaganlar: <b>{left_in_pool}</b>)"
     return (
         f"🎯 <b>Konkurs #{db.contest_id}</b>\n\n"
         f"Holat: {state}\n"
         f"👥 Qozonga kirish uchun takliflar soni (N): <b>{required}</b>\n"
-        f"🏆 G'oliblar soni: <b>{db.get_int('winners_count')}</b>\n"
-        f"📅 G'oliblarni aniqlash sanasi: <b>{draw_at_text(db, config)}</b>\n"
-        f"🎲 Random qozonda: <b>{len(pool)}</b> kishi\n\n"
+        + rounds_block + date_block +
+        f"{pool_line}\n\n"
         f"🎁 Sovg'a matni:\n{texts.get(db, 'prize_text')}"
     )
 
@@ -54,14 +77,17 @@ def _kb(db: Database):
         else:
             rows.append([("▶️ Boshlash", "ct:toggle")])
     rows += [
-        [("👥 Takliflar soni (N)", "ct:set:required"), ("🏆 G'oliblar soni", "ct:set:winners")],
-        [("📅 Sana", "ct:set:date"), ("🎁 Sovg'a matni", "ct:set:prize")],
-        [("📥 Qozon ro'yxati (CSV)", "ct:export")],
+        [("👥 Takliflar soni (N)", "ct:set:required"), ("🔁 Kunlar soni", "ct:set:rounds")],
+        [("🏆 Har kuni g'oliblar soni", "ct:set:winners"), ("📅 Sana", "ct:set:date")],
+        [("🎁 Sovg'a matni", "ct:set:prize"), ("📥 Qozon ro'yxati (CSV)", "ct:export")],
     ]
-    if db.get_bool("contest_drawn"):
+    if has_results(db):
         rows.append([("🏆 G'oliblar", "ct:winners"), ("📢 Kanalga e'lon qilish", "ct:post")])
-    else:
-        rows.append([("🎲 Hozir g'oliblarni aniqlash", "ct:draw")])
+    if not db.get_bool("contest_drawn"):
+        label = "🎲 Hozir g'oliblarni aniqlash"
+        if rounds_total(db) > 1:
+            label = f"🎲 {rounds_done(db) + 1}-o'yinni hozir o'tkazish"
+        rows.append([(label, "ct:draw")])
     rows.append([("🔄 Yangi konkurs boshlash", "ct:new")])
     rows.append([("⬅️ Orqaga", "adm:main")])
     return ikb(rows)
@@ -95,10 +121,21 @@ async def toggle(call: CallbackQuery, db: Database, config: Config) -> None:
 # ----------------------------------------------------------- qiymatlarni o'zgartirish
 _PROMPTS = {
     "required": (AdminStates.set_required, "👥 Random qozonga kirish uchun nechta do'st taklif qilish kerak? (son yuboring)"),
-    "winners": (AdminStates.set_winners, "🏆 Nechta g'olib tanlansin? (son yuboring)"),
+    "winners": (
+        AdminStates.set_winners,
+        "🏆 Har bir o'yinda (kunda) nechta g'olib tanlansin? (son yuboring)\n\n"
+        "Masalan: 20 ta sovg'a 5 kunga bo'linsa — <b>4</b>.",
+    ),
+    "rounds": (
+        AdminStates.set_rounds,
+        "🔁 G'oliblar necha kun davomida aniqlansin? (son yuboring)\n\n"
+        "Har kuni «📅 Sana» dagi vaqtda bir marta o'yin o'tkaziladi. Oldingi kunlarda yutganlar "
+        "keyingi o'yinlarda qatnashmaydi. Bir martalik konkurs uchun — <b>1</b>.",
+    ),
     "date": (
         AdminStates.set_date,
-        "📅 G'oliblar aniqlanadigan sana va vaqtni yuboring.\n\n"
+        "📅 Keyingi (birinchi) o'yin sana va vaqtini yuboring. Kunlar soni 1 dan ko'p bo'lsa, "
+        "keyingi o'yinlar har kuni shu vaqtda o'tadi.\n\n"
         "Format: <code>31.12.2026 20:00</code> yoki <code>2026-12-31 20:00</code>",
     ),
     "prize": (AdminStates.set_prize, "🎁 Sovg'alar haqida matnni yuboring (formatlash saqlanadi)."),
@@ -146,6 +183,25 @@ async def set_winners(message: Message, state: FSMContext, db: Database, config:
     await _done(message, state, db, config, "G'oliblar soni saqlandi.")
 
 
+@router.message(AdminStates.set_rounds)
+async def set_rounds(message: Message, state: FSMContext, db: Database, config: Config) -> None:
+    done = rounds_done(db)
+    value = _positive_int(message.text, 365)
+    if value is None or value < done:
+        await message.answer(
+            f"⚠️ {max(done, 1)} dan 365 gacha son yuboring (allaqachon {done} ta o'yin o'tkazilgan).",
+            reply_markup=cancel_kb(),
+        )
+        return
+    await db.set("rounds", value)
+    note = "Kunlar soni saqlandi."
+    if done and value == done and not db.get_bool("contest_drawn"):
+        await db.set("contest_drawn", True)
+        await db.set("contest_active", False)
+        note += " Barcha o'yinlar o'tkazilgan — konkurs yakunlandi."
+    await _done(message, state, db, config, note)
+
+
 @router.message(AdminStates.set_date)
 async def set_date(message: Message, state: FSMContext, db: Database, config: Config) -> None:
     when = parse_date(message.text or "", config)
@@ -187,31 +243,49 @@ async def export_pool(call: CallbackQuery, db: Database) -> None:
 
 @router.callback_query(F.data == "ct:winners")
 async def show_winners(call: CallbackQuery, db: Database) -> None:
-    text, kb = await admin_winners_message(db, db.contest_id, len(await db.pool(db.contest_id, db.get_int("required_refs"))))
+    text, kb = await admin_winners_message(db, db.contest_id, db.get_int("last_pool_size"))
     rows = (kb.inline_keyboard if kb else []) + ikb([[("⬅️ Orqaga", "adm:contest")]]).inline_keyboard
     await show(call, text, InlineKeyboardMarkup(inline_keyboard=rows))
 
 
 @router.callback_query(F.data == "ct:draw")
 async def confirm_draw(call: CallbackQuery, db: Database) -> None:
+    if db.get_bool("contest_drawn"):
+        await call.answer("Konkurs yakunlangan.", show_alert=True)
+        return
     pool = await db.pool(db.contest_id, db.get_int("required_refs"))
+    won = {r["user_id"] for r in await db.winners(db.contest_id)}
+    candidates = len([uid for uid in pool if uid not in won])
+    round_no, rounds = rounds_done(db) + 1, rounds_total(db)
+    what = f"<b>{round_no}-o'yin</b> ({round_no}/{rounds}): " if rounds > 1 else ""
+    end_note = (
+        "konkurs yakunlanadi." if round_no >= rounds
+        else "keyingi o'yin sanasi 1 kunga suriladi."
+    )
     await show(
         call,
-        f"🎲 Random qozonda <b>{len(pool)}</b> kishi bor.\n"
-        f"Hozir <b>{db.get_int('winners_count')}</b> ta g'olib tasodifiy tanlansinmi?\n\n"
-        "⚠️ Bu amalni qaytarib bo'lmaydi, konkurs yakunlanadi.",
-        ikb([[("✅ Ha, aniqlash", "ct:draw_yes"), ("❌ Yo'q", "adm:contest")]]),
+        f"🎲 Random qozonda <b>{candidates}</b> ta hali yutmagan ishtirokchi bor.\n"
+        f"{what}hozir <b>{db.get_int('winners_count')}</b> ta g'olib tasodifiy tanlansinmi?\n\n"
+        f"⚠️ Bu amalni qaytarib bo'lmaydi, {end_note}",
+        ikb([[("✅ Ha, aniqlash", f"ct:draw_yes:{round_no}"), ("❌ Yo'q", "adm:contest")]]),
     )
 
 
-@router.callback_query(F.data == "ct:draw_yes")
+_tasks: set[asyncio.Task] = set()
+
+
+@router.callback_query(F.data.startswith("ct:draw_yes:"))
 async def do_draw(call: CallbackQuery, bot: Bot, db: Database, config: Config) -> None:
-    if db.get_bool("contest_drawn"):
-        await call.answer("G'oliblar allaqachon aniqlangan.", show_alert=True)
+    expected = call.data.rsplit(":", 1)[1]
+    if db.get_bool("contest_drawn") or not expected.isdigit() or int(expected) != rounds_done(db) + 1:
+        # Tugma ikki marta bosilgan yoki o'yin allaqachon o'tkazilgan
+        await call.answer("Bu o'yin g'oliblari allaqachon aniqlangan.", show_alert=True)
         return
     await show(call, "⏳ G'oliblar aniqlanmoqda...")
     # E'lonlar fon rejimida ketadi, natija adminlarga alohida xabar qilib yuboriladi.
-    asyncio.create_task(run_draw(bot, db, config))
+    task = asyncio.create_task(run_draw(bot, db, config, expected_round=int(expected)))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
 
 
 @router.callback_query(F.data == "ct:new")
@@ -229,6 +303,7 @@ async def new_contest(call: CallbackQuery, db: Database, config: Config) -> None
     await db.set("contest_id", db.contest_id + 1)
     await db.set("contest_active", False)
     await db.set("contest_drawn", False)
+    await db.set("round_done", 0)
     await db.set("draw_at", "")
     await call.answer("Yangi konkurs yaratildi. Sanani belgilab, «Boshlash» ni bosing.", show_alert=True)
     await render(call, db, config)
@@ -237,7 +312,7 @@ async def new_contest(call: CallbackQuery, db: Database, config: Config) -> None
 # ----------------------------------------------------------------- kanalga e'lon qilish
 @router.callback_query(F.data == "ct:post")
 async def post_choose(call: CallbackQuery, db: Database, state: FSMContext) -> None:
-    if not db.get_bool("contest_drawn"):
+    if not has_results(db):
         await call.answer("G'oliblar hali aniqlanmagan.", show_alert=True)
         return
     await state.set_state(AdminStates.post_chat)
@@ -249,15 +324,21 @@ async def post_choose(call: CallbackQuery, db: Database, state: FSMContext) -> N
         "📢 <b>G'oliblarni kanalga e'lon qilish</b>\n\n"
         "Kanalni tanlang yoki boshqa kanaldan postni <b>forward</b> qiling / ID sini (<code>-100...</code>) "
         "yoki <code>@username</code> ni yuboring. Bot o'sha kanalda admin bo'lishi kerak.\n\n"
+        "ℹ️ Oxirgi o'tkazilgan o'yin g'oliblari joylanadi.\n"
         "ℹ️ Post matni, rasmi va tugmalari «📝 Bot matnlari → G'oliblar sarlavhasi / G'olib qatori / "
         "Natija oxiri» dan olinadi.",
         ikb(rows),
     )
 
 
+async def _post_text(db: Database) -> str:
+    """Kanal uchun post: oxirgi o'tkazilgan o'yin g'oliblari."""
+    return await results_text(db, db.contest_id, round_no=rounds_done(db) or None)
+
+
 async def _preview(bot: Bot, admin_id: int, db: Database, chat_ref: str) -> None:
     await bot.send_message(admin_id, "👁 <b>Kanalda shunday ko'rinadi:</b>")
-    await send_rich(bot, admin_id, db, "winners_header", text=await results_text(db, db.contest_id))
+    await send_rich(bot, admin_id, db, "winners_header", text=await _post_text(db))
     await bot.send_message(
         admin_id,
         f"Shu post <code>{html.escape(chat_ref)}</code> ga joylansinmi?",
@@ -288,7 +369,7 @@ async def post_publish(call: CallbackQuery, bot: Bot, db: Database, state: FSMCo
     raw = call.data.split(":", 2)[2]
     chat: int | str = int(raw) if raw.lstrip("-").isdigit() else raw
     try:
-        await send_rich(bot, chat, db, "winners_header", text=await results_text(db, db.contest_id))
+        await send_rich(bot, chat, db, "winners_header", text=await _post_text(db))
     except TelegramAPIError as exc:
         await call.answer()
         await call.message.answer(
