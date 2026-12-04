@@ -19,6 +19,8 @@ from aiogram.types import BufferedInputFile, FSInputFile
 from aiohttp import web
 
 from bot.keyboards import play_kb
+from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons
+from bot.webapp.admin_bot import BotSettingsAPI
 from bot.services.broadcast import BroadcastResult, _send_one
 from bot.services.game import SLOT_TITLES, Game, _hm
 
@@ -81,6 +83,7 @@ class AdminAPI:
         r.add_post("/api/admin/channel", self.add_channel)
         r.add_post("/api/admin/channel/{id:\\d+}/delete", self.delete_channel)
         r.add_post("/api/admin/export", self.export_top)
+        BotSettingsAPI(self).routes(app)
 
     # ------------------------------------------------------------------ himoya
     async def _admin(self, request: web.Request):
@@ -292,7 +295,25 @@ class AdminAPI:
             return _fail("Xabar matnini yozing.")
         if len(text) > (1000 if image else 3800):
             return _fail("Xabar juda uzun." + (" Rasm bilan 1000 belgigacha." if image else ""))
-        markup = play_kb(self.db) if data.get("play") else None
+        rows = None
+        if str(data.get("buttons") or "").strip():
+            try:
+                rows = await parse_buttons(str(data["buttons"]), self.db)
+            except ButtonParseError as exc:
+                return _fail(f"Tugmalar: {exc}")
+        play = play_kb(self.db) if data.get("play") else None
+
+        def markup(uid: int):
+            # Tugmalar (ref bo'lsa — har kimga shaxsiy) + «O'ynash» tugmasi
+            kb = build_markup(rows, self.w.bot_username, uid) if rows else None
+            if play:
+                kb_rows = (kb.inline_keyboard if kb else []) + play.inline_keyboard
+                return type(play)(inline_keyboard=kb_rows)
+            return kb
+
+        if rows and not needs_personal_markup(rows):
+            fixed = markup(0)
+            markup = lambda uid: fixed  # noqa: E731
         ids = await self._segment(segment)
         if data.get("test"):
             ids = [user.id]
@@ -310,11 +331,11 @@ class AdminAPI:
         async def send(uid: int):
             if image:
                 photo = file_id[0] if file_id else FSInputFile(image)
-                msg = await self.bot.send_photo(uid, photo, caption=text or None, reply_markup=markup)
+                msg = await self.bot.send_photo(uid, photo, caption=text or None, reply_markup=markup(uid))
                 if not file_id and msg.photo:
                     file_id.append(msg.photo[-1].file_id)
             else:
-                await self.bot.send_message(uid, text, reply_markup=markup, disable_web_page_preview=True)
+                await self.bot.send_message(uid, text, reply_markup=markup(uid), disable_web_page_preview=True)
 
         try:
             for uid in ids:

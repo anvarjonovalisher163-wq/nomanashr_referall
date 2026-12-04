@@ -783,6 +783,9 @@
   };
 
   loadState().then(function (st) {
-    if (st) render();
+    if (!st) return;
+    // Botdagi /admin tugmasi Mini App'ni #admin bilan ochadi
+    if (location.hash === '#admin' && st.me.is_admin && window.AqlAdmin) { window.AqlAdmin.open('adm-home'); return; }
+    render();
   });
 })();

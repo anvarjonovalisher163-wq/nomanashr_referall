@@ -204,7 +204,8 @@
       action('yellow', J.plus, "Jumboq qo'shish", o.puzzles + ' ta jumboq yuklangan', 'data-a="new"') +
       action('mint', J.mega, "E'lon yuborish", "Obunachilarga xabar", 'data-a="tab" data-to="adm-send"') +
       action('peach', J.trophy, 'Top ' + o.top + " ro'yxati", 'CSV fayl botga yuboriladi', 'data-a="export"') +
-      '</div></div>' + nav('adm-home');
+      action('lilac', J.file, "Foydalanuvchilar (Excel)", 'Hamma obunachilar ro\'yxati botga yuboriladi', 'data-a="export-users"') +
+      '</div>' + activityCard() + '</div>' + nav('adm-home');
   }
 
   // ==================================================== A2 · JUMBOQLAR
@@ -389,6 +390,8 @@
       '<div class="label">Xabar</div>' +
       '<textarea data-m="text" rows="6" maxlength="3800" placeholder="Bugun 20:00 da asosiy jumboq ochiladi…" style="' + fieldCss + '">' + esc(m.text) + '</textarea>' +
       '<div class="tiny muted" style="padding:0 6px">**qalin** va _qiya_ yozish mumkin.</div>' +
+      '<details' + (m.buttons ? ' open' : '') + ' style="background:#fff;border-radius:20px;padding:12px 14px"><summary style="font-weight:600;cursor:pointer">Qo\'shimcha tugmalar (ixtiyoriy)</summary>' +
+      '<textarea data-m="buttons" rows="3" placeholder="Kanalimiz - @kanal" style="' + fieldCss + ';background:var(--bg);margin:10px 0 8px">' + esc(m.buttons || '') + '</textarea>' + BUTTONS_HELP + '</details>' +
       (m.image ? '<div style="position:relative"><img class="puzzle-img" src="' + esc(m.image) + '" alt="">' +
         '<button class="round-btn" data-a="msg-img-del" aria-label="Rasmni olib tashlash" style="position:absolute;right:10px;top:10px;width:36px;height:36px">' + I.cross + '</button></div>' : '') +
       '<div class="between" style="flex-wrap:wrap">' +
@@ -404,7 +407,12 @@
   function screenSettings() {
     var T = A.set;
     if (!T) return '<div class="screen with-nav">' + top() + loading() + '</div>' + nav('adm-settings');
-    var v = T.values;
+    var v = T.values, B = A.bot;
+    function linkRow(act, label, value, sub) {
+      return '<button class="lrow tapable" data-a="go-' + act + '" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left">' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + label + '</span><span class="tiny muted">' + sub + '</span></span>' +
+        (value ? '<span class="chip bg" style="max-width:120px;overflow:hidden;text-overflow:ellipsis">' + esc(value) + '</span>' : '') + I.arrow + '</button>';
+    }
     function row(label, right, sub) {
       return '<div class="lrow"><span class="grow"><span style="display:block;font-weight:600">' + label + '</span>' +
         (sub ? '<span class="tiny muted">' + sub + '</span>' : '') + '</span>' + right + '</div>';
@@ -436,11 +444,109 @@
       '<div class="card white list">' + head('Bot') +
       row('Bot ishlayapti', toggle(T.bot_enabled, 'bot-toggle'), T.bot_enabled ? 'Hamma foydalana oladi' : 'Faqat adminlar uchun') +
       row('Telefon raqam so\'rash', toggle(T.need_phone, 'phone-toggle'), T.need_phone ? 'O\'ynashdan oldin raqam so\'raladi' : 'Obuna bo\'lgani yetarli') +
+      (B ? row('Do\'st ham obuna bo\'lsin', toggle(B.toggles.ref_requires_sub, 'tg-ref_requires_sub'), 'shunda taklif (ishora) sanaladi') +
+        row('Yangi foydalanuvchi xabari', toggle(B.toggles.notify_new_users, 'tg-notify_new_users'), 'log kanalga yoki adminlarga') +
+        linkRow('log', 'Log kanal', B.log_chat ? (B.log_title || B.log_chat) : 'ulanmagan', 'yangi foydalanuvchilar xabari shu yerga') +
+        linkRow('interval', 'Excel avtomatik', intervalLabel(B), 'foydalanuvchilar ro\'yxati log kanalga') : '') +
+      linkRow('texts', 'Bot matnlari', '', 'start xabari, qoidalar, tugmalar…') +
       '<button class="lrow tapable" data-a="bloggers" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left"><span class="grow"><span style="display:block;font-weight:600">Bloggerlar</span><span class="tiny muted">Reytingda bor, kitob yutmaydi</span></span><span class="chip bg">' + T.bloggers.length + ' ta</span>' + I.arrow + '</button>' +
-      row('Adminlar', '<span class="chip bg">' + T.admins + ' ta</span>', 'botdagi /admin orqali') +
+      linkRow('admins', 'Adminlar', T.admins + ' ta', 'qo\'shish va olib tashlash') +
       '</div>' +
       '<button class="soft-btn" data-a="export" style="gap:6px">' + J.trophy + 'Top ro\'yxatni yuklab olish (CSV)</button>' +
       '</div>' + nav('adm-settings');
+  }
+
+  // ================================================= BOT MATNLARI
+  function screenTexts() {
+    var T = A.texts;
+    var body = !T ? loading() : T.groups.map(function (g) {
+      return '<div class="label" style="margin-top:6px;color:var(--ink);font-weight:600">' + esc(g.title) + '</div>' +
+        '<div class="card white list">' + g.items.map(function (it) {
+          var marks = (it.media ? '<span class="chip lilac">rasm</span>' : '') + (it.buttons ? '<span class="chip peach">tugma</span>' : '') +
+            (it.custom ? '<span class="chip mint">o\'zgargan</span>' : '');
+          return '<button class="lrow tapable" data-a="text" data-k="' + it.key + '" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left">' +
+            '<span class="grow" style="min-width:0;font-weight:500">' + esc(it.title) + '</span>' +
+            '<span class="row" style="gap:4px">' + marks + '</span>' + I.arrow + '</button>';
+        }).join('') + '</div>';
+    }).join('');
+    return '<div class="screen">' + backRow() +
+      '<h1 class="h-light">Bot matnlari</h1>' +
+      '<div class="small muted" style="line-height:1.4">Botdan foydalanuvchilarga boradigan har bir xabar va tugma yozuvi. Xabarlarga rasm va tugma ham qo\'shish mumkin.</div>' +
+      body + '</div>';
+  }
+
+  var BUTTONS_HELP = '<div class="tiny muted" style="line-height:1.6;padding:0 6px">Har qator — alohida qator, bir qatorda bir nechta tugma uchun <b>|</b> bilan ajrating.<br>' +
+    '<b>Kanal - @kanal</b> — Telegram havola<br><b>Sayt - https://site.uz</b> — havola<br>' +
+    '<b>Taklif qilish - ref</b> — har kimning shaxsiy taklif havolasi<br><b>Botga o\'tish - bot</b><br>' +
+    '<b>Ulashish - share:Zo\'r bot!</b><br><b>Shartlar - alert:3 ta do\'st taklif qiling</b> — bosilganda oyna</div>';
+
+  function screenText() {
+    var t = A.text;
+    if (!t) return '<div class="screen">' + backRow() + loading() + '</div>';
+    var kinds = { html: 'Xabar', plain: 'Oddiy matn', button: 'Tugma yozuvi', alert: 'Oyna (tugma bosilganda)' };
+    var ph = t.placeholders.length ? '<div class="row" style="flex-wrap:wrap;gap:6px"><span class="tiny muted">Bosing — matnga qo\'shiladi:</span>' +
+      t.placeholders.map(function (p) { return '<button class="chip lilac" data-a="ph" data-p="' + esc(p) + '" style="border:0;cursor:pointer">{' + esc(p) + '}</button>'; }).join('') + '</div>' : '';
+    var media = '';
+    if (t.rich) {
+      if (t.newImage) {
+        media = '<div style="position:relative"><img class="puzzle-img" src="' + esc(t.newImage) + '" alt="">' +
+          '<button class="round-btn" data-a="tx-img-del" aria-label="Rasmni olib tashlash" style="position:absolute;right:10px;top:10px;width:36px;height:36px">' + I.cross + '</button></div>';
+      } else if (t.media_kind && !t.removeMedia) {
+        media = '<div class="card lilac" style="flex-direction:row;align-items:center;gap:10px;padding:12px 14px"><span class="ico">' + J.image + '</span>' +
+          '<span class="grow small" style="font-weight:500">Xabarga ' + esc(t.media_kind) + ' biriktirilgan</span>' +
+          '<button class="chip" data-a="tx-img" style="border:0;cursor:pointer">Almashtirish</button>' +
+          '<button class="round-btn" data-a="tx-img-del" aria-label="O\'chirish" style="width:34px;height:34px">' + I.cross + '</button></div>';
+      } else {
+        media = '<button data-a="tx-img" style="height:72px;border-radius:20px;border:2px dashed #DCCDB8;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-weight:600">' +
+          J.image + 'Rasm qo\'shish (ixtiyoriy)</button>';
+      }
+    }
+    var rows = t.kind === 'button' ? 2 : (t.kind === 'alert' ? 3 : 9);
+    return '<div class="screen">' +
+      backRow((t.custom ? '<span class="chip mint">o\'zgartirilgan</span>' : '<span class="chip">standart</span>')) +
+      '<div class="small muted" style="font-weight:500">' + esc(kinds[t.kind] || '') + '</div>' +
+      '<h1 class="h-light" style="font-size:28px">' + esc(t.title) + '</h1>' +
+      '<textarea data-t="text" rows="' + rows + '" maxlength="' + t.limit + '" style="' + fieldCss + ';font-size:15px;line-height:1.45">' + esc(t.text) + '</textarea>' +
+      (t.kind === 'html' ? '<div class="tiny muted" style="padding:0 6px;line-height:1.5">&lt;b&gt;qalin&lt;/b&gt;, &lt;i&gt;kursiv&lt;/i&gt;, &lt;a href="https://..."&gt;havola&lt;/a&gt; ishlaydi.</div>' : '') +
+      ph + media +
+      (t.rich ? '<details' + (t.buttons_text ? ' open' : '') + ' style="background:#fff;border-radius:20px;padding:12px 14px"><summary style="font-weight:600;cursor:pointer">Tugmalar (ixtiyoriy)</summary>' +
+        '<textarea data-t="buttons" rows="3" placeholder="Kanal - @kanal" style="' + fieldCss + ';background:var(--bg);margin:10px 0 8px">' + esc(t.buttons_text) + '</textarea>' + BUTTONS_HELP + '</details>' : '') +
+      '<button class="pill-btn tall" data-a="tx-save">Saqlash<span class="arrow">' + I.check + '</span></button>' +
+      '<button class="soft-btn" data-a="tx-preview" style="gap:6px">' + J.eye + 'Botda ko\'rish (saqlangani)</button>' +
+      (t.custom ? '<button class="soft-btn" data-a="tx-reset" style="color:var(--ember)">Standartga qaytarish</button>' : '') +
+      '</div>';
+  }
+
+  // ===================================================== ADMINLAR
+  function screenAdmins() {
+    var B = A.bot;
+    var list = !B ? loading() : '<div class="card white list">' + B.admins.map(function (a) {
+      return '<div class="lrow"><span class="avatar" style="background:' + (a.main ? 'var(--yellow)' : 'var(--lilac)') + '">' + esc((a.name || '?')[0].toUpperCase()) + '</span>' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(a.name || 'Nomaʼlum') + (a.me ? ' <span class="muted" style="font-weight:500">(siz)</span>' : '') + '</span>' +
+        '<span class="tiny muted">' + a.id + (a.username ? ' · @' + esc(a.username) : '') + '</span></span>' +
+        (a.main ? '<span class="chip yellow">asosiy</span>' : (B.can_manage ? '<button class="round-btn" data-a="adm-del" data-id="' + a.id + '" aria-label="O\'chirish" style="width:34px;height:34px;background:var(--bg)">' + I.cross + '</button>' : '')) +
+        '</div>';
+    }).join('') +
+      (B.can_manage ? '<button class="lrow tapable" data-a="adm-add" style="width:100%;background:none;border:0;text-align:left"><span class="ico lg yellow">' + J.plus + '</span><span style="font-weight:600">Admin qo\'shish</span></button>' : '') +
+      '</div>';
+    return '<div class="screen">' + backRow() + '<h1 class="h-light">Adminlar</h1>' + list +
+      '<div class="tiny muted" style="padding:0 6px;line-height:1.5">' + (B && B.can_manage
+        ? 'Yangi admin avval botga /start bosgan bo\'lishi kerak. Telegram ID ni @userinfobot orqali bilish mumkin.'
+        : 'Adminlarni faqat asosiy adminlar qo\'sha oladi.') + ' Asosiy adminlar serverdagi .env faylida (ADMIN_IDS).</div></div>';
+  }
+
+  // ================================================= FAOLLIK (Boshqaruv)
+  function activityCard() {
+    var a = A.act;
+    if (!a) return '';
+    function cell(v, l) { return '<div><div class="num-light" style="font-size:24px">' + num(v) + '</div><div class="tiny muted">' + l + '</div></div>'; }
+    var ch = a.channels.map(function (c) {
+      return '<div class="lrow" style="padding:8px 0"><span class="grow small" style="font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.title) + '</span>' +
+        '<span class="small muted">' + (c.members != null ? num(c.members) + ' obunachi · ' : '') + '+' + num(c.joined) + ' bot orqali</span></div>';
+    }).join('');
+    return '<div class="card white" style="gap:12px"><div class="between"><span style="font-weight:600">Faollik</span><span class="tiny muted">botni ishlatganlar</span></div>' +
+      '<div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + cell(a.dau, '24 soat') + cell(a.wau, '7 kun') + cell(a.mau, '30 kun') + cell(a.blocked, 'bloklagan') + '</div>' +
+      (ch ? '<div>' + ch + '</div>' : '') + '</div>';
   }
 
   // ------------------------------------------------------------- yuklash
@@ -475,11 +581,38 @@
     });
   }
 
+  function intervalLabel(B) {
+    var l = 'o\'chiq';
+    B.intervals.forEach(function (i) { if (i.value === B.export_interval) l = i.label; });
+    return l;
+  }
+  function loadBot(cb) { api('/api/admin/bot').then(function (r) { if (r.ok) { A.bot = r; if (cb) cb(); else rerender(); } else toast(r.message); }); }
+  function loadTexts() { api('/api/admin/texts').then(function (r) { if (r.ok) { A.texts = r; rerender(); } else toast(r.message); }); }
+  function openText(key) {
+    A.text = null;
+    show('adm-text');
+    api('/api/admin/text/' + key).then(function (r) {
+      if (!r.ok) { toast(r.message); open('adm-texts'); return; }
+      r.newImage = ''; r.removeMedia = false;
+      A.text = r;
+      rerender();
+    });
+  }
+  function saveBot(data, note) {
+    api('/api/admin/bot', data).then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      if (note) toast(note);
+      loadBot();
+    });
+  }
+
   function open(screen) {
-    if (screen === 'adm-home') { A.ov = null; loadOverview(); }
+    if (screen === 'adm-home') { A.ov = null; loadOverview(); api('/api/admin/activity').then(function (r) { if (r.ok) { A.act = r; rerender(); } }); }
+    if (screen === 'adm-texts') { loadTexts(); }
+    if (screen === 'adm-admins') { loadBot(); }
     if (screen === 'adm-puzzles') { loadList(); }
     if (screen === 'adm-send') { loadAudiences(); pollJob(); }
-    if (screen === 'adm-settings') { loadSettings(); }
+    if (screen === 'adm-settings') { loadSettings(); loadBot(); }
     show(screen);
   }
 
@@ -505,6 +638,8 @@
       return;
     }
     if (S.screen === 'adm-stat') { open('adm-puzzles'); return; }
+    if (S.screen === 'adm-text') { open('adm-texts'); return; }
+    if (S.screen === 'adm-texts' || S.screen === 'adm-admins') { open('adm-settings'); return; }
     Q.go('home');
   }
 
@@ -564,6 +699,23 @@
     });
   }
 
+  function choiceSheet(title, options, current, onPick) {
+    var bg = document.createElement('div');
+    bg.className = 'sheet-bg';
+    bg.innerHTML = '<div class="sheet pop"><div style="font-size:22px;font-weight:500">' + esc(title) + '</div>' +
+      '<div class="card white list">' + options.map(function (o) {
+        var on = o[0] === current;
+        return '<button class="lrow tapable" data-v="' + esc(o[0]) + '" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;font-weight:' + (on ? 700 : 500) + '">' +
+          '<span class="grow">' + esc(o[1]) + '</span>' + (on ? I.check : '') + '</button>';
+      }).join('') + '</div><button class="soft-btn" data-cancel>Bekor qilish</button></div>';
+    document.body.appendChild(bg);
+    bg.addEventListener('click', function (e) {
+      var item = e.target.closest('[data-v]');
+      if (item) { bg.remove(); onPick(+item.dataset.v); return; }
+      if (e.target === bg || e.target.closest('[data-cancel]')) bg.remove();
+    });
+  }
+
   function saveSetting(data, note) {
     return api('/api/admin/settings', data).then(function (r) {
       if (!r.ok) { toast(r.message); loadSettings(); return; }
@@ -579,10 +731,10 @@
     if (box) m.text = box.value;
     if (!m.text.trim() && !m.image) { toast('Xabar matnini yozing.'); return; }
     var go = function () {
-      api('/api/admin/broadcast', { segment: m.segment, text: m.text, image: m.image, play: m.play, test: !!test }).then(function (r) {
+      api('/api/admin/broadcast', { segment: m.segment, text: m.text, image: m.image, play: m.play, buttons: m.buttons || '', test: !!test }).then(function (r) {
         if (!r.ok) { toast(r.message); return; }
         A.job = r.job;
-        if (!test) { m.text = ''; m.image = ''; }
+        if (!test) { m.text = ''; m.image = ''; m.buttons = ''; }
         Q.haptic('success');
         rerender();
         pollJob();
@@ -601,6 +753,7 @@
     var t = e.target;
     if (t.dataset.f && A.form) A.form[t.dataset.f] = t.value;
     if (t.dataset.m) A.msg[t.dataset.m] = t.value;
+    if (t.dataset.t && A.text) A.text[t.dataset.t === 'text' ? 'text' : 'buttons_text'] = t.value;
   });
 
   Q.app.addEventListener('change', function (e) {
@@ -743,6 +896,93 @@
           if (ok) saveSetting({ need_phone: need }, need ? "Raqam so'raladi" : "Raqam so'ralmaydi");
         });
         break;
+      case 'export-users':
+        api('/api/admin/export-users', {}).then(function (r) { toast(r.ok ? 'Fayl botga yuborildi (' + num(r.total) + ' kishi)' : r.message); });
+        break;
+      case 'go-texts': open('adm-texts'); break;
+      case 'go-admins': open('adm-admins'); break;
+      case 'text': openText(el.dataset.k); break;
+      case 'tg-ref_requires_sub':
+      case 'tg-notify_new_users':
+        var tk = a.slice(3), tv = {};
+        tv[tk] = !A.bot.toggles[tk];
+        A.bot.toggles[tk] = tv[tk];
+        rerender();
+        saveBot(tv, 'Saqlandi');
+        break;
+      case 'go-log':
+        textSheet('Log kanal', '@kanal yoki -100… ID (bo\'sh — o\'chirish)', '', function (v, close) {
+          if (!v) {
+            api('/api/admin/log-chat/delete', {}).then(function (r) { close(); toast(r.ok ? 'Log kanal o\'chirildi' : r.message); loadBot(); });
+            return;
+          }
+          api('/api/admin/log-chat', { ref: v }).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            close(); toast('Ulandi: ' + r.title); loadBot();
+          });
+        });
+        break;
+      case 'go-interval':
+        choiceSheet('Excel qanchalik tez-tez yuborilsin?', A.bot.intervals.map(function (i) { return [i.value, i.label]; }), A.bot.export_interval, function (v) {
+          saveBot({ export_interval: v }, 'Saqlandi');
+        });
+        break;
+      case 'adm-add':
+        textSheet("Admin qo'shish", 'Telegram ID (masalan 123456789)', '', function (v, close) {
+          api('/api/admin/admins', { id: v }).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            close(); toast('Admin qilindi: ' + r.name); loadBot();
+          });
+        });
+        break;
+      case 'adm-del':
+        Q.confirmBox('Adminlikdan olinsinmi?').then(function (ok) {
+          if (!ok) return;
+          api('/api/admin/admins/' + el.dataset.id + '/delete', {}).then(function (r) { if (!r.ok) toast(r.message); loadBot(); });
+        });
+        break;
+
+      // matn tahrirlash
+      case 'ph':
+        var box = document.querySelector('[data-t="text"]');
+        if (box) {
+          var ins = '{' + el.dataset.p + '}', pos = box.selectionStart || box.value.length;
+          box.value = box.value.slice(0, pos) + ins + box.value.slice(pos);
+          A.text.text = box.value;
+          box.focus();
+        }
+        break;
+      case 'tx-img': uploadImage(function (url) { A.text.newImage = url; A.text.removeMedia = false; rerender(); }); break;
+      case 'tx-img-del':
+        if (A.text.newImage) A.text.newImage = ''; else A.text.removeMedia = true;
+        rerender();
+        break;
+      case 'tx-save':
+        var tx = A.text, body = { text: tx.text };
+        if (tx.rich) {
+          body.buttons = tx.buttons_text || '';
+          if (tx.newImage) body.image = tx.newImage;
+          if (tx.removeMedia) body.remove_media = true;
+        }
+        api('/api/admin/text/' + tx.key, body).then(function (r) {
+          if (!r.ok) { Q.haptic('error'); toast(r.message); return; }
+          Q.haptic('success');
+          toast(r.note ? 'Saqlandi. ' + r.note : 'Saqlandi');
+          openText(tx.key);
+        });
+        break;
+      case 'tx-preview':
+        api('/api/admin/text/' + A.text.key + '/preview', {}).then(function (r) { toast(r.ok ? 'Botga yuborildi — chatni oching' : r.message); });
+        break;
+      case 'tx-reset':
+        Q.confirmBox('Matn, rasm va tugmalar standart holatga qaytarilsinmi?').then(function (ok) {
+          if (!ok) return;
+          api('/api/admin/text/' + A.text.key + '/reset', {}).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            toast('Standart holat tiklandi'); openText(A.text.key);
+          });
+        });
+        break;
       case 'bloggers':
         textSheet('Bloggerlar', 'Telegram ID raqamlari, vergul bilan', A.set.bloggers.join(', '), function (v, close) {
           api('/api/admin/settings', { bloggers: v }).then(function (r) {
@@ -776,7 +1016,7 @@
   window.AqlAdmin = {
     open: open,
     back: back,
-    inner: function () { return S.screen === 'adm-form' || S.screen === 'adm-stat'; },
+    inner: function () { return ['adm-form', 'adm-stat', 'adm-texts', 'adm-text', 'adm-admins'].indexOf(S.screen) >= 0; },
     render: function () {
       switch (S.screen) {
         case 'adm-puzzles': return screenPuzzles();
@@ -784,6 +1024,9 @@
         case 'adm-stat': return screenStat();
         case 'adm-send': return screenSend();
         case 'adm-settings': return screenSettings();
+        case 'adm-texts': return screenTexts();
+        case 'adm-text': return screenText();
+        case 'adm-admins': return screenAdmins();
         default: return screenHome();
       }
     }

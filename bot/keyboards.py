@@ -49,23 +49,3 @@ def subscribe_kb(db: Database, channels: list[Channel]) -> InlineKeyboardMarkup:
     ]
     rows.append([InlineKeyboardButton(text=texts.get(db, "btn_check_sub"), callback_data="check_sub")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def admin_main_kb() -> InlineKeyboardMarkup:
-    return ikb(
-        [
-            [("📊 Statistika", "adm:stats"), ("📢 E'lon yuborish", "adm:broadcast")],
-            [("🧩 Jumboqlar", "gm:main"), ("📡 Majburiy kanallar", "adm:channels")],
-            [("📝 Bot matnlari", "adm:texts"), ("⚙️ Bot sozlamalari", "adm:settings")],
-            [("📥 Foydalanuvchilar (Excel)", "adm:export"), ("👮 Adminlar", "adm:admins")],
-            [("❌ Yopish", "adm:close")],
-        ]
-    )
-
-
-def back_kb(target: str = "adm:main") -> InlineKeyboardMarkup:
-    return ikb([[("⬅️ Orqaga", target)]])
-
-
-def cancel_kb() -> InlineKeyboardMarkup:
-    return ikb([[("❌ Bekor qilish", "adm:cancel")]])

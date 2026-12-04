@@ -26,13 +26,14 @@ o'yinning o'zi — bot ichida ochiladigan Mini App (dizayn: «Pastel kartalar»)
 Javob tekshirishda katta-kichik harf, tutuq belgisi (', ʻ, ’), tinish belgilari va ortiqcha bo'sh joylar hisobga olinmaydi.
 Har kuni 22:00 da asosiy jumboqni hali yechmaganlarga bot eslatma yuboradi.
 
-**Admin: ⚙️ Admin panel → 🧩 Jumboqlar**
-1. «📄 Namuna fayl» — [docs/jumboqlar_namuna.json](docs/jumboqlar_namuna.json) (22 ta jumboq: 1–10-kun tezkor + asosiy, 10-kuni 2 ta super).
-   Namunadagi jumboqlar — misol, o'zingiznikiga almashtiring.
-2. «📤 Jumboqlarni yuklash» — JSON faylni yuboring (bir xil `code` bilan qayta yuklansa — yangilanadi).
-3. «📅 Boshlanish sanasi» — `10.12.2026` (ixtiyoriy kunlar soni: `10.12.2026 10`).
-4. «🎥 Bloggerlar» — bloggerlarning Telegram ID'lari («Bloggerlar» reytingi uchun).
-5. «🏆 Top ro'yxat (CSV)» — o'rin, ism, telefon, ball, manzil (kuryer uchun).
+**Admin panel — Mini App ichida.** Botda /admin (yoki «⚙️ Admin panel» tugmasi) panelni ochadigan tugma yuboradi;
+Mini App'da adminlarga yuqorida sariq «A» tugmasi ham chiqadi.
+- **Boshqaruv** — turnir holati, obunachilar, o'yinchilar, javoblar, faollik (24 soat / 7 / 30 kun), Top CSV va foydalanuvchilar Excel'i.
+- **Jumboqlar** — kunlar bo'yicha ro'yxat, qo'shish/tahrirlash (rasm, bir nechta javob, ishora), JSON fayldan yuklash
+  ([docs/jumboqlar_namuna.json](docs/jumboqlar_namuna.json)), har jumboq statistikasi va xato javobni «Qabul qilish».
+- **E'lon** — kimga (hammaga / o'yinchilar / o'ynamaganlar / bugun javob bermaganlar), rasm, «O'ynash» va boshqa tugmalar, avval o'zingizga sinov.
+- **Sozlamalar** — sana, kunlar, Top soni, bonus, jarima, eslatma, majburiy kanallar, bot yoqish/o'chirish, telefon so'rash,
+  taklif sharti, log kanal, avtomatik Excel, bot matnlari (matn, rasm, tugmalar), bloggerlar (reytingda, kitob yutmaydi), adminlar.
 
 **Ishga tushirish:** Mini App HTTPS manzil talab qiladi. Bot `WEBAPP_PORT` (8080) da veb-server ochadi —
 domen/Nginx yoki tunnelni shu portga yo'naltiring va `.env` ga `WEBAPP_URL=https://...` yozing.
@@ -53,8 +54,8 @@ Serverga (Docker + avtomatik HTTPS) — **[deploy/README.md](deploy/README.md)**
 ### Ishga tushirgandan keyin
 
 1. @BotFather'da yangi bot yarating va tokenini `.env` ga yozing.
-2. Botni muallif kanaliga admin qiling, admin paneldan (📡 Majburiy kanallar) kanalni qo'shing.
-3. 🧩 Jumboqlar → jumboqlar faylini yuklang va boshlanish sanasini qo'ying.
+2. Botni muallif kanaliga admin qiling, admin panel → Sozlamalar → «Kanal qo'shish».
+3. Jumboqlar → «Fayldan» bilan jumboqlarni yuklang, Sozlamalar'da boshlanish sanasini qo'ying.
 
 ## Foydalanuvchi menyusi
 
@@ -64,7 +65,7 @@ Serverga (Docker + avtomatik HTTPS) — **[deploy/README.md](deploy/README.md)**
 | 🔗 Do'st taklif qilish | Shaxsiy havola + ulashish (do'st = 1 ishora) |
 | ℹ️ Qoidalar | Ball, bonus, ishora, kun jadvali |
 
-Barcha matn va tugma yozuvlarini admin panel → 📝 Bot matnlari orqali o'zgartirish mumkin.
+Barcha matn va tugma yozuvlarini admin panel → Sozlamalar → «Bot matnlari» orqali o'zgartirish mumkin.
 
 ## Arxitektura
 
@@ -79,8 +80,8 @@ bot/
 │   ├── referrals.py    # taklifni tasdiqlash (+1 ishora)
 │   ├── reminders.py    # 22:00 eslatma
 │   ├── subscription.py, broadcast.py, rich.py, notifier.py, export.py, buttons.py
-├── webapp/             # Mini App: aiohttp API (initData tekshiruvi) + static (index.html, app.css, app.js)
+├── webapp/             # Mini App: aiohttp API (initData tekshiruvi), admin API (admin.py, admin_bot.py) + static
 └── handlers/
     ├── user.py         # /start, menyu, telefon raqam (kontakt)
-    └── admin/          # panel, puzzles, broadcast, channels, texts, settings
+    └── admin_link.py   # /admin — Mini App'dagi admin panelni ochadi
 ```

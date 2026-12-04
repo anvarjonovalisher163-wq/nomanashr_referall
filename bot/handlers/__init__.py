@@ -1,20 +1,10 @@
 from aiogram import Router
 
-from bot.handlers import user
-from bot.handlers.admin import broadcast, channels, panel, puzzles, settings
-from bot.handlers.admin import texts as admin_texts
+from bot.handlers import admin_link, user
 
 
 def setup_routers() -> Router:
     root = Router(name="root")
-    # Admin routerlari birinchi: FSM holatidagi admin xabarlari foydalanuvchi handlerlariga tushmasin.
-    root.include_routers(
-        panel.router,
-        broadcast.router,
-        channels.router,
-        puzzles.router,
-        settings.router,
-        admin_texts.router,
-        user.router,
-    )
+    # Admin panel Mini App ichida; botda faqat uni ochadigan /admin buyrug'i qolgan.
+    root.include_routers(admin_link.router, user.router)
     return root
