@@ -161,6 +161,90 @@ class Game:
             row = await cur.fetchone()
         return Puzzle.from_row(row) if row else None
 
+    @staticmethod
+    def prepare(item: dict, i: int = 1) -> dict:
+        """Jumboq maydonlarini tekshiradi va tozalaydi. Xato bo'lsa ValueError (o'zbekcha sababi bilan)."""
+        if not isinstance(item, dict):
+            raise ValueError(f"{i}-element obyekt emas.")
+        slot = str(item.get("slot", "")).strip().lower()
+        if slot not in SLOTS:
+            raise ValueError(f"{i}-jumboq: slot quick, main yoki super bo'lishi kerak.")
+        try:
+            day = int(item["day"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(f"{i}-jumboq: «day» (kun raqami) kerak.") from None
+        if not 1 <= day <= 31:
+            raise ValueError(f"{i}-jumboq: kun 1–31 oralig'ida bo'lsin.")
+        answers = item.get("answers")
+        if isinstance(answers, str):
+            answers = [answers]
+        seen, clean = set(), []
+        for a in answers or []:
+            a = str(a).strip()[:100]
+            if normalize(a) and normalize(a) not in seen:
+                seen.add(normalize(a))
+                clean.append(a)
+        title, body = str(item.get("title", "")).strip()[:120], str(item.get("text", item.get("body", ""))).strip()[:3000]
+        if not title or not body or not clean:
+            raise ValueError(f"{i}-jumboq: sarlavha, matn va kamida bitta to'g'ri javob kerak.")
+        points, opens, closes, _ = SLOT_DEFAULTS[slot]
+        opens = str(item.get("opens") or opens).strip()
+        closes = str(item.get("closes") or closes).strip()
+        for value in (opens, closes):
+            try:
+                _hm(value)
+            except (ValueError, AttributeError):
+                raise ValueError(f"{i}-jumboq: vaqt «HH:MM» ko'rinishida bo'lsin ({value}).") from None
+        try:
+            points = int(item.get("points") or points)
+        except (TypeError, ValueError):
+            raise ValueError(f"{i}-jumboq: ball son bo'lsin.") from None
+        if not 0 <= points <= 100:
+            raise ValueError(f"{i}-jumboq: ball 0–100 oralig'ida bo'lsin.")
+        # Yopilish vaqti ochilishdan oldin bo'lsa — ertasi kuni yopiladi (masalan 20:00 → 10:00)
+        next_day = item.get("closes_next_day")
+        next_day = _hm(closes) <= _hm(opens) if next_day is None else bool(next_day)
+        return {
+            "code": str(item.get("code") or "").strip()[:40], "day": day, "slot": slot, "title": title, "body": body,
+            "image": str(item.get("image") or "").strip()[:500], "answers": clean,
+            "hint": str(item.get("hint") or "").strip()[:500], "points": points, "opens": opens,
+            "closes": closes, "closes_next_day": next_day,
+        }
+
+    async def _write(self, f: dict, puzzle_id: int | None = None) -> int:
+        row = (f["day"], f["slot"], f["title"], f["body"], f["image"], json.dumps(f["answers"], ensure_ascii=False),
+               f["hint"], f["points"], f["opens"], f["closes"], int(f["closes_next_day"]))
+        if puzzle_id:
+            await self.db.conn.execute(
+                "UPDATE puzzles SET day = ?, slot = ?, title = ?, body = ?, image = ?, answers = ?, hint = ?, "
+                "points = ?, opens = ?, closes = ?, closes_next_day = ? WHERE id = ?",
+                (*row, puzzle_id),
+            )
+            return puzzle_id
+        code = f["code"] or f"{f['day']}-{f['slot']}"
+        base, n = code, 1
+        while True:
+            async with self.db.conn.execute("SELECT 1 FROM puzzles WHERE code = ?", (code,)) as cur:
+                if await cur.fetchone() is None:
+                    break
+            n += 1
+            code = f"{base}-{n}"
+        cur = await self.db.conn.execute(
+            "INSERT INTO puzzles (code, day, slot, title, body, image, answers, hint, points, opens, closes, "
+            "closes_next_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (code, *row),
+        )
+        return int(cur.lastrowid)
+
+    async def save_puzzle(self, item: dict, puzzle_id: int | None = None) -> int:
+        """Admin panel formasidan: yangi jumboq yoki tahrirlash. Javoblar bo'lsa ballar qayta sanaladi."""
+        fields = self.prepare(item)
+        async with _answer_lock:
+            pid = await self._write(fields, puzzle_id)
+            await self.db.conn.commit()
+            await self._rescore(pid)
+        return pid
+
     async def import_puzzles(self, data: dict) -> tuple[int, int]:
         """JSON dan jumboqlarni qo'shadi yoki yangilaydi (code bo'yicha). (qo'shildi, yangilandi)."""
         items = data.get("puzzles") if isinstance(data, dict) else data
@@ -168,64 +252,117 @@ class Game:
             raise ValueError("«puzzles» ro'yxati topilmadi yoki bo'sh.")
         prepared = []
         for i, item in enumerate(items, start=1):
-            if not isinstance(item, dict):
-                raise ValueError(f"{i}-element obyekt emas.")
-            slot = str(item.get("slot", "")).strip().lower()
-            if slot not in SLOTS:
-                raise ValueError(f"{i}-jumboq: slot quick, main yoki super bo'lishi kerak.")
-            try:
-                day = int(item["day"])
-            except (KeyError, TypeError, ValueError):
-                raise ValueError(f"{i}-jumboq: «day» (kun raqami) kerak.") from None
-            if not 1 <= day <= 31:
-                raise ValueError(f"{i}-jumboq: kun 1–31 oralig'ida bo'lsin.")
-            answers = item.get("answers")
-            if isinstance(answers, str):
-                answers = [answers]
-            answers = [str(a) for a in (answers or []) if normalize(str(a))]
-            title, body = str(item.get("title", "")).strip(), str(item.get("text", item.get("body", ""))).strip()
-            if not title or not body or not answers:
-                raise ValueError(f"{i}-jumboq: title, text va answers to'ldirilishi shart.")
-            points, opens, closes, _ = SLOT_DEFAULTS[slot]
-            opens = str(item.get("opens", opens)).strip()
-            closes = str(item.get("closes", closes)).strip()
-            for value in (opens, closes):
-                try:
-                    _hm(value)
-                except ValueError:
-                    raise ValueError(f"{i}-jumboq: vaqt «HH:MM» ko'rinishida bo'lsin ({value}).") from None
-            # Yopilish vaqti ochilishdan oldin bo'lsa — ertasi kuni yopiladi (masalan 20:00 → 10:00)
-            next_day = bool(item.get("closes_next_day", _hm(closes) <= _hm(opens)))
-            code = str(item.get("code") or f"{day}-{slot}").strip()
-            prepared.append((
-                code, day, slot, title, body, str(item.get("image", "")).strip(),
-                json.dumps(answers, ensure_ascii=False), str(item.get("hint", "")).strip(),
-                int(item.get("points", points)), opens, closes, int(next_day),
-            ))
+            f = self.prepare(item, i)
+            f["code"] = f["code"] or f"{f['day']}-{f['slot']}"
+            prepared.append(f)
+        start = data.get("start") if isinstance(data, dict) else None
+        if start:
+            date.fromisoformat(str(start))
         added = updated = 0
-        for row in prepared:
-            async with self.db.conn.execute("SELECT 1 FROM puzzles WHERE code = ?", (row[0],)) as cur:
-                exists = await cur.fetchone() is not None
-            await self.db.conn.execute(
-                "INSERT INTO puzzles (code, day, slot, title, body, image, answers, hint, points, opens, closes, "
-                "closes_next_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET "
-                "day = excluded.day, slot = excluded.slot, title = excluded.title, body = excluded.body, "
-                "image = excluded.image, answers = excluded.answers, hint = excluded.hint, "
-                "points = excluded.points, opens = excluded.opens, closes = excluded.closes, "
-                "closes_next_day = excluded.closes_next_day",
-                row,
-            )
-            updated += exists
-            added += not exists
-        await self.db.conn.commit()
-        if isinstance(data, dict) and data.get("start"):
-            date.fromisoformat(str(data["start"]))
-            await self.db.set("game_start", str(data["start"]))
+        async with _answer_lock:
+            for f in prepared:
+                async with self.db.conn.execute("SELECT id FROM puzzles WHERE code = ?", (f["code"],)) as cur:
+                    row = await cur.fetchone()
+                pid = await self._write(f, row["id"] if row else None)
+                if row:
+                    updated += 1
+                    await self.db.conn.commit()
+                    await self._rescore(pid)
+                else:
+                    added += 1
+            await self.db.conn.commit()
+        if start:
+            await self.db.set("game_start", str(start))
         return added, updated
 
-    async def delete_puzzle(self, code: str) -> bool:
+    async def _rescore(self, puzzle_id: int) -> int:
+        """Jumboqning barcha javoblarini joriy to'g'ri javoblar va sozlamalar bo'yicha qayta baholaydi.
+
+        Tartib — javob berilgan vaqt bo'yicha: birinchi `top` ta to'g'ri javob bonus oladi.
+        Qaytaradi: to'g'ri javoblar soni. `_answer_lock` ichida chaqirilishi kerak.
+        """
+        p = await self.puzzle(puzzle_id)
+        if not p:
+            return 0
+        good = {normalize(a) for a in p.answers}
+        bonus_pts, penalty_pts, top = self.db.get_int("game_bonus"), self.db.get_int("game_hint_penalty"), self.top
+        async with self.db.conn.execute(
+            "SELECT user_id, answer, hint_used FROM answers WHERE puzzle_id = ? ORDER BY answered_at, rowid",
+            (puzzle_id,),
+        ) as cur:
+            rows = await cur.fetchall()
+        n = 0
+        for row in rows:
+            correct = normalize(row["answer"]) in good
+            correct_no = bonus = points = 0
+            if correct:
+                n += 1
+                correct_no = n
+                bonus = bonus_pts if n <= top else 0
+                points = max(p.points + bonus - (penalty_pts if row["hint_used"] else 0), 0)
+            await self.db.conn.execute(
+                "UPDATE answers SET correct = ?, correct_no = ?, bonus = ?, points = ? WHERE user_id = ? AND puzzle_id = ?",
+                (int(correct), correct_no or None, bonus, points, row["user_id"], puzzle_id),
+            )
+        await self.db.conn.commit()
+        return n
+
+    async def rescore_all(self) -> None:
+        """Bonus, Top yoki jarima sozlamasi o'zgarganda barcha ballarni qayta sanaydi."""
+        async with _answer_lock:
+            for p in await self.puzzles():
+                await self._rescore(p.id)
+
+    async def accept_answer(self, puzzle_id: int, raw: str) -> tuple[int, int]:
+        """Javobni to'g'ri deb qo'shadi va ballarni qayta sanaydi. (avval to'g'ri, endi to'g'ri)."""
+        async with _answer_lock:
+            p = await self.puzzle(puzzle_id)
+            if not p or not normalize(raw):
+                raise ValueError("not_found")
+            _, before = await self.answer_counts(puzzle_id)
+            if normalize(raw) not in {normalize(a) for a in p.answers}:
+                await self.db.conn.execute(
+                    "UPDATE puzzles SET answers = ? WHERE id = ?",
+                    (json.dumps([*p.answers, raw.strip()[:100]], ensure_ascii=False), puzzle_id),
+                )
+                await self.db.conn.commit()
+            after = await self._rescore(puzzle_id)
+        return before, after
+
+    async def wrong_answers(self, puzzle_id: int, limit: int = 15) -> list[dict]:
+        """Ko'p yozilgan xato javoblar (bir xil ko'rinishdagilar birlashtiriladi)."""
+        async with self.db.conn.execute(
+            "SELECT answer FROM answers WHERE puzzle_id = ? AND correct = 0", (puzzle_id,)
+        ) as cur:
+            rows = [row[0] async for row in cur]
+        groups: dict[str, dict[str, int]] = {}
+        for raw in rows:
+            key = normalize(raw)
+            if key:
+                forms = groups.setdefault(key, {})
+                forms[raw.strip()] = forms.get(raw.strip(), 0) + 1
+        result = [{"answer": max(forms, key=forms.get), "count": sum(forms.values())} for forms in groups.values()]
+        result.sort(key=lambda x: -x["count"])
+        return result[:limit]
+
+    async def first_correct(self, puzzle_id: int):
+        async with self.db.conn.execute(
+            "SELECT a.answered_at, COALESCE(u.game_name, u.full_name) AS name FROM answers a "
+            "JOIN users u ON u.user_id = a.user_id WHERE a.puzzle_id = ? AND a.correct = 1 "
+            "ORDER BY a.answered_at LIMIT 1",
+            (puzzle_id,),
+        ) as cur:
+            return await cur.fetchone()
+
+    async def hint_count(self, puzzle_id: int) -> int:
+        async with self.db.conn.execute("SELECT COUNT(*) FROM hint_opens WHERE puzzle_id = ?", (puzzle_id,)) as cur:
+            return int((await cur.fetchone())[0])
+
+    async def delete_puzzle(self, code: str | int) -> bool:
+        """Javob berilmagan jumboqni o'chiradi (code yoki id bo'yicha)."""
+        column = "id" if isinstance(code, int) else "code"
         cur = await self.db.conn.execute(
-            "DELETE FROM puzzles WHERE code = ? AND id NOT IN (SELECT puzzle_id FROM answers)", (code,)
+            f"DELETE FROM puzzles WHERE {column} = ? AND id NOT IN (SELECT puzzle_id FROM answers)", (code,)
         )
         await self.db.conn.commit()
         return cur.rowcount > 0

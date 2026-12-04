@@ -1,7 +1,6 @@
 """Admin panel: 🧩 Jumboqlar — Aql chempionati (Mini App) boshqaruvi."""
 from __future__ import annotations
 
-import csv
 import html
 import io
 import json
@@ -10,13 +9,14 @@ from pathlib import Path
 
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import BufferedInputFile, CallbackQuery, FSInputFile, Message
+from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from bot.config import Config
 from bot.db import Database
 from bot.handlers.admin.common import AdminStates, IsAdmin, show
 from bot.keyboards import cancel_kb, ikb
 from bot.services.game import SLOT_TITLES, Game
+from bot.webapp.admin import build_top_csv
 
 router = Router(name="admin_puzzles")
 router.message.filter(IsAdmin())
@@ -218,19 +218,8 @@ async def export_top(call: CallbackQuery, db: Database, config: Config) -> None:
         await call.answer("Hali ball to'plagan o'yinchi yo'q.", show_alert=True)
         return
     await call.answer()
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, delimiter=";")
-    writer.writerow(["O'rin", "ID", "Ism", "Username", "Telefon", "Ball", "Topgan", "Vaqt (s)", "Manzil", "G'olib"])
-    for row in rows:
-        player = await game.player(row["user_id"])
-        writer.writerow([
-            row["place"], row["user_id"], row["name"], f"@{player['username']}" if player["username"] else "",
-            player["phone"] or "", row["points"], row["solved"], round(row["spent"] or 0),
-            player["address"] or "", "ha" if row["place"] <= game.top else "",
-        ])
-    data = buffer.getvalue().encode("utf-8-sig")
-    name = f"aql_chempionati_{datetime.now(config.tz).strftime('%Y%m%d_%H%M')}.csv"
+    file, _ = await build_top_csv(game, config.tz)
     await call.message.answer_document(
-        BufferedInputFile(data, filename=name),
+        file,
         caption=f"🏆 Jami {len(rows)} o'yinchi. Birinchi {game.top} tasi — g'oliblar.",
     )

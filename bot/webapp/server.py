@@ -17,6 +17,7 @@ from bot.services import subscription
 from bot.services.buttons import ref_link
 from bot.services.referrals import on_user_verified
 from bot.services.game import SLOT_TITLES, Game, Puzzle
+from bot.webapp.admin import AdminAPI
 from bot.webapp.auth import WebAppUser, validate_init_data
 
 log = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ class WebApp:
 
     # ------------------------------------------------------------------ setup
     def app(self) -> web.Application:
-        app = web.Application(middlewares=[self._security_headers], client_max_size=64 * 1024)
+        app = web.Application(middlewares=[self._security_headers], client_max_size=6 * 1024 * 1024)
         app.router.add_get("/", self.index)
         app.router.add_static("/static/", STATIC, show_index=False)
         app.router.add_get("/api/state", self.state)
@@ -69,6 +70,7 @@ class WebApp:
         app.router.add_post("/api/name", self.name)
         app.router.add_post("/api/check-sub", self.check_sub)
         app.router.add_post("/api/address", self.address)
+        AdminAPI(self).routes(app)
         return app
 
     @web.middleware
@@ -211,6 +213,7 @@ class WebApp:
             "total_puzzles": len(puzzles),
             "me": {
                 "id": user.id,
+                "is_admin": self._is_admin(user.id),
                 "name": player["game_name"],
                 "phone": bool(player["phone"]),
                 "missing": missing,

@@ -180,7 +180,7 @@
     return '<div class="screen">' +
       '<div class="row" style="gap:10px"><img class="mini-cover" src="/static/cover.jpg" alt="«Tanasiz aql» muqovasi">' +
       '<div class="grow"><div class="brand">Aql chempionati</div><div class="tiny muted">«Tanasiz aql» kitobi asosida</div></div>' +
-      '<div class="chip" style="font-size:13px;font-weight:600;padding:8px 12px">' + esc(rangeLabel()) + '</div></div>' +
+      '<div class="chip" style="font-size:13px;font-weight:600;padding:8px 12px">' + esc(rangeLabel()) + '</div>' + adminDot() + '</div>' +
       '<h1 class="h-light h-xl" style="margin-top:18px">Isomdek fikrlay olasizmi?</h1>' +
       '<div class="row" style="flex-wrap:wrap;margin-top:8px">' +
       chipNum(st.days, 'kun', 'dark') + chipNum(st.total_puzzles || 22, 'jumboq', '#F1DDB8') + chipNum(st.top, 'kitob', '#DDD5EA') + '</div>' +
@@ -196,6 +196,12 @@
       '<div class="row small muted" style="gap:10px;font-weight:500">' + stack +
       (st.players ? num(st.players) + " kishi allaqachon o'ynayapti · bepul" : "Bepul · faqat kanal obunachilari uchun") + '</div>' +
       '</div>';
+  }
+
+  // Adminlar uchun sariq «A» — admin panelga kirish
+  function adminDot() {
+    if (!S.state.me.is_admin) return '';
+    return '<button class="ico yellow" data-go="adm-home" aria-label="Admin panel" style="width:40px;height:40px;border:0;cursor:pointer;font-weight:700;font-size:15px">A</button>';
   }
 
   function chipNum(n, text, color) {
@@ -241,7 +247,7 @@
       '<div class="avatar" style="width:40px;height:40px;background:#F3CDBF;font-size:15px">' + initial(me.name) + '</div>' +
       '<div class="grow small muted" style="font-size:14px">Salom, <b style="color:#18100A;font-weight:600">' + esc(me.name) + '</b></div>' +
       '<button class="row" data-go="friends" aria-label="Ishoralar" style="height:40px;padding:0 14px 0 8px;border-radius:999px;background:#fff;border:0;font-size:14px;font-weight:700;gap:6px;cursor:pointer">' +
-      '<span class="ico yellow" style="width:28px;height:28px">' + I.bulb(16) + '</span>' + me.hints_left + ' ishora</button></div>' +
+      '<span class="ico yellow" style="width:28px;height:28px">' + I.bulb(16) + '</span>' + me.hints_left + ' ishora</button>' + adminDot() + '</div>' +
       '<h1 class="h-light" style="margin-top:4px">' + title + '</h1>' +
       '<div class="day-chips">' + days + '</div>' +
       heroCard(focus) +
@@ -661,6 +667,7 @@
       if (to === 'rating') { S.screen = 'rating'; tap(); loadRating(); return; }
       if (to === 'friends') { S.screen = 'friends'; tap(); render(); loadFriends(); return; }
       if (to === 'home') { loadState().then(function () { go('home'); }); return; }
+      if (to.indexOf('adm') === 0 && window.AqlAdmin) { tap(); window.AqlAdmin.open(to); return; }
       go(to);
       return;
     }
@@ -712,7 +719,8 @@
     if (!S.state) return;
     var st = S.state;
     var html;
-    if (!st.me.registered) html = screenJoin();
+    if (isAdminScreen()) html = window.AqlAdmin.render();
+    else if (!st.me.registered) html = screenJoin();
     else if (S.screen === 'puzzle') html = screenPuzzle();
     else if (S.screen === 'result' && S.result) html = screenResult();
     else if (S.screen === 'rating') html = screenRating();
@@ -722,9 +730,13 @@
     app.innerHTML = html;
 
     if (tg && tg.BackButton) {
-      var inner = st.me.registered && (S.screen === 'puzzle' || S.screen === 'result');
+      var inner = isAdminScreen() ? window.AqlAdmin.inner() : st.me.registered && (S.screen === 'puzzle' || S.screen === 'result');
       if (inner) tg.BackButton.show(); else tg.BackButton.hide();
     }
+  }
+
+  function isAdminScreen() {
+    return S.screen.indexOf('adm') === 0 && S.state.me.is_admin && !!window.AqlAdmin;
   }
 
   // Taymerlar: har soniyada; vaqt tugasa holat qayta yuklanadi
@@ -750,7 +762,17 @@
   tg.ready();
   tg.expand();
   try { tg.setHeaderColor('#F6EEE2'); tg.setBackgroundColor('#F6EEE2'); } catch (e) { /* eski versiya */ }
-  if (tg.BackButton) tg.BackButton.onClick(function () { loadState().then(function () { go('home'); }); });
+  if (tg.BackButton) tg.BackButton.onClick(function () {
+    if (isAdminScreen()) { window.AqlAdmin.back(); return; }
+    loadState().then(function () { go('home'); });
+  });
+
+  // Admin panel (admin.js) shu yordamchilardan foydalanadi
+  window.AQL = {
+    S: S, I: I, tg: tg, app: app, api: api, esc: esc, num: num, toast: toast, confirmBox: confirmBox,
+    haptic: haptic, tap: tap, left: left, now: now, MONTHS: MONTHS, render: render, loadState: loadState,
+    go: function (screen) { loadState().then(function () { go(screen); }); }
+  };
 
   loadState().then(function (st) {
     if (st) render();
