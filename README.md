@@ -48,12 +48,7 @@ cp .env.example .env   # BOT_TOKEN, ADMIN_IDS, WEBAPP_URL ni to'ldiring
 python -m bot
 ```
 
-Docker bilan:
-
-```bash
-docker build -t aql-bot .
-docker run -d --env-file .env -p 8080:8080 -v $(pwd)/data:/app/data --name aql-bot aql-bot
-```
+Serverga (Docker + avtomatik HTTPS) — **[deploy/README.md](deploy/README.md)**: bitta skript, `bash deploy/install.sh`.
 
 ### Ishga tushirgandan keyin
 
