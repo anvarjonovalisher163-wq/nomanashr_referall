@@ -37,6 +37,7 @@ _DEFS: list[TextDef] = [
     TextDef("btn_channel", "Tugma: kanalga obuna", "➕ {title}", "button", ("title",)),
     TextDef("btn_check_sub", "Tugma: obunani tekshirish", "✅ Tekshirish", "button"),
     TextDef("btn_share", "Tugma: do'stlarga ulashish", "📤 Do'stlarga ulashish", "button"),
+    TextDef("btn_play", "Tugma: Mini App (o'ynash)", "🧩 O'ynash", "button"),
     # ---------------------------------------------------------------- asosiy xabarlar
     TextDef(
         "welcome_text",
@@ -45,6 +46,22 @@ _DEFS: list[TextDef] = [
         "Do'stlaringizni taklif qiling va konkursda ishtirok eting. "
         "Belgilangan miqdordagi do'stni taklif qilganlar random qozonga qo'shiladi, "
         "g'oliblar esa belgilangan sanada tasodifiy tanlanadi. 🍀",
+        placeholders=("name",), rich=True),
+    TextDef(
+        "play_text",
+        "Aql chempionati taklifi (Mini App tugmasi bilan)",
+        "🧩 <b>Aql chempionati</b> — 10 kun, har kuni jumboq.\n"
+        "Javoblar faqat bot orqali qabul qilinadi. Eng aqlli 22 kishiga kitob!",
+        rich=True),
+    TextDef(
+        "contact_saved",
+        "Telefon raqami saqlanganda",
+        "✅ Raqamingiz saqlandi. Mini App'ga qayting — o'yin boshlandi!",
+        rich=True),
+    TextDef(
+        "game_reminder",
+        "Kechki eslatma (asosiy jumboq yechilmagan bo'lsa)",
+        "⏰ {name}, bugungi asosiy jumboq hali sizni kutyapti! Yechish uchun vaqt oz qoldi.",
         placeholders=("name",), rich=True),
     TextDef("menu_hint", "Noma'lum xabarga javob", "👇 Quyidagi menyudan foydalaning.", rich=True),
     TextDef("bot_disabled", "Bot o'chirilganda", "🛠 Bot vaqtincha texnik ishlar sababli to'xtatilgan. Keyinroq urinib ko'ring.", rich=True),

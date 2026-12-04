@@ -73,6 +73,48 @@ CREATE TABLE IF NOT EXISTS alerts (
     id   INTEGER PRIMARY KEY AUTOINCREMENT,
     text TEXT NOT NULL
 );
+
+-- ============================================================ Aql chempionati
+-- Jumboqlar. Vaqtlar soat:daqiqa ko'rinishida, sana esa turnir boshlanish sanasi + (day - 1).
+CREATE TABLE IF NOT EXISTS puzzles (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    code            TEXT NOT NULL UNIQUE,
+    day             INTEGER NOT NULL,
+    slot            TEXT NOT NULL,             -- quick | main | super
+    title           TEXT NOT NULL,
+    body            TEXT NOT NULL,
+    image           TEXT NOT NULL DEFAULT '',
+    answers         TEXT NOT NULL,             -- JSON ro'yxat: to'g'ri javob variantlari
+    hint            TEXT NOT NULL DEFAULT '',
+    points          INTEGER NOT NULL,
+    opens           TEXT NOT NULL,             -- "13:00"
+    closes          TEXT NOT NULL,             -- "15:30"
+    closes_next_day INTEGER NOT NULL DEFAULT 0
+);
+
+-- Javoblar: (user_id, puzzle_id) PRIMARY KEY — har jumboqqa bitta urinish.
+CREATE TABLE IF NOT EXISTS answers (
+    user_id     INTEGER NOT NULL,
+    puzzle_id   INTEGER NOT NULL,
+    answer      TEXT NOT NULL,
+    correct     INTEGER NOT NULL,
+    hint_used   INTEGER NOT NULL DEFAULT 0,
+    bonus       INTEGER NOT NULL DEFAULT 0,
+    points      INTEGER NOT NULL DEFAULT 0,
+    correct_no  INTEGER,                       -- nechanchi bo'lib to'g'ri topgani
+    elapsed     REAL NOT NULL DEFAULT 0,       -- jumboq ochilgandan javobgacha (soniya)
+    answered_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, puzzle_id)
+);
+CREATE INDEX IF NOT EXISTS idx_answers_puzzle ON answers (puzzle_id, correct);
+
+-- Ochilgan ishoralar (har biri bitta taklif qilingan do'st hisobidan)
+CREATE TABLE IF NOT EXISTS hint_opens (
+    user_id   INTEGER NOT NULL,
+    puzzle_id INTEGER NOT NULL,
+    opened_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, puzzle_id)
+);
 """
 
 DEFAULT_SETTINGS: dict[str, str] = {
@@ -91,6 +133,15 @@ DEFAULT_SETTINGS: dict[str, str] = {
     # 0 — do'st havola orqali botga kirishi bilan taklif sanaladi; 1 — kanallarga obuna bo'lgach
     "ref_requires_sub": "0",
     "announce_results": "1",
+    # ---- Aql chempionati
+    "game_start": "",          # 1-kun sanasi, YYYY-MM-DD
+    "game_days": "10",
+    "game_top": "22",          # sovg'a oladiganlar va +3 bonus oladigan birinchi to'g'ri javoblar soni
+    "game_bonus": "3",
+    "game_hint_penalty": "2",
+    "game_reminder": "22:00",  # asosiy jumboqni hali yechmaganlarga eslatma; bo'sh — o'chiq
+    "game_reminded": "",       # eslatma oxirgi yuborilgan kun
+    "blogger_ids": "",         # vergul bilan: reytingdagi «Bloggerlar» bo'limi
 }
 
 
@@ -143,6 +194,10 @@ class Database:
         if "sub_ok" not in columns:
             # 1 — barcha kanallarga obuna, 0 — obuna emas, NULL — noma'lum (eski foydalanuvchilar)
             await self._conn.execute("ALTER TABLE users ADD COLUMN sub_ok INTEGER")
+        # Aql chempionati: o'yinchi ma'lumotlari
+        for column in ("phone", "game_name", "address", "game_joined_at"):
+            if column not in columns:
+                await self._conn.execute(f"ALTER TABLE users ADD COLUMN {column} TEXT")
         async with self._conn.execute("PRAGMA table_info(channels)") as cur:
             columns = {row[1] async for row in cur}
         if "base_count" not in columns:

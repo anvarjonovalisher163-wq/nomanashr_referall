@@ -11,8 +11,9 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from bot import texts
 from bot.config import Config
 from bot.db import Database
-from bot.keyboards import main_menu, subscribe_kb
+from bot.keyboards import main_menu, play_kb, subscribe_kb
 from bot.services import subscription
+from bot.services.game import Game
 from bot.services.buttons import ref_link, share_url
 from bot.services.rich import send_rich
 from bot.services.contest import draw_at_text, on_user_verified, winners_text
@@ -35,6 +36,9 @@ class MenuButton(Filter):
 
 async def send_welcome(bot: Bot, chat_id: int, db: Database, is_admin: bool, name: str) -> None:
     await send_rich(bot, chat_id, db, "welcome_text", reply_markup=main_menu(db, is_admin), name=html.escape(name))
+    kb = play_kb(db)
+    if kb:
+        await send_rich(bot, chat_id, db, "play_text", reply_markup=kb)
 
 
 def contest_state(db: Database) -> str:
@@ -127,6 +131,18 @@ async def winners(message: Message, bot: Bot, db: Database, is_admin: bool) -> N
         await send_rich(bot, message.chat.id, db, "winners_not_yet", reply_markup=main_menu(db, is_admin))
         return
     await send_rich(bot, message.chat.id, db, "winners_header", text=await winners_text(db, db.contest_id))
+
+
+@router.message(F.contact)
+async def contact(message: Message, bot: Bot, db: Database, config: Config) -> None:
+    """Mini App'dagi «Raqamni ulashish» (requestContact) shu yerga kontakt bo'lib keladi."""
+    if message.contact.user_id != message.from_user.id:
+        return  # boshqa odamning kontakti — qabul qilinmaydi
+    phone = message.contact.phone_number
+    if not phone.startswith("+"):
+        phone = "+" + phone
+    await Game(db, config.tz).set_phone(message.from_user.id, phone)
+    await send_rich(bot, message.chat.id, db, "contact_saved", reply_markup=play_kb(db))
 
 
 @router.message()

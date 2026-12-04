@@ -1,0 +1,274 @@
+{
+  "_izoh": "Namuna. slot: quick (13:00–15:30, 5 ball), main (20:00 – ertasi 10:00, 10 ball), super (20 ball). opens/closes/points ixtiyoriy. answers — qabul qilinadigan javoblar (katta-kichik harf, tutuq belgisi va tinish belgilari farq qilmaydi). image — rasm havolasi (https://...). code bir xil bo'lsa qayta yuklashda yangilanadi.",
+  "start": "2026-12-10",
+  "puzzles": [
+    {
+      "code": "1-quick",
+      "day": 1,
+      "slot": "quick",
+      "title": "Soat siri",
+      "text": "Soat 3:15 ni ko'rsatmoqda. Soat va minut millari orasidagi burchak necha gradus?",
+      "answers": [
+        "7.5",
+        "7,5",
+        "7.5 gradus"
+      ],
+      "hint": "Soat mili ham 15 daqiqada joyidan siljiydi."
+    },
+    {
+      "code": "1-main",
+      "day": 1,
+      "slot": "main",
+      "title": "Qorovul nima ko'rdi?",
+      "text": "Tunda muzeydan kitob o'g'irlandi. Qorovul: «Soat 2 da derazadan to'lin oyni ko'rdim, hech kim kirmadi». Ammo shu tunda yangi oy edi. Kim yolg'on gapirdi?",
+      "answers": [
+        "qorovul"
+      ],
+      "hint": "Yangi oyda osmonda oy ko'rinmaydi."
+    },
+    {
+      "code": "2-quick",
+      "day": 2,
+      "slot": "quick",
+      "title": "Uch aka-uka",
+      "text": "Aka-ukalarning yoshi yig'indisi 30. Kenjasi o'rtanchasidan 2 yosh, o'rtanchasi kattasidan 2 yosh kichik. Kattasi necha yoshda?",
+      "answers": [
+        "12",
+        "o'n ikki"
+      ],
+      "hint": "O'rtancha — o'rtacha yosh."
+    },
+    {
+      "code": "2-main",
+      "day": 2,
+      "slot": "main",
+      "title": "Kutubxonadagi iz",
+      "text": "Kitob javonidan 3-tom va 1-tom orasida qurt yo'l ochdi. Har tom 3 sm, muqovalar hisobsiz. Qurt eng kamida necha sm yo'l bosdi, agar 1-tomning birinchi betidan 3-tomning oxirgi betigacha yurgan bo'lsa?",
+      "answers": [
+        "3",
+        "3 sm"
+      ],
+      "hint": "Javonda kitoblar qanday turadi — 1-tomning birinchi beti qaysi tomonda?"
+    },
+    {
+      "code": "3-quick",
+      "day": 3,
+      "slot": "quick",
+      "title": "Ketma-ketlik",
+      "text": "Keyingi son qaysi: 2, 6, 12, 20, 30, ?",
+      "answers": [
+        "42"
+      ],
+      "hint": "Ayirmalarga qarang."
+    },
+    {
+      "code": "3-main",
+      "day": 3,
+      "slot": "main",
+      "title": "Uch eshik",
+      "text": "Uch eshikdan biri ozodlikka olib chiqadi. Birinchisi ortida olov, ikkinchisida 3 yildan beri och sherlar, uchinchisida qotil. Qaysi eshik xavfsiz?",
+      "answers": [
+        "ikkinchi",
+        "2",
+        "ikkinchisi"
+      ],
+      "hint": "3 yil och qolgan sher..."
+    },
+    {
+      "code": "4-quick",
+      "day": 4,
+      "slot": "quick",
+      "title": "Yo'qolgan harf",
+      "text": "Qaysi so'z: K _ T O B — undan bilim olinadi.",
+      "answers": [
+        "kitob"
+      ],
+      "hint": "Siz hozir uning reklamasidasiz."
+    },
+    {
+      "code": "4-main",
+      "day": 4,
+      "slot": "main",
+      "title": "Isomning daftari",
+      "text": "Isom daftariga yozdi: 8 → 3, 9 → 4, 10 → 3, 11 → 6. 12 nimaga teng?",
+      "answers": [
+        "6",
+        "olti"
+      ],
+      "hint": "Raqamni so'z bilan yozing va harflarni sanang."
+    },
+    {
+      "code": "5-quick",
+      "day": 5,
+      "slot": "quick",
+      "title": "Gugurt",
+      "text": "6 ta gugurt cho'pidan 4 ta teng uchburchak yasash mumkin. Qanday shakl hosil bo'ladi?",
+      "answers": [
+        "piramida",
+        "tetraedr"
+      ],
+      "hint": "Tekislikdan chiqing."
+    },
+    {
+      "code": "5-main",
+      "day": 5,
+      "slot": "main",
+      "title": "Til biladiganlar",
+      "text": "Sinfda 30 o'quvchi. 18 tasi ingliz, 15 tasi rus tilini biladi, 5 tasi hech birini bilmaydi. Nechtasi ikkala tilni ham biladi?",
+      "answers": [
+        "8",
+        "sakkiz"
+      ],
+      "hint": "18 + 15 − x = 25"
+    },
+    {
+      "code": "6-quick",
+      "day": 6,
+      "slot": "quick",
+      "title": "Ota va o'g'il",
+      "text": "Ota o'g'lidan 4 marta katta. 20 yildan keyin 2 marta katta bo'ladi. Ota hozir necha yoshda?",
+      "answers": [
+        "40",
+        "qirq"
+      ],
+      "hint": "O'g'il 10 yoshda."
+    },
+    {
+      "code": "6-main",
+      "day": 6,
+      "slot": "main",
+      "title": "Yo'qolgan tanga",
+      "text": "3 kishi mehmonxonaga 30 ming to'ladi. Xodim 5 ming qaytarishi kerak edi, 2 mingini o'zi oldi, har biriga 1 mingdan qaytardi. 27+2=29. Yetishmayotgan 1 ming qayerda?",
+      "answers": [
+        "hech qayerda",
+        "yo'q",
+        "hech qanday"
+      ],
+      "hint": "27 ning ichida 2 ming allaqachon bor."
+    },
+    {
+      "code": "7-quick",
+      "day": 7,
+      "slot": "quick",
+      "title": "G'isht",
+      "text": "Bitta g'isht 1 kg va yana yarim g'isht og'irligida. Bitta g'isht necha kg?",
+      "answers": [
+        "2",
+        "2 kg",
+        "ikki"
+      ],
+      "hint": "Yarim g'isht = 1 kg."
+    },
+    {
+      "code": "7-main",
+      "day": 7,
+      "slot": "main",
+      "title": "Kim baliq boqadi?",
+      "text": "Besh uyda besh kishi... Qisqa variant: Ali Valining chap tomonida, Vali o'rtada, baliq Valining o'ng qo'shnisida. Uylar 3 ta. Baliq qaysi uyda (1, 2 yoki 3)?",
+      "answers": [
+        "3",
+        "uchinchi"
+      ],
+      "hint": "Vali 2-uyda."
+    },
+    {
+      "code": "8-quick",
+      "day": 8,
+      "slot": "quick",
+      "title": "Kalendar",
+      "text": "Bugun seshanba. 100 kundan keyin haftaning qaysi kuni bo'ladi?",
+      "answers": [
+        "payshanba"
+      ],
+      "hint": "100 ni 7 ga bo'ling."
+    },
+    {
+      "code": "8-main",
+      "day": 8,
+      "slot": "main",
+      "title": "Tosh tarozi",
+      "text": "9 ta tangadan biri yengil. Tarozida eng kamida necha marta tortib uni topish mumkin?",
+      "answers": [
+        "2",
+        "ikki"
+      ],
+      "hint": "3 ga bo'ling."
+    },
+    {
+      "code": "9-quick",
+      "day": 9,
+      "slot": "quick",
+      "title": "Sham",
+      "text": "Xonada 10 ta sham yonib turibdi. Shamol 3 tasini o'chirdi. Ertalab nechta sham qoladi?",
+      "answers": [
+        "3",
+        "uch"
+      ],
+      "hint": "Yongan shamlar erib ketadi."
+    },
+    {
+      "code": "9-main",
+      "day": 9,
+      "slot": "main",
+      "title": "Soyasiz odam",
+      "text": "Peshin vaqti, quyosh tik turibdi, ammo odamning soyasi yo'q. U qayerda turibdi?",
+      "answers": [
+        "soyada",
+        "ekvator",
+        "ekvatorda"
+      ],
+      "hint": "Tropiklarda bunday kunlar bo'ladi."
+    },
+    {
+      "code": "10-quick",
+      "day": 10,
+      "slot": "quick",
+      "title": "Final tezkor",
+      "text": "Agar 5 ta mashina 5 ta detalni 5 daqiqada yasasa, 100 ta mashina 100 ta detalni necha daqiqada yasaydi?",
+      "answers": [
+        "5",
+        "besh"
+      ],
+      "hint": "Har bir mashina 5 daqiqada bitta detal."
+    },
+    {
+      "code": "10-main",
+      "day": 10,
+      "slot": "main",
+      "title": "So'nggi tergov",
+      "text": "Isom ish kabinetiga kirdi: chiroq yoniq, choy issiq, soat to'xtagan, deraza ochiq. Bitta narsa kim yaqinda ketganini aytadi. Qaysi?",
+      "answers": [
+        "choy",
+        "issiq choy"
+      ],
+      "hint": "Nima tez o'zgaradi?",
+      "closes": "23:59"
+    },
+    {
+      "code": "10-super-1",
+      "day": 10,
+      "slot": "super",
+      "opens": "20:30",
+      "closes": "23:59",
+      "title": "Super jumboq: shifr",
+      "text": "Shifr: 20-1-14-1-19-9-26. Har son — alifbodagi harf o'rni. Qaysi so'z?",
+      "answers": [
+        "tanasiz"
+      ],
+      "hint": "A=1, B=2..."
+    },
+    {
+      "code": "10-super-2",
+      "day": 10,
+      "slot": "super",
+      "opens": "21:30",
+      "closes": "23:59",
+      "title": "Super jumboq: kitob",
+      "text": "«Tanasiz aql» kitobining bosh qahramoni ismi qaysi? (turnir davomida har kuni eshitgansiz)",
+      "answers": [
+        "isom"
+      ],
+      "hint": "«Isomdek fikrlay olasizmi?»"
+    }
+  ]
+}
