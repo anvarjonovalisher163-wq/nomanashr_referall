@@ -28,10 +28,6 @@ class AdminStates(StatesGroup):
     edit_buttons = State()
     set_log_chat = State()
     post_chat = State()
-    game_import = State()
-    game_start = State()
-    game_bloggers = State()
-    game_delete = State()
 
 
 async def show(call: CallbackQuery, text: str, kb: InlineKeyboardMarkup | None = None) -> None:

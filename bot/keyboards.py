@@ -6,25 +6,12 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     KeyboardButton,
     ReplyKeyboardMarkup,
-    WebAppInfo,
 )
 
 from bot import texts
 from bot.db import Channel, Database
 
 ADMIN_BUTTON = "⚙️ Admin panel"
-
-# Mini App manzili (ishga tushishda config'dan o'rnatiladi). Bo'sh bo'lsa o'yin tugmasi chiqmaydi.
-WEBAPP_URL = ""
-
-
-def play_kb(db: Database) -> InlineKeyboardMarkup | None:
-    """Mini App'ni ochadigan inline tugma (reply-tugmadagi WebApp initData bermaydi)."""
-    if not WEBAPP_URL:
-        return None
-    return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text=texts.get(db, "btn_play"), web_app=WebAppInfo(url=WEBAPP_URL))]]
-    )
 
 
 def ikb(rows: list[list[tuple[str, str]]]) -> InlineKeyboardMarkup:
@@ -60,7 +47,6 @@ def admin_main_kb() -> InlineKeyboardMarkup:
             [("📊 Statistika", "adm:stats"), ("📢 E'lon yuborish", "adm:broadcast")],
             [("🎯 Konkurs", "adm:contest"), ("📡 Majburiy kanallar", "adm:channels")],
             [("📝 Bot matnlari", "adm:texts"), ("⚙️ Bot sozlamalari", "adm:settings")],
-            [("🧩 Jumboqlar (Mini App)", "gm:main")],
             [("📥 Foydalanuvchilar (Excel)", "adm:export"), ("👮 Adminlar", "adm:admins")],
             [("❌ Yopish", "adm:close")],
         ]

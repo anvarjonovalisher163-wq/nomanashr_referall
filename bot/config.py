@@ -14,10 +14,6 @@ class Config:
     admin_ids: frozenset[int]
     db_path: str
     tz: ZoneInfo
-    # Mini App (Aql chempionati): ichki veb-server va Telegram ochadigan ochiq HTTPS manzil
-    webapp_url: str = ""
-    webapp_host: str = "0.0.0.0"
-    webapp_port: int = 8080
 
 
 def load_config() -> Config:
@@ -39,7 +35,4 @@ def load_config() -> Config:
         admin_ids=admin_ids,
         db_path=os.getenv("DB_PATH", "data/bot.db"),
         tz=ZoneInfo(os.getenv("TIMEZONE", "Asia/Tashkent")),
-        webapp_url=os.getenv("WEBAPP_URL", "").strip().rstrip("/"),
-        webapp_host=os.getenv("WEBAPP_HOST", "0.0.0.0").strip() or "0.0.0.0",
-        webapp_port=int(os.getenv("WEBAPP_PORT", "8080") or 8080),
     )

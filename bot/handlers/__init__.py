@@ -1,7 +1,7 @@
 from aiogram import Router
 
 from bot.handlers import user
-from bot.handlers.admin import broadcast, channels, contest, panel, puzzles, settings
+from bot.handlers.admin import broadcast, channels, contest, panel, settings
 from bot.handlers.admin import texts as admin_texts
 
 
@@ -13,7 +13,6 @@ def setup_routers() -> Router:
         broadcast.router,
         channels.router,
         contest.router,
-        puzzles.router,
         settings.router,
         admin_texts.router,
         user.router,
