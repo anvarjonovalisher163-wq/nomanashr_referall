@@ -22,15 +22,9 @@
 | To'xtatish | `docker compose down` |
 | Bazaning nusxasi | `cp data/bot.db ~/bot-$(date +%F).db` |
 
-## Serverda boshqa sayt (nginx) bo'lsa
+## Serverda boshqa loyiha bo'lsa (masalan, Uchqun)
 
-Caddy'siz ishlating: `docker-compose.yml` dagi `caddy` xizmatini o'chirib, `bot` ga
-`ports: ["127.0.0.1:8080:8080"]` qo'shing, nginx'ga:
-
-```nginx
-server {
-    server_name aqlchempionati.duckdns.org;
-    location / { proxy_pass http://127.0.0.1:8080; proxy_set_header Host $host; }
-}
-```
-so'ng `certbot --nginx -d aqlchempionati.duckdns.org`.
+Skript o'zi aniqlaydi: 80/443 portda **nginx** bo'lsa — yangi sayt qo'shib, certbot bilan HTTPS oladi;
+**Caddy** bo'lsa — Caddyfile'ga domen qo'shadi (zaxira nusxa bilan). Boshqa loyihaga tegilmaydi.
+Bot faqat ichki portda (`127.0.0.1:8091`, band bo'lsa keyingisi) ishlaydi. Proxy Docker ichida bo'lsa,
+skript nima qo'shish kerakligini yozib beradi.

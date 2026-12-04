@@ -1,4 +1,5 @@
-# Server: bot + Mini App (8080) va Caddy (80/443, bepul HTTPS sertifikati avtomatik)
+# bot + Mini App. Tashqariga faqat 127.0.0.1:APP_PORT orqali chiqadi —
+# HTTPS'ni serverdagi nginx/Caddy (masalan, Uchqun bilan umumiy) yoki pastdagi caddy xizmati beradi.
 services:
   bot:
     build: .
@@ -6,12 +7,16 @@ services:
     environment:
       WEBAPP_HOST: 0.0.0.0
       WEBAPP_PORT: "8080"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8091}:8080"
     volumes:
       - ./data:/app/data
     restart: unless-stopped
 
+  # Faqat 80/443 portlar bo'sh serverda: docker compose --profile caddy up -d
   caddy:
     image: caddy:2
+    profiles: [caddy]
     depends_on: [bot]
     ports:
       - "80:80"
