@@ -39,7 +39,7 @@
     help: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"></path></svg>'
   };
 
-  var PASTELS = ['#F6C9CB', '#C2ECD8', '#D7D4FB', '#F8DDB0'];
+  var PASTELS = ['#F3CDBF', '#D3E4C9', '#DDD5EA', '#F1DDB8'];
   var MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
   // --------------------------------------------------------------- yordamchi
@@ -158,7 +158,7 @@
   function screenJoin() {
     var st = S.state, me = st.me;
     var subOk = !me.missing.length;
-    var stack = '<div class="stack"><span style="background:#F6C9CB">A</span><span style="background:#C2ECD8">S</span><span style="background:#D7D4FB">J</span></div>';
+    var stack = '<div class="stack"><span style="background:#F3CDBF">A</span><span style="background:#D3E4C9">S</span><span style="background:#DDD5EA">J</span></div>';
 
     var big;
     if (!subOk) {
@@ -178,12 +178,12 @@
     }
 
     return '<div class="screen">' +
-      '<div class="row" style="gap:10px"><div class="ico lg dark">' + I.search + '</div>' +
-      '<div class="grow" style="font-weight:600">Aql chempionati</div>' +
+      '<div class="row" style="gap:10px"><img class="mini-cover" src="/static/cover.jpg" alt="«Tanasiz aql» muqovasi">' +
+      '<div class="grow"><div class="brand">Aql chempionati</div><div class="tiny muted">«Tanasiz aql» kitobi asosida</div></div>' +
       '<div class="chip" style="font-size:13px;font-weight:600;padding:8px 12px">' + esc(rangeLabel()) + '</div></div>' +
       '<h1 class="h-light h-xl" style="margin-top:18px">Isomdek fikrlay olasizmi?</h1>' +
       '<div class="row" style="flex-wrap:wrap;margin-top:8px">' +
-      chipNum(st.days, 'kun', 'dark') + chipNum(st.total_puzzles || 22, 'jumboq', '#F8DDB0') + chipNum(st.top, 'kitob', '#D7D4FB') + '</div>' +
+      chipNum(st.days, 'kun', 'dark') + chipNum(st.total_puzzles || 22, 'jumboq', '#F1DDB8') + chipNum(st.top, 'kitob', '#DDD5EA') + '</div>' +
       '<div class="label" style="margin-top:10px">Qatnashish uchun 3 qadam</div>' +
       '<div class="grid2">' +
       '<div class="card mint" style="gap:22px"><div class="between"><span class="ico">' + I.speaker + '</span>' +
@@ -200,8 +200,8 @@
 
   function chipNum(n, text, color) {
     var dark = color === 'dark';
-    return '<span class="row" style="height:44px;padding:0 16px 0 6px;border-radius:999px;background:' + (dark ? '#141414;color:#fff' : '#fff') +
-      ';font-size:14px;font-weight:600"><span style="width:32px;height:32px;border-radius:999px;background:' + (dark ? '#fff;color:#141414' : color) +
+    return '<span class="row" style="height:44px;padding:0 16px 0 6px;border-radius:999px;background:' + (dark ? '#18100A;color:#fff' : '#fff') +
+      ';font-size:14px;font-weight:600"><span style="width:32px;height:32px;border-radius:999px;background:' + (dark ? '#fff;color:#18100A' : color) +
       ';display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">' + esc(n) + '</span>' + esc(text) + '</span>';
   }
 
@@ -238,8 +238,8 @@
 
     return '<div class="screen with-nav">' +
       '<div class="row" style="gap:10px">' +
-      '<div class="avatar" style="width:40px;height:40px;background:#F6C9CB;font-size:15px">' + initial(me.name) + '</div>' +
-      '<div class="grow small muted" style="font-size:14px">Salom, <b style="color:#141414;font-weight:600">' + esc(me.name) + '</b></div>' +
+      '<div class="avatar" style="width:40px;height:40px;background:#F3CDBF;font-size:15px">' + initial(me.name) + '</div>' +
+      '<div class="grow small muted" style="font-size:14px">Salom, <b style="color:#18100A;font-weight:600">' + esc(me.name) + '</b></div>' +
       '<button class="row" data-go="friends" aria-label="Ishoralar" style="height:40px;padding:0 14px 0 8px;border-radius:999px;background:#fff;border:0;font-size:14px;font-weight:700;gap:6px;cursor:pointer">' +
       '<span class="ico yellow" style="width:28px;height:28px">' + I.bulb(16) + '</span>' + me.hints_left + ' ishora</button></div>' +
       '<h1 class="h-light" style="margin-top:4px">' + title + '</h1>' +
@@ -278,7 +278,7 @@
       (p.bonus_left > 0 ? '<span class="chip yellow">+' + st.bonus + ' · ' + p.bonus_left + ' joy</span>' : '') + '</div>' +
       '<div style="font-size:26px;line-height:1.15">' + esc(p.title) + '</div>' +
       '<div class="between" style="width:100%"><div class="row small sub">' +
-      '<div class="stack"><span style="background:#F8DDB0"></span><span style="background:#C2ECD8"></span><span style="background:#D7D4FB"></span></div>' +
+      '<div class="stack"><span style="background:#F1DDB8"></span><span style="background:#D3E4C9"></span><span style="background:#DDD5EA"></span></div>' +
       (p.answers ? num(p.answers) + ' kishi javob berdi' : 'Birinchi bo\'lib yeching') + '</div>' +
       '<span class="round-btn">' + I.arrow + '</span></div></button>';
   }
@@ -295,7 +295,7 @@
         '<div><div style="font-size:17px;font-weight:500">' + esc(p.kind) + '</div><div class="small sub">' + esc(p.opens) + ' · topildi</div></div></div>';
     }
     if (p.mine) {
-      return '<div class="card white"><div class="between"><span class="ico" style="background:#F4F1EC">' + I.cross + '</span><span class="chip bg">0</span></div>' +
+      return '<div class="card white"><div class="between"><span class="ico" style="background:#F6EEE2">' + I.cross + '</span><span class="chip bg">0</span></div>' +
         '<div><div style="font-size:17px;font-weight:500">' + esc(p.kind) + '</div><div class="small sub">' + esc(p.opens) + ' · topilmadi</div></div></div>';
     }
     if (p.state === 'open') {
@@ -303,10 +303,10 @@
         '<div><div style="font-size:17px;font-weight:500">' + esc(p.kind) + '</div><div class="small sub">' + p.points + ' ball · yechish</div></div></button>';
     }
     if (p.state === 'upcoming') {
-      return '<div class="card white"><div class="between"><span class="ico" style="background:#F4F1EC">' + I.clock + '</span><span class="chip bg">' + p.points + ' ball</span></div>' +
+      return '<div class="card white"><div class="between"><span class="ico" style="background:#F6EEE2">' + I.clock + '</span><span class="chip bg">' + p.points + ' ball</span></div>' +
         '<div><div style="font-size:17px;font-weight:500">' + esc(p.kind) + '</div><div class="small sub">' + esc(p.opens) + ' da ochiladi</div></div></div>';
     }
-    return '<div class="card white"><div class="between"><span class="ico" style="background:#F4F1EC">' + I.clock + '</span><span class="chip bg">—</span></div>' +
+    return '<div class="card white"><div class="between"><span class="ico" style="background:#F6EEE2">' + I.clock + '</span><span class="chip bg">—</span></div>' +
       '<div><div style="font-size:17px;font-weight:500">' + esc(p.kind) + '</div><div class="small sub">' + esc(p.opens) + ' · o\'tkazib yuborildi</div></div></div>';
   }
 
@@ -359,7 +359,7 @@
         '<span class="ico">' + (answered.correct ? I.check : I.cross) + '</span><span class="grow" style="font-weight:600">' +
         (answered.correct ? 'Topdingiz · +' + answered.points + ' ball' : 'Javobingiz qabul qilingan') + '</span></div>';
     } else if (p.state !== 'open') {
-      bottom = '<div class="card white" style="flex-direction:row;align-items:center"><span class="ico" style="background:#F4F1EC">' + I.clock + '</span><span class="grow" style="font-weight:600">Bu jumboq yopilgan</span></div>';
+      bottom = '<div class="card white" style="flex-direction:row;align-items:center"><span class="ico" style="background:#F6EEE2">' + I.clock + '</span><span class="grow" style="font-weight:600">Bu jumboq yopilgan</span></div>';
     } else {
       bottom = '<label for="javob" class="label" style="padding-left:4px">Javobingiz · faqat bitta urinish</label>' +
         '<div class="answer-box"><input id="javob" maxlength="200" autocomplete="off" placeholder="Bir-ikki so\'z">' +
@@ -427,7 +427,7 @@
       body = '<div class="card white center" style="padding:28px 16px"><div style="font-size:17px;font-weight:500">Hali ball yo\'q</div>' +
         '<div class="small muted">Birinchi to\'g\'ri javob — birinchi o\'rin.</div></div>';
     } else {
-      var topStyles = [['#141414', '#fff', 'yellow'], ['#F8DDB0', '#141414', ''], ['#D7D4FB', '#141414', '']];
+      var topStyles = [['#18100A', '#fff', 'yellow'], ['#F1DDB8', '#18100A', ''], ['#DDD5EA', '#18100A', '']];
       var top3 = data.items.slice(0, 3).map(function (it, i) {
         var s = topStyles[i];
         return '<div class="card" style="padding:12px;border-radius:22px;background:' + s[0] + ';color:' + s[1] + '">' +
@@ -437,7 +437,7 @@
           '<div class="num-light" style="font-size:24px;letter-spacing:-0.6px">' + it.points + '</div></div></div>';
       }).join('');
       var rest = data.items.slice(3).map(function (it, i) {
-        return '<div class="lrow"' + (it.me ? ' style="background:#FBF6CF;margin:0 -16px;padding:10px 16px"' : '') + '>' +
+        return '<div class="lrow"' + (it.me ? ' style="background:#FFF0C2;margin:0 -16px;padding:10px 16px"' : '') + '>' +
           '<span style="width:24px;font-size:14px;color:#6B6B6B">' + it.place + '</span>' +
           '<span class="avatar" style="background:' + pastel(i + 1) + '">' + initial(it.name) + '</span>' +
           '<span class="grow" style="font-size:15px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.name) + '</span>' +
@@ -449,7 +449,7 @@
     }
 
     var me = data ? data.me : null;
-    var mine = me ? '<div class="row" style="gap:12px;padding:10px 10px 10px 16px;border-radius:999px;background:#F3E35A">' +
+    var mine = me ? '<div class="row" style="gap:12px;padding:10px 10px 10px 16px;border-radius:999px;background:#FFC807">' +
       '<span style="font-size:14px;font-weight:700">' + (me.points > 0 ? me.place : '—') + '</span>' +
       '<span class="grow" style="font-size:14px"><b style="font-weight:600">Siz</b> · ' +
       (me.points > 0 && me.place <= data.top ? 'kitob chizig\'idasiz' : (me.points > 0 ? 'chiziqqacha ' + me.gap + ' ball' : 'hali ball yo\'q')) + '</span>' +
@@ -468,7 +468,7 @@
     if (!f) return '<div class="screen with-nav"><div class="loader"><span></span></div></div>' + nav('friends');
     var list = f.items.length ? f.items.map(function (it, i) {
       return '<div class="lrow" style="padding:9px 0;border-bottom:0"><span class="avatar" style="width:32px;height:32px;font-size:13px;background:' +
-        (it.confirmed ? pastel(i) : '#EFEBE4') + '">' + initial(it.name) + '</span>' +
+        (it.confirmed ? pastel(i) : '#EDE3D3') + '">' + initial(it.name) + '</span>' +
         '<span class="grow" style="font-size:15px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.name) + '</span>' +
         '<span class="chip ' + (it.confirmed ? 'mint' : 'yellow') + '">' + (it.confirmed ? '+1 ishora' : 'obuna kutilmoqda') + '</span></div>';
     }).join('') : '<div class="small muted" style="padding:14px 0">Hali hech kim yo\'q. Birinchi do\'stingizni chaqiring!</div>';
@@ -502,9 +502,9 @@
       return '<div class="card ' + cls + '" style="gap:0"><div class="num-light" style="font-size:52px;letter-spacing:-2px">' + n + '</div>' +
         '<div style="margin-top:10px;font-size:15px;font-weight:600">' + title + '</div><div class="small sub">' + sub + '</div></div>';
     };
-    var day = [['10:00', 'Reyting', '#D7D4FB', ''], ['13:00', 'Tezkor jumboq', '#F8DDB0', ''], ['15:30', 'Javob posti', '#C2ECD8', ''],
-      ['20:00', 'Asosiy jumboq', '#141414', '#fff'], ['20:30', 'Blogger videosi', '#F6C9CB', ''], ['22:00', 'Eslatma', '#F4F1EC', '']].map(function (d) {
-      return '<div style="padding:10px;border-radius:16px;background:' + d[2] + ';color:' + (d[3] || '#141414') + '"><div style="font-size:15px;font-weight:600">' + d[0] + '</div><div class="tiny" style="font-weight:500">' + d[1] + '</div></div>';
+    var day = [['10:00', 'Reyting', '#DDD5EA', ''], ['13:00', 'Tezkor jumboq', '#F1DDB8', ''], ['15:30', 'Javob posti', '#D3E4C9', ''],
+      ['20:00', 'Asosiy jumboq', '#18100A', '#fff'], ['20:30', 'Blogger videosi', '#F3CDBF', ''], ['22:00', 'Eslatma', '#F6EEE2', '']].map(function (d) {
+      return '<div style="padding:10px;border-radius:16px;background:' + d[2] + ';color:' + (d[3] || '#18100A') + '"><div style="font-size:15px;font-weight:600">' + d[0] + '</div><div class="tiny" style="font-weight:500">' + d[1] + '</div></div>';
     }).join('');
     return '<div class="screen with-nav">' +
       '<h1 class="h-light">Qoidalar oddiy</h1>' +
@@ -533,16 +533,16 @@
         '<div class="row"><span class="chip dark">Turnir yopildi</span><span class="chip">Top ' + st.top + '</span></div>' +
         '<div class="row" style="gap:14px;align-items:flex-end"><div class="grow"><h1 class="h-light" style="font-size:40px;letter-spacing:-1.2px;line-height:1.02">Kitob<br>sizniki!</h1>' +
         '<div style="margin-top:10px;font-size:14px;font-weight:500">' + me.rank + '-o\'rin · ' + me.points + ' ball</div></div>' +
-        '<div class="book">«Tanasiz aql»</div></div></section>'
+        '<div class="book"><img src="/static/cover.jpg" alt="«Tanasiz aql» muqovasi"></div></div></section>'
       : '<section class="card xl ring-deco lilac" style="gap:14px">' +
         '<div class="row"><span class="chip dark">Turnir yopildi</span></div>' +
         '<h1 class="h-light" style="font-size:40px;letter-spacing:-1.2px;line-height:1.02">Rahmat,<br>' + esc(me.name) + '!</h1>' +
         '<div style="font-size:14px;font-weight:500">' + (me.points > 0 ? me.rank + '-o\'rin · ' + me.points + ' ball' : 'Keyingi turnirda kutamiz') + '</div></section>';
     var delivery = '';
     if (win) {
-      delivery = '<div class="card white" style="gap:12px"><div class="row" style="gap:10px"><span class="ico peach" style="background:#F8DDB0">' + I.truck + '</span>' +
+      delivery = '<div class="card white" style="gap:12px"><div class="row" style="gap:10px"><span class="ico peach" style="background:#F1DDB8">' + I.truck + '</span>' +
         '<span style="font-size:14px;line-height:1.35">' + (me.address ? 'Manzilingiz qabul qilindi. Kitob chiqqan kuni kuryer olib keladi.' : 'Kitob chiqqan kuni kuryer olib keladi. Manzilingizni yuboring.') + '</span></div>' +
-        (me.address ? '<button class="soft-btn" style="background:#F4F1EC" data-act="address">Manzilni o\'zgartirish</button>'
+        (me.address ? '<button class="soft-btn" style="background:#F6EEE2" data-act="address">Manzilni o\'zgartirish</button>'
           : '<button class="pill-btn" data-act="address">Manzilni yuborish<span class="arrow">' + I.arrow + '</span></button>') + '</div>';
     }
     return '<div class="screen with-nav" style="gap:10px">' + head +
@@ -749,7 +749,7 @@
   }
   tg.ready();
   tg.expand();
-  try { tg.setHeaderColor('#F4F1EC'); tg.setBackgroundColor('#F4F1EC'); } catch (e) { /* eski versiya */ }
+  try { tg.setHeaderColor('#F6EEE2'); tg.setBackgroundColor('#F6EEE2'); } catch (e) { /* eski versiya */ }
   if (tg.BackButton) tg.BackButton.onClick(function () { loadState().then(function () { go('home'); }); });
 
   loadState().then(function (st) {

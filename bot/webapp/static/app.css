@@ -1,18 +1,20 @@
 /* Aql chempionati — «Pastel kartalar» dizayni (3-variant) */
 :root {
-  --bg: #F4F1EC;
-  --ink: #141414;
-  --muted: #5E5E5E;
-  --pink: #F6C9CB;
-  --peach: #F8DDB0;
-  --lilac: #D7D4FB;
-  --mint: #C2ECD8;
-  --yellow: #F3E35A;
-  --line: #EFEBE4;
-  --pink-ink: #5A2E31;
+  --bg: #F6EEE2;
+  --ink: #18100A;
+  --muted: #6B6256;
+  --gold: #DCAF6E;
+  --ember: #B5461E;
+  --pink: #F3CDBF;
+  --peach: #F1DDB8;
+  --lilac: #DDD5EA;
+  --mint: #D3E4C9;
+  --yellow: #FFC807;
+  --line: #EDE3D3;
+  --pink-ink: #5E3324;
   --peach-ink: #4A3D28;
-  --lilac-ink: #3A3760;
-  --mint-ink: #2E4A3C;
+  --lilac-ink: #423B5C;
+  --mint-ink: #34472C;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -41,9 +43,10 @@ svg { display: block; flex-shrink: 0; }
 .hidden { display: none !important; }
 
 /* ---------------------------------------------------------------- tipografiya */
-.h-light { margin: 0; font-weight: 300; letter-spacing: -1.1px; line-height: 1.05; font-size: 38px; }
-.h-xl { font-size: 42px; letter-spacing: -1.4px; }
-.num-light { font-weight: 300; letter-spacing: -1px; line-height: 1; }
+/* Sarlavhalar — muqovadagi kabi keng geometrik shrift */
+.h-light { margin: 0; font-family: 'Montserrat', 'DM Sans', sans-serif; font-weight: 300; letter-spacing: -1px; line-height: 1.08; font-size: 34px; }
+.h-xl { font-size: 38px; letter-spacing: -1.2px; }
+.num-light { font-family: 'Montserrat', 'DM Sans', sans-serif; font-weight: 300; letter-spacing: -1px; line-height: 1; }
 .label { font-size: 14px; font-weight: 500; color: var(--muted); }
 .small { font-size: 13px; }
 .tiny { font-size: 12px; }
@@ -60,6 +63,8 @@ svg { display: block; flex-shrink: 0; }
 .mint { background: var(--mint); }
 .yellow { background: var(--yellow); }
 .black { background: var(--ink); color: #fff; }
+/* Qora kartalarda muqovadagi oltinrang nurlar */
+.card.black { background: var(--ink) url(rays.svg) right -20px top -30px / 300px 300px no-repeat; }
 .pink .sub { color: var(--pink-ink); }
 .peach .sub { color: var(--peach-ink); }
 .lilac .sub { color: var(--lilac-ink); }
@@ -68,8 +73,9 @@ svg { display: block; flex-shrink: 0; }
 .white .sub { color: var(--muted); }
 .ring-deco { position: relative; overflow: hidden; }
 .ring-deco::before {
-  content: ""; position: absolute; right: -40px; top: -40px; width: 180px; height: 180px;
-  border-radius: 999px; border: 28px solid rgba(255,255,255,0.45); pointer-events: none;
+  content: ""; position: absolute; right: -40px; top: -40px;
+  width: 300px; height: 300px;
+  background: url(rays.svg) 0 0 / 100% 100% no-repeat; pointer-events: none;
 }
 .ring-deco > * { position: relative; }
 
@@ -126,7 +132,7 @@ svg { display: block; flex-shrink: 0; }
 /* -------------------------------------------------------------------- elementlar */
 .day-chips { display: flex; gap: 6px; overflow-x: auto; margin-right: -16px; padding-right: 16px; scrollbar-width: none; }
 .day-chips::-webkit-scrollbar { display: none; }
-.day-chips span { flex-shrink: 0; width: 44px; height: 44px; border-radius: 999px; background: #fff; border: 1px solid #E4DFD6; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; }
+.day-chips span { flex-shrink: 0; width: 44px; height: 44px; border-radius: 999px; background: #fff; border: 1px solid #E6DACA; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; }
 .day-chips span.done { background: var(--mint); border-color: var(--mint); }
 .day-chips span.now { background: var(--ink); border-color: var(--ink); color: #fff; }
 
@@ -156,7 +162,7 @@ svg { display: block; flex-shrink: 0; }
 .body-text { margin: 0; font-size: 16px; line-height: 1.5; white-space: pre-line; }
 .link-field { flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500; background: #fff; border-radius: 999px; padding: 12px 16px; }
 
-.book { width: 112px; height: 156px; flex-shrink: 0; border-radius: 6px 14px 14px 6px; background: var(--ink); color: #CFCFCF; transform: rotate(6deg); box-shadow: 0 16px 30px rgba(20,20,20,0.3); display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; font-size: 12px; }
+.book { width: 112px; height: 166px; flex-shrink: 0; border-radius: 4px 10px 10px 4px; background: var(--bg); transform: rotate(6deg); box-shadow: 0 16px 30px rgba(24,16,10,0.3), inset 3px 0 0 rgba(24,16,10,0.08); overflow: hidden; }
 .book img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
 /* ------------------------------------------------------- oyna (ism, manzil) va xabar */
@@ -169,3 +175,6 @@ svg { display: block; flex-shrink: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pop { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .pop { animation: pop 0.35s ease-out; }
+
+.mini-cover { width: 34px; height: 50px; border-radius: 3px 6px 6px 3px; object-fit: cover; box-shadow: 0 4px 10px rgba(24,16,10,0.18); flex-shrink: 0; }
+.brand { font-family: 'Montserrat', 'DM Sans', sans-serif; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; font-size: 13px; }
