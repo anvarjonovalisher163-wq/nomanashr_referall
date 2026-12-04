@@ -126,7 +126,8 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "game_hint_penalty": "2",
     "game_reminder": "22:00",  # asosiy jumboqni hali yechmaganlarga eslatma; bo'sh — o'chiq
     "game_reminded": "",       # eslatma oxirgi yuborilgan kun
-    "blogger_ids": "",         # vergul bilan: reytingdagi «Bloggerlar» bo'limi
+    "blogger_ids": "",         # vergul bilan: «Bloggerlar» reytingi; bloggerlar kitob yutmaydi
+    "game_need_phone": "1",    # 1 — o'ynash uchun telefon raqam so'raladi, 0 — so'ralmaydi
 }
 
 
@@ -183,6 +184,10 @@ class Database:
         for column in ("phone", "game_name", "address", "game_joined_at"):
             if column not in columns:
                 await self._conn.execute(f"ALTER TABLE users ADD COLUMN {column} TEXT")
+        # O'yinchi = game_joined_at belgilangan (raqam bergan yoki raqamsiz qo'shilgan)
+        await self._conn.execute(
+            "UPDATE users SET game_joined_at = COALESCE(game_joined_at, created_at) WHERE phone IS NOT NULL AND game_joined_at IS NULL"
+        )
         async with self._conn.execute("PRAGMA table_info(channels)") as cur:
             columns = {row[1] async for row in cur}
         if "base_count" not in columns:
@@ -343,10 +348,10 @@ class Database:
         queries = {
             "all": ("SELECT user_id FROM users u WHERE is_blocked = 0", ()),
             "unsub": ("SELECT user_id FROM users u WHERE is_blocked = 0 AND (sub_ok IS NULL OR sub_ok = 0)", ()),
-            "noplay": ("SELECT user_id FROM users u WHERE is_blocked = 0 AND sub_ok = 1 AND phone IS NULL", ()),
-            "players": ("SELECT user_id FROM users u WHERE is_blocked = 0 AND phone IS NOT NULL", ()),
+            "noplay": ("SELECT user_id FROM users u WHERE is_blocked = 0 AND sub_ok = 1 AND game_joined_at IS NULL", ()),
+            "players": ("SELECT user_id FROM users u WHERE is_blocked = 0 AND game_joined_at IS NOT NULL", ()),
             "noref": (
-                f"SELECT user_id FROM users u WHERE is_blocked = 0 AND phone IS NOT NULL AND {refs} = 0",
+                f"SELECT user_id FROM users u WHERE is_blocked = 0 AND game_joined_at IS NOT NULL AND {refs} = 0",
                 (self.contest_id,),
             ),
         }
@@ -385,7 +390,7 @@ class Database:
             "refs_pending": await scalar(
                 "SELECT COUNT(*) FROM referrals WHERE contest_id = ? AND confirmed = 0", cid
             ),
-            "players": await scalar("SELECT COUNT(*) FROM users WHERE phone IS NOT NULL"),
+            "players": await scalar("SELECT COUNT(*) FROM users WHERE game_joined_at IS NOT NULL"),
             "answers": await scalar("SELECT COUNT(*) FROM answers"),
             "correct": await scalar("SELECT COUNT(*) FROM answers WHERE correct = 1"),
         }

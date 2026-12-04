@@ -435,7 +435,8 @@
       '</div>' +
       '<div class="card white list">' + head('Bot') +
       row('Bot ishlayapti', toggle(T.bot_enabled, 'bot-toggle'), T.bot_enabled ? 'Hamma foydalana oladi' : 'Faqat adminlar uchun') +
-      '<button class="lrow tapable" data-a="bloggers" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left"><span class="grow"><span style="display:block;font-weight:600">Bloggerlar</span><span class="tiny muted">«Bloggerlar» reytingi</span></span><span class="chip bg">' + T.bloggers.length + ' ta</span>' + I.arrow + '</button>' +
+      row('Telefon raqam so\'rash', toggle(T.need_phone, 'phone-toggle'), T.need_phone ? 'O\'ynashdan oldin raqam so\'raladi' : 'Obuna bo\'lgani yetarli') +
+      '<button class="lrow tapable" data-a="bloggers" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left"><span class="grow"><span style="display:block;font-weight:600">Bloggerlar</span><span class="tiny muted">Reytingda bor, kitob yutmaydi</span></span><span class="chip bg">' + T.bloggers.length + ' ta</span>' + I.arrow + '</button>' +
       row('Adminlar', '<span class="chip bg">' + T.admins + ' ta</span>', 'botdagi /admin orqali') +
       '</div>' +
       '<button class="soft-btn" data-a="export" style="gap:6px">' + J.trophy + 'Top ro\'yxatni yuklab olish (CSV)</button>' +
@@ -733,6 +734,13 @@
         var on = !A.set.bot_enabled;
         Q.confirmBox(on ? 'Bot hamma uchun yoqilsinmi?' : "Bot o'chirilsinmi? Faqat adminlar foydalana oladi.").then(function (ok) {
           if (ok) saveSetting({ bot_enabled: on }, on ? 'Bot yoqildi' : "Bot o'chirildi");
+        });
+        break;
+      case 'phone-toggle':
+        var need = !A.set.need_phone;
+        Q.confirmBox(need ? "O'ynash uchun telefon raqam so'ralsinmi?"
+          : "Telefon raqam so'ralmasin? Kanalga obuna bo'lgan har kim darhol o'ynay oladi (g'oliblarning raqamini keyin o'zingiz so'raysiz).").then(function (ok) {
+          if (ok) saveSetting({ need_phone: need }, need ? "Raqam so'raladi" : "Raqam so'ralmaydi");
         });
         break;
       case 'bloggers':

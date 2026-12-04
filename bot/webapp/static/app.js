@@ -184,7 +184,7 @@
       '<h1 class="h-light h-xl" style="margin-top:18px">Isomdek fikrlay olasizmi?</h1>' +
       '<div class="row" style="flex-wrap:wrap;margin-top:8px">' +
       chipNum(st.days, 'kun', 'dark') + chipNum(st.total_puzzles || 22, 'jumboq', '#F1DDB8') + chipNum(st.top, 'kitob', '#DDD5EA') + '</div>' +
-      '<div class="label" style="margin-top:10px">Qatnashish uchun 3 qadam</div>' +
+      '<div class="label" style="margin-top:10px">Qatnashish uchun ' + (me.need_phone ? 3 : 2) + ' qadam</div>' +
       '<div class="grid2">' +
       '<div class="card mint" style="gap:22px"><div class="between"><span class="ico">' + I.speaker + '</span>' +
       (subOk ? '<span class="chip">Tayyor</span>' : '<span class="chip dark">Kerak</span>') + '</div>' +
@@ -317,11 +317,13 @@
   }
 
   function rankCard() {
-    var st = S.state, me = st.me, inTop = me.points > 0 && me.rank <= st.top;
+    var st = S.state, me = st.me, inTop = me.winner;
+    var title = me.blogger ? 'Blogger' : (inTop ? 'Top ' + st.top + ' dasiz' : 'Top ' + st.top + ' gacha');
+    var sub = me.blogger ? 'reyting uchun o\'ynaysiz' : (inTop ? 'kitob chizig\'idasiz' : (me.points > 0 ? 'yana ' + me.gap + ' ball' : 'birinchi javobni bering'));
     return '<button class="card pink tapable" data-go="rating">' +
       '<div class="between" style="width:100%"><span class="num-light" style="font-size:30px;line-height:36px">' + (me.points > 0 ? me.rank : '—') + '</span><span class="chip">o\'rin</span></div>' +
-      '<div><div style="font-size:17px;font-weight:500">' + (inTop ? 'Top ' + st.top + ' dasiz' : 'Top ' + st.top + ' gacha') + '</div>' +
-      '<div class="small sub">' + (inTop ? 'kitob chizig\'idasiz' : (me.points > 0 ? 'yana ' + me.gap + ' ball' : 'birinchi javobni bering')) + '</div></div></button>';
+      '<div><div style="font-size:17px;font-weight:500">' + title + '</div>' +
+      '<div class="small sub">' + sub + '</div></div></button>';
   }
 
   function barsCard() {
@@ -335,7 +337,7 @@
       return '<div>' + (h2 ? '<div class="b2" style="height:' + h2 + 'px"></div>' : '') +
         '<div class="b1' + (b.day === st.day ? ' today' : '') + (h2 ? '' : ' only') + '" style="height:' + h1 + 'px"></div></div>';
     }).join('');
-    var chip = me.points === 0 ? 'Boshlaymiz' : (me.rank <= st.top ? 'Ajoyib natija' : "Zo'r boshlanish");
+    var chip = me.points === 0 ? 'Boshlaymiz' : (me.winner || (me.blogger && me.rank <= st.top) ? 'Ajoyib natija' : "Zo'r boshlanish");
     return '<div class="card white" style="gap:10px;padding:14px 16px">' +
       '<div class="row"><span class="grow small muted">Ballaringiz kunlar bo\'yicha</span>' +
       '<span style="font-size:22px;font-weight:500">' + me.points + '</span><span class="chip bg">' + chip + '</span></div>' +
@@ -409,9 +411,12 @@
       '<div class="row" style="align-items:baseline;gap:6px">' + (up > 0 ? '<span style="font-size:16px;color:#8A8A8A;text-decoration:line-through">' + r.rank_before + '</span>' : '') +
       '<span class="num-light" style="font-size:36px">' + r.rank_after + '</span></div>' +
       (up > 0 ? '<span class="chip mint" style="align-self:flex-start">' + up + ' pog\'ona yuqori</span>' : '<span class="chip bg" style="align-self:flex-start">' + me.points + ' ball</span>') + '</div>' +
+      (me.blogger ? '<div class="card pink" style="gap:6px"><div class="small sub">Bloggerlar reytingi</div>' +
+        '<div class="num-light" style="font-size:36px">' + me.points + ' <span style="font-size:16px;letter-spacing:0">ball</span></div>' +
+        '<div class="tiny sub">Bloggerlar kitob uchun bellashmaydi</div></div>' :
       '<div class="card pink" style="gap:6px"><div class="small sub">' + (me.gap ? 'Kitobgacha' : 'Top ' + st.top) + '</div>' +
       '<div class="num-light" style="font-size:36px">' + (me.gap ? me.gap + ' <span style="font-size:16px;letter-spacing:0">ball</span>' : 'ichida') + '</div>' +
-      '<div class="progress" style="margin-top:4px"><div style="width:' + (me.gap ? Math.min(98, Math.round(100 * me.points / Math.max(me.points + me.gap, 1))) : 100) + '%"></div></div></div>' +
+      '<div class="progress" style="margin-top:4px"><div style="width:' + (me.gap ? Math.min(98, Math.round(100 * me.points / Math.max(me.points + me.gap, 1))) : 100) + '%"></div></div></div>') +
       '</div>' +
       '<div class="grow"></div>' +
       '<div class="small muted center" style="font-size:14px;padding:0 20px">Javobni aytmang — havola yuboring. Do\'stingiz kirsa, sizga ishora.</div>' +
@@ -439,17 +444,19 @@
         return '<div class="card" style="padding:12px;border-radius:22px;background:' + s[0] + ';color:' + s[1] + '">' +
           '<div class="between"><span class="ico" style="width:34px;height:34px;font-weight:700">' + initial(it.name) + '</span>' +
           '<span class="chip ' + s[2] + '" style="padding:4px 9px">' + it.place + '</span></div>' +
-          '<div style="min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.name) + '</div>' +
+          '<div style="min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (it.blogger ? '🎥 ' : '') + esc(it.name) + '</div>' +
           '<div class="num-light" style="font-size:24px;letter-spacing:-0.6px">' + it.points + '</div></div></div>';
       }).join('');
+      var lineAt = data.tab === 'bloggers' ? 0 : data.line;
+      var bookLine = '<div class="book-line"><i></i>Kitob chizig\'i<i></i></div>';
       var rest = data.items.slice(3).map(function (it, i) {
-        return '<div class="lrow"' + (it.me ? ' style="background:#FFF0C2;margin:0 -16px;padding:10px 16px"' : '') + '>' +
+        return (lineAt && it.place === lineAt + 1 && lineAt >= 3 ? bookLine : '') + '<div class="lrow"' + (it.me ? ' style="background:#FFF0C2;margin:0 -16px;padding:10px 16px"' : '') + '>' +
           '<span style="width:24px;font-size:14px;color:#6B6B6B">' + it.place + '</span>' +
           '<span class="avatar" style="background:' + pastel(i + 1) + '">' + initial(it.name) + '</span>' +
-          '<span class="grow" style="font-size:15px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.name) + '</span>' +
+          '<span class="grow" style="font-size:15px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.name) + '</span>' + (it.blogger ? '<span class="chip lilac" title="Blogger — kitob yutmaydi">🎥 blogger</span>' : '') +
           '<span style="font-size:16px;font-weight:600">' + it.points + '</span></div>';
       }).join('');
-      var line = data.items.length >= data.top ? '<div class="book-line"><i></i>Kitob chizig\'i<i></i></div>' : '';
+      var line = lineAt && data.items.length <= lineAt ? bookLine : '';
       body = '<div class="grid3">' + top3 + '</div>' +
         (rest || line ? '<div class="card list white">' + rest + line + '</div>' : '');
     }
@@ -458,13 +465,14 @@
     var mine = me ? '<div class="row" style="gap:12px;padding:10px 10px 10px 16px;border-radius:999px;background:#FFC807">' +
       '<span style="font-size:14px;font-weight:700">' + (me.points > 0 ? me.place : '—') + '</span>' +
       '<span class="grow" style="font-size:14px"><b style="font-weight:600">Siz</b> · ' +
-      (me.points > 0 && me.place <= data.top ? 'kitob chizig\'idasiz' : (me.points > 0 ? 'chiziqqacha ' + me.gap + ' ball' : 'hali ball yo\'q')) + '</span>' +
+      (me.blogger ? 'blogger · kitob o\'ynalmaydi' : me.winner ? 'kitob chizig\'idasiz' : (me.points > 0 ? 'chiziqqacha ' + me.gap + ' ball' : 'hali ball yo\'q')) + '</span>' +
       '<span class="chip dark" style="height:36px;padding:0 14px;font-size:15px;font-weight:600">' + me.points + '</span></div>' : '';
 
     return '<div class="screen with-nav">' +
       '<h1 class="h-light">Eng aqlli ' + st.top + '</h1>' +
       '<div class="row" style="gap:6px">' + tabs + '</div>' + body + mine +
-      (S.ratingTab === 'all' ? '<div class="tiny muted center">Ball teng bo\'lsa — tezroq javob bergan yuqorida</div>' : '') +
+      (S.ratingTab === 'all' ? '<div class="tiny muted center">Ball teng bo\'lsa — tezroq javob bergan yuqorida. 🎥 Bloggerlar kitob yutmaydi — ularning o\'rni keyingi o\'yinchiga o\'tadi.</div>' : '') +
+      (S.ratingTab === 'bloggers' ? '<div class="tiny muted center">Bloggerlar faqat o\'zaro bellashadi, kitob yutmaydi.</div>' : '') +
       '</div>' + nav('rating');
   }
 
@@ -532,7 +540,7 @@
 
   // ========================================================== 8 · FINAL
   function screenFinal() {
-    var st = S.state, me = st.me, win = me.points > 0 && me.rank <= st.top;
+    var st = S.state, me = st.me, win = me.winner;
     var solved = st.cases.filter(function (c) { return c === 'correct'; }).length;
     var head = win
       ? '<section class="card xl ring-deco yellow" style="gap:14px">' +
@@ -700,7 +708,7 @@
         });
         break;
       case 'address':
-        sheet('Yetkazish manzili', 'textarea', 'Shahar, ko\'cha, uy, mo\'ljal', '', function (v, close) {
+        sheet('Yetkazish manzili', 'textarea', S.state.me.phone ? 'Shahar, ko\'cha, uy, mo\'ljal' : 'Shahar, ko\'cha, uy, mo\'ljal va telefon raqamingiz', '', function (v, close) {
           api('/api/address', { address: v }).then(function (r) {
             if (!r.ok) { toast(r.message); return; }
             S.state.me.address = true; close(); haptic('success'); toast('Manzil yuborildi'); render();

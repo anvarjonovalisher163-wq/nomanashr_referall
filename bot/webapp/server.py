@@ -120,7 +120,7 @@ class WebApp:
             return None, None, _error("disabled", 503)
         player = await self.game.player(user.id)
         if need_registered:
-            if not player["phone"] or await self._missing_channels(user.id):
+            if not player["game_joined_at"] or await self._missing_channels(user.id):
                 return None, None, _error("not_registered", 403)
         return user, player, None
 
@@ -155,13 +155,15 @@ class WebApp:
 
     async def _standing(self, user_id: int) -> dict:
         rows = await self.game.standings()
-        top = self.game.top
         me = next((r for r in rows if r["user_id"] == user_id), None)
         points = me["points"] if me else 0
         rank = me["place"] if me else len(rows) + 1
-        border = rows[top - 1]["points"] if len(rows) >= top else 0
-        gap = 0 if rank <= top else max(border - points + 1, 1)
-        return {"points": points, "rank": rank, "gap": gap, "border": border, "ranked": len(rows)}
+        _, border = self.game.prize_line(rows)
+        blogger = user_id in self.game.blogger_ids()
+        winner = bool(me and me["prize"] and points > 0)
+        gap = 0 if winner or blogger else max(border - points + 1, 1)
+        return {"points": points, "rank": rank, "gap": gap, "border": border, "ranked": len(rows),
+                "winner": winner, "blogger": blogger}
 
     # -------------------------------------------------------------------- API
     async def state(self, request: web.Request) -> web.Response:
@@ -173,6 +175,9 @@ class WebApp:
             await self.game.set_name(user.id, name)
             player = await self.game.player(user.id)
         missing = await self._missing_channels(user.id)
+        if not missing and not player["game_joined_at"] and not self.game.need_phone:
+            await self.game.join(user.id)  # raqam so'ralmaydi — obuna bo'lgani yetarli
+            player = await self.game.player(user.id)
         game, now = self.game, self.game.now()
         puzzles = await game.puzzles()
         mine = await game.my_answers(user.id)
@@ -217,7 +222,8 @@ class WebApp:
                 "name": player["game_name"],
                 "phone": bool(player["phone"]),
                 "missing": missing,
-                "registered": bool(player["phone"]) and not missing,
+                "need_phone": game.need_phone,
+                "registered": bool(player["game_joined_at"]) and not missing,
                 "hints_left": max(earned - used, 0),
                 "hints_earned": earned,
                 "hints_used": used,
@@ -300,15 +306,20 @@ class WebApp:
             tab, rows = "all", await self.game.standings()
         top = self.game.top
         me = next((r for r in rows if r["user_id"] == user.id), None)
-        border = rows[top - 1]["points"] if len(rows) >= top else 0
-        items = [{"place": r["place"], "name": r["name"], "points": r["points"], "me": r["user_id"] == user.id}
-                 for r in rows[:top]]
+        # Bloggerlar bo'limida sovg'a yo'q; boshqalarida kitob chizig'i oxirgi g'olibdan keyin
+        line, border = (0, 0) if tab == "bloggers" else self.game.prize_line(rows)
+        items = [{"place": r["place"], "name": r["name"], "points": r["points"], "me": r["user_id"] == user.id,
+                  "blogger": r["blogger"]} for r in rows[:max(top, line)]]
+        points = me["points"] if me else 0
+        winner = bool(me and me["prize"] and points > 0)
         return web.json_response({
-            "ok": True, "tab": tab, "top": top, "items": items, "total": len(rows),
+            "ok": True, "tab": tab, "top": top, "items": items, "total": len(rows), "line": line,
             "me": {
                 "place": me["place"] if me else len(rows) + 1,
-                "points": me["points"] if me else 0,
-                "gap": 0 if me and me["place"] <= top else max(border - (me["points"] if me else 0) + 1, 1),
+                "points": points,
+                "winner": winner,
+                "blogger": bool(me and me["blogger"]),
+                "gap": 0 if winner or (me and me["blogger"]) else max(border - points + 1, 1),
             },
         })
 
@@ -350,7 +361,7 @@ class WebApp:
         user, player, err = await self._guard(request)
         if err:
             return err
-        if self.game.status() != "finished" or (await self._standing(user.id))["rank"] > self.game.top:
+        if self.game.status() != "finished" or not (await self._standing(user.id))["winner"]:
             return _error("not_winner", 403)
         text = re.sub(r"\s+", " ", str((await self._json(request)).get("address", ""))).strip()[:300]
         if len(text) < 8:

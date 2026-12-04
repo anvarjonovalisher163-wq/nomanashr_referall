@@ -24,7 +24,7 @@ SEND_DELAY = 0.05  # Telegram cheklovi: soniyasiga ~20 xabar
 async def _targets(db: Database, puzzle_ids: list[int]) -> list[tuple[int, str]]:
     marks = ",".join("?" * len(puzzle_ids))
     async with db.conn.execute(
-        "SELECT user_id, COALESCE(game_name, full_name) FROM users WHERE phone IS NOT NULL AND is_blocked = 0 "
+        "SELECT user_id, COALESCE(game_name, full_name) FROM users WHERE game_joined_at IS NOT NULL AND is_blocked = 0 "
         f"AND user_id NOT IN (SELECT user_id FROM answers WHERE puzzle_id IN ({marks}))",
         puzzle_ids,
     ) as cur:

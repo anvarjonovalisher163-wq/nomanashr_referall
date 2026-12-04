@@ -255,7 +255,7 @@ class AdminAPI:
             return []
         marks = ",".join("?" * len(ids))
         async with self.db.conn.execute(
-            "SELECT user_id FROM users WHERE is_blocked = 0 AND phone IS NOT NULL AND user_id NOT IN "
+            "SELECT user_id FROM users WHERE is_blocked = 0 AND game_joined_at IS NOT NULL AND user_id NOT IN "
             f"(SELECT user_id FROM answers WHERE puzzle_id IN ({marks}))",
             ids,
         ) as cur:
@@ -344,6 +344,7 @@ class AdminAPI:
         return _ok(
             values={k: self.db.get(k) or "" for k in SETTINGS},
             bot_enabled=self.db.get_bool("bot_enabled"),
+            need_phone=self.game.need_phone,
             bloggers=self.game.blogger_ids(),
             admins=len(set(self.config.admin_ids) | self.db.db_admins),
             channels=channels,
@@ -387,6 +388,8 @@ class AdminAPI:
             if not all(x.isdigit() for x in ids):
                 return _fail("Bloggerlar uchun faqat Telegram ID raqamlari.")
             updates["blogger_ids"] = ",".join(dict.fromkeys(ids))
+        if "need_phone" in data:
+            updates["game_need_phone"] = "1" if data["need_phone"] else "0"
         if "bot_enabled" in data:
             updates["bot_enabled"] = "1" if data["bot_enabled"] else "0"
         rescore = any(k in updates and updates[k] != (self.db.get(k) or "") for k in ("game_top", "game_bonus", "game_hint_penalty"))
@@ -442,7 +445,7 @@ class AdminAPI:
         if not total:
             return _fail("Hali ball to'plagan o'yinchi yo'q.")
         try:
-            await self.bot.send_document(user.id, file, caption=f"🏆 Jami {total} o'yinchi. Birinchi {self.game.top} tasi — g'oliblar.")
+            await self.bot.send_document(user.id, file, caption=f"🏆 Jami {total} o'yinchi. G'oliblar — {self.game.top} kishi («G'olib» ustuni, bloggerlarsiz).")
         except TelegramAPIError:
             return _fail("Botga fayl yuborib bo'lmadi. Avval botga /start yozing.")
         return _ok(total=total)
@@ -458,7 +461,7 @@ async def build_top_csv(game: Game, tz) -> tuple[BufferedInputFile, int]:
         writer.writerow([
             row["place"], row["user_id"], row["name"], f"@{player['username']}" if player["username"] else "",
             player["phone"] or "", row["points"], row["solved"], round(row["spent"] or 0),
-            player["address"] or "", "ha" if row["place"] <= game.top else "",
+            player["address"] or "", "ha" if row["prize"] else ("blogger" if row["blogger"] else ""),
         ])
     name = f"aql_chempionati_{datetime.now(tz).strftime('%Y%m%d_%H%M')}.csv"
     return BufferedInputFile(buffer.getvalue().encode("utf-8-sig"), filename=name), len(rows)

@@ -81,6 +81,11 @@ class Game:
         return max(self.db.get_int("game_top"), 1)
 
     @property
+    def need_phone(self) -> bool:
+        """O'ynash uchun telefon raqam so'raladimi (admin panelda yoqib-o'chiriladi)."""
+        return self.db.get("game_need_phone") != "0"
+
+    @property
     def days(self) -> int:
         return max(self.db.get_int("game_days"), 1)
 
@@ -384,7 +389,7 @@ class Game:
     # ---------------------------------------------------------------- o'yinchi
     async def player(self, user_id: int):
         async with self.db.conn.execute(
-            "SELECT user_id, full_name, username, phone, game_name, address, sub_ok FROM users WHERE user_id = ?",
+            "SELECT user_id, full_name, username, phone, game_name, address, sub_ok, game_joined_at FROM users WHERE user_id = ?",
             (user_id,),
         ) as cur:
             return await cur.fetchone()
@@ -400,12 +405,19 @@ class Game:
         )
         await self.db.conn.commit()
 
+    async def join(self, user_id: int) -> None:
+        """Raqam so'ralmaganda — o'yinchini raqamsiz ro'yxatga oladi."""
+        await self.db.conn.execute(
+            "UPDATE users SET game_joined_at = COALESCE(game_joined_at, ?) WHERE user_id = ?", (now_iso(), user_id)
+        )
+        await self.db.conn.commit()
+
     async def set_address(self, user_id: int, address: str) -> None:
         await self.db.conn.execute("UPDATE users SET address = ? WHERE user_id = ?", (address, user_id))
         await self.db.conn.commit()
 
     async def players_count(self) -> int:
-        async with self.db.conn.execute("SELECT COUNT(*) FROM users WHERE phone IS NOT NULL") as cur:
+        async with self.db.conn.execute("SELECT COUNT(*) FROM users WHERE game_joined_at IS NOT NULL") as cur:
             return int((await cur.fetchone())[0])
 
     async def my_answers(self, user_id: int) -> dict[int, dict]:
@@ -499,7 +511,7 @@ class Game:
     # ----------------------------------------------------------------- reyting
     async def standings(self, day: int | None = None, only: list[int] | None = None) -> list[dict]:
         """Ballar bo'yicha tartiblangan ro'yxat. Teng ballda — javoblarga ketgan umumiy vaqti kamrog'i."""
-        where, args = "u.phone IS NOT NULL", []
+        where, args = "u.game_joined_at IS NOT NULL", []
         if day:
             where += " AND p.day = ?"
             args.append(day)
@@ -516,9 +528,21 @@ class Game:
             args,
         ) as cur:
             rows = [dict(row) async for row in cur]
+        # Bloggerlar reytingda turadi, lekin kitob yutmaydi: sovg'a keyingi o'yinchiga o'tadi
+        bloggers, winners = set(self.blogger_ids()), 0
         for i, row in enumerate(rows, start=1):
             row["place"] = i
+            row["blogger"] = row["user_id"] in bloggers
+            row["prize"] = not row["blogger"] and winners < self.top
+            winners += row["prize"]
         return rows
+
+    def prize_line(self, rows: list[dict]) -> tuple[int, int]:
+        """(kitob chizig'i qaysi qatordan keyin, chiziqdagi ball). Sovg'alar tugamagan bo'lsa (0, 0)."""
+        winners = [r for r in rows if r["prize"]]
+        if len(winners) < self.top:
+            return 0, 0
+        return winners[-1]["place"], winners[-1]["points"]
 
     async def rank(self, user_id: int) -> int:
         """O'yinchining umumiy o'rni (hali ball yo'q bo'lsa — oxiridan keyingi)."""

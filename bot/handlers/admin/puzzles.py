@@ -218,8 +218,8 @@ async def export_top(call: CallbackQuery, db: Database, config: Config) -> None:
         await call.answer("Hali ball to'plagan o'yinchi yo'q.", show_alert=True)
         return
     await call.answer()
-    file, _ = await build_top_csv(game, config.tz)
+    file, total = await build_top_csv(game, config.tz)
     await call.message.answer_document(
         file,
-        caption=f"🏆 Jami {len(rows)} o'yinchi. Birinchi {game.top} tasi — g'oliblar.",
+        caption=f"🏆 Jami {total} o'yinchi. G'oliblar — {game.top} kishi («G'olib» ustuni, bloggerlarsiz).",
     )
