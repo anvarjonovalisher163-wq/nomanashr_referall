@@ -5,7 +5,7 @@ import asyncio
 import html
 import logging
 import random
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -47,8 +47,41 @@ def draw_at(db: Database, config: Config) -> datetime | None:
 
 
 def draw_at_text(db: Database, config: Config) -> str:
+    """Keyingi o'yin sanasi."""
     dt = draw_at(db, config)
     return dt.strftime("%d.%m.%Y %H:%M") if dt else html.escape(texts.get(db, "date_not_set"))
+
+
+# ------------------------------------------------------------- o'yinlar (kunlar)
+def rounds_total(db: Database) -> int:
+    return max(db.get_int("rounds"), 1)
+
+
+def rounds_done(db: Database) -> int:
+    return max(db.get_int("round_done"), 0)
+
+
+def has_results(db: Database) -> bool:
+    """Kamida bitta o'yin o'tkazilganmi (foydalanuvchilarga «G'oliblar» tugmasi ko'rinadi)."""
+    return db.get_bool("contest_drawn") or rounds_done(db) > 0
+
+
+def total_winners(db: Database) -> int:
+    return max(db.get_int("winners_count"), 1) * rounds_total(db)
+
+
+def schedule_text(db: Database, config: Config) -> str:
+    """Foydalanuvchilar uchun: qolgan o'yinlar jadvali («03.12 – 07.12.2026, har kuni 20:00 da»)."""
+    remaining = rounds_total(db) - rounds_done(db)
+    first = draw_at(db, config)
+    if remaining <= 1 or first is None:
+        return draw_at_text(db, config)
+    last = first + timedelta(days=remaining - 1)
+    return html.escape(texts.render(
+        db, "date_schedule",
+        first=first.strftime("%d.%m.%Y"), last=last.strftime("%d.%m.%Y"), time=first.strftime("%H:%M"),
+        days=remaining, per_round=max(db.get_int("winners_count"), 1),
+    ), quote=False)
 
 
 def user_mention(user_id: int, full_name: str | None, username: str | None = None) -> str:
@@ -79,16 +112,26 @@ async def on_user_verified(bot: Bot, db: Database, user_id: int) -> None:
 
 
 # -------------------------------------------------------------- g'oliblar
-async def run_draw(bot: Bot, db: Database, config: Config) -> list[int] | None:
-    """G'oliblarni tasodifiy tanlaydi. Allaqachon o'tkazilgan bo'lsa None qaytaradi."""
+async def run_draw(
+    bot: Bot, db: Database, config: Config, expected_round: int | None = None
+) -> list[int] | None:
+    """Navbatdagi o'yin g'oliblarini tasodifiy tanlaydi.
+
+    Konkurs yakunlangan bo'lsa (yoki `expected_round` navbatdagi o'yin bo'lmasa — masalan, tugma
+    ikki marta bosilganda) None qaytaradi. Oldingi o'yinlarda yutganlar qayta tanlanmaydi.
+    """
     async with _draw_lock:
         if db.get_bool("contest_drawn"):
+            return None
+        round_no = rounds_done(db) + 1
+        if expected_round is not None and expected_round != round_no:
             return None
 
         contest_id = db.contest_id
         required = db.get_int("required_refs")
         winners_count = max(db.get_int("winners_count"), 1)
-        candidates = await db.pool(contest_id, required)
+        already = {r["user_id"] for r in await db.winners(contest_id)}
+        candidates = [uid for uid in await db.pool(contest_id, required) if uid not in already]
 
         rng = random.SystemRandom()
         rng.shuffle(candidates)
@@ -103,33 +146,56 @@ async def run_draw(bot: Bot, db: Database, config: Config) -> list[int] | None:
                 continue
             winners.append(uid)
 
-        await db.save_winners(contest_id, winners)
-        await db.set("contest_drawn", True)
+        await db.add_winners(contest_id, round_no, winners)
+        await db.set("round_done", round_no)
         await db.set("last_pool_size", len(candidates))
-        await db.set("contest_active", False)
+        if round_no >= rounds_total(db):
+            await db.set("contest_drawn", True)
+            await db.set("contest_active", False)
+        else:
+            # Keyingi o'yin — ertasi kuni shu vaqtda
+            when = draw_at(db, config)
+            if when is not None:
+                await db.set("draw_at", (when + timedelta(days=1)).strftime(DATE_FORMAT))
 
-    log.info("Konkurs #%s yakunlandi. Qozonda: %s, g'oliblar: %s", contest_id, len(candidates), winners)
-    await _announce(bot, db, config, contest_id, len(candidates), winners)
+    log.info(
+        "Konkurs #%s, %s-o'yin: qozonda %s, g'oliblar: %s", contest_id, round_no, len(candidates), winners
+    )
+    await _announce(bot, db, config, contest_id, round_no, len(candidates), winners)
     return winners
 
 
-async def winners_text(db: Database, contest_id: int) -> str:
-    rows = await db.winners(contest_id)
+def _round_title(db: Database, round_no: int) -> str:
+    return texts.render(db, "round_header", round=round_no, rounds=rounds_total(db))
+
+
+async def winners_text(db: Database, contest_id: int, round_no: int | None = None) -> str:
+    """G'oliblar ro'yxati. `round_no` berilsa — faqat o'sha o'yin, aks holda hammasi (kunlar bo'yicha)."""
+    rows = await db.winners(contest_id, round_no)
     if not rows:
         return texts.get(db, "winners_none")
-    lines = [
-        texts.render(db, "winner_line", user=user_mention(r["user_id"], r["full_name"], r["username"]))
-        for r in rows
-    ]
-    return texts.get(db, "winners_header") + "\n\n" + "\n".join(lines)
+    multi = rounds_total(db) > 1 or any(r["round"] > 1 for r in rows)
+    header = texts.get(db, "winners_header")
+    if multi and round_no is not None:
+        header += "\n" + _round_title(db, round_no)
+    lines: list[str] = []
+    current = None
+    for r in rows:
+        if multi and round_no is None and r["round"] != current:
+            current = r["round"]
+            lines.append(("\n" if lines else "") + _round_title(db, current))
+        lines.append(
+            texts.render(db, "winner_line", user=user_mention(r["user_id"], r["full_name"], r["username"]))
+        )
+    return header + "\n\n" + "\n".join(lines)
 
 
 async def _announce(
-    bot: Bot, db: Database, config: Config, contest_id: int, pool_size: int, winners: list[int]
+    bot: Bot, db: Database, config: Config, contest_id: int, round_no: int, pool_size: int, winners: list[int]
 ) -> None:
-    result_text = await results_text(db, contest_id, pool_size)
+    result_text = await results_text(db, contest_id, pool_size, round_no)
 
-    # Konkurs yakunlandi — foydalanuvchilarga "G'oliblar" tugmasi bor yangi menyu yuboriladi
+    # Foydalanuvchilarga "G'oliblar" tugmasi bor yangi menyu yuboriladi
     admins = config.admin_ids | db.db_admins
     for uid in winners:
         try:
@@ -140,7 +206,7 @@ async def _announce(
         except TelegramAPIError:
             pass
 
-    admin_text, admin_kb = await admin_winners_message(db, contest_id, pool_size)
+    admin_text, admin_kb = await admin_winners_message(db, contest_id, pool_size, round_no)
     for admin_id in admins:
         try:
             await bot.send_message(admin_id, admin_text, reply_markup=admin_kb)
@@ -154,17 +220,25 @@ async def _announce(
         )
 
 
-async def admin_winners_message(db: Database, contest_id: int, pool_size: int):
-    """Adminlar uchun: g'oliblarga yozish uchun havola, username va ID bilan."""
-    rows = await db.winners(contest_id)
+async def admin_winners_message(db: Database, contest_id: int, pool_size: int, round_no: int | None = None):
+    """Adminlar uchun: g'oliblarga yozish uchun havola, username va ID bilan.
+
+    `round_no` berilsa — faqat o'sha o'yin g'oliblari, aks holda barcha o'yinlarniki.
+    """
+    rows = await db.winners(contest_id, round_no)
+    multi = rounds_total(db) > 1 or any(r["round"] > 1 for r in rows)
+    title = "🔔 <b>G'oliblar aniqlandi</b>"
+    if multi and round_no is not None:
+        title += f" — <b>{round_no}-o'yin</b> ({round_no}/{rounds_total(db)})"
     if not rows:
-        return "🔔 <b>G'oliblar aniqlanmadi</b> — qozon bo'sh edi.", None
+        return title.replace("aniqlandi", "aniqlanmadi") + "\n\nQozon bo'sh edi (yoki hamma allaqachon yutgan).", None
     lines = []
     buttons = []
     for i, r in enumerate(rows, start=1):
         name = html.escape(r["full_name"] or str(r["user_id"]))
         username = r["username"]
-        line = f'{i}. <a href="tg://user?id={r["user_id"]}">{name}</a>'
+        prefix = f"[{r['round']}-kun] " if multi and round_no is None else ""
+        line = f'{i}. {prefix}<a href="tg://user?id={r["user_id"]}">{name}</a>'
         if username:
             line += f" — @{html.escape(username)}"
             buttons.append([InlineKeyboardButton(text=f"✍️ {r['full_name'] or username}"[:60], url=f"https://t.me/{username}")])
@@ -172,21 +246,29 @@ async def admin_winners_message(db: Database, contest_id: int, pool_size: int):
             line += " — <i>username yo'q</i>"
         line += f"\n    ID: <code>{r['user_id']}</code>"
         lines.append(line)
-    text = (
-        "🔔 <b>G'oliblar aniqlandi</b>\n\n" + "\n".join(lines)
-        + f"\n\n🎲 Qozonda: <b>{pool_size}</b> kishi\n\n"
-        "ℹ️ Ism ustiga bosib profilni ochishingiz va yozishingiz mumkin. "
+    text = title + "\n\n" + "\n".join(lines)
+    if round_no is not None:
+        text += f"\n\n🎲 Qozonda: <b>{pool_size}</b> kishi"
+        if multi:
+            left = rounds_total(db) - round_no
+            text += f"\n🔁 Qolgan o'yinlar: <b>{left}</b>" if left > 0 else "\n🏁 Bu oxirgi o'yin edi — konkurs yakunlandi."
+    text += (
+        "\n\nℹ️ Ism ustiga bosib profilni ochishingiz va yozishingiz mumkin. "
         "Username bor g'oliblarga quyidagi tugma orqali to'g'ridan-to'g'ri yozasiz."
     )
     buttons.append([InlineKeyboardButton(text="📢 Kanalga e'lon qilish", callback_data="ct:post")])
     return text, InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
-async def results_text(db: Database, contest_id: int, pool_size: int | None = None) -> str:
+async def results_text(
+    db: Database, contest_id: int, pool_size: int | None = None, round_no: int | None = None
+) -> str:
     """G'oliblar ro'yxati + qozondagilar soni (foydalanuvchilar va kanal uchun)."""
     if pool_size is None:
         pool_size = db.get_int("last_pool_size")
-    return await winners_text(db, contest_id) + "\n\n" + texts.render(db, "results_footer", pool=pool_size)
+    return (
+        await winners_text(db, contest_id, round_no) + "\n\n" + texts.render(db, "results_footer", pool=pool_size)
+    )
 
 
 async def scheduler_loop(bot: Bot, db: Database, config: Config, interval: int = 20) -> None:

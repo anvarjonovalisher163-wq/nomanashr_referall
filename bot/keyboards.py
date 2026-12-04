@@ -25,7 +25,7 @@ def main_menu(db: Database, is_admin: bool = False) -> ReplyKeyboardMarkup:
     label = lambda key: KeyboardButton(text=texts.get(db, key))  # noqa: E731
     rows = [[label("btn_ref"), label("btn_about")]]
     # "G'oliblar" tugmasi faqat konkurs yakunlangandan keyin ko'rinadi
-    if db.get_bool("contest_drawn"):
+    if db.get_bool("contest_drawn") or db.get_int("round_done") > 0:
         rows.append([label("btn_winners")])
     if is_admin:
         rows.append([KeyboardButton(text=ADMIN_BUTTON)])
@@ -34,7 +34,10 @@ def main_menu(db: Database, is_admin: bool = False) -> ReplyKeyboardMarkup:
 
 def subscribe_kb(db: Database, channels: list[Channel]) -> InlineKeyboardMarkup:
     rows = [
-        [InlineKeyboardButton(text=texts.render(db, "btn_channel", title=ch.title), url=ch.invite_link)]
+        [InlineKeyboardButton(
+            text=texts.render(db, "btn_instagram" if ch.is_instagram else "btn_channel", title=ch.title),
+            url=ch.invite_link,
+        )]
         for ch in channels
     ]
     rows.append([InlineKeyboardButton(text=texts.get(db, "btn_check_sub"), callback_data="check_sub")])

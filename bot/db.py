@@ -80,7 +80,9 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "contest_active": "0",
     "contest_drawn": "0",
     "required_refs": "5",
-    "winners_count": "3",
+    "winners_count": "3",  # bitta o'yinda (kunda) tanlanadigan g'oliblar soni
+    "rounds": "1",  # o'yinlar (kunlar) soni: g'oliblar shuncha kun, har kuni bir martadan aniqlanadi
+    "round_done": "0",  # joriy konkursda o'tkazilgan o'yinlar soni
     "draw_at": "",
     "bot_enabled": "1",
     "check_sub_on_draw": "1",
@@ -104,6 +106,11 @@ class Channel:
     chat_id: int
     title: str
     invite_link: str
+    kind: str = "telegram"  # telegram | instagram
+
+    @property
+    def is_instagram(self) -> bool:
+        return self.kind == "instagram"
 
 
 @dataclass
@@ -148,6 +155,15 @@ class Database:
         if "base_count" not in columns:
             # Kanal botga qo'shilgan paytdagi obunachilar soni
             await self._conn.execute("ALTER TABLE channels ADD COLUMN base_count INTEGER")
+        if "kind" not in columns:
+            # telegram — obuna get_chat_member orqali tekshiriladi;
+            # instagram — tekshirib bo'lmaydi, «Tekshirish» bosilgach bajarilgan hisoblanadi
+            await self._conn.execute("ALTER TABLE channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'telegram'")
+        async with self._conn.execute("PRAGMA table_info(winners)") as cur:
+            columns = {row[1] async for row in cur}
+        if "round" not in columns:
+            # Qaysi o'yinda (kunda) yutgani
+            await self._conn.execute("ALTER TABLE winners ADD COLUMN round INTEGER NOT NULL DEFAULT 1")
         for key, value in DEFAULT_SETTINGS.items():
             await self._conn.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (key, value)
@@ -414,38 +430,50 @@ class Database:
             return await cur.fetchall()
 
     # ----------------------------------------------------------------- winners
-    async def save_winners(self, contest_id: int, user_ids: list[int]) -> None:
-        await self.conn.execute("DELETE FROM winners WHERE contest_id = ?", (contest_id,))
+    async def add_winners(self, contest_id: int, round_no: int, user_ids: list[int]) -> None:
+        """O'yin g'oliblarini qo'shadi (oldingi o'yinlarning g'oliblari saqlanib qoladi)."""
+        async with self.conn.execute(
+            "SELECT COALESCE(MAX(place), 0) FROM winners WHERE contest_id = ?", (contest_id,)
+        ) as cur:
+            last_place = (await cur.fetchone())[0]
         await self.conn.executemany(
-            "INSERT INTO winners (contest_id, user_id, place, created_at) VALUES (?, ?, ?, ?)",
-            [(contest_id, uid, place, now_iso()) for place, uid in enumerate(user_ids, start=1)],
+            "INSERT OR IGNORE INTO winners (contest_id, user_id, place, created_at, round) VALUES (?, ?, ?, ?, ?)",
+            [
+                (contest_id, uid, last_place + i, now_iso(), round_no)
+                for i, uid in enumerate(user_ids, start=1)
+            ],
         )
         await self.conn.commit()
 
-    async def winners(self, contest_id: int) -> list[aiosqlite.Row]:
-        async with self.conn.execute(
-            "SELECT w.place, w.user_id, u.full_name, u.username FROM winners w "
-            "LEFT JOIN users u ON u.user_id = w.user_id WHERE w.contest_id = ? ORDER BY w.place",
-            (contest_id,),
-        ) as cur:
+    async def winners(self, contest_id: int, round_no: int | None = None) -> list[aiosqlite.Row]:
+        sql = (
+            "SELECT w.place, w.round, w.user_id, u.full_name, u.username FROM winners w "
+            "LEFT JOIN users u ON u.user_id = w.user_id WHERE w.contest_id = ?"
+        )
+        args: tuple = (contest_id,)
+        if round_no is not None:
+            sql += " AND w.round = ?"
+            args += (round_no,)
+        async with self.conn.execute(sql + " ORDER BY w.round, w.place", args) as cur:
             return await cur.fetchall()
 
     # ---------------------------------------------------------------- channels
     async def channels(self) -> list[Channel]:
         async with self.conn.execute("SELECT * FROM channels ORDER BY id") as cur:
             return [
-                Channel(row["id"], row["chat_id"], row["title"], row["invite_link"])
+                Channel(row["id"], row["chat_id"], row["title"], row["invite_link"], row["kind"] or "telegram")
                 async for row in cur
             ]
 
     async def add_channel(
-        self, chat_id: int, title: str, invite_link: str, base_count: int | None = None
+        self, chat_id: int, title: str, invite_link: str, base_count: int | None = None,
+        kind: str = "telegram",
     ) -> None:
         await self.conn.execute(
-            "INSERT INTO channels (chat_id, title, invite_link, base_count) VALUES (?, ?, ?, ?) "
-            "ON CONFLICT(chat_id) DO UPDATE SET title = excluded.title, "
+            "INSERT INTO channels (chat_id, title, invite_link, base_count, kind) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(chat_id) DO UPDATE SET title = excluded.title, kind = excluded.kind, "
             "invite_link = excluded.invite_link, base_count = COALESCE(channels.base_count, excluded.base_count)",
-            (chat_id, title, invite_link, base_count),
+            (chat_id, title, invite_link, base_count, kind),
         )
         await self.conn.commit()
 
@@ -488,6 +516,24 @@ class Database:
             await self.conn.execute(
                 "INSERT OR IGNORE INTO sub_pending (user_id, chat_id) VALUES (?, ?)", (user_id, chat_id)
             )
+        await self.conn.commit()
+
+    async def joined_chat_ids(self, user_id: int) -> set[int]:
+        async with self.conn.execute("SELECT chat_id FROM channel_joins WHERE user_id = ?", (user_id,)) as cur:
+            return {row[0] async for row in cur}
+
+    async def mark_joined(self, user_id: int, chat_ids: list[int]) -> None:
+        """Tekshirib bo'lmaydigan (Instagram) sahifalarni foydalanuvchi uchun bajarilgan deb belgilaydi."""
+        if not chat_ids:
+            return
+        now = now_iso()
+        await self.conn.executemany(
+            "INSERT OR IGNORE INTO channel_joins (user_id, chat_id, joined_at) VALUES (?, ?, ?)",
+            [(user_id, chat_id, now) for chat_id in chat_ids],
+        )
+        await self.conn.executemany(
+            "DELETE FROM sub_pending WHERE user_id = ? AND chat_id = ?", [(user_id, c) for c in chat_ids]
+        )
         await self.conn.commit()
 
     async def join_stats(self) -> dict[int, tuple[int, int]]:

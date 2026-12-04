@@ -49,8 +49,15 @@ async def is_member(bot: Bot, chat_id: int, user_id: int, use_cache: bool = True
 async def unsubscribed_channels(
     bot: Bot, db: Database, user_id: int, use_cache: bool = True
 ) -> list[Channel]:
+    channels = await db.channels()
+    # Instagram obunasini Telegram orqali tekshirib bo'lmaydi: foydalanuvchi obuna oynasida
+    # «✅ Tekshirish» ni bosgach, sahifa bajarilgan hisoblanadi (channel_joins jadvalida).
+    done = await db.joined_chat_ids(user_id) if any(ch.is_instagram for ch in channels) else set()
     result = []
-    for channel in await db.channels():
-        if not await is_member(bot, channel.chat_id, user_id, use_cache):
+    for channel in channels:
+        if channel.is_instagram:
+            if channel.chat_id not in done:
+                result.append(channel)
+        elif not await is_member(bot, channel.chat_id, user_id, use_cache):
             result.append(channel)
     return result

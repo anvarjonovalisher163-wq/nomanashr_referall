@@ -22,6 +22,7 @@ class AdminStates(StatesGroup):
     admin_add = State()
     set_required = State()
     set_winners = State()
+    set_rounds = State()
     set_date = State()
     set_prize = State()
     edit_text = State()

@@ -35,6 +35,7 @@ _DEFS: list[TextDef] = [
     TextDef("btn_about", "Tugma: konkurs haqida", "ℹ️ Konkurs haqida", "button"),
     TextDef("btn_winners", "Tugma: g'oliblar", "🎁 G'oliblar", "button"),
     TextDef("btn_channel", "Tugma: kanalga obuna", "➕ {title}", "button", ("title",)),
+    TextDef("btn_instagram", "Tugma: Instagram sahifasi", "📸 {title}", "button", ("title",)),
     TextDef("btn_check_sub", "Tugma: obunani tekshirish", "✅ Tekshirish", "button"),
     TextDef("btn_share", "Tugma: do'stlarga ulashish", "📤 Do'stlarga ulashish", "button"),
     # ---------------------------------------------------------------- asosiy xabarlar
@@ -101,11 +102,17 @@ _DEFS: list[TextDef] = [
     TextDef("state_active", "Konkurs holati: faol", "🟢 Faol"),
     TextDef("state_inactive", "Konkurs holati: faol emas", "⏸ Faol emas"),
     TextDef("state_drawn", "Konkurs holati: yakunlangan", "🏁 Yakunlangan"),
+    TextDef(
+        "date_schedule", "Sana: bir necha kunlik jadval",
+        "{first} – {last}, har kuni soat {time} da {per_round} tadan g'olib",
+        "plain", ("first", "last", "time", "days", "per_round"),
+    ),
     TextDef("date_not_set", "Sana belgilanmagan", "belgilanmagan", "plain"),
     TextDef("prize_text", "Sovg'alar matni", "🎁 Sovg'alar haqida ma'lumot tez orada e'lon qilinadi."),
     # ---------------------------------------------------------------- g'oliblar
     TextDef("winners_not_yet", "G'oliblar hali aniqlanmagan", "⏳ G'oliblar hali aniqlanmagan.", rich=True),
     TextDef("winners_header", "G'oliblar sarlavhasi", "🏆 <b>Konkurs g'oliblari:</b>", rich=True),
+    TextDef("round_header", "O'yin (kun) sarlavhasi", "📅 <b>{round}-kun</b>", placeholders=("round", "rounds")),
     TextDef("winner_line", "G'olib qatori", "🎉 {user}", placeholders=("user",)),
     TextDef(
         "winners_none", "G'olib yo'q",

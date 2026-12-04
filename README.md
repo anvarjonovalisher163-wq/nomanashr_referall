@@ -10,7 +10,9 @@ Majburiy obuna + referal + random qozon + avtomatik g'olib aniqlash + to'liq adm
    Sozlamalarda «Taklif qilingan do'st ham kanallarga obuna bo'lishi shart» yoqilsa — taklif faqat do'st
    barcha kanallarga obuna bo'lgach sanaladi (soxta takliflarga qarshi).
 4. **N ta** tasdiqlangan do'st taklif qilgan foydalanuvchi avtomatik ravishda **random qozonga** qo'shiladi.
-5. Belgilangan **sana va vaqtda** bot qozondan `random.SystemRandom` yordamida **n ta g'olibni** (o'rinlarsiz, teng) tanlaydi
+5. Belgilangan **sana va vaqtda** bot qozondan `random.SystemRandom` yordamida **n ta g'olibni** (o'rinlarsiz, teng) tanlaydi.
+   Konkursni **bir necha kunga** bo'lish mumkin (masalan, 5 kun × 4 g'olib = 20 sovg'a): har kuni shu vaqtda o'yin
+   o'tadi, oldingi kunlarda yutganlar qayta tanlanmaydi
    (ixtiyoriy: tanlashda g'olibning hali ham kanallarda ekanligi qayta tekshiriladi).
 6. G'oliblarga, adminlarga va (ixtiyoriy) barcha foydalanuvchilarga natija e'lon qilinadi.
    Adminlarga g'oliblar profil havolasi, @username va ID bilan, username borlariga «✍️ Yozish» tugmasi bilan keladi.
@@ -48,10 +50,12 @@ Foydalanuvchi har bir yangi do'sti qo'shilganda «Takliflaringiz: 3/5» kabi xab
   Botga o'tish - bot
   Shartlar - alert:3 ta do'st taklif qiling   ← bosilganda oyna chiqadi
   ```
-- **🎯 Konkurs** — boshlash/to'xtatish, takliflar soni (N), g'oliblar soni, sana, sovg'a matni,
+- **🎯 Konkurs** — boshlash/to'xtatish, takliflar soni (N), kunlar soni, har kuni g'oliblar soni, sana, sovg'a matni,
   qozon ro'yxatini CSV yuklab olish, g'oliblarni hozir aniqlash, yangi konkurs boshlash (hisoblar 0 dan).
 - **📡 Majburiy kanallar** — qo'shish (`@username`, `-100...` ID, yoki forward), o'chirish.
   Yopiq kanal uchun: `-1001234567890 https://t.me/+AbCdEf`. Bot kanalda **admin** bo'lishi shart.
+  **Instagram** sahifasi: `https://instagram.com/sahifa Nomi` — obunani tekshirib bo'lmagani uchun
+  foydalanuvchi «✅ Tekshirish» ni bosgach bajarilgan hisoblanadi.
 - **📝 Bot matnlari** — botdan foydalanuvchiga boradigan **har bir** xabar, menyu tugmasi va oyna matnini
   o'zgartirish yoki standartga qaytarish (start xabari, obuna talabi, taklif xabarlari, natijam, reyting,
   konkurs haqida, g'olib xabari va h.k.). `{name}`, `{count}`, `{required}` kabi o'zgaruvchilar avtomatik almashtiriladi.

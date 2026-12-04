@@ -15,7 +15,7 @@ from bot.keyboards import main_menu, subscribe_kb
 from bot.services import subscription
 from bot.services.buttons import ref_link, share_url
 from bot.services.rich import send_rich
-from bot.services.contest import draw_at_text, on_user_verified, winners_text
+from bot.services.contest import has_results, on_user_verified, schedule_text, total_winners, winners_text
 
 router = Router(name="user")
 
@@ -60,6 +60,8 @@ async def cmd_start(message: Message, bot: Bot, db: Database, is_admin: bool) ->
 @router.callback_query(F.data == "check_sub")
 async def check_sub(call: CallbackQuery, bot: Bot, db: Database, is_admin: bool) -> None:
     subscription.invalidate(call.from_user.id)
+    # Instagram sahifalarini tekshirib bo'lmaydi — «Tekshirish» bosilgani bajarilgan deb hisoblanadi
+    await db.mark_joined(call.from_user.id, [ch.chat_id for ch in await db.channels() if ch.is_instagram])
     missing = await subscription.unsubscribed_channels(bot, db, call.from_user.id, use_cache=False)
     if not is_admin:
         await db.track_subscriptions(call.from_user.id, {ch.chat_id for ch in missing})
@@ -113,8 +115,8 @@ async def about(message: Message, bot: Bot, db: Database, config: Config) -> Non
         "about_text",
         status=contest_state(db),
         required=db.get_int("required_refs"),
-        winners=db.get_int("winners_count"),
-        date=draw_at_text(db, config),
+        winners=total_winners(db),
+        date=schedule_text(db, config),
         prize=texts.get(db, "prize_text"),
         rule=texts.ref_rule(db),
     )
@@ -122,7 +124,7 @@ async def about(message: Message, bot: Bot, db: Database, config: Config) -> Non
 
 @router.message(MenuButton("btn_winners"))
 async def winners(message: Message, bot: Bot, db: Database, is_admin: bool) -> None:
-    if not db.get_bool("contest_drawn"):
+    if not has_results(db):
         # Eski klaviaturada qolgan tugma bosilsa — menyuni yangilab yuboramiz
         await send_rich(bot, message.chat.id, db, "winners_not_yet", reply_markup=main_menu(db, is_admin))
         return
