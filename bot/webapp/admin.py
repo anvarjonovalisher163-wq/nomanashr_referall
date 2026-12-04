@@ -1,0 +1,482 @@
+"""Admin panel API: /api/admin/* — boshqaruv, konkurs, kanallar, e'lon, rasm yuklash.
+
+Faqat adminlar (ADMIN_IDS yoki bazadagi adminlar). Bot sozlamalari, matnlar va adminlar — admin_bot.py.
+"""
+from __future__ import annotations
+
+import asyncio
+import csv
+import hashlib
+import html
+import io
+import logging
+import re
+import secrets
+from datetime import datetime
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from aiogram.enums import ChatMemberStatus
+from aiogram.exceptions import TelegramAPIError
+from aiogram.types import BufferedInputFile, FSInputFile, InlineKeyboardMarkup
+from aiohttp import web
+
+from bot import texts
+from bot.services import subscription
+from bot.services.broadcast import BroadcastResult, _send_one
+from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons
+from bot.services.contest import (
+    DATE_FORMAT, draw_at, draw_at_text, has_results, parse_date, results_text, rounds_done, rounds_total,
+    run_draw, schedule_text, total_winners,
+)
+from bot.services.rich import send_rich
+from bot.webapp.admin_bot import BotSettingsAPI
+
+if TYPE_CHECKING:
+    from bot.webapp.server import WebApp
+
+log = logging.getLogger(__name__)
+
+IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+MAX_IMAGE = 5 * 1024 * 1024
+SEGMENTS = {
+    "all": "Hammaga",
+    "unsub": "Kanallarga obuna bo'lmaganlar",
+    "noref": "Obuna bo'lgan, hech kimni taklif qilmagan",
+    "partial": "Taklif qilgan, lekin {n} taga yetmagan",
+    "pool": "Random qozondagilar",
+}
+INSTAGRAM_RE = re.compile(
+    r"^(?:https?://)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)/([A-Za-z0-9._]{1,30})/?(?:\?.*)?$",
+    re.IGNORECASE,
+)
+
+
+def _ok(**data) -> web.Response:
+    return web.json_response({"ok": True, **data})
+
+
+def _fail(message: str, status: int = 400) -> web.Response:
+    return web.json_response({"ok": False, "message": message}, status=status)
+
+
+def _format(text: str) -> str:
+    """Oddiy matn -> Telegram HTML. **qalin** va _kursiv_ qo'llab-quvvatlanadi."""
+    text = html.escape(text.strip())
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text, flags=re.S)
+    return re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"<i>\1</i>", text, flags=re.S)
+
+
+def instagram_chat_id(username: str) -> int:
+    """Instagram sahifasi uchun barqaror soxta ID (musbat — Telegram kanal ID lari bilan to'qnashmaydi)."""
+    return int.from_bytes(hashlib.sha256(username.lower().encode()).digest()[:7], "big")
+
+
+class AdminAPI:
+    def __init__(self, webapp: "WebApp") -> None:
+        self.w = webapp
+        self.bot, self.db, self.config = webapp.bot, webapp.db, webapp.config
+        self.uploads = Path(self.config.db_path).resolve().parent / "uploads"
+        self.job: dict | None = None
+        self._tasks: set[asyncio.Task] = set()
+
+    def routes(self, app: web.Application) -> None:
+        r = app.router
+        r.add_get("/media/{name:[A-Za-z0-9_-]+\\.(?:jpg|png|webp)}", self.media)
+        r.add_get("/api/admin/overview", self.overview)
+        r.add_get("/api/admin/contest", self.contest)
+        r.add_post("/api/admin/contest", self.save_contest)
+        r.add_post("/api/admin/contest/toggle", self.toggle_contest)
+        r.add_post("/api/admin/contest/draw", self.draw)
+        r.add_post("/api/admin/contest/new", self.new_contest)
+        r.add_post("/api/admin/contest/export-pool", self.export_pool)
+        r.add_post("/api/admin/contest/post", self.post_results)
+        r.add_get("/api/admin/channels", self.channels)
+        r.add_post("/api/admin/channel", self.add_channel)
+        r.add_post("/api/admin/channel/{id:\\d+}/delete", self.delete_channel)
+        r.add_post("/api/admin/upload", self.upload)
+        r.add_get("/api/admin/audiences", self.audiences)
+        r.add_get("/api/admin/broadcast", self.broadcast_status)
+        r.add_post("/api/admin/broadcast", self.broadcast)
+        BotSettingsAPI(self).routes(app)
+
+    # ------------------------------------------------------------------ himoya
+    async def _admin(self, request: web.Request):
+        user = await self.w._user(request)
+        if not user:
+            return None, _fail("Panelni Telegram ichidan oching.", 401)
+        if not self.w._is_admin(user.id):
+            return None, _fail("Bu bo'lim faqat adminlar uchun.", 403)
+        return user, None
+
+    def _spawn(self, coro) -> None:
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def _status(self) -> str:
+        if self.db.get_bool("contest_drawn"):
+            return "drawn"
+        return "active" if self.db.get_bool("contest_active") else "paused"
+
+    # --------------------------------------------------------------- boshqaruv
+    async def overview(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        s = await self.db.stats()
+        when = draw_at(self.db, self.config)
+        return _ok(
+            contest_id=self.db.contest_id, status=self._status(),
+            draw_at=when.isoformat() if when and not self.db.get_bool("contest_drawn") else None,
+            rounds=rounds_total(self.db), done=rounds_done(self.db), required=self.db.get_int("required_refs"),
+            users=s["users"], today=s["today"], active=s["active"], dau=s["dau"],
+            refs=s["refs_total"], refs_pending=s["refs_pending"], pool=s["pool"],
+        )
+
+    # ----------------------------------------------------------------- konkurs
+    async def _contest_data(self) -> dict:
+        db = self.db
+        required = db.get_int("required_refs")
+        pool = await db.pool(db.contest_id, required)
+        rows = await db.winners(db.contest_id)
+        won = {r["user_id"] for r in rows}
+        when = draw_at(db, self.config)
+        channels = [{"chat_id": ch.chat_id, "title": ch.title} for ch in await db.channels() if not ch.is_instagram]
+        return {
+            "id": db.contest_id, "status": self._status(), "required": required,
+            "rounds": rounds_total(db), "done": rounds_done(db), "winners_count": max(db.get_int("winners_count"), 1),
+            "total_winners": total_winners(db),
+            "draw_at": when.strftime("%Y-%m-%dT%H:%M") if when else "",
+            "draw_at_iso": when.isoformat() if when else None,
+            "draw_at_text": draw_at_text(db, self.config), "schedule": schedule_text(db, self.config),
+            "pool": len(pool), "pool_left": len([u for u in pool if u not in won]),
+            "has_results": has_results(db), "last_pool": db.get_int("last_pool_size"),
+            "prize_text": texts.get(db, "prize_text"),
+            "winners": [{"round": r["round"], "id": r["user_id"], "name": r["full_name"] or str(r["user_id"]),
+                         "username": r["username"]} for r in rows],
+            "channels": channels,
+        }
+
+    async def contest(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        return _ok(**await self._contest_data())
+
+    async def save_contest(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        db, data = self.db, await self.w._json(request)
+
+        def number(key: str, lo: int, hi: int) -> int | None:
+            try:
+                value = int(data[key])
+            except (TypeError, ValueError):
+                raise ValueError("Son kiriting.") from None
+            if not lo <= value <= hi:
+                raise ValueError(f"Qiymat {lo}–{hi} oralig'ida bo'lsin.")
+            return value
+
+        note = ""
+        try:
+            if "required" in data:
+                await db.set("required_refs", number("required", 1, 10_000))
+            if "winners_count" in data:
+                await db.set("winners_count", number("winners_count", 1, 1000))
+            if "rounds" in data:
+                done = rounds_done(db)
+                value = number("rounds", max(done, 1), 365)
+                await db.set("rounds", value)
+                if done and value == done and not db.get_bool("contest_drawn"):
+                    await db.set("contest_drawn", True)
+                    await db.set("contest_active", False)
+                    note = "Barcha o'yinlar o'tkazilgan — konkurs yakunlandi."
+        except ValueError as exc:
+            return _fail(str(exc))
+        if "draw_at" in data:
+            raw = str(data["draw_at"] or "").replace("T", " ")
+            when = parse_date(raw, self.config)
+            if when is None:
+                return _fail("Sana noto'g'ri.")
+            if when <= datetime.now(self.config.tz):
+                return _fail("Sana kelajakda bo'lishi kerak.")
+            await db.set("draw_at", when.strftime(DATE_FORMAT))
+        return _ok(note=note, **await self._contest_data())
+
+    async def toggle_contest(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        if self.db.get_bool("contest_drawn"):
+            return _fail("Konkurs yakunlangan. Yangi konkurs boshlang.")
+        activate = bool((await self.w._json(request)).get("active"))
+        if activate:
+            when = draw_at(self.db, self.config)
+            if not when or when <= datetime.now(self.config.tz):
+                return _fail("Avval kelajakdagi sanani belgilang.")
+        await self.db.set("contest_active", activate)
+        return _ok(**await self._contest_data())
+
+    async def draw(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        expected = (await self.w._json(request)).get("round")
+        if self.db.get_bool("contest_drawn") or expected != rounds_done(self.db) + 1:
+            return _fail("Bu o'yin g'oliblari allaqachon aniqlangan.")
+        # G'oliblarga xabar va e'lonlar fon rejimida ketadi; panel natijani qayta so'raydi
+        self._spawn(run_draw(self.bot, self.db, self.config, expected_round=int(expected)))
+        return _ok()
+
+    async def new_contest(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        db = self.db
+        await db.set("contest_id", db.contest_id + 1)
+        await db.set("contest_active", False)
+        await db.set("contest_drawn", False)
+        await db.set("round_done", 0)
+        await db.set("draw_at", "")
+        return _ok(**await self._contest_data())
+
+    async def export_pool(self, request: web.Request) -> web.Response:
+        user, err = await self._admin(request)
+        if err:
+            return err
+        rows = await self.db.pool_details(self.db.contest_id, self.db.get_int("required_refs"))
+        if not rows:
+            return _fail("Qozon hozircha bo'sh.")
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, delimiter=";")
+        writer.writerow(["ID", "Ism", "Username", "Takliflar"])
+        for r in rows:
+            writer.writerow([r["user_id"], r["full_name"], f"@{r['username']}" if r["username"] else "", r["cnt"]])
+        file = BufferedInputFile(buffer.getvalue().encode("utf-8-sig"), filename=f"qozon_konkurs_{self.db.contest_id}.csv")
+        try:
+            await self.bot.send_document(user.id, file, caption=f"🎲 Random qozon: {len(rows)} kishi")
+        except TelegramAPIError:
+            return _fail("Botga fayl yuborib bo'lmadi. Avval botga /start yozing.")
+        return _ok(total=len(rows))
+
+    async def post_results(self, request: web.Request) -> web.Response:
+        user, err = await self._admin(request)
+        if err:
+            return err
+        if not has_results(self.db):
+            return _fail("G'oliblar hali aniqlanmagan.")
+        data = await self.w._json(request)
+        text = await results_text(self.db, self.db.contest_id, round_no=rounds_done(self.db) or None)
+        if data.get("preview"):
+            target: int | str = user.id
+        else:
+            raw = str(data.get("chat", "")).strip()
+            if raw.startswith("https://t.me/") and "+" not in raw:
+                raw = "@" + raw.removeprefix("https://t.me/").strip("/")
+            if not (raw.lstrip("-").isdigit() or raw.startswith("@")) or len(raw) > 50:
+                return _fail("Kanalni tanlang yoki @username / ID yozing.")
+            target = int(raw) if raw.lstrip("-").isdigit() else raw
+        try:
+            await send_rich(self.bot, target, self.db, "winners_header", text=text)
+        except TelegramAPIError:
+            if data.get("preview"):
+                return _fail("Yuborib bo'lmadi — botga /start bosganingizni tekshiring.")
+            return _fail("Joylab bo'lmadi — bot kanalda admin va post yozish huquqiga ega ekanini tekshiring.")
+        return _ok()
+
+    # ----------------------------------------------------------------- kanallar
+    async def channels(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        joins = await self.db.join_stats()
+        items = []
+        for ch in await self.db.channels():
+            admin = members = None
+            if not ch.is_instagram:
+                try:
+                    me = await self.bot.get_chat_member(ch.chat_id, self.bot.id)
+                    admin = me.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR)
+                    members = await self.bot.get_chat_member_count(ch.chat_id)
+                except TelegramAPIError:
+                    admin = False
+            total, today = joins.get(ch.chat_id, (0, 0))
+            items.append({"id": ch.id, "title": ch.title, "link": ch.invite_link, "instagram": ch.is_instagram,
+                          "admin": admin, "members": members, "joined": total, "joined_today": today})
+        return _ok(items=items)
+
+    async def add_channel(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        data = await self.w._json(request)
+        parts = str(data.get("ref", "")).split()
+        if not parts:
+            return _fail("Kanal @username'ini, ID sini yoki Instagram havolasini yozing.")
+        raw = parts[0].strip()
+        extra = " ".join(parts[1:]).strip()
+
+        insta = INSTAGRAM_RE.match(raw)
+        if insta and insta.group(1).lower() not in ("p", "reel", "reels", "stories", "explore", "accounts"):
+            username = insta.group(1)
+            title = (str(data.get("title") or "").strip() or extra or f"Instagram @{username}")[:100]
+            await self.db.add_channel(instagram_chat_id(username), title,
+                                      f"https://www.instagram.com/{username}/", None, kind="instagram")
+            return _ok(title=title)
+        if "instagram.com" in raw.lower() or "instagr.am" in raw.lower():
+            return _fail("Instagram sahifa havolasi noto'g'ri. Misol: https://instagram.com/sahifa")
+
+        custom_link = extra if extra.startswith("https://") else None
+        if raw.startswith("https://t.me/") and "+" not in raw:
+            raw = "@" + raw.removeprefix("https://t.me/").strip("/")
+        if not raw.lstrip("-").isdigit() and not raw.startswith("@"):
+            raw = "@" + raw
+        ref: int | str = int(raw) if raw.lstrip("-").isdigit() else raw
+        try:
+            chat = await self.bot.get_chat(ref)
+            me = await self.bot.get_chat_member(chat.id, self.bot.id)
+        except TelegramAPIError:
+            return _fail("Kanal topilmadi yoki bot unga qo'shilmagan.")
+        if me.status not in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR):
+            return _fail("Bot bu kanalda admin emas. Avval botni kanalga admin qiling.")
+        link = custom_link or (f"https://t.me/{chat.username}" if chat.username else chat.invite_link)
+        if not link:
+            try:
+                link = await self.bot.export_chat_invite_link(chat.id)
+            except TelegramAPIError:
+                return _fail("Taklif havolasini olib bo'lmadi. ID dan keyin havolani ham yozing: -100… https://t.me/+…")
+        try:
+            base = await self.bot.get_chat_member_count(chat.id)
+        except TelegramAPIError:
+            base = None
+        await self.db.add_channel(chat.id, chat.title or str(chat.id), link, base)
+        return _ok(title=chat.title)
+
+    async def delete_channel(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        await self.db.remove_channel(int(request.match_info["id"]))
+        return _ok()
+
+    # ----------------------------------------------------------------- rasmlar
+    async def upload(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        reader = await request.multipart()
+        part = await reader.next()
+        if part is None or part.name != "file":
+            return _fail("Rasm topilmadi.")
+        ext = IMAGE_TYPES.get((part.headers.get("Content-Type") or "").split(";")[0].strip())
+        if not ext:
+            return _fail("Faqat JPG, PNG yoki WEBP rasm.")
+        data = bytearray()
+        while chunk := await part.read_chunk(64 * 1024):
+            data.extend(chunk)
+            if len(data) > MAX_IMAGE:
+                return _fail("Rasm 5 MB dan katta.")
+        self.uploads.mkdir(parents=True, exist_ok=True)
+        name = f"{secrets.token_urlsafe(12)}.{ext}"
+        (self.uploads / name).write_bytes(bytes(data))
+        return _ok(url=f"/media/{name}")
+
+    async def media(self, request: web.Request) -> web.StreamResponse:
+        path = self.uploads / request.match_info["name"]
+        if not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
+
+    def _media_path(self, url: str) -> Path | None:
+        m = re.fullmatch(r"/media/([A-Za-z0-9_-]+\.(?:jpg|png|webp))", url or "")
+        path = self.uploads / m.group(1) if m else None
+        return path if path and path.is_file() else None
+
+    # ------------------------------------------------------------------- e'lon
+    def _label(self, key: str) -> str:
+        return SEGMENTS[key].replace("{n}", str(self.db.get_int("required_refs")))
+
+    async def audiences(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        return _ok(items=[{"key": k, "label": self._label(k), "count": len(await self.db.segment_user_ids(k)),
+                           "approx": k == "unsub"} for k in SEGMENTS])
+
+    def _job_view(self) -> dict | None:
+        return None if not self.job else {k: v for k, v in self.job.items() if not k.startswith("_")}
+
+    async def broadcast_status(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        return _ok(job=self._job_view())
+
+    async def broadcast(self, request: web.Request) -> web.Response:
+        user, err = await self._admin(request)
+        if err:
+            return err
+        if self.job and not self.job["done"]:
+            return _fail("Oldingi e'lon hali yuborilmoqda.")
+        data = await self.w._json(request)
+        segment = data.get("segment")
+        if segment not in SEGMENTS:
+            return _fail("Kimga yuborishni tanlang.")
+        text = _format(str(data.get("text", "")))
+        image = self._media_path(str(data.get("image") or ""))
+        if not text and not image:
+            return _fail("Xabar matnini yozing.")
+        if len(text) > (1000 if image else 3800):
+            return _fail("Xabar juda uzun." + (" Rasm bilan 1000 belgigacha." if image else ""))
+        rows = None
+        if str(data.get("buttons") or "").strip():
+            try:
+                rows = await parse_buttons(str(data["buttons"]), self.db)
+            except ButtonParseError as exc:
+                return _fail(f"Tugmalar: {exc}")
+        test = bool(data.get("test"))
+        ids = [user.id] if test else await self.db.segment_user_ids(segment)
+        if not ids:
+            return _fail("Bu guruhda hech kim yo'q.")
+        self.job = {"segment": self._label(segment), "total": len(ids), "sent": 0, "failed": 0, "blocked": 0,
+                    "skipped": 0, "done": False, "test": test, "started": datetime.now().isoformat()}
+        recheck = segment == "unsub" and not test
+        self._spawn(self._run(ids, text, image, rows, recheck))
+        return _ok(job=self._job_view())
+
+    async def _run(self, ids: list[int], text: str, image: Path | None, rows, recheck: bool) -> None:
+        result, job = BroadcastResult(total=len(ids)), self.job
+        file_id: list[str] = []
+        fixed: InlineKeyboardMarkup | None = None
+        if rows and not needs_personal_markup(rows):
+            fixed = build_markup(rows, self.w.bot_username)
+
+        async def send(uid: int):
+            markup = fixed if fixed or not rows else build_markup(rows, self.w.bot_username, uid)
+            if image:
+                photo = file_id[0] if file_id else FSInputFile(image)
+                msg = await self.bot.send_photo(uid, photo, caption=text or None, reply_markup=markup)
+                if not file_id and msg.photo:
+                    file_id.append(msg.photo[-1].file_id)
+            else:
+                await self.bot.send_message(uid, text, reply_markup=markup, disable_web_page_preview=True)
+
+        try:
+            for uid in ids:
+                if recheck:
+                    # «Obuna bo'lmaganlar»: yuborishdan oldin qayta tekshiriladi
+                    missing = await subscription.unsubscribed_channels(self.bot, self.db, uid, use_cache=False)
+                    await self.db.set_sub_ok(uid, not missing)
+                    if not missing:
+                        result.skipped += 1
+                        job.update(skipped=result.skipped)
+                        continue
+                await _send_one(self.bot, send, uid, self.db, result)
+                job.update(sent=result.sent, failed=result.failed, blocked=result.blocked)
+                await asyncio.sleep(1 / 25)
+        except Exception:  # noqa: BLE001
+            log.exception("E'lon yuborishda xatolik")
+        finally:
+            job["done"] = True

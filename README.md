@@ -27,18 +27,20 @@ Majburiy obuna + referal + random qozon + avtomatik g'olib aniqlash + to'liq adm
 
 Foydalanuvchi har bir yangi do'sti qo'shilganda «Takliflaringiz: 3/5» kabi xabar oladi.
 
-## Admin panel (`/admin` yoki «⚙️ Admin panel»)
+## Admin panel — Telegram Mini App
 
-📖 Batafsil qo'llanma: [docs/ADMIN_QOLLANMA.md](docs/ADMIN_QOLLANMA.md)
+Bot ichidagi admin menyu olib tashlangan: hamma boshqaruv **veb-ilovada** (Telegram Mini App).
+Adminlar chatining pastki chap burchagida **«Admin»** tugmasi paydo bo'ladi; `/admin` yoki «⚙️ Admin panel»
+yozilsa ham panelni ochadigan tugma keladi. Panel faqat adminlarga ochiladi (Telegram `initData` imzosi tekshiriladi).
 
-- **📊 Statistika** — foydalanuvchilar, bloklaganlar, bugungi yangi, takliflar, qozon hajmi.
-- **📥 Foydalanuvchilar (Excel)** — barcha foydalanuvchilar ro'yxati (ID, ism, username, qo'shilgan vaqt,
-  kim taklif qilgan, takliflar soni) CSV faylda; Excel yoki Google Sheets'da ochiladi.
-- **🆕 Yangi foydalanuvchilar haqida xabar** — har 10 soniyada yangi qo'shilganlar ro'yxati adminlarga yoki
-  sozlamalarda ulangan log kanalga yuboriladi.
-- **📢 E'lon yuborish** — istalgan turdagi xabar (matn, rasm, video, fayl, ovoz, so'rovnoma...),
-  ostiga **har xil tugmalar** qo'shish, oldindan ko'rish va tasdiqlash. Yuborish fon rejimida, ~25 xabar/s,
-  botni bloklaganlar avtomatik belgilanadi.
+- **Boshqaruv** — konkurs holati va sanagacha qolgan vaqt, obunachilar, faollik (24 soat / 7 / 30 kun),
+  takliflar, qozon hajmi, kanallar bo'yicha bot orqali kelganlar; foydalanuvchilar ro'yxati (Excel) botga yuboriladi.
+- **Konkurs** — boshlash/to'xtatish, takliflar soni (N), kunlar soni, har kuni g'oliblar soni, sana va vaqt,
+  sovg'a matni, qozon ro'yxati (CSV), g'oliblarni hozir aniqlash, g'oliblar ro'yxati («Yozish» tugmasi bilan),
+  natijani kanalga e'lon qilish (avval o'zingizga ko'rish mumkin), yangi konkurs boshlash.
+- **E'lon** — varonka bo'yicha: hammaga / kanallarga obuna bo'lmaganlar (yuborishdan oldin qayta tekshiriladi) /
+  hech kimni taklif qilmaganlar / N ga yetmaganlar / qozondagilar. Matn (`**qalin**`, `_qiya_`), rasm va tugmalar,
+  avval o'zingizga sinov, yuborish jarayoni jonli ko'rinadi.
 
   Tugmalar formati (har qator — klaviatura qatori, bir qatordagi tugmalar `|` bilan):
   ```
@@ -50,20 +52,27 @@ Foydalanuvchi har bir yangi do'sti qo'shilganda «Takliflaringiz: 3/5» kabi xab
   Botga o'tish - bot
   Shartlar - alert:3 ta do'st taklif qiling   ← bosilganda oyna chiqadi
   ```
-- **🎯 Konkurs** — boshlash/to'xtatish, takliflar soni (N), kunlar soni, har kuni g'oliblar soni, sana, sovg'a matni,
-  qozon ro'yxatini CSV yuklab olish, g'oliblarni hozir aniqlash, yangi konkurs boshlash (hisoblar 0 dan).
-- **📡 Majburiy kanallar** — qo'shish (`@username`, `-100...` ID, yoki forward), o'chirish.
-  Yopiq kanal uchun: `-1001234567890 https://t.me/+AbCdEf`. Bot kanalda **admin** bo'lishi shart.
-  **Instagram** sahifasi: `https://instagram.com/sahifa Nomi` — obunani tekshirib bo'lmagani uchun
-  foydalanuvchi «✅ Tekshirish» ni bosgach bajarilgan hisoblanadi.
-- **📝 Bot matnlari** — botdan foydalanuvchiga boradigan **har bir** xabar, menyu tugmasi va oyna matnini
-  o'zgartirish yoki standartga qaytarish (start xabari, obuna talabi, taklif xabarlari, natijam, reyting,
-  konkurs haqida, g'olib xabari va h.k.). `{name}`, `{count}`, `{required}` kabi o'zgaruvchilar avtomatik almashtiriladi.
-  Alohida xabarlarga (start, obuna talabi, taklif havolasi, konkurs haqida, g'olib xabari, g'oliblar ro'yxati va h.k.)
-  **media** (rasm, video, GIF, audio, fayl) va **tugmalar** (e'londagi formatda) biriktirish, «👁 Ko'rish» bilan sinab ko'rish mumkin.
-- **⚙️ Bot sozlamalari** — botni yoqish/o'chirish (texnik ishlar), g'olib tanlashda obunani qayta tekshirish,
-  natijani hammaga e'lon qilish.
-- **👮 Adminlar** — qo'shimcha adminlar qo'shish/o'chirish (faqat `.env` dagi asosiy adminlar).
+- **Sozlamalar** — majburiy kanallar (`@username`, `-100...` ID, yopiq kanal: `-100... https://t.me/+havola`;
+  **Instagram** havolasi — foydalanuvchi «✅ Tekshirish»ni bosgach o'tadi), botni yoqish/o'chirish,
+  do'st ham obuna bo'lsin, g'olibda obunani tekshirish, natijani hammaga e'lon qilish, yangi foydalanuvchi xabari,
+  log kanal, Excel avtomatik yuborish oralig'i.
+- **Bot matnlari** — botdan boradigan har bir xabar, tugma va oyna matni; xabarlarga rasm va tugmalar,
+  «Botda ko'rish», standartga qaytarish. `{name}`, `{count}`, `{required}` kabi o'zgaruvchilar avtomatik almashtiriladi.
+- **Adminlar** — qo'shimcha adminlar qo'shish/o'chirish (faqat `.env` dagi asosiy adminlar).
+
+### Mini App uchun HTTPS
+
+Veb-panel bot bilan bitta jarayonda ishlaydi (`WEBAPP_HOST`:`WEBAPP_PORT`, standart `0.0.0.0:8080`).
+Telegram faqat **HTTPS** manzilni ochadi, shuning uchun domen (masalan bepul DuckDNS) va Caddy/nginx kerak:
+
+```
+# /etc/caddy/Caddyfile
+noma.duckdns.org {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+`.env` ga `WEBAPP_URL=https://noma.duckdns.org` yozing. `WEBAPP_URL` bo'sh bo'lsa bot ishlaydi, lekin panel tugmasi chiqmaydi.
 
 ## O'rnatish
 
@@ -78,13 +87,13 @@ Docker bilan:
 
 ```bash
 docker build -t referal-bot .
-docker run -d --env-file .env -v $(pwd)/data:/app/data --name referal-bot referal-bot
+docker run -d --env-file .env -v $(pwd)/data:/app/data -p 127.0.0.1:8080:8080 --name referal-bot referal-bot
 ```
 
 ### Ishga tushirgandan keyin
 
-1. Botni majburiy kanallarga admin qiling va admin paneldan kanallarni qo'shing.
-2. 🎯 Konkurs → N, g'oliblar soni, sana va sovg'a matnini belgilang → **▶️ Boshlash**.
+1. Botni majburiy kanallarga admin qiling, «Admin» tugmasi → Sozlamalar → kanallarni qo'shing.
+2. Konkurs → N, g'oliblar soni, sana va sovg'a matnini belgilang → **Boshlash**.
 
 ## Arxitektura
 
@@ -102,9 +111,15 @@ bot/
 │   ├── broadcast.py       # ommaviy xabar yuborish (rate-limit, RetryAfter, blok)
 │   ├── rich.py            # matnlarni media va tugmalar bilan yuborish
 │   └── buttons.py         # e'lon tugmalarini parse qilish
-└── handlers/
-    ├── user.py            # foydalanuvchi menyusi
-    └── admin/             # panel, broadcast, channels, contest, texts, settings (+ adminlar)
+├── handlers/
+│   ├── user.py            # foydalanuvchi menyusi
+│   └── admin_link.py      # /admin → Mini App panelini ochish tugmasi
+└── webapp/                # admin panel (aiohttp + Telegram Mini App)
+    ├── server.py          # veb-server, /api/me
+    ├── auth.py            # initData imzosini tekshirish
+    ├── admin.py           # konkurs, kanallar, e'lon, statistika API
+    ├── admin_bot.py       # bot sozlamalari, matnlar, adminlar API
+    └── static/            # index.html, admin.js, app.css
 ```
 
 - **Random qozon** alohida jadvalda saqlanmaydi — u `referrals` jadvalidan dinamik hisoblanadi

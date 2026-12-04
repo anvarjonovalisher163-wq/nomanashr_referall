@@ -9,11 +9,12 @@ from datetime import datetime, timedelta
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from bot import texts
 from bot.config import Config
 from bot.db import Database
+from bot import keyboards
 from bot.keyboards import main_menu
 from bot.services.rich import send_rich
 from bot.services import subscription
@@ -256,7 +257,10 @@ async def admin_winners_message(db: Database, contest_id: int, pool_size: int, r
         "\n\nℹ️ Ism ustiga bosib profilni ochishingiz va yozishingiz mumkin. "
         "Username bor g'oliblarga quyidagi tugma orqali to'g'ridan-to'g'ri yozasiz."
     )
-    buttons.append([InlineKeyboardButton(text="📢 Kanalga e'lon qilish", callback_data="ct:post")])
+    if keyboards.WEBAPP_URL:
+        # Kanalga e'lon qilish va boshqa amallar — admin panelda (Mini App)
+        url = keyboards.WEBAPP_URL.split("#")[0] + "#contest"
+        buttons.append([InlineKeyboardButton(text="⚙️ Admin panelda ochish", web_app=WebAppInfo(url=url))])
     return text, InlineKeyboardMarkup(inline_keyboard=buttons)
 
 

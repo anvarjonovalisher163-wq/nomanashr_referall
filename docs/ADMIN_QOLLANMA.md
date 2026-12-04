@@ -2,6 +2,8 @@
 
 Bu qo'llanma referal konkurs botining adminlari uchun yozilgan. Unda admin paneldagi har bir bo'lim, konkursni boshidan oxirigacha o'tkazish tartibi va tez-tez uchraydigan muammolar yechimi bor.
 
+> **Yangilanish:** admin panel endi bot ichidagi menyuda emas, **Telegram Mini App** (veb-ilova) ichida. Chat pastidagi **«Admin»** tugmasini bosing yoki `/admin` yozing. Bo'limlar: Boshqaruv, Konkurs, E'lon, Sozlamalar (kanallar, bot sozlamalari, Bot matnlari, Adminlar). Quyidagi tushuntirishlar mazmunan o'zgarmagan, faqat tugmalar veb-ilovada joylashgan. E'lon endi matn + rasm + tugmalar bilan yuboriladi.
+
 ## Mundarija
 
 1. [Admin panelni ochish](#1-admin-panelni-ochish)
