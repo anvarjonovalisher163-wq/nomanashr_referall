@@ -43,6 +43,8 @@
     file: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9 15l3 3 3-3"></path>'),
     dice: svg('<rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"></path>'),
     eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle>'),
+    bolt: svg('<path d="M13 2 4 14h7l-1 8 9-12h-7z"></path>', 20),
+    share: svg('<path d="M4 17 10 11l4 4 6-7M14 8h6v6"></path>', 20),
     users: svg('<circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 8v6M14 11h6"></path>')
   };
 
@@ -179,8 +181,8 @@
 
   function toggle(on, act) {
     return '<button data-a="' + act + '" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" style="flex-shrink:0;width:52px;height:30px;border-radius:999px;border:0;cursor:pointer;padding:3px;display:flex;' +
-      'justify-content:' + (on ? 'flex-end' : 'flex-start') + ';background:' + (on ? 'var(--ink)' : '#E6DACA') + '">' +
-      '<span style="width:24px;height:24px;border-radius:999px;background:' + (on ? 'var(--yellow)' : '#fff') + '"></span></button>';
+      'justify-content:' + (on ? 'flex-end' : 'flex-start') + ';background:' + (on ? 'var(--accent)' : '#E3E6EB') + '">' +
+      '<span style="width:24px;height:24px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)"></span></button>';
   }
 
   function row(label, right, sub) {
@@ -218,46 +220,72 @@
       '<div class="between">' + statusChip(o.status) + '<span class="small sub">Konkurs #' + o.contest_id + '</span></div>' +
       '<div class="row" style="align-items:baseline;gap:8px"><span class="num-light" style="font-size:44px">' + num(o.pool) + '</span>' +
       '<span class="sub small">kishi random qozonda<br>(' + o.required + '+ taklif)</span></div>' +
-      (o.rounds > 1 ? '<div class="progress" style="background:rgba(255,255,255,0.15)"><div style="background:var(--yellow);width:' + pct(o.done, o.rounds) + '%"></div></div>' +
+      (o.rounds > 1 ? '<div class="progress" style="background:rgba(255,255,255,0.25)"><div style="background:#fff;width:' + pct(o.done, o.rounds) + '%"></div></div>' +
         '<div class="tiny sub">' + o.done + ' / ' + o.rounds + ' o\'yin o\'tkazildi</div>' : '') +
       (o.draw_at
         ? '<div class="between small"><span>G\'oliblar: ' + esc(dateText(o.draw_at)) + '</span><span class="chip yellow" data-countdown="' + esc(o.draw_at) + '">' + left(o.draw_at) + '</span></div>'
         : '<div class="small sub">' + (o.status === 'drawn' ? 'G\'oliblar aniqlangan.' : 'G\'oliblar sanasi belgilanmagan.') + '</div>') +
       '</div>';
 
-    function stat(color, label, value, sub, act) {
-      return '<button class="card ' + color + ' tapable" ' + (act || '') + ' style="gap:10px"><div class="small sub" style="font-weight:500">' + label + '</div>' +
-        '<div class="num-light" style="font-size:32px">' + value + '</div><div class="tiny sub">' + sub + '</div></button>';
+    // «Account Summary» uslubi: rangli kvadrat belgi + raqam
+    function stat(color, icon, label, value, sub, act) {
+      return '<button class="card white tapable" ' + (act || '') + ' style="gap:12px">' +
+        '<div class="between"><span class="ico lg ' + color + '">' + icon + '</span><span class="tiny muted">' + label + '</span></div>' +
+        '<div><div class="num-light" style="font-size:26px">' + value + '</div><div class="tiny muted" style="margin-top:4px">' + sub + '</div></div></button>';
     }
 
     return '<div class="screen with-nav">' + top() +
       '<h1 class="h-light" style="margin-top:6px">Boshqaruv</h1>' + hero +
       '<div class="grid2">' +
-      stat('mint', 'Obunachilar', num(o.users), '+' + num(o.today) + ' bugun') +
-      stat('peach', 'Faol', num(o.dau), 'oxirgi 24 soatda') +
-      stat('lilac', 'Takliflar', num(o.refs), num(o.refs_pending) + ' ta obunani kutmoqda') +
-      stat('pink', 'Qozonda', num(o.pool), o.required + ' va undan ko\'p taklif', 'data-a="tab" data-to="contest"') +
-      '</div>' +
+      stat('blue', I.users.replace(/18/g, '20'), 'Obunachilar', num(o.users), '<b style="color:var(--mint-ink)">+' + num(o.today) + '</b> bugun') +
+      stat('rose', I.bolt, 'Faol', num(o.dau), 'oxirgi 24 soatda') +
+      stat('amber', I.share, 'Takliflar', num(o.refs), num(o.refs_pending) + ' ta obunani kutmoqda') +
+      stat('violet', I.dice, 'Qozonda', num(o.pool), o.required + '+ taklif qilganlar', 'data-a="tab" data-to="contest"') +
+      '</div>' + funnelCard(o) +
       '<div class="card white list">' +
-      action('yellow', I.trophy, 'Konkurs', 'sana, shartlar, g\'oliblarni aniqlash', 'data-a="tab" data-to="contest"') +
-      action('mint', I.mega, "E'lon yuborish", 'varonka bo\'yicha xabar', 'data-a="tab" data-to="send"') +
-      action('peach', I.file, 'Foydalanuvchilar (Excel)', 'ro\'yxat botga yuboriladi', 'data-a="export-users"') +
+      action('blue', I.trophy, 'Konkurs', 'sana, shartlar, g\'oliblarni aniqlash', 'data-a="tab" data-to="contest"') +
+      action('rose', I.mega, "E'lon yuborish", 'varonka bo\'yicha xabar', 'data-a="tab" data-to="send"') +
+      action('amber', I.file, 'Foydalanuvchilar (Excel)', 'ro\'yxat botga yuboriladi', 'data-a="export-users"') +
       '</div>' + activityCard() + '</div>' + nav('home');
   }
 
+  // «Visitors Overview» uslubi: konsentrik yoylar — obunachi → taklif qilgan → qozon
+  function funnelCard(o) {
+    var max = Math.max(o.users, 1);
+    var rows = [['Obunachilar', o.users, '#4BAFCB'], ['Takliflar', o.refs, '#8E7CE6'], ['Qozonda', o.pool, '#F68FB0']];
+    var arcs = rows.map(function (r, i) {
+      var rad = 62 - i * 14, len = Math.PI * 1.5 * rad, part = r[1] ? Math.max(Math.sqrt(Math.min(r[1] / max, 1)), 0.15) : 0.02;
+      return '<circle cx="75" cy="75" r="' + rad + '" fill="none" stroke="#EEF0F3" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + len + ' 999" transform="rotate(135 75 75)"></circle>' +
+        '<circle cx="75" cy="75" r="' + rad + '" fill="none" stroke="' + r[2] + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (len * part) + ' 999" transform="rotate(135 75 75)"></circle>';
+    }).join('');
+    return '<div class="card white" style="gap:6px"><div class="between"><span style="font-weight:600">Konkurs varonkasi</span><span class="tiny muted">#' + o.contest_id + '</span></div>' +
+      '<div class="row" style="gap:14px"><svg width="150" height="140" viewBox="0 0 150 150" aria-hidden="true">' + arcs + '</svg>' +
+      '<div class="grow" style="display:flex;flex-direction:column;gap:10px">' + rows.map(function (r) {
+        return '<div class="legend"><i style="background:' + r[2] + '"></i><span class="grow muted">' + r[0] + '</span><b>' + num(r[1]) + '</b></div>';
+      }).join('') +
+      '<div><span class="num-light" style="font-size:30px">' + pct(o.pool, o.users) + '%</span> <span class="tiny muted">qozonga kirgan</span></div></div></div></div>';
+  }
+
+  // «Recent Earning» uslubi: vertikal kapsulalar
   function activityCard() {
     var a = A.act;
     if (!a) return '';
-    function cell(v, l) { return '<div><div class="num-light" style="font-size:24px">' + num(v) + '</div><div class="tiny muted">' + l + '</div></div>'; }
+    var max = Math.max(a.users, 1);
+    var cols = [['24 soat', a.dau], ['7 kun', a.wau], ['30 kun', a.mau], ['Jami', a.users], ['Blok', a.blocked]];
     var ch = a.channels.map(function (c) {
-      return '<div class="lrow" style="padding:8px 0"><span class="grow small" style="font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
-        (c.instagram ? '📸 ' : '') + esc(c.title) + '</span>' +
+      return '<div class="lrow" style="padding:10px 0"><span class="ico ' + (c.instagram ? 'pink' : 'mint') + '">' + (c.instagram ? I.insta : I.speaker) + '</span>' +
+        '<span class="grow small" style="font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.title) + '</span>' +
         '<span class="small muted" style="text-align:right">' + (c.instagram
           ? num(c.joined) + ' tekshirgan'
-          : (c.members != null ? num(c.members) + ' obunachi · ' : '') + '+' + num(c.joined) + ' bot orqali') + '</span></div>';
+          : (c.members != null ? num(c.members) + ' · ' : '') + '+' + num(c.joined) + ' bot orqali') + '</span></div>';
     }).join('');
-    return '<div class="card white" style="gap:12px"><div class="between"><span style="font-weight:600">Faollik</span><span class="tiny muted">botni ishlatganlar</span></div>' +
-      '<div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + cell(a.dau, '24 soat') + cell(a.wau, '7 kun') + cell(a.mau, '30 kun') + cell(a.blocked, 'bloklagan') + '</div>' +
+    return '<div class="card white" style="gap:14px"><div class="between"><span style="font-weight:600">Faollik</span><span class="tiny muted">botni ishlatganlar</span></div>' +
+      '<div class="num-light" style="font-size:26px">' + num(a.dau) + ' <span class="tiny muted" style="font-weight:500">bugun faol</span></div>' +
+      '<div class="pills">' + cols.map(function (c, i) {
+        return '<div title="' + c[0] + '"><i style="height:' + Math.max(pct(c[1], max), 8) + '%;' + (i === 4 ? 'background:var(--rose)' : '') + '"></i></div>';
+      }).join('') + '</div>' +
+      '<div class="pills-labels">' + cols.map(function (c) { return '<span>' + num(c[1]) + '</span>'; }).join('') + '</div>' +
+      '<div class="pills-labels" style="margin-top:-10px">' + cols.map(function (c) { return '<span>' + c[0] + '</span>'; }).join('') + '</div>' +
       (ch ? '<div>' + ch + '</div>' : '') + '</div>';
   }
 
@@ -278,8 +306,8 @@
           (c.draw_at_iso ? '<div class="tiny sub" style="margin-top:4px">qoldi: <span data-countdown="' + esc(c.draw_at_iso) + '">' + left(c.draw_at_iso) + '</span></div>' : '') + '</div>' +
           (multi && c.rounds - c.done > 1 ? '<div class="tiny sub">' + esc(c.schedule.replace(/<[^>]+>/g, '')) + '</div>' : '') +
           (c.status === 'active'
-            ? '<button class="pill-btn" style="background:#fff;color:var(--ink)" data-a="ct-toggle">To\'xtatish<span class="arrow" style="background:var(--ink);color:#fff">⏸</span></button>'
-            : '<button class="pill-btn" style="background:var(--yellow);color:var(--ink)" data-a="ct-toggle">Boshlash<span class="arrow" style="background:var(--ink);color:#fff">▶</span></button>')) +
+            ? '<button class="pill-btn" style="background:rgba(255,255,255,0.18);color:#fff" data-a="ct-toggle">To\'xtatish<span class="arrow" style="background:#fff;color:var(--ink)">⏸</span></button>'
+            : '<button class="pill-btn" style="background:#fff;color:var(--ink)" data-a="ct-toggle">Boshlash<span class="arrow" style="background:var(--accent);color:#fff">▶</span></button>')) +
       '</div>';
 
     var settings = '<div class="card white list">' + head('Shartlar') +
@@ -294,7 +322,7 @@
       '<div class="between"><span style="font-weight:600">Random qozon</span><span class="chip">' + c.required + '+ taklif</span></div>' +
       '<div class="row" style="align-items:baseline;gap:8px"><span class="num-light" style="font-size:40px">' + num(c.pool) + '</span><span class="sub small">kishi' +
       (c.winners.length ? ' · yutmaganlar ' + num(c.pool_left) : '') + '</span></div>' +
-      '<button class="soft-btn" data-a="ct-export" style="gap:6px">' + I.file + 'Qozon ro\'yxati (CSV)</button></div>';
+      '<button class="soft-btn" data-a="ct-export" style="gap:6px;background:var(--bg);box-shadow:none">' + I.file + 'Qozon ro\'yxati (CSV)</button></div>';
 
     var draw = drawn ? '' : '<button class="pill-btn tall" data-a="ct-draw">' + I.dice + '<span class="grow" style="text-align:left;margin-left:8px">' +
       (multi ? nextRound + '-o\'yinni hozir o\'tkazish' : 'G\'oliblarni hozir aniqlash') + '</span><span class="arrow">' + I.arrow + '</span></button>';
@@ -334,10 +362,10 @@
     (A.aud || []).forEach(function (a) { if (a.key === m.segment) { count = a.count; approx = a.approx; } });
     var aud = A.aud ? A.aud.map(function (a, i) {
       var on = a.key === m.segment;
-      return '<button data-a="seg" data-k="' + a.key + '" class="card white' + (i === A.aud.length - 1 && A.aud.length % 2 ? ' span2' : '') + '" style="gap:8px;cursor:pointer;border:2px solid ' + (on ? 'var(--ink)' : 'transparent') + '">' +
+      return '<button data-a="seg" data-k="' + a.key + '" class="card white' + (i === A.aud.length - 1 && A.aud.length % 2 ? ' span2' : '') + '" style="gap:8px;cursor:pointer;border:2px solid ' + (on ? 'var(--accent)' : 'transparent') + '">' +
         '<div class="between" style="width:100%"><span class="num-light" style="font-size:24px">' + (a.approx ? '~' : '') + num(a.count) + '</span>' +
         '<span style="width:22px;height:22px;border-radius:999px;display:flex;align-items:center;justify-content:center;' +
-        (on ? 'background:var(--ink);color:#fff' : 'border:2px solid #E6DACA') + '">' + (on ? I.check.replace(/18/g, '14') : '') + '</span></div>' +
+        (on ? 'background:var(--accent);color:#fff' : 'border:2px solid #E3E6EB') + '">' + (on ? I.check.replace(/18/g, '14') : '') + '</span></div>' +
         '<div class="small" style="font-weight:500;line-height:1.25">' + esc(a.label) + '</div></button>';
     }).join('') : '';
 
@@ -347,7 +375,7 @@
       progress = '<div class="card ' + (job.done ? 'mint' : 'black') + '" style="gap:10px">' +
         '<div class="between"><span style="font-weight:600">' + (job.done ? (job.test ? 'Sinov yuborildi' : 'E\'lon yuborildi') : 'Yuborilmoqda…') + '</span>' +
         '<span class="small sub">' + esc(job.segment) + '</span></div>' +
-        '<div class="progress" style="background:' + (job.done ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.15)') + '"><div style="background:' + (job.done ? 'var(--ink)' : 'var(--yellow)') + ';width:' + pct(done, job.total) + '%"></div></div>' +
+        '<div class="progress" style="background:' + (job.done ? 'var(--line)' : 'rgba(255,255,255,0.25)') + '"><div style="background:' + (job.done ? 'var(--mint-ink)' : '#fff') + ';width:' + pct(done, job.total) + '%"></div></div>' +
         '<div class="small sub">' + num(job.sent) + ' yetdi · ' + num(job.blocked) + ' bloklagan · ' + num(job.failed) + ' xato' +
         (job.skipped ? ' · ' + num(job.skipped) + ' allaqachon obuna' : '') + ' · jami ' + num(job.total) + '</div></div>';
     }
@@ -448,7 +476,7 @@
           '<button class="chip" data-a="tx-img" style="border:0;cursor:pointer">Almashtirish</button>' +
           '<button class="round-btn" data-a="tx-img-del" aria-label="O\'chirish" style="width:34px;height:34px">' + I.cross + '</button></div>';
       } else {
-        media = '<button data-a="tx-img" style="height:72px;border-radius:20px;border:2px dashed #DCCDB8;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-weight:600">' +
+        media = '<button data-a="tx-img" style="height:72px;border-radius:20px;border:2px dashed #D5DAE1;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-weight:600">' +
           I.image + 'Rasm qo\'shish (ixtiyoriy)</button>';
       }
     }
