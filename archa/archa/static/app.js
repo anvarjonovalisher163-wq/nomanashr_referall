@@ -124,23 +124,26 @@
   function treeHtml(view, opened) {
     const placed = assignSlots(view.ornaments);
     const extra = view.ornaments.length - placed.length;
-    return `<div class="tree ${opened ? 'open' : ''}" data-tree>
-      <div class="glow"></div>
-      ${placed.map(({ o, slot }, i) => {
+    const tufts = [];
+    const balls = placed.map(({ o, slot }, i) => {
         const tuft = rand(o.id, 1) < 0.5 ? 2 : 3;   // oldinga qaragan shox uchi
         const flip = rand(o.id, 6) < 0.5 ? ' flip' : '';
         const amp = (1.6 + rand(o.id, 2) * 1.6).toFixed(2);
         const dur = (3.2 + rand(o.id, 3) * 2.2).toFixed(2);
         const ice = frosted(o, opened);
+        tufts.push(`<img class="tuft${flip}" data-i="${i}" data-tuft="${tuft}" src="${IMG}tuft-${tuft}.png" alt="">`);
         return `<button class="orn ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''}" data-i="${i}" data-id="${o.id}">
-          <span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
+          <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
             <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png" alt="">` : ''}
             ${o.riddle && view.isMine && !o.open ? '<span class="lock">🔐</span>' : ''}</span>
-          </span>
-          <img class="tuft${flip}" data-tuft="${tuft}" src="${IMG}tuft-${tuft}.png" alt="">
+          </span></span>
         </button>`;
-      }).join('')}
+    });
+    return `<div class="tree ${opened ? 'open' : ''}" data-tree>
+      <div class="glow"></div>
+      ${balls.join('')}
+      <div class="tufts">${tufts.join('')}</div>
       ${extra > 0 ? `<div class="more">+${extra} ta shar</div>` : ''}
     </div>`;
   }
@@ -157,11 +160,16 @@
         const star = o.kind === 'yulduz';
         const w = Math.max(22, slot.r * H * 2 * (star ? 1.3 : 1.0));
         const hgt = w * (star ? 1 : 175 / 150);
-        const thread = w * (0.45 + rand(o.id, 5) * 0.3);
-        const top = slot.y * H - (star ? hgt / 2 : hgt - w / 2) - thread;   // ilmoq (shoxdagi nuqta)
+        // ip tepasi (ilmoq) archa konturi ichida bo'lsin — chekkada ip havoda osilib qolmasin
+        let thread = w * (0.45 + rand(o.id, 5) * 0.3);
+        const capY = slot.y * H - (star ? hgt / 2 : hgt - w / 2);
+        while (thread > w * 0.22 && maskAt(slot.x, (capY - thread) / H) < 0.75) thread -= w * 0.05;
+        const top = capY - thread;   // ilmoq (shoxdagi nuqta)
         btn.style.cssText = `left:${slot.x * W - w / 2}px;top:${top}px;width:${w}px;height:${thread + hgt}px;--t:${thread}px`;
-        const tuft = btn.querySelector('.tuft');
-        tuft.style.width = (TUFT_W[tuft.dataset.tuft] * 0.75 / 1080) * W + 'px';   // archa ignalari bilan bir masshtab
+        const tuft = tree.querySelector(`.tuft[data-i="${btn.dataset.i}"]`);
+        tuft.style.left = slot.x * W + 'px';
+        tuft.style.top = top + 'px';
+        tuft.style.width = (TUFT_W[tuft.dataset.tuft] * 0.66 / 1080) * W + 'px';   // archa ignalari bilan bir masshtab
       });
     };
     place();
@@ -186,6 +194,75 @@
       if (btn && Math.abs(dx) > 1) kick(btn, Math.sign(dx));
     });
     tree.addEventListener('pointerleave', () => (last = null));
+    tree.addEventListener('pointerdown', askMotion, { once: true });
+  }
+
+  // ------------------------------------------------------------------ qiyshayish (giroskop)
+  // Sharlar doim yerga qarab osiladi: telefon qiyshaysa, ekranda chayqalib, prujinadek joyiga keladi.
+  const tilt = { target: 0, angle: 0, vel: 0, on: false };
+  function onOrientation(beta, gamma) {         // gradusda
+    const b = (beta * Math.PI) / 180, g = (gamma * Math.PI) / 180;
+    const ux = Math.cos(b) * Math.sin(g), uy = Math.sin(b);   // ekran tekisligidagi "yuqori" vektor
+    const mag = Math.min(1, Math.hypot(ux, uy) * 1.6);         // telefon yotiq bo'lsa — ta'sir kam
+    const theta = (Math.atan2(ux, uy) * 180) / Math.PI;
+    tilt.target = Math.max(-32, Math.min(32, -theta)) * mag;
+    if (!tilt.on) { tilt.on = true; requestAnimationFrame(tiltLoop); }
+  }
+  let tiltPrev = 0;
+  function tiltLoop(ts) {
+    const dt = Math.min(0.05, tiltPrev ? (ts - tiltPrev) / 1000 : 0.016);
+    tiltPrev = ts;
+    const acc = 38 * (tilt.target - tilt.angle) - 3.2 * tilt.vel;   // so'nuvchi prujina
+    tilt.vel += acc * dt;
+    tilt.angle += tilt.vel * dt;
+    const tree = document.querySelector('[data-tree]');
+    if (tree) tree.style.setProperty('--tilt', tilt.angle.toFixed(2) + 'deg');
+    requestAnimationFrame(tiltLoop);
+  }
+  function startMotion() {
+    if (startMotion.done) return;
+    startMotion.done = true;
+    if (tg && tg.DeviceOrientation && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
+      tg.onEvent('deviceOrientationChanged', () => {
+        const d = tg.DeviceOrientation;
+        onOrientation((d.beta || 0) * 180 / Math.PI, (d.gamma || 0) * 180 / Math.PI);   // Telegram radian beradi
+      });
+      try { tg.DeviceOrientation.start({ refresh_rate: 40 }); } catch (_) {}
+      return;
+    }
+    window.addEventListener('deviceorientation', (e) => {
+      if (e.beta !== null && e.gamma !== null) onOrientation(e.beta, e.gamma);
+    });
+  }
+  function askMotion() {   // iOS brauzerida ruxsat faqat foydalanuvchi tegingandan keyin so'raladi
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'
+        && !(tg && tg.DeviceOrientation)) {
+      DeviceOrientationEvent.requestPermission().then((r) => { if (r === 'granted') { startMotion.done = false; startMotion(); } }).catch(() => {});
+    }
+  }
+
+  // Archa konturi niqobi (shoxlar va iplar faqat archa ichida)
+  let maskData = null;
+  function loadMask() {
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        maskData = { w: c.width, h: c.height, d: ctx.getImageData(0, 0, c.width, c.height).data };
+        res();
+      };
+      img.onerror = () => res();
+      img.src = IMG + 'tree-mask.png?v=4';
+    });
+  }
+  function maskAt(x, y) {
+    if (!maskData) return 1;
+    const px = Math.max(0, Math.min(maskData.w - 1, Math.round(x * maskData.w)));
+    const py = Math.max(0, Math.min(maskData.h - 1, Math.round(y * maskData.h)));
+    return maskData.d[(py * maskData.w + px) * 4 + 3] / 255;
   }
 
   // ------------------------------------------------------------------ ekranlar
@@ -598,9 +675,11 @@
       try { tg.setHeaderColor('#07151a'); tg.setBackgroundColor('#07151a'); } catch (_) {}
     }
     snow();
+    startMotion();
     try {
-      slots = await (await fetch(IMG + 'slots.json?v=3')).json();
+      slots = await (await fetch(IMG + 'slots.json?v=4')).json();
     } catch (_) { slots = []; }
+    await loadMask();
     load();
   }
   boot();
