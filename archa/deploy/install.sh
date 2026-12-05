@@ -168,4 +168,6 @@ if curl -fsS --max-time 20 "https://$DOMAIN/healthz" >/dev/null 2>&1; then echo 
   echo "   (Sertifikat birinchi marta 1-2 daqiqa olinadi.)"; fi
 echo
 APPN="$(grep -s '^ARCHA_APP_NAME=' "$ENV" | cut -d= -f2-)"
-echo "Tayyor. Havola: https://t.me/<aql_boti>/${APPN:-archa}   Jurnal: journalctl -u archa -f"
+TOK="$(grep -s '^ARCHA_BOT_TOKEN=' "$ENV" | cut -d= -f2-)"
+BOTU="$(curl -fsS --max-time 10 "https://api.telegram.org/bot$TOK/getMe" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin)["result"]["username"])' 2>/dev/null || echo '<aql_boti>')"
+echo "Tayyor. Havola: https://t.me/$BOTU/${APPN:-archa}   Jurnal: journalctl -u archa -f"
