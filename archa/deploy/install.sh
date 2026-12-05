@@ -18,8 +18,7 @@ RUN_USER="$(stat -c %U "$APP_DIR")"      # papka egasi nomidan ishlaydi (root bo
 PORT=8090
 
 if ! command -v caddy >/dev/null && systemctl is-active --quiet nginx 2>/dev/null; then
-  echo "Bu serverda 80/443 portni nginx band qilgan, Caddy o'rnatilmaydi."
-  echo "nginx uchun: $DOMAIN → http://127.0.0.1:8090 proksi va certbot sertifikati kerak (README, «nginx»)."
+  echo "Bu serverda nginx ishlayapti — Caddy o'rniga nginx + certbot sozlanadi."
   NO_CADDY=1
 fi
 
@@ -45,8 +44,8 @@ echo "==> 3/6 Sozlamalar (.env)"
 ENV="$APP_DIR/.env"
 if [[ ! -f "$ENV" ]]; then
   MAIN_ENV="${2:-$APP_DIR/../.env}"      # Aql chempionati botining .env (faqat o'qiladi; 2-argument)
-  TOKEN="$(grep -s '^BOT_TOKEN=' "$MAIN_ENV" | cut -d= -f2- || true)"
-  ADMINS="$(grep -s '^ADMIN_IDS=' "$MAIN_ENV" | cut -d= -f2- || true)"
+  TOKEN="$(grep -s '^BOT_TOKEN=' "$MAIN_ENV" | tail -1 | cut -d= -f2- | tr -d "\r\"' " || true)"
+  ADMINS="$(grep -s '^ADMIN_IDS=' "$MAIN_ENV" | tail -1 | cut -d= -f2- | tr -d "\r\"' " || true)"
   if [[ -n "$TOKEN" ]]; then
     echo "   Bot tokeni Aql chempionati .env faylidan olindi (ekranga chiqarilmaydi)."
   else
@@ -108,7 +107,34 @@ systemctl enable -q archa
 systemctl restart archa
 
 echo "==> 5/6 HTTPS (Caddy)"
-if [[ -n "${NO_CADDY:-}" ]]; then echo "   o'tkazib yuborildi (nginx)"; else
+if [[ -n "${NO_CADDY:-}" ]]; then
+  # nginx: alohida fayl (boshqa saytlarga tegmaydi), keyin certbot bilan HTTPS
+  if [[ -d /etc/nginx/sites-enabled ]]; then NGX=/etc/nginx/sites-available/archa.conf; LINK=/etc/nginx/sites-enabled/archa.conf
+  else NGX=/etc/nginx/conf.d/archa.conf; LINK=""; fi
+  if ! grep -qs "server_name $DOMAIN;" "$NGX"; then
+    cat > "$NGX" <<NGINX
+server {
+    listen 80;
+    server_name $DOMAIN;
+    client_max_body_size 8m;
+    location / {
+        proxy_pass http://127.0.0.1:$PORT;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+NGINX
+    [[ -n "$LINK" ]] && ln -sf "$NGX" "$LINK"
+  fi
+  nginx -t && systemctl reload nginx
+  command -v certbot >/dev/null || apt-get install -y -qq certbot python3-certbot-nginx >/dev/null
+  dpkg -s python3-certbot-nginx >/dev/null 2>&1 || apt-get install -y -qq python3-certbot-nginx >/dev/null
+  certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect \
+    || echo "   certbot sertifikat olmadi: domen shu server IP siga qaraganini tekshiring va qayta ishga tushiring."
+  systemctl reload nginx
+else
 CADDY=/etc/caddy/Caddyfile
 touch "$CADDY"
 if [[ -n "${OLD_DOMAIN:-}" && "$OLD_DOMAIN" != "$DOMAIN" ]]; then
@@ -131,9 +157,12 @@ systemctl reload caddy 2>/dev/null || systemctl restart caddy
 fi
 
 echo "==> 6/6 Tekshiruv"
-sleep 4
-if curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null; then echo "   Ilova ishlayapti ✅"; else
-  echo "   Ilova javob bermadi. Jurnal: journalctl -u archa -n 50"; exit 1; fi
+UP=""
+for _ in $(seq 1 15); do curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1 && { UP=1; break; }; sleep 1; done
+if [[ -n "$UP" ]]; then echo "   Ilova ishlayapti ✅"; else
+  echo "   Ilova javob bermadi. Oxirgi jurnal:"
+  journalctl -u archa -n 25 --no-pager | grep -v -i token || true
+  exit 1; fi
 if curl -fsS --max-time 20 "https://$DOMAIN/healthz" >/dev/null 2>&1; then echo "   https://$DOMAIN ochiladi ✅"; else
   echo "   https://$DOMAIN hali ochilmadi: domen shu server IP siga qaraganini va 80/443 portlar ochiqligini tekshiring."
   echo "   (Sertifikat birinchi marta 1-2 daqiqa olinadi.)"; fi
