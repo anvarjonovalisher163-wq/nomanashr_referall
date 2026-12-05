@@ -59,8 +59,13 @@ class Api:
         app.router.add_get("/api/admin/receipt/{id:\\d+}", self.admin_receipt)
         app.router.add_post("/api/admin/order/{id:\\d+}", self.admin_decide)
         app.router.add_post("/api/admin/wish/{id:\\d+}/hide", self.admin_hide)
+        app.router.add_post("/api/admin/settings", self.admin_settings)
         app.router.add_get("/healthz", self.health)
+        app.on_startup.append(self._load)
         return app
+
+    async def _load(self, _app: web.Application) -> None:
+        await self.svc.load_settings()
 
     @web.middleware
     async def _headers(self, request: web.Request, handler):
@@ -128,12 +133,12 @@ class Api:
                 for k in logic.PREMIUM_KINDS
             ],
             "advice": [{"kind": k, "label": v} for k, v in logic.ADVICE_KINDS.items()],
-            "card": bool(self.config.card_number),
+            "card": bool(self.svc.card_number),
             "packs": [
                 {"id": p.id, "kind": p.kind, "title": logic.PREMIUM_TITLES[p.kind], "qty": p.qty, "uzs": p.uzs,
                  "full": p.qty * prices[p.kind].uzs}
                 for p in self.config.packs
-            ] if self.config.card_number else [],
+            ] if self.svc.card_number else [],
             "stars": not self.config.shared,
         }
 
@@ -271,11 +276,11 @@ class Api:
         price = self.config.prices[kind]
         name = logic.PREMIUM_TITLES[kind]
         if method == "card" or self.config.shared:
-            if not self.config.card_number:
+            if not self.svc.card_number:
                 return fail("card", "Karta orqali to'lov hozircha yo'q.")
             order_id = await self.db.create_order(user.id, owner_id, kind, "card", price.uzs, draft)
             return ok(order=order_id, method="card", card={
-                "number": self.config.card_number, "holder": self.config.card_holder,
+                "number": self.svc.card_number, "holder": self.svc.card_holder,
                 "amount": price.uzs, "title": name,
             })
 
@@ -302,7 +307,7 @@ class Api:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         pack_id = str((await self._body(request)).get("pack"))
         pack = next((p for p in self.config.packs if p.id == pack_id), None)
-        if not pack or not self.config.card_number:
+        if not pack or not self.svc.card_number:
             return fail("pack", "Paket topilmadi.")
         if self.svc.opened():
             return fail("closed", "Archalar ochildi — yangi tilaklar qabul qilinmaydi.")
@@ -311,7 +316,7 @@ class Api:
         title = order_title(pack.kind, pack.qty)
         order_id = await self.db.create_order(user.id, user.id, pack.kind, "card", pack.uzs, {}, pack_qty=pack.qty)
         return ok(order=order_id, method="card", card={
-            "number": self.config.card_number, "holder": self.config.card_holder, "amount": pack.uzs, "title": title,
+            "number": self.svc.card_number, "holder": self.svc.card_holder, "amount": pack.uzs, "title": title,
         })
 
     async def order_status(self, request: web.Request) -> web.Response:
@@ -395,7 +400,7 @@ class Api:
         } for o in await self.db.orders_for_review()]
         top = [{"name": r["full_name"] or str(r["user_id"]), "username": r["username"], "n": r["n"]}
                for r in await self.db.top_inviters()]
-        return ok(stats=await self.db.stats(), orders=orders, top=top)
+        return ok(stats=await self.db.stats(), orders=orders, top=top, settings=self.svc.settings())
 
     async def admin_receipt(self, request: web.Request) -> web.StreamResponse:
         if not await self._admin(request):
@@ -415,6 +420,25 @@ class Api:
         if not done:
             return fail("state", "Bu buyurtma allaqachon ko'rib chiqilgan.", status=409)
         return ok()
+
+    async def admin_settings(self, request: web.Request) -> web.Response:
+        if not await self._admin(request):
+            return fail("forbidden", "Faqat adminlar uchun.", status=403)
+        body = await self._body(request)
+        card = "".join(ch for ch in str(body.get("card", "")) if ch.isdigit() or ch == " ").strip()
+        card = " ".join(card.split())
+        digits = card.replace(" ", "")
+        if digits and not 12 <= len(digits) <= 19:
+            return fail("card", "Karta raqami noto'g'ri (16 ta raqam).")
+        if digits and len(digits) == 16:
+            card = " ".join(digits[i:i + 4] for i in range(0, 16, 4))
+        holder = " ".join(str(body.get("holder", "")).split())[:64]
+        channels = str(body.get("channels", ""))[:300]
+        for ref in (c.strip() for c in channels.replace("\n", ",").split(",")):
+            if ref and not (ref.startswith("@") and len(ref) > 2 or ref.lstrip("-").isdigit()):
+                return fail("channels", f"Kanal noto'g'ri: {ref} (@kanal yoki -100... ko'rinishida)")
+        await self.svc.save_settings(card, holder, channels)
+        return ok(settings=self.svc.settings())
 
     async def admin_hide(self, request: web.Request) -> web.Response:
         if not await self._admin(request):

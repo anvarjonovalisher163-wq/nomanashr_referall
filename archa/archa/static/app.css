@@ -188,3 +188,5 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .pack-row span { text-align: right; font-weight: 800; color: var(--gold); font-size: 15px; }
 .pack-row s { display: block; color: var(--muted); font-weight: 500; font-size: 11.5px; }
 .admin-grid div:last-child { grid-column: 1 / -1; }
+.section label { display: block; margin: 10px 0 5px; }
+.section [data-s-save] { margin-top: 6px; width: 100%; }

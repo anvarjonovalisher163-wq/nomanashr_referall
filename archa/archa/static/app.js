@@ -771,6 +771,16 @@
           <div class="row"><button class="btn small ghost" data-no="${o.id}">❌ Rad etish</button><button class="btn small gold" data-ok="${o.id}">✅ Tasdiqlash</button></div>
         </div>`).join('') : '<p class="muted">Hozircha yangi chek yo\'q.</p>'}
       </div>
+      <div class="section"><h3>To'lov va obuna sozlamalari</h3>
+        <label class="muted" style="font-size:13px">Karta raqami (bo'sh = karta to'lovi o'chiq)</label>
+        <input class="dark-input" data-s-card inputmode="numeric" maxlength="23" placeholder="8600 0000 0000 0000" value="${esc(r.settings.card)}">
+        <label class="muted" style="font-size:13px">Karta egasi</label>
+        <input class="dark-input" data-s-holder maxlength="64" placeholder="Ism Familiya" value="${esc(r.settings.holder)}">
+        <label class="muted" style="font-size:13px">Majburiy obuna kanallari (vergul bilan, bo'sh = yo'q)</label>
+        <input class="dark-input" data-s-channels placeholder="@kanal" value="${esc(r.settings.channels)}">
+        <p class="muted" style="font-size:12px;margin:6px 0">Bot kanalda admin bo'lishi kerak, aks holda obuna tekshirilmaydi.</p>
+        <button class="btn small gold" data-s-save>💾 Saqlash</button>
+      </div>
       <div class="section"><h3>Tilakni yashirish (shikoyat bo'lsa)</h3>
         <div class="row"><input class="dark-input" data-hideid inputmode="numeric" placeholder="Tilak raqami"><button class="btn small ghost" style="flex:0 0 120px" data-hide>Yashirish</button></div>
       </div>
@@ -794,6 +804,25 @@
     };
     body.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = () => decide(b.dataset.ok, 'ok', b)));
     body.querySelectorAll('[data-no]').forEach((b) => (b.onclick = () => decide(b.dataset.no, 'no', b)));
+    body.querySelector('[data-s-card]').oninput = (e) => {
+      const d = e.target.value.replace(/\D/g, '').slice(0, 19);
+      e.target.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
+    };
+    body.querySelector('[data-s-save]').onclick = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const x = await api('POST', '/api/admin/settings', {
+        card: body.querySelector('[data-s-card]').value,
+        holder: body.querySelector('[data-s-holder]').value,
+        channels: body.querySelector('[data-s-channels]').value,
+      });
+      btn.disabled = false;
+      if (!x.ok) return toast(x.message);
+      notify('success');
+      toast('Saqlandi ✅');
+      body.querySelector('[data-s-card]').value = x.settings.card;
+      body.querySelector('[data-s-channels]').value = x.settings.channels;
+    };
     body.querySelector('[data-hide]').onclick = async () => {
       const id = body.querySelector('[data-hideid]').value.trim();
       if (!/^\d+$/.test(id)) return toast('Tilak raqamini yozing');

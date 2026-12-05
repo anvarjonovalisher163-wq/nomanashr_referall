@@ -31,6 +31,13 @@ class Channel:
     url: str
 
 
+_SETTINGS = {"card_number": "card_number", "card_holder": "card_holder", "channels": "channel_refs"}
+
+
+def _split_channels(raw: str) -> tuple[str, ...]:
+    return tuple(c.strip() for c in raw.replace("\n", ",").split(",") if c.strip())
+
+
 class Service:
     def __init__(self, bot: Bot | None, db: Database, config: Config, bot_username: str) -> None:
         self.bot = bot
@@ -39,6 +46,30 @@ class Service:
         self.bot_username = bot_username
         self._sub_cache: dict[int, float] = {}
         self._channels: list[Channel] | None = None
+        # Admin panelidan o'zgaradigan sozlamalar (.env dagilar boshlang'ich qiymat)
+        self.card_number = config.card_number
+        self.card_holder = config.card_holder
+        self.channel_refs: tuple[str, ...] = config.channels
+
+    async def load_settings(self) -> None:
+        for key, attr in _SETTINGS.items():
+            value = await self.db.get_setting(key, None)
+            if value is not None:
+                setattr(self, attr, value)
+        if isinstance(self.channel_refs, str):
+            self.channel_refs = _split_channels(self.channel_refs)
+
+    async def save_settings(self, card_number: str, card_holder: str, channels: str) -> None:
+        self.card_number, self.card_holder = card_number, card_holder
+        self.channel_refs = _split_channels(channels)
+        await self.db.set_setting("card_number", card_number)
+        await self.db.set_setting("card_holder", card_holder)
+        await self.db.set_setting("channels", ",".join(self.channel_refs))
+        self._channels = None
+        self._sub_cache.clear()
+
+    def settings(self) -> dict:
+        return {"card": self.card_number, "holder": self.card_holder, "channels": ", ".join(self.channel_refs)}
 
     # ---------------------------------------------------------------- helpers
     def is_admin(self, user_id: int) -> bool:
@@ -98,7 +129,7 @@ class Service:
         if self._channels is not None:
             return self._channels
         result: list[Channel] = []
-        for ref in self.config.channels:
+        for ref in self.channel_refs:
             title, url = ref, f"https://t.me/{ref.lstrip('@')}" if ref.startswith("@") else ""
             if self.bot is not None:
                 try:
@@ -116,7 +147,7 @@ class Service:
 
     async def missing_channels(self, user_id: int, fresh: bool = False) -> list[Channel]:
         """Foydalanuvchi obuna bo'lmagan kanallar. Bot kanalda admin bo'lmasa — bloklamaymiz."""
-        if self.bot is None or not self.config.channels or self.is_admin(user_id):
+        if self.bot is None or not self.channel_refs or self.is_admin(user_id):
             return []
         if not fresh and time.monotonic() - self._sub_cache.get(user_id, 0) < _SUB_TTL:
             return []

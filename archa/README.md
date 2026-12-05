@@ -33,7 +33,7 @@ kanal obunasini tekshiradi. Alohida jarayon, alohida port (8090), alohida baza (
    sudo bash archa/deploy/install.sh archa.noma.duckdns.org
    ```
    Skript tokenni Aql botining `.env` faylidan o'zi oladi (chatga yozish shart emas), Mini App qisqa
-   nomi, kanal va karta raqamini so'raydi, `archa` systemd xizmatini va Caddy HTTPS ni sozlaydi.
+   nomini so'raydi (karta raqami va kanal keyin ilovadagi «Admin» → «To'lov va obuna sozlamalari» da kiritiladi), `archa` systemd xizmatini va Caddy HTTPS ni sozlaydi.
 5. Yangilash: `sudo bash archa/deploy/update.sh`
 
 ## Admin (`ADMIN_IDS` dagilar uchun)

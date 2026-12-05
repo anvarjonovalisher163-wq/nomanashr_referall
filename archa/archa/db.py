@@ -122,7 +122,7 @@ class Database:
         return int(row[0] or 0) if row else 0
 
     # --------------------------------------------------------------- settings
-    async def get_setting(self, key: str, default: str = "") -> str:
+    async def get_setting(self, key: str, default: str | None = "") -> str | None:
         row = await self._one("SELECT value FROM settings WHERE key = ?", key)
         return row["value"] if row else default
 

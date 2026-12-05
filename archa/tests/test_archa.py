@@ -94,6 +94,14 @@ async def flow(client):
     assert up == {"ok": True, "status": "review"}
 
     assert (await client.get("/api/admin", headers=H(2))).status == 403
+    assert (await client.post("/api/admin/settings", json={"card": "1"}, headers=H(2))).status == 403
+    bad = await (await client.post("/api/admin/settings", json={"card": "123"}, headers=H(1))).json()
+    assert bad["code"] == "card"
+    bad = await (await client.post("/api/admin/settings", json={"card": "", "channels": "kanal"}, headers=H(1))).json()
+    assert bad["code"] == "channels"
+    st = await (await client.post("/api/admin/settings", json={
+        "card": "9860123412341234", "holder": " Ali  Valiyev ", "channels": ""}, headers=H(1))).json()
+    assert st["settings"] == {"card": "9860 1234 1234 1234", "holder": "Ali Valiyev", "channels": ""}
     adm = await (await client.get("/api/admin", headers=H(1))).json()
     assert [o["id"] for o in adm["orders"]] == [oid]
     rc = await client.get(f"/api/admin/receipt/{oid}", headers=H(1))
