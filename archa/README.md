@@ -11,6 +11,8 @@ muzlagan — keyin bot hamma egalarga «Archangiz ochildi!» xabarini yuboradi.
 - Ism yoki «Anonim».
 - Har kishi bir archaga **1 ta bepul shar** osadi; ko'prog'i — **premium shar**:
   naqsh (25⭐ / 6 000 so'm), kristall (50⭐ / 12 000), yulduz (150⭐ / 35 000).
+- **Shar paketlari:** masalan 3 ta kristall 30 000 so'm (bittalab 36 000). Paket bir marta to'lanadi, sharlar
+  istalgan do'stlarning archalariga istalgan paytda, to'lovsiz va darhol osiladi (`PACKS` sozlamasi).
 - To'lov: **karta** — rekvizitlar ilova ichida, odam chek rasmini shu yerda yuklaydi, adminlar ilovadagi «Admin» sahifasida tasdiqlaydi (Telegram Stars faqat `BOT_MODE=own` da).
 - Referal: archa egasi orqali kelganlar `referrer_id` bilan yoziladi; `/stats` da eng ko'p odam olib kelganlar.
 

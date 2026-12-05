@@ -29,6 +29,11 @@ def fail(code: str, message: str, status: int = 400, **data) -> web.Response:
     return web.json_response({"ok": False, "code": code, "message": message, **data}, status=status)
 
 
+def order_title(kind: str, pack_qty: int = 0) -> str:
+    title = logic.PREMIUM_TITLES.get(kind, kind)
+    return f"Paket: {pack_qty} × {title.lower()}" if pack_qty else title
+
+
 class Api:
     def __init__(self, svc: Service) -> None:
         self.svc = svc
@@ -44,6 +49,7 @@ class Api:
         app.router.add_post("/api/check-sub", self.check_sub)
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/wish", self.create_wish)
+        app.router.add_post("/api/pack", self.buy_pack)
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
         app.router.add_post("/api/wish/{id:\\d+}/hide", self.hide)
         app.router.add_get("/api/order/{id:\\d+}", self.order_status)
@@ -123,6 +129,11 @@ class Api:
             ],
             "advice": [{"kind": k, "label": v} for k, v in logic.ADVICE_KINDS.items()],
             "card": bool(self.config.card_number),
+            "packs": [
+                {"id": p.id, "kind": p.kind, "title": logic.PREMIUM_TITLES[p.kind], "qty": p.qty, "uzs": p.uzs,
+                 "full": p.qty * prices[p.kind].uzs}
+                for p in self.config.packs
+            ] if self.config.card_number else [],
             "stars": not self.config.shared,
         }
 
@@ -169,7 +180,8 @@ class Api:
         view = await self._tree_view(target_id, user.id) if target_id and target_id != user.id else None
         free_used = bool(view) and await self.db.free_wish_exists(target_id, user.id)
         return ok(
-            me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id)},
+            me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
+                "credits": await self.db.credits(user.id)},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.config.open_at.isoformat(),
             opened=self.svc.opened(), myTree=my_tree, view=view, freeUsed=free_used,
             catalog=self._catalog(), bot=self.svc.bot_username,
@@ -247,6 +259,11 @@ class Api:
         if not premium:
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
             return ok(wish=wish_id)
+        if body.get("pay") == "credit":   # paketdan: to'lovsiz, darhol osiladi
+            if not await self.db.use_credit(user.id, kind):
+                return fail("credit", "Paketingizda bu turdagi shar qolmagan.")
+            wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
+            return ok(wish=wish_id, credits=await self.db.credits(user.id))
         return await self._premium(user, owner_id, tree["title"], kind, draft, str(body.get("pay", "stars")))
 
     async def _premium(self, user: WebAppUser, owner_id: int, title: str, kind: str, draft: dict,
@@ -278,6 +295,24 @@ class Api:
             await self.db.set_order(order_id, status="cancelled")
             return fail("invoice", "To'lovni ochib bo'lmadi. Keyinroq urinib ko'ring.", status=502)
         return ok(order=order_id, method="stars", invoice=link)
+
+    async def buy_pack(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        pack_id = str((await self._body(request)).get("pack"))
+        pack = next((p for p in self.config.packs if p.id == pack_id), None)
+        if not pack or not self.config.card_number:
+            return fail("pack", "Paket topilmadi.")
+        if self.svc.opened():
+            return fail("closed", "Archalar ochildi — yangi tilaklar qabul qilinmaydi.")
+        if self._limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
+        title = order_title(pack.kind, pack.qty)
+        order_id = await self.db.create_order(user.id, user.id, pack.kind, "card", pack.uzs, {}, pack_qty=pack.qty)
+        return ok(order=order_id, method="card", card={
+            "number": self.config.card_number, "holder": self.config.card_holder, "amount": pack.uzs, "title": title,
+        })
 
     async def order_status(self, request: web.Request) -> web.Response:
         user = await self._user(request)
@@ -326,7 +361,7 @@ class Api:
 
     async def _notify_admins(self, order, user: WebAppUser, photo: bytes) -> None:
         who = html.escape(user.full_name) + (f" (@{user.username})" if user.username else "")
-        caption = (f"💳 <b>Buyurtma #{order['id']}</b> — {logic.PREMIUM_TITLES.get(order['kind'], order['kind'])}\n"
+        caption = (f"💳 <b>Buyurtma #{order['id']}</b> — {order_title(order['kind'], order['pack_qty'])}\n"
                    f"{who} · <code>{user.id}</code>\nSumma: <b>{logic.format_uzs(order['amount'])}</b>")
         kb = None
         if self.config.webapp_url:
@@ -354,7 +389,7 @@ class Api:
         if not await self._admin(request):
             return fail("forbidden", "Faqat adminlar uchun.", status=403)
         orders = [{
-            "id": o["id"], "kind": o["kind"], "title": logic.PREMIUM_TITLES.get(o["kind"], o["kind"]),
+            "id": o["id"], "kind": o["kind"], "title": order_title(o["kind"], o["pack_qty"]), "pack": o["pack_qty"],
             "amount": o["amount"], "buyer": o["buyer_name"] or str(o["buyer_id"]), "buyerId": o["buyer_id"],
             "username": o["buyer_username"], "tree": o["tree_title"], "created": o["created_at"],
         } for o in await self.db.orders_for_review()]

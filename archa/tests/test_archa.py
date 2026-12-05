@@ -105,6 +105,28 @@ async def flow(client):
     st = await (await client.get("/api/state", headers=H(1))).json()
     assert st["myTree"]["count"] == 2 and any(o["kind"] == "yulduz" for o in st["myTree"]["ornaments"])
 
+    # shar paketi: 3 ta kristall → istalgan archaga to'lovsiz
+    st = await (await client.get("/api/state?t=1", headers=H(5))).json()
+    pack = next(p for p in st["catalog"]["packs"] if p["kind"] == "kristall")
+    assert pack["qty"] == 3 and pack["uzs"] < pack["full"]
+    r = await (await client.post("/api/pack", json={"pack": pack["id"]}, headers=H(5))).json()
+    assert r["ok"] and r["card"]["amount"] == pack["uzs"]
+    form = aiohttp.FormData()
+    form.add_field("file", b"\x89PNG\r\n", filename="c.png", content_type="image/png")
+    assert (await (await client.post(f"/api/order/{r['order']}/receipt", data=form, headers=H(5))).json())["ok"]
+    adm = await (await client.get("/api/admin", headers=H(1))).json()
+    assert adm["orders"][0]["pack"] == 3
+    assert (await (await client.post(f"/api/admin/order/{r['order']}", json={"decision": "ok"}, headers=H(1))).json())["ok"]
+    st = await (await client.get("/api/state?t=1", headers=H(5))).json()
+    assert st["me"]["credits"] == {"kristall": 3}
+    await client.post("/api/tree", json={"title": "Vali"}, headers=H(6))
+    w = {"kind": "kristall", "text": "Omad!", "pay": "credit"}
+    r1 = await (await client.post("/api/wish", json={**w, "owner": 1}, headers=H(5))).json()
+    r2 = await (await client.post("/api/wish", json={**w, "owner": 6}, headers=H(5))).json()
+    assert r1["ok"] and r2["ok"] and r2["credits"] == {"kristall": 1}
+    r3 = await (await client.post("/api/wish", json={**w, "kind": "yulduz", "owner": 6}, headers=H(5))).json()
+    assert r3["code"] == "credit"
+
     # referal: archa havolasi orqali kelgan yangi foydalanuvchi
     await client.get("/api/state?t=1", headers=H(77))
 

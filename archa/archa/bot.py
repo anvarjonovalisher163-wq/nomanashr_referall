@@ -170,22 +170,11 @@ async def card_decision(call: CallbackQuery, svc: Service) -> None:
         return
     _, decision, raw = call.data.split(":")
     order_id = int(raw)
-    if decision == "ok":
-        if not await svc.db.claim_order(order_id, ("review", "pending"), status="paid", paid_at=now_iso()):
-            await call.answer("Bu buyurtma allaqachon ko'rib chiqilgan.", show_alert=True)
-            return
-        await _hang_paid(svc, order_id)
-        order = await svc.db.order(order_id)
-        await svc.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! Sharingiz archaga osildi 🎄")
-        status = "✅ Tasdiqlandi"
-    else:
-        if not await svc.db.claim_order(order_id, ("review", "pending"), status="rejected"):
-            await call.answer("Bu buyurtma allaqachon ko'rib chiqilgan.", show_alert=True)
-            return
-        order = await svc.db.order(order_id)
-        await svc.send(order["buyer_id"],
-                       f"❌ Buyurtma #{order_id} bo'yicha to'lov tasdiqlanmadi. Savol bo'lsa, adminga yozing.")
-        status = "❌ Rad etildi"
+    done = await (svc.approve_order(order_id) if decision == "ok" else svc.reject_order(order_id))
+    if not done:
+        await call.answer("Bu buyurtma allaqachon ko'rib chiqilgan.", show_alert=True)
+        return
+    status = "✅ Tasdiqlandi" if decision == "ok" else "❌ Rad etildi"
     await call.answer(status)
     try:
         await call.message.edit_caption(

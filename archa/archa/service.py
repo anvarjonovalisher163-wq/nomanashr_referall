@@ -170,6 +170,14 @@ class Service:
         if not await self.db.claim_order(order_id, ("review", "pending"), status="paid", paid_at=_now()):
             return False
         order = await self.db.order(order_id)
+        if order["pack_qty"]:
+            await self.db.add_credits(order["buyer_id"], order["kind"], order["pack_qty"])
+            title = PREMIUM_TITLES.get(order["kind"], "premium shar")
+            await self.send(order["buyer_id"],
+                            f"✅ Paketingiz faollashdi: <b>{order['pack_qty']} ta {title.lower()}</b>!\n"
+                            "Ularni istalgan do'stingiz archasiga osishingiz mumkin — to'lovsiz, darhol.",
+                            self.app_kb("🎄 Archani ochish"))
+            return True
         wish_id = await self.hang_wish(order["owner_id"], order["buyer_id"], json.loads(order["draft"]))
         await self.db.set_order(order_id, wish_id=wish_id)
         await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! Sharingiz archaga osildi 🎄",

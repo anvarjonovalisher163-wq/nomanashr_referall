@@ -50,7 +50,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .orn .ball.ice > img:first-child { filter: saturate(.7) brightness(1.05) drop-shadow(2px 5px 4px rgba(0, 0, 0, .55)); }
 .orn .ball .frost { position: absolute; left: 0; top: 0; opacity: .62; filter: none; mix-blend-mode: screen; }
 .orn.mine .ball > img:first-child { filter: drop-shadow(0 0 8px rgba(255, 220, 140, .85)) drop-shadow(2px 5px 4px rgba(0, 0, 0, .5)); }
-.tufts { position: absolute; inset: 0; z-index: 3; pointer-events: none; -webkit-mask: url(/static/img/tree-mask.png?v=6) 0 0 / 100% 100% no-repeat; mask: url(/static/img/tree-mask.png?v=6) 0 0 / 100% 100% no-repeat; }
+.tufts { position: absolute; inset: 0; z-index: 3; pointer-events: none; -webkit-mask: url(/static/img/tree-mask.png?v=7) 0 0 / 100% 100% no-repeat; mask: url(/static/img/tree-mask.png?v=7) 0 0 / 100% 100% no-repeat; }
 .tuft { position: absolute; height: auto; transform: translate(-50%, -58%); pointer-events: none; z-index: 2; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
 .tuft.flip { transform: translate(-50%, -58%) scaleX(-1); }
 /* Topishmoqli shar: tagida kichkina oltin qulfcha osilib turadi */
@@ -174,3 +174,17 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .order-head span { color: var(--gold); font-weight: 800; }
 .receipt { display: block; width: 100%; max-height: 320px; object-fit: contain; background: rgba(0, 0, 0, .25); border-radius: 12px; margin: 10px 0; min-height: 60px; }
 .top-row { display: flex; justify-content: space-between; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+
+/* ---------- paketlar ---------- */
+.pick .price.own { background: linear-gradient(180deg, #bdf0cf, #6fcf97); color: #0c4a2a; }
+.pack-offer { display: block; width: 100%; text-align: left; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1.5px dashed #c9953a; color: #4a3f2a; }
+.pack-offer b { display: block; font-size: 13.5px; }
+.pack-offer span { font-size: 12px; color: #7a6c51; }
+.pack-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 8px; text-align: left; }
+.pack-row img { width: 38px; }
+.pack-row div { flex: 1; }
+.pack-row b { display: block; font-size: 15px; }
+.pack-row small { color: #8fd6a8; font-size: 12px; font-weight: 700; }
+.pack-row span { text-align: right; font-weight: 800; color: var(--gold); font-size: 15px; }
+.pack-row s { display: block; color: var(--muted); font-weight: 500; font-size: 11.5px; }
+.admin-grid div:last-child { grid-column: 1 / -1; }

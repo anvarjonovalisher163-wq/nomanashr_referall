@@ -151,7 +151,7 @@
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
             <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png" alt="">` : ''}
-            ${o.riddle && view.isMine && !o.open ? `<span class="charm"><i></i><img src="${IMG}lock.png?v=6" alt=""></span>` : ''}</span>
+            ${o.riddle && view.isMine && !o.open ? `<span class="charm"><i></i><img src="${IMG}lock.png?v=7" alt=""></span>` : ''}</span>
           </span></span>
         </button>`;
     });
@@ -270,7 +270,7 @@
         res();
       };
       img.onerror = () => res();
-      img.src = IMG + 'tree-mask.png?v=6';
+      img.src = IMG + 'tree-mask.png?v=7';
     });
   }
   function maskAt(x, y) {
@@ -345,6 +345,7 @@
       ${opened ? openedListHtml(t) : `
         <button class="btn gold" data-share>📨 Do'stlarga yuborish</button>
         <div class="row" style="margin-top:8px"><button class="btn ghost small" data-copy>🔗 Havolani nusxalash</button></div>
+        ${(S.catalog.packs || []).length ? `<button class="btn ghost small" style="margin-top:8px" data-packs>🎁 Shar paketlari${Object.values(S.me.credits || {}).some((n) => n > 0) ? ' · sizda ' + Object.values(S.me.credits).reduce((a, b) => a + b, 0) + ' ta' : ''}</button>` : ''}
         ${S.me.admin ? '<button class="link" style="width:100%" data-admin>⚙️ Admin: cheklar va statistika</button>' : ''}
         <p class="muted center" style="font-size:13px;margin-top:14px">${t.count ? "Sharlar muzlagan 🧊 — 1-yanvar 00:00 da eriydi. Qulfcha osilgan sharning topishmog'ini yechsangiz, oldinroq o'qiysiz." : "Hali tilak yo'q. Havolani guruh va do'stlaringizga yuboring!"}</p>`}
     </div>`);
@@ -354,6 +355,8 @@
     if (share) share.onclick = () => shareTree(t);
     const copy = el.querySelector('[data-copy]');
     if (copy) copy.onclick = () => copyText(t.link);
+    const packsBtn = el.querySelector('[data-packs]');
+    if (packsBtn) packsBtn.onclick = packsSheet;
     const adm = el.querySelector('[data-admin]');
     if (adm) adm.onclick = adminScreen;
     el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
@@ -427,7 +430,7 @@
 
   function riddleSheet(t, o) {
     const bg = sheet(`<div class="ball-big-wrap"><img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">
-        <span class="charm big"><i></i><img src="${IMG}lock.png?v=6" alt=""></span></div>
+        <span class="charm big"><i></i><img src="${IMG}lock.png?v=7" alt=""></span></div>
       <div class="center eyebrow">Topishmoqli shar</div>
       <p class="wish-text center">${esc(o.riddleQ)}</p>
       <p class="muted center" style="margin:0 0 12px;font-size:13px">To'g'ri topsangiz, tilakni hoziroq o'qiysiz. Urinish: <b data-left>${o.triesLeft}</b></p>
@@ -507,7 +510,7 @@
         <div class="lbl">Shar <span data-ballnote></span></div>
         <div class="picker">
           ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${S.freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png" alt=""></button>`).join('')}
-          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt=""><span class="price">${cat.stars ? p.stars + ' ⭐' : (p.uzs / 1000) + 'K'}</span></button>`).join('')}
+          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price">${cat.stars ? p.stars + ' ⭐' : (p.uzs / 1000) + 'K'}</span>`}</button>`).join('')}
         </div>
         <div data-premium></div>
 
@@ -546,7 +549,13 @@
       const p = cat.premium.find((x) => x.kind === form.kind);
       el.querySelector('[data-ballnote]').textContent = p ? p.title : (S.freeUsed ? 'bepul shar ishlatilgan' : 'bepul');
       const box = el.querySelector('[data-premium]');
-      if (p) {
+      const have = p ? ((S.me.credits || {})[p.kind] || 0) : 0;
+      const pack = p && (cat.packs || []).find((x) => x.kind === p.kind);
+      if (p && have) {
+        form.pay = 'credit';
+        box.innerHTML = `<div class="premium-note">🎁 Paketingizda <b>${have} ta ${esc(p.title.toLowerCase())}</b> bor — to'lovsiz, darhol osiladi.</div>`;
+        $send.textContent = `🎁 Paketdan osish (${have} ta)`;
+      } else if (p) {
         if (!cat.card) form.pay = 'stars';
         if (!cat.stars) form.pay = 'card';
         box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> archada alohida porlaydi va ${esc(v.title)}ga maxsus xabar boradi.
@@ -554,6 +563,12 @@
           ${cat.card && cat.stars ? `<div class="chips" style="margin:9px 0 0">
             <button class="chip ${form.pay === 'stars' ? 'sel' : ''}" data-pay="stars">${p.stars} ⭐ Stars</button>
             <button class="chip ${form.pay === 'card' ? 'sel' : ''}" data-pay="card">💳 Karta · ${sum(p.uzs)}</button></div>` : ''}</div>`;
+        if (pack) {
+          box.firstElementChild.insertAdjacentHTML('beforeend', `<button class="pack-offer" data-buypack="${pack.id}">
+            <b>🎁 Paket: ${pack.qty} ta — ${sum(pack.uzs)}</b>
+            <span>${sum(pack.full - pack.uzs)} tejaysiz · istalgan do'stlaringiz archasiga osasiz</span></button>`);
+          box.querySelector('[data-buypack]').onclick = () => buyPack(pack.id);
+        }
         box.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => { form.pay = b.dataset.pay; haptic(); sync(); }));
         $send.textContent = form.pay === 'card' ? `💳 ${sum(p.uzs)} — to'lash` : `⭐ ${p.stars} — to'lab osish`;
       } else {
@@ -588,6 +603,8 @@
       if (r.code === 'sub') return wishForm(r.channels);
       if (r.code === 'free_used') { S.freeUsed = true; form.kind = cat.premium[0].kind; toast(r.message); return wishForm(); }
       if (!r.ok) { err.textContent = r.message; notify('error'); return; }
+      if (r.code === 'credit') { S.me.credits = {}; toast(r.message); return wishForm(); }
+      if (r.credits) S.me.credits = r.credits;
       if (r.wish) return hung(r.wish);
       if (r.method === 'stars') return payStars(r);
       if (r.method === 'card') return paySheet(r);
@@ -671,16 +688,41 @@
       if (!res.ok) { err.textContent = res.message; notify('error'); return; }
       notify('success');
       bg.remove();
-      resetForm();
-      friendScreen();
+      if (!r.pack) resetForm();
+      if (S.view) friendScreen(); else if (S.myTree) myTreeScreen();
       const done = sheet(`<div class="center" style="font-size:44px">🧾</div>
         <h2 class="h2 center">Chek yuborildi!</h2>
-        <p class="muted center">Admin tekshirgach, sharingiz archaga osiladi va sizga xabar keladi. Odatda bu ko'p vaqt olmaydi.</p>
+        <p class="muted center">${r.pack ? "Admin tekshirgach, paketingiz faollashadi va sizga xabar keladi. Keyin sharlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : "Admin tekshirgach, sharingiz archaga osiladi va sizga xabar keladi."} Odatda bu ko'p vaqt olmaydi.</p>
         <button class="btn gold" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
         <button class="link" style="width:100%" data-close>Yopish</button>`);
       done.querySelector('[data-mine]').onclick = () => { done.remove(); goMine(); };
       done.querySelector('[data-close]').onclick = () => done.remove();
     };
+  }
+
+  async function buyPack(id) {
+    haptic();
+    const r = await api('POST', '/api/pack', { pack: id });
+    if (!r.ok) return toast(r.message);
+    document.querySelectorAll('.sheet-bg').forEach((x) => x.remove());
+    paySheet({ ...r, pack: true });
+  }
+
+  function packsSheet() {
+    const cat = S.catalog;
+    const cr = S.me.credits || {};
+    const owned = Object.entries(cr).filter(([, n]) => n > 0);
+    const bg = sheet(`<div class="center eyebrow">Shar paketlari</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">Ko'proq do'st — kamroq to'lov</h2>
+      <p class="muted center" style="margin:0 0 14px">Paketni bir marta oling va sharlarni istalgan do'stlaringiz archalariga, istalgan paytda osing — har safar to'lovsiz.</p>
+      ${owned.length ? `<div class="premium-note" style="margin:0 0 12px">🎁 Sizda bor: ${owned.map(([k, n]) => `<b>${n} ta ${esc((cat.premium.find((p) => p.kind === k) || { title: k }).title.toLowerCase())}</b>`).join(', ')}</div>` : ''}
+      ${(cat.packs || []).map((p) => `<button class="pack-row glass" data-buypack="${p.id}">
+        <img src="${IMG}ball-${p.kind}.png" alt="">
+        <div><b>${p.qty} ta ${esc(p.title.toLowerCase())}</b><small>${sum(p.full - p.uzs)} tejaysiz</small></div>
+        <span><s>${sum(p.full)}</s>${sum(p.uzs)}</span></button>`).join('')}
+      <button class="link" style="width:100%" data-close>Yopish</button>`);
+    bg.querySelectorAll('[data-buypack]').forEach((b) => (b.onclick = () => buyPack(b.dataset.buypack)));
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
   }
 
   // Katta foto → ~1600px JPEG (tezroq yuklanadi)
@@ -718,13 +760,13 @@
     const n = (x) => Number(x || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
     body.innerHTML = `
       <div class="admin-grid">
-        ${[['Foydalanuvchi', st.users], ['Obuna bo\'lgan', st.subscribed], ['Archa', st.trees], ['Tilak', st.wishes], ['Premium', st.premium], ['Daromad', n(st.uzs) + " so'm"]]
+        ${[['Foydalanuvchi', st.users], ['Obuna bo\'lgan', st.subscribed], ['Archa', st.trees], ['Tilak', st.wishes], ['Premium', st.premium], ['Paket', st.packs], ['Daromad', n(st.uzs) + " so'm"]]
           .map(([l, v]) => `<div class="glass"><b>${typeof v === 'number' ? n(v) : v}</b><small>${l}</small></div>`).join('')}
       </div>
       <div class="section"><h3>Tekshiruvdagi cheklar · ${r.orders.length}</h3>
         ${r.orders.length ? r.orders.map((o) => `<div class="order glass" data-order="${o.id}">
           <div class="order-head"><b>#${o.id} · ${esc(o.title)}</b><span>${sum(o.amount)}</span></div>
-          <div class="muted" style="font-size:13px">${esc(o.buyer)}${o.username ? ' · @' + esc(o.username) : ''} → «${esc(o.tree || '')}» archasi</div>
+          <div class="muted" style="font-size:13px">${esc(o.buyer)}${o.username ? ' · @' + esc(o.username) : ''} ${o.pack ? ' · paket' : ` → «${esc(o.tree || '')}» archasi`}</div>
           <img class="receipt" alt="chek" data-receipt="${o.id}">
           <div class="row"><button class="btn small ghost" data-no="${o.id}">❌ Rad etish</button><button class="btn small gold" data-ok="${o.id}">✅ Tasdiqlash</button></div>
         </div>`).join('') : '<p class="muted">Hozircha yangi chek yo\'q.</p>'}
@@ -814,7 +856,7 @@
     snow();
     startMotion();
     try {
-      slots = await (await fetch(IMG + 'slots.json?v=6')).json();
+      slots = await (await fetch(IMG + 'slots.json?v=7')).json();
     } catch (_) { slots = []; }
     await loadMask();
     load();

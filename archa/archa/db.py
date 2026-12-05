@@ -62,6 +62,14 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE INDEX IF NOT EXISTS idx_orders_buyer ON orders (buyer_id, status);
 
+-- Shar paketlari: sotib olingan, hali osilmagan premium sharlar
+CREATE TABLE IF NOT EXISTS credits (
+    user_id INTEGER NOT NULL,
+    kind    TEXT NOT NULL,
+    qty     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, kind)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -87,6 +95,9 @@ class Database:
         await self._conn.execute("PRAGMA journal_mode=WAL")
         await self._conn.execute("PRAGMA busy_timeout=5000")
         await self._conn.executescript(SCHEMA)
+        cols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(orders)")).fetchall()}
+        if "pack_qty" not in cols:   # paket buyurtmasi: nechta shar (0 — oddiy bitta tilak)
+            await self._conn.execute("ALTER TABLE orders ADD COLUMN pack_qty INTEGER NOT NULL DEFAULT 0")
         await self._conn.commit()
 
     async def close(self) -> None:
@@ -210,11 +221,12 @@ class Database:
 
     # ----------------------------------------------------------------- orders
     async def create_order(self, buyer_id: int, owner_id: int, kind: str, method: str, amount: int,
-                           draft: dict, status: str = "pending") -> int:
+                           draft: dict, status: str = "pending", pack_qty: int = 0) -> int:
         cur = await self.conn.execute(
-            "INSERT INTO orders (buyer_id, owner_id, kind, method, amount, status, draft, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (buyer_id, owner_id, kind, method, amount, status, json.dumps(draft, ensure_ascii=False), now_iso()),
+            "INSERT INTO orders (buyer_id, owner_id, kind, method, amount, status, draft, created_at, pack_qty) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (buyer_id, owner_id, kind, method, amount, status, json.dumps(draft, ensure_ascii=False), now_iso(),
+             pack_qty),
         )
         await self.conn.commit()
         return int(cur.lastrowid)
@@ -245,6 +257,24 @@ class Database:
         await self.conn.commit()
         return cur.rowcount > 0
 
+    # ---------------------------------------------------------------- paketlar
+    async def credits(self, user_id: int) -> dict[str, int]:
+        rows = await self._all("SELECT kind, qty FROM credits WHERE user_id = ? AND qty > 0", user_id)
+        return {r["kind"]: r["qty"] for r in rows}
+
+    async def add_credits(self, user_id: int, kind: str, qty: int) -> None:
+        await self.conn.execute(
+            "INSERT INTO credits (user_id, kind, qty) VALUES (?, ?, ?) "
+            "ON CONFLICT(user_id, kind) DO UPDATE SET qty = qty + excluded.qty", (user_id, kind, qty))
+        await self.conn.commit()
+
+    async def use_credit(self, user_id: int, kind: str) -> bool:
+        """Paketdan bitta sharni oladi (atomar: ikki marta ishlatib bo'lmaydi)."""
+        cur = await self.conn.execute(
+            "UPDATE credits SET qty = qty - 1 WHERE user_id = ? AND kind = ? AND qty > 0", (user_id, kind))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
     # ------------------------------------------------------------------ stats
     async def stats(self) -> dict[str, int]:
         return {
@@ -253,6 +283,7 @@ class Database:
             "trees": await self._scalar("SELECT COUNT(*) FROM trees"),
             "wishes": await self._scalar("SELECT COUNT(*) FROM wishes"),
             "premium": await self._scalar("SELECT COUNT(*) FROM wishes WHERE premium = 1"),
+            "packs": await self._scalar("SELECT COUNT(*) FROM orders WHERE status = 'paid' AND pack_qty > 0"),
             "stars": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method = 'stars'"),
             "uzs": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method = 'card'"),
             "review": await self._scalar("SELECT COUNT(*) FROM orders WHERE status = 'review'"),

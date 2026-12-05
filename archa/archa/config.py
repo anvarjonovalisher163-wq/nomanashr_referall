@@ -16,6 +16,24 @@ class Price:
 
 
 @dataclass(frozen=True)
+class Pack:
+    id: str
+    kind: str       # naqsh | kristall | yulduz
+    qty: int
+    uzs: int
+
+
+def _packs(raw: str) -> tuple[Pack, ...]:
+    """PACKS=kristall:3:30000,yulduz:3:90000 — tur:soni:narx (so'm)."""
+    out = []
+    for item in raw.split(","):
+        parts = item.strip().split(":")
+        if len(parts) == 3 and parts[1].isdigit() and parts[2].isdigit() and int(parts[1]) > 1:
+            out.append(Pack(f"{parts[0]}{parts[1]}", parts[0], int(parts[1]), int(parts[2])))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
 class Config:
     bot_token: str
     admin_ids: frozenset[int]
@@ -34,6 +52,7 @@ class Config:
     # faqat xabar yuboramiz va obunani tekshiramiz. Stars yo'q, karta cheki ilova ichida.
     shared: bool = True
     app_name: str = ""                     # BotFather /newapp qisqa nomi: t.me/<bot>/<app_name>
+    packs: tuple[Pack, ...] = ()           # shar paketlari (faqat karta orqali)
 
 
 def _int(name: str, default: int) -> int:
@@ -79,4 +98,6 @@ def load_config() -> Config:
         dev=dev,
         shared=os.getenv("BOT_MODE", "shared").strip().lower() != "own",
         app_name=os.getenv("ARCHA_APP_NAME", "").strip(),
+        packs=tuple(p for p in _packs(os.getenv("PACKS", "naqsh:3:15000,kristall:3:30000,yulduz:3:90000"))
+                    if p.kind in prices),
     )
