@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Archa Mini App'ni Aql chempionati boti turgan serverga o'rnatish (Ubuntu/Debian).
 #   sudo bash archa/deploy/install.sh archa.noma.duckdns.org
+#   sudo bash archa/deploy/install.sh archa.noma.duckdns.org /root/aql-bot/.env   # Aql .env boshqa joyda bo'lsa
 # Aql botining kodi va sozlamalariga tegilmaydi: archa uning tokenini faqat xabar yuborish va
 # obunani tekshirish uchun ishlatadi (yangilanishlarni olmaydi), alohida portda (8090) ishlaydi.
 # Qayta ishga tushirsa ham xavfsiz: bor .env va bazaga tegmaydi.
@@ -43,7 +44,7 @@ mkdir -p "$APP_DIR/data"
 echo "==> 3/6 Sozlamalar (.env)"
 ENV="$APP_DIR/.env"
 if [[ ! -f "$ENV" ]]; then
-  MAIN_ENV="$APP_DIR/../.env"            # Aql chempionati botining .env (faqat o'qiladi)
+  MAIN_ENV="${2:-$APP_DIR/../.env}"      # Aql chempionati botining .env (faqat o'qiladi; 2-argument)
   TOKEN="$(grep -s '^BOT_TOKEN=' "$MAIN_ENV" | cut -d= -f2- || true)"
   ADMINS="$(grep -s '^ADMIN_IDS=' "$MAIN_ENV" | cut -d= -f2- || true)"
   if [[ -n "$TOKEN" ]]; then
