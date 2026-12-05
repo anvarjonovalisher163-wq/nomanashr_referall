@@ -136,7 +136,7 @@
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
             <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png" alt="">` : ''}
-            ${o.riddle && view.isMine && !o.open ? '<span class="lock">🔐</span>' : ''}</span>
+            ${o.riddle && view.isMine && !o.open ? `<span class="charm"><i></i><img src="${IMG}lock.png?v=5" alt=""></span>` : ''}</span>
           </span></span>
         </button>`;
     });
@@ -255,7 +255,7 @@
         res();
       };
       img.onerror = () => res();
-      img.src = IMG + 'tree-mask.png?v=4';
+      img.src = IMG + 'tree-mask.png?v=5';
     });
   }
   function maskAt(x, y) {
@@ -328,7 +328,7 @@
       ${opened ? openedListHtml(t) : `
         <button class="btn gold" data-share>📨 Do'stlarga yuborish</button>
         <div class="row" style="margin-top:8px"><button class="btn ghost small" data-copy>🔗 Havolani nusxalash</button></div>
-        <p class="muted center" style="font-size:13px;margin-top:14px">${t.count ? "Sharlar muzlagan 🧊 — 1-yanvar 00:00 da eriydi. 🔐 belgili sharning topishmog'ini yechsangiz, oldinroq o'qiysiz." : "Hali tilak yo'q. Havolani guruh va do'stlaringizga yuboring!"}</p>`}
+        <p class="muted center" style="font-size:13px;margin-top:14px">${t.count ? "Sharlar muzlagan 🧊 — 1-yanvar 00:00 da eriydi. Qulfcha osilgan sharning topishmog'ini yechsangiz, oldinroq o'qiysiz." : "Hali tilak yo'q. Havolani guruh va do'stlaringizga yuboring!"}</p>`}
     </div>`);
     layoutTree(el, t);
     tickCountdown(el);
@@ -406,8 +406,9 @@
   }
 
   function riddleSheet(t, o) {
-    const bg = sheet(`<img class="ball-big" src="${IMG}ball-${o.kind === 'yulduz' || o.premium ? o.kind : 'frost'}.png" alt="">
-      <div class="center eyebrow">🔐 Topishmoqli shar</div>
+    const bg = sheet(`<div class="ball-big-wrap"><img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">
+        <span class="charm big"><i></i><img src="${IMG}lock.png?v=5" alt=""></span></div>
+      <div class="center eyebrow">Topishmoqli shar</div>
       <p class="wish-text center">${esc(o.riddleQ)}</p>
       <p class="muted center" style="margin:0 0 12px;font-size:13px">To'g'ri topsangiz, tilakni hoziroq o'qiysiz. Urinish: <b data-left>${o.triesLeft}</b></p>
       <input class="dark-input" data-ans maxlength="40" placeholder="Javobingiz" autocomplete="off">
@@ -498,7 +499,7 @@
         <input class="input" data-advtext maxlength="120" placeholder="Masalan: «Interstellar» filmini ko'r" value="${esc(form.adviceText)}">
 
         <button class="tog" data-tog="showName"><span class="sw"></span><div>Ismim ko'rinsin<small>O'chirsangiz — «Anonim»</small></div></button>
-        <button class="tog" data-tog="riddle"><span class="sw"></span><div>Topishmoq qo'shish 🔐<small>Topsa — 1-yanvardan oldin o'qiy oladi (3 urinish)</small></div></button>
+        <button class="tog" data-tog="riddle"><span class="sw"></span><div>Topishmoq qo'shish<small>Topsa — 1-yanvardan oldin o'qiy oladi (3 urinish)</small></div></button>
         <div class="riddle-box" data-riddle>
           <input class="input" data-rq maxlength="120" placeholder="Savol: Biz qayerda tanishganmiz?" value="${esc(form.riddleQ)}">
           <input class="input" data-ra maxlength="40" placeholder="Javob: maktabda" value="${esc(form.riddleA)}">
@@ -677,7 +678,7 @@
     snow();
     startMotion();
     try {
-      slots = await (await fetch(IMG + 'slots.json?v=4')).json();
+      slots = await (await fetch(IMG + 'slots.json?v=5')).json();
     } catch (_) { slots = []; }
     await loadMask();
     load();
