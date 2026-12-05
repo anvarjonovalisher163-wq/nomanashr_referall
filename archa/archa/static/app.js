@@ -101,24 +101,21 @@
     return IMG + 'ball-' + o.kind + '.png';
   }
 
-  // Joylar butun archaga sochilib to'lsin (yuqoridan pastga emas)
-  let spread = [];
-  function spreadOrder() {
-    const idx = slots.map((_, i) => i).filter((i) => slots[i].row > 0);
-    idx.sort((a, b) => ((a * 0.6180339) % 1) - ((b * 0.6180339) % 1));
-    spread = idx;
-  }
-
+  // slots.json tartibi — to'ldirish tartibi: har qanday sonda sharlar archaga tekis tarqaladi.
+  // Yulduz shar eng yuqoridagi bo'sh joyni oladi.
   function assignSlots(ornaments) {
-    // yulduz cho'qqiga (row 0), qolganlari sochilgan tartibda
-    const top = slots.map((_, i) => i).filter((i) => slots[i].row === 0);
-    const sorted = [...ornaments].sort((a, b) => a.id - b.id);
+    const free = slots.map((_, i) => i);
+    const take = (yulduz) => {
+      if (!free.length) return undefined;
+      let k = 0;
+      if (yulduz) free.forEach((s, i) => { if (slots[s].y < slots[free[k]].y) k = i; });
+      return free.splice(k, 1)[0];
+    };
     const res = [];
-    let k = 0;
-    for (const o of sorted) {
-      const slotIdx = o.kind === 'yulduz' && top.length ? top.shift() : spread[k++];
-      if (slotIdx === undefined) break;
-      res.push({ o, slot: slots[slotIdx] });
+    for (const o of [...ornaments].sort((a, b) => a.id - b.id)) {
+      const idx = take(o.kind === 'yulduz');
+      if (idx === undefined) break;
+      res.push({ o, slot: slots[idx] });
     }
     return res;
   }
@@ -143,7 +140,7 @@
       const H = W * TREE_RATIO;
       tree.querySelectorAll('.orn').forEach((btn) => {
         const { o, slot } = placed[Number(btn.dataset.i)];
-        const w = Math.max(24, slot.r * H * 2 * (o.kind === 'yulduz' ? 1.5 : 1.12));
+        const w = Math.max(24, slot.r * H * 2 * (o.kind === 'yulduz' ? 1.3 : 1.0));
         const hgt = w * (o.kind === 'yulduz' ? 1 : 175 / 150);
         const cx = slot.x * W;
         const cy = slot.y * H;
@@ -567,9 +564,8 @@
     }
     snow();
     try {
-      slots = await (await fetch(IMG + 'slots.json')).json();
+      slots = await (await fetch(IMG + 'slots.json?v=2')).json();
     } catch (_) { slots = []; }
-    spreadOrder();
     load();
   }
   boot();
