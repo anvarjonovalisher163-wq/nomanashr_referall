@@ -1,0 +1,275 @@
+"""Bot: /start (archa havolasi va majburiy obuna), Stars to'lovi, karta cheki, admin buyruqlari."""
+from __future__ import annotations
+
+import html
+import json
+import logging
+
+from aiogram import Bot, F, Router
+from aiogram.enums import ChatType
+from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    PreCheckoutQuery,
+)
+
+from archa import logic
+from archa.db import now_iso
+from archa.service import Channel, Service
+
+log = logging.getLogger(__name__)
+router = Router(name="archa")
+router.message.filter(F.chat.type == ChatType.PRIVATE)
+
+
+def _owner_from(payload: str | None) -> int | None:
+    payload = (payload or "").strip()
+    if payload.startswith("t") and payload[1:].isdigit():
+        return int(payload[1:])
+    return None
+
+
+def _sub_kb(channels: list[Channel], owner_id: int | None) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text=f"➕ {c.title}", url=c.url)] for c in channels if c.url]
+    rows.append([InlineKeyboardButton(text="✅ Obuna bo'ldim", callback_data=f"chk:{owner_id or 0}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def _welcome(svc: Service, user_id: int, name: str, owner_id: int | None) -> None:
+    if owner_id and owner_id != user_id:
+        tree = await svc.db.get_tree(owner_id)
+        if tree:
+            await svc.send(
+                user_id,
+                f"🎄 <b>{html.escape(tree['title'])}</b>ning archasi sizni kutmoqda!\n\n"
+                "Unga shisha shar tanlab tilak osing. Tilaklar 1-yanvar soat 00:00 da ochiladi ✨",
+                svc.app_kb("🎁 Tilak osish", owner_id),
+            )
+            return
+    mine = await svc.db.get_tree(user_id)
+    text = (
+        f"Salom, {html.escape(name)}! 🎄\n\n"
+        "O'z Yangi yil archangizni yarating va havolani do'stlaringizga yuboring. Ular archangizga "
+        "tilak osadi, siz esa ularni <b>1-yanvar soat 00:00</b> da o'qiysiz."
+    )
+    await svc.send(user_id, text, svc.app_kb("🎄 Archamni ochish" if mine else "🎄 Archa yaratish"))
+
+
+@router.message(CommandStart())
+async def start(message: Message, command: CommandObject, svc: Service) -> None:
+    user = message.from_user
+    owner_id = _owner_from(command.args)
+    referrer = owner_id if owner_id and await svc.db.get_tree(owner_id) else None
+    await svc.db.upsert_user(user.id, user.full_name, user.username, referrer)
+    missing = await svc.missing_channels(user.id, fresh=True)
+    if missing:
+        await message.answer(
+            "🎄 Archaga kirish uchun avval kanalimizga obuna bo'ling, so'ng «✅ Obuna bo'ldim» ni bosing:",
+            reply_markup=_sub_kb(missing, owner_id),
+        )
+        return
+    await _welcome(svc, user.id, user.first_name or user.full_name, owner_id)
+
+
+@router.callback_query(F.data.startswith("chk:"))
+async def check_sub(call: CallbackQuery, svc: Service) -> None:
+    owner_raw = call.data.split(":", 1)[1]
+    owner_id = int(owner_raw) if owner_raw.isdigit() and owner_raw != "0" else None
+    missing = await svc.missing_channels(call.from_user.id, fresh=True)
+    if missing:
+        await call.answer("Siz hali kanalga obuna bo'lmadingiz!", show_alert=True)
+        return
+    await call.answer("Rahmat! ✅")
+    try:
+        await call.message.delete()
+    except TelegramAPIError:
+        pass
+    await _welcome(svc, call.from_user.id, call.from_user.first_name or "", owner_id)
+
+
+# --------------------------------------------------------------------- Stars
+@router.pre_checkout_query()
+async def pre_checkout(query: PreCheckoutQuery, svc: Service) -> None:
+    order_id = _order_from_payload(query.invoice_payload)
+    order = await svc.db.order(order_id) if order_id else None
+    if (not order or order["status"] != "pending" or order["method"] != "stars"
+            or order["buyer_id"] != query.from_user.id or order["amount"] != query.total_amount):
+        await query.answer(ok=False, error_message="Buyurtma eskirgan. Ilovada qaytadan urinib ko'ring.")
+        return
+    await query.answer(ok=True)
+
+
+@router.message(F.successful_payment)
+async def paid(message: Message, svc: Service) -> None:
+    payment = message.successful_payment
+    order_id = _order_from_payload(payment.invoice_payload)
+    if not order_id:
+        return
+    claimed = await svc.db.claim_order(
+        order_id, ("pending", "cancelled"), status="paid", paid_at=now_iso(),
+        charge_id=payment.telegram_payment_charge_id,
+    )
+    if not claimed:
+        return
+    await _hang_paid(svc, order_id)
+    await message.answer("✅ To'lov qabul qilindi! Sharingiz archaga osildi 🎄")
+
+
+def _order_from_payload(payload: str) -> int | None:
+    if payload.startswith("o:") and payload[2:].isdigit():
+        return int(payload[2:])
+    return None
+
+
+async def _hang_paid(svc: Service, order_id: int) -> None:
+    order = await svc.db.order(order_id)
+    wish_id = await svc.hang_wish(order["owner_id"], order["buyer_id"], json.loads(order["draft"]))
+    await svc.db.set_order(order_id, wish_id=wish_id)
+
+
+# ---------------------------------------------------------------------- karta
+@router.message(F.photo | F.document)
+async def receipt(message: Message, bot: Bot, svc: Service) -> None:
+    order = await svc.db.latest_card_order(message.from_user.id)
+    if not order:
+        await message.answer("Hozir chek kutilayotgan buyurtma yo'q. Premium sharni ilovada tanlang 🎄")
+        return
+    file_id = message.photo[-1].file_id if message.photo else message.document.file_id
+    if not await svc.db.claim_order(order["id"], ("pending",), status="review", receipt=file_id):
+        return
+    await message.answer("🧾 Chek qabul qilindi. Tekshirilgach, shar archaga osiladi va sizga xabar beramiz.")
+    who = html.escape(message.from_user.full_name)
+    if message.from_user.username:
+        who += f" (@{message.from_user.username})"
+    caption = (
+        f"💳 <b>Buyurtma #{order['id']}</b>\n{who} · <code>{message.from_user.id}</code>\n"
+        f"{logic.PREMIUM_TITLES.get(order['kind'], order['kind'])} — <b>{logic.format_uzs(order['amount'])}</b>"
+    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"cpay:ok:{order['id']}"),
+        InlineKeyboardButton(text="❌ Rad etish", callback_data=f"cpay:no:{order['id']}"),
+    ]])
+    for admin in svc.config.admin_ids:
+        try:
+            if message.photo:
+                await bot.send_photo(admin, file_id, caption=caption, reply_markup=kb)
+            else:
+                await bot.send_document(admin, file_id, caption=caption, reply_markup=kb)
+        except TelegramAPIError as exc:
+            log.warning("Adminga chek yuborilmadi (%s): %s", admin, exc)
+
+
+@router.callback_query(F.data.startswith("cpay:"))
+async def card_decision(call: CallbackQuery, svc: Service) -> None:
+    if not svc.is_admin(call.from_user.id):
+        await call.answer()
+        return
+    _, decision, raw = call.data.split(":")
+    order_id = int(raw)
+    if decision == "ok":
+        if not await svc.db.claim_order(order_id, ("review", "pending"), status="paid", paid_at=now_iso()):
+            await call.answer("Bu buyurtma allaqachon ko'rib chiqilgan.", show_alert=True)
+            return
+        await _hang_paid(svc, order_id)
+        order = await svc.db.order(order_id)
+        await svc.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! Sharingiz archaga osildi 🎄")
+        status = "✅ Tasdiqlandi"
+    else:
+        if not await svc.db.claim_order(order_id, ("review", "pending"), status="rejected"):
+            await call.answer("Bu buyurtma allaqachon ko'rib chiqilgan.", show_alert=True)
+            return
+        order = await svc.db.order(order_id)
+        await svc.send(order["buyer_id"],
+                       f"❌ Buyurtma #{order_id} bo'yicha to'lov tasdiqlanmadi. Savol bo'lsa, adminga yozing.")
+        status = "❌ Rad etildi"
+    await call.answer(status)
+    try:
+        await call.message.edit_caption(
+            caption=(call.message.caption or "") + f"\n\n{status} — {html.escape(call.from_user.first_name)}",
+            reply_markup=None,
+        )
+    except TelegramAPIError:
+        pass
+
+
+@router.callback_query(F.data.startswith("cancel:"))
+async def cancel_order(call: CallbackQuery, svc: Service) -> None:
+    raw = call.data.split(":", 1)[1]
+    order = await svc.db.order(int(raw)) if raw.isdigit() else None
+    if not order or order["buyer_id"] != call.from_user.id:
+        await call.answer()
+        return
+    if await svc.db.claim_order(order["id"], ("pending",), status="cancelled"):
+        await call.answer("Buyurtma bekor qilindi.")
+        try:
+            await call.message.edit_reply_markup(reply_markup=None)
+        except TelegramAPIError:
+            pass
+    else:
+        await call.answer("Bu buyurtmani endi bekor qilib bo'lmaydi.", show_alert=True)
+
+
+# ---------------------------------------------------------------------- admin
+@router.message(Command("stats"))
+async def stats(message: Message, svc: Service) -> None:
+    if not svc.is_admin(message.from_user.id):
+        return
+    s = await svc.db.stats()
+    lines = [
+        "📊 <b>Archa statistikasi</b>",
+        f"Foydalanuvchilar: <b>{s['users']}</b> (obuna: {s['subscribed']})",
+        f"Archalar: <b>{s['trees']}</b>",
+        f"Tilaklar: <b>{s['wishes']}</b> (premium: {s['premium']})",
+        f"Daromad: <b>{s['stars']} ⭐</b> + <b>{logic.format_uzs(s['uzs'])}</b>",
+        f"Tekshiruvdagi cheklar: <b>{s['review']}</b>",
+        "",
+        "🏆 <b>Eng ko'p odam olib kelganlar</b>",
+    ]
+    for i, row in enumerate(await svc.db.top_inviters(), 1):
+        name = html.escape(row["full_name"] or str(row["user_id"]))
+        tag = f" @{row['username']}" if row["username"] else ""
+        lines.append(f"{i}. {name}{tag} — {row['n']}")
+    await message.answer("\n".join(lines))
+
+
+@router.message(Command("hide"))
+async def hide(message: Message, command: CommandObject, svc: Service) -> None:
+    """Shikoyat bo'lsa: /hide <tilak_id> — tilakni archadan olib tashlaydi."""
+    if not svc.is_admin(message.from_user.id):
+        return
+    raw = (command.args or "").strip()
+    if not raw.isdigit() or not await svc.db.wish(int(raw)):
+        await message.answer("Foydalanish: /hide <tilak raqami>")
+        return
+    await svc.db.hide_wish(int(raw))
+    await message.answer(f"Tilak #{raw} yashirildi.")
+
+
+@router.message(Command("refund"))
+async def refund(message: Message, command: CommandObject, bot: Bot, svc: Service) -> None:
+    """/refund <buyurtma_id> — Stars to'lovini qaytaradi (shar archada qoladi, kerak bo'lsa /hide)."""
+    if not svc.is_admin(message.from_user.id):
+        return
+    raw = (command.args or "").strip()
+    order = await svc.db.order(int(raw)) if raw.isdigit() else None
+    if not order or order["method"] != "stars" or order["status"] != "paid" or not order["charge_id"]:
+        await message.answer("Foydalanish: /refund <Stars bilan to'langan buyurtma raqami>")
+        return
+    try:
+        await bot.refund_star_payment(order["buyer_id"], order["charge_id"])
+    except TelegramAPIError as exc:
+        await message.answer(f"Qaytarib bo'lmadi: {html.escape(str(exc))}")
+        return
+    await svc.db.set_order(order["id"], status="refunded")
+    await message.answer(f"Buyurtma #{order['id']} uchun {order['amount']} ⭐ qaytarildi.")
+
+
+@router.message()
+async def fallback(message: Message, svc: Service) -> None:
+    user = message.from_user
+    await svc.db.upsert_user(user.id, user.full_name, user.username)
+    await _welcome(svc, user.id, user.first_name or user.full_name, None)

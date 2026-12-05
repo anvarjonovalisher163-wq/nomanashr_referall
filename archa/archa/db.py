@@ -1,0 +1,267 @@
+"""SQLite (aiosqlite): foydalanuvchilar, archalar, tilaklar, buyurtmalar."""
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timezone
+
+import aiosqlite
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    user_id     INTEGER PRIMARY KEY,
+    full_name   TEXT NOT NULL DEFAULT '',
+    username    TEXT,
+    referrer_id INTEGER,          -- kimning archasi orqali kelgan
+    subscribed  INTEGER NOT NULL DEFAULT 0,
+    blocked     INTEGER NOT NULL DEFAULT 0,  -- botni bloklagan
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_users_ref ON users (referrer_id);
+
+CREATE TABLE IF NOT EXISTS trees (
+    owner_id   INTEGER PRIMARY KEY,
+    title      TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS wishes (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id     INTEGER NOT NULL,
+    author_id    INTEGER NOT NULL,
+    author_name  TEXT,            -- NULL — anonim
+    kind         TEXT NOT NULL,   -- shar turi
+    premium      INTEGER NOT NULL DEFAULT 0,
+    text         TEXT NOT NULL,
+    advice_kind  TEXT,
+    advice_text  TEXT,
+    riddle_q     TEXT,
+    riddle_a     TEXT,            -- normallashtirilgan javob
+    riddle_tries INTEGER NOT NULL DEFAULT 0,
+    unlocked_at  TEXT,            -- topishmoq yechilib, muddatidan oldin ochilgan
+    hidden       INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_wishes_owner ON wishes (owner_id, id);
+CREATE INDEX IF NOT EXISTS idx_wishes_author ON wishes (author_id, owner_id);
+
+CREATE TABLE IF NOT EXISTS orders (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    buyer_id    INTEGER NOT NULL,
+    owner_id    INTEGER NOT NULL,
+    kind        TEXT NOT NULL,
+    method      TEXT NOT NULL,    -- stars | card
+    amount      INTEGER NOT NULL, -- stars yoki so'm
+    status      TEXT NOT NULL,    -- pending | review | paid | rejected | cancelled
+    draft       TEXT NOT NULL,    -- tilak (JSON), to'lov tasdiqlangach osiladi
+    receipt     TEXT,             -- chek: Telegram file_id
+    charge_id   TEXT,             -- Stars: telegram_payment_charge_id
+    wish_id     INTEGER,
+    created_at  TEXT NOT NULL,
+    paid_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_orders_buyer ON orders (buyer_id, status);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+"""
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Database:
+    def __init__(self, path: str) -> None:
+        self.path = path
+        self._conn: aiosqlite.Connection | None = None
+
+    async def connect(self) -> None:
+        directory = os.path.dirname(self.path)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
+        self._conn = await aiosqlite.connect(self.path)
+        self._conn.row_factory = aiosqlite.Row
+        await self._conn.execute("PRAGMA journal_mode=WAL")
+        await self._conn.execute("PRAGMA busy_timeout=5000")
+        await self._conn.executescript(SCHEMA)
+        await self._conn.commit()
+
+    async def close(self) -> None:
+        if self._conn:
+            await self._conn.close()
+
+    @property
+    def conn(self) -> aiosqlite.Connection:
+        assert self._conn is not None, "Database.connect() chaqirilmagan"
+        return self._conn
+
+    async def _one(self, sql: str, *args) -> aiosqlite.Row | None:
+        async with self.conn.execute(sql, args) as cur:
+            return await cur.fetchone()
+
+    async def _all(self, sql: str, *args) -> list[aiosqlite.Row]:
+        async with self.conn.execute(sql, args) as cur:
+            return list(await cur.fetchall())
+
+    async def _scalar(self, sql: str, *args) -> int:
+        row = await self._one(sql, *args)
+        return int(row[0] or 0) if row else 0
+
+    # --------------------------------------------------------------- settings
+    async def get_setting(self, key: str, default: str = "") -> str:
+        row = await self._one("SELECT value FROM settings WHERE key = ?", key)
+        return row["value"] if row else default
+
+    async def set_setting(self, key: str, value: str) -> None:
+        await self.conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+        await self.conn.commit()
+
+    # ------------------------------------------------------------------ users
+    async def upsert_user(self, user_id: int, full_name: str, username: str | None,
+                          referrer_id: int | None = None) -> bool:
+        """Foydalanuvchini qo'shadi yoki ismini yangilaydi. Yangi bo'lsa True."""
+        ref = referrer_id if referrer_id and referrer_id != user_id else None
+        cur = await self.conn.execute(
+            "INSERT OR IGNORE INTO users (user_id, full_name, username, referrer_id, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, full_name, username, ref, now_iso()),
+        )
+        created = cur.rowcount > 0
+        if not created:
+            await self.conn.execute(
+                "UPDATE users SET full_name = ?, username = ?, blocked = 0 WHERE user_id = ?",
+                (full_name, username, user_id),
+            )
+        await self.conn.commit()
+        return created
+
+    async def get_user(self, user_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM users WHERE user_id = ?", user_id)
+
+    async def set_subscribed(self, user_id: int, value: bool) -> None:
+        await self.conn.execute("UPDATE users SET subscribed = ? WHERE user_id = ?", (int(value), user_id))
+        await self.conn.commit()
+
+    async def set_blocked(self, user_id: int) -> None:
+        await self.conn.execute("UPDATE users SET blocked = 1 WHERE user_id = ?", (user_id,))
+        await self.conn.commit()
+
+    # ------------------------------------------------------------------ trees
+    async def get_tree(self, owner_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM trees WHERE owner_id = ?", owner_id)
+
+    async def create_tree(self, owner_id: int, title: str) -> None:
+        await self.conn.execute(
+            "INSERT INTO trees (owner_id, title, created_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(owner_id) DO UPDATE SET title = excluded.title",
+            (owner_id, title, now_iso()),
+        )
+        await self.conn.commit()
+
+    async def tree_owner_ids(self) -> list[int]:
+        rows = await self._all(
+            "SELECT t.owner_id FROM trees t JOIN users u ON u.user_id = t.owner_id WHERE u.blocked = 0"
+        )
+        return [r["owner_id"] for r in rows]
+
+    # ----------------------------------------------------------------- wishes
+    async def add_wish(self, owner_id: int, author_id: int, data: dict) -> int:
+        cur = await self.conn.execute(
+            "INSERT INTO wishes (owner_id, author_id, author_name, kind, premium, text, advice_kind, advice_text, "
+            "riddle_q, riddle_a, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                owner_id, author_id, data.get("author_name"), data["kind"], int(bool(data.get("premium"))),
+                data["text"], data.get("advice_kind"), data.get("advice_text"),
+                data.get("riddle_q"), data.get("riddle_a"), now_iso(),
+            ),
+        )
+        await self.conn.commit()
+        return int(cur.lastrowid)
+
+    async def wishes(self, owner_id: int) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM wishes WHERE owner_id = ? ORDER BY id", owner_id)
+
+    async def wish(self, wish_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM wishes WHERE id = ?", wish_id)
+
+    async def wish_count(self, owner_id: int) -> int:
+        return await self._scalar("SELECT COUNT(*) FROM wishes WHERE owner_id = ? AND hidden = 0", owner_id)
+
+    async def free_wish_exists(self, owner_id: int, author_id: int) -> bool:
+        return bool(await self._scalar(
+            "SELECT COUNT(*) FROM wishes WHERE owner_id = ? AND author_id = ? AND premium = 0", owner_id, author_id
+        ))
+
+    async def riddle_attempt(self, wish_id: int, solved: bool) -> None:
+        if solved:
+            await self.conn.execute("UPDATE wishes SET unlocked_at = ? WHERE id = ?", (now_iso(), wish_id))
+        else:
+            await self.conn.execute("UPDATE wishes SET riddle_tries = riddle_tries + 1 WHERE id = ?", (wish_id,))
+        await self.conn.commit()
+
+    async def hide_wish(self, wish_id: int, hidden: bool = True) -> None:
+        await self.conn.execute("UPDATE wishes SET hidden = ? WHERE id = ?", (int(hidden), wish_id))
+        await self.conn.commit()
+
+    # ----------------------------------------------------------------- orders
+    async def create_order(self, buyer_id: int, owner_id: int, kind: str, method: str, amount: int,
+                           draft: dict, status: str = "pending") -> int:
+        cur = await self.conn.execute(
+            "INSERT INTO orders (buyer_id, owner_id, kind, method, amount, status, draft, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (buyer_id, owner_id, kind, method, amount, status, json.dumps(draft, ensure_ascii=False), now_iso()),
+        )
+        await self.conn.commit()
+        return int(cur.lastrowid)
+
+    async def order(self, order_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM orders WHERE id = ?", order_id)
+
+    async def latest_card_order(self, buyer_id: int) -> aiosqlite.Row | None:
+        """Chek kutilayotgan oxirgi karta buyurtmasi."""
+        return await self._one(
+            "SELECT * FROM orders WHERE buyer_id = ? AND method = 'card' AND status = 'pending' ORDER BY id DESC LIMIT 1",
+            buyer_id,
+        )
+
+    async def set_order(self, order_id: int, **fields) -> None:
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        await self.conn.execute(f"UPDATE orders SET {cols} WHERE id = ?", (*fields.values(), order_id))
+        await self.conn.commit()
+
+    async def claim_order(self, order_id: int, from_status: tuple[str, ...], **fields) -> bool:
+        """Holat hali `from_status` da bo'lsa yangilaydi (ikki marta tasdiqlashdan himoya)."""
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        marks = ", ".join("?" for _ in from_status)
+        cur = await self.conn.execute(
+            f"UPDATE orders SET {cols} WHERE id = ? AND status IN ({marks})",
+            (*fields.values(), order_id, *from_status),
+        )
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    # ------------------------------------------------------------------ stats
+    async def stats(self) -> dict[str, int]:
+        return {
+            "users": await self._scalar("SELECT COUNT(*) FROM users"),
+            "subscribed": await self._scalar("SELECT COUNT(*) FROM users WHERE subscribed = 1"),
+            "trees": await self._scalar("SELECT COUNT(*) FROM trees"),
+            "wishes": await self._scalar("SELECT COUNT(*) FROM wishes"),
+            "premium": await self._scalar("SELECT COUNT(*) FROM wishes WHERE premium = 1"),
+            "stars": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method = 'stars'"),
+            "uzs": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method = 'card'"),
+            "review": await self._scalar("SELECT COUNT(*) FROM orders WHERE status = 'review'"),
+        }
+
+    async def top_inviters(self, limit: int = 10) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT r.referrer_id AS user_id, o.full_name, o.username, COUNT(*) AS n "
+            "FROM users r JOIN users o ON o.user_id = r.referrer_id "
+            "WHERE r.subscribed = 1 GROUP BY r.referrer_id ORDER BY n DESC LIMIT ?",
+            limit,
+        )

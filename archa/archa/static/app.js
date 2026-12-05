@@ -1,0 +1,576 @@
+/* Mening Yangi yil archam — Mini App */
+(() => {
+  'use strict';
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const qs = new URLSearchParams(location.search);
+  const $app = document.getElementById('app');
+  const IMG = '/static/img/';
+  const TREE_RATIO = 1240 / 1080;
+
+  let S = null;          // /api/state javobi
+  let slots = [];        // archadagi joylar
+  let target = null;     // kimning archasi ochilgan (t=...)
+  let timer = null;
+  let justHung = null;   // yangi osilgan tilak (animatsiya uchun)
+
+  // ------------------------------------------------------------------ yordamchilar
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+  const haptic = (kind = 'light') => { try { tg.HapticFeedback.impactOccurred(kind); } catch (_) {} };
+  const notify = (kind) => { try { tg.HapticFeedback.notificationOccurred(kind); } catch (_) {} };
+  const sum = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ') + " so'm";
+
+  function toast(text) {
+    const el = document.getElementById('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function authHeader() {
+    if (tg && tg.initData) return 'tma ' + tg.initData;
+    const dev = qs.get('dev');
+    if (dev) return 'dev ' + dev + ':' + (qs.get('name') || 'Mehmon');
+    return '';
+  }
+
+  async function api(method, path, body) {
+    const res = await fetch(path, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) { data = { ok: false, code: 'net', message: 'Tarmoq xatosi' }; }
+    return data;
+  }
+
+  function startParam() {
+    const fromQuery = qs.get('t');
+    if (fromQuery && /^\d+$/.test(fromQuery)) return fromQuery;
+    const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    if (sp && /^t\d+$/.test(sp)) return sp.slice(1);
+    return null;
+  }
+
+  function openLink(url) {
+    if (tg && /^https:\/\/t\.me\//.test(url)) tg.openTelegramLink(url);
+    else if (tg) tg.openLink(url);
+    else window.open(url, '_blank');
+  }
+
+  function setMain(html) {
+    clearInterval(timer);
+    $app.innerHTML = '';
+    const el = h(html);
+    $app.appendChild(el);
+    window.scrollTo(0, 0);
+    return el;
+  }
+
+  // ------------------------------------------------------------------ vaqt
+  let clockSkew = 0;
+  function countdownParts() {
+    const ms = Math.max(0, new Date(S.openAt).getTime() - (Date.now() + clockSkew));
+    const s = Math.floor(ms / 1000);
+    return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60, done: ms === 0 };
+  }
+  const pad = (n) => String(n).padStart(2, '0');
+  function countdownHtml() {
+    const c = countdownParts();
+    return `<div class="count" data-count>
+      ${[['d', 'kun'], ['h', 'soat'], ['m', 'daqiqa'], ['s', 'soniya']].map(([k, l]) =>
+        `<div class="glass"><b data-k="${k}">${pad(c[k])}</b><small>${l}</small></div>`).join('')}
+    </div>`;
+  }
+  function tickCountdown(root) {
+    const box = root.querySelector('[data-count]');
+    if (!box) return;
+    timer = setInterval(() => {
+      const c = countdownParts();
+      if (c.done) { clearInterval(timer); load(); return; }
+      for (const k of ['d', 'h', 'm', 's']) box.querySelector(`[data-k="${k}"]`).textContent = pad(c[k]);
+    }, 1000);
+  }
+
+  // ------------------------------------------------------------------ archa chizish
+  function sprite(o, opened) {
+    if (o.premium) return IMG + 'ball-' + o.kind + '.png';
+    if (!opened && !o.open && !o.mine) return IMG + 'ball-frost.png';
+    return IMG + 'ball-' + o.kind + '.png';
+  }
+
+  // Joylar butun archaga sochilib to'lsin (yuqoridan pastga emas)
+  let spread = [];
+  function spreadOrder() {
+    const idx = slots.map((_, i) => i).filter((i) => slots[i].row > 0);
+    idx.sort((a, b) => ((a * 0.6180339) % 1) - ((b * 0.6180339) % 1));
+    spread = idx;
+  }
+
+  function assignSlots(ornaments) {
+    // yulduz cho'qqiga (row 0), qolganlari sochilgan tartibda
+    const top = slots.map((_, i) => i).filter((i) => slots[i].row === 0);
+    const sorted = [...ornaments].sort((a, b) => a.id - b.id);
+    const res = [];
+    let k = 0;
+    for (const o of sorted) {
+      const slotIdx = o.kind === 'yulduz' && top.length ? top.shift() : spread[k++];
+      if (slotIdx === undefined) break;
+      res.push({ o, slot: slots[slotIdx] });
+    }
+    return res;
+  }
+
+  function treeHtml(view, opened) {
+    const placed = assignSlots(view.ornaments);
+    const extra = view.ornaments.length - placed.length;
+    return `<div class="tree ${opened ? 'open' : ''}" data-tree>
+      <div class="glow"></div>
+      ${placed.map(({ o }, i) => `<button class="orn ${o.mine ? 'mine' : ''} ${view.isMine ? 'tap' : ''} ${justHung === o.id ? 'new' : ''}" data-i="${i}" data-id="${o.id}" style="animation-delay:${(i % 7) * -0.6}s">
+        <img src="${sprite(o, opened)}" alt="">${o.riddle && view.isMine && !o.open ? '<span class="lock">🔐</span>' : ''}</button>`).join('')}
+      ${extra > 0 ? `<div class="more">+${extra} ta shar</div>` : ''}
+    </div>`;
+  }
+
+  function layoutTree(root, view) {
+    const tree = root.querySelector('[data-tree]');
+    if (!tree) return;
+    const placed = assignSlots(view.ornaments);
+    const place = () => {
+      const W = tree.clientWidth;
+      const H = W * TREE_RATIO;
+      tree.querySelectorAll('.orn').forEach((btn) => {
+        const { o, slot } = placed[Number(btn.dataset.i)];
+        const w = Math.max(24, slot.r * H * 2 * (o.kind === 'yulduz' ? 1.5 : 1.12));
+        const hgt = w * (o.kind === 'yulduz' ? 1 : 175 / 150);
+        const cx = slot.x * W;
+        const cy = slot.y * H;
+        btn.style.width = w + 'px';
+        btn.style.left = (cx - w / 2) + 'px';
+        btn.style.top = (o.kind === 'yulduz' ? cy - hgt / 2 : cy - (hgt - w / 2)) + 'px';
+      });
+    };
+    place();
+    window.onresize = place;
+  }
+
+  // ------------------------------------------------------------------ ekranlar
+  async function load() {
+    target = startParam();
+    const data = await api('GET', '/api/state' + (target ? '?t=' + target : ''));
+    if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
+    S = data;
+    clockSkew = new Date(S.now).getTime() - Date.now();
+    if (S.view) return friendScreen();
+    if (target && String(S.me.id) !== target) toast("Bu archa topilmadi — o'zingiznikini oching");
+    if (!S.myTree) return createScreen();
+    return myTreeScreen();
+  }
+
+  function errorScreen(msg) {
+    setMain(`<div class="screen center"><div class="grow"></div>
+      <div class="h2">🎄</div><p class="muted">${esc(msg)}</p>
+      <button class="btn ghost small" data-retry>Qayta urinish</button><div class="grow"></div></div>`)
+      .querySelector('[data-retry]').onclick = load;
+  }
+
+  function createScreen(channels) {
+    const name = S.me.name || '';
+    const el = setMain(`<div class="screen">
+      <div class="center hero-title"><div class="eyebrow">Yangi yil · 2027</div><h1 class="h1">Archangizni<br>bezating</h1></div>
+      ${treeHtml({ ornaments: [], isMine: true }, false)}
+      <div class="glass" style="padding:16px;margin-top:-8px">
+        <p class="muted" style="margin:0 0 12px">Do'stlaringiz archangizga shisha sharlarda tilak osadi. Tilaklar <b style="color:var(--ink)">1-yanvar 00:00</b> da ochiladi — unga qadar hech kim o'qiy olmaydi.</p>
+        <input class="dark-input" data-title maxlength="40" value="${esc(name)}" placeholder="Ismingiz">
+        <div class="err" data-err></div>
+        <button class="btn gold" data-create>🎄 Archamni yaratish</button>
+      </div>
+      ${channels ? channelsHtml(channels) : ''}
+    </div>`);
+    bindChannels(el, () => createScreen());
+    el.querySelector('[data-create]').onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      const r = await api('POST', '/api/tree', { title: el.querySelector('[data-title]').value });
+      e.currentTarget.disabled = false;
+      if (r.code === 'sub') return createScreen(r.channels);
+      if (!r.ok) { el.querySelector('[data-err]').textContent = r.message; return; }
+      notify('success');
+      S.myTree = r.tree;
+      myTreeScreen(true);
+    };
+  }
+
+  function myTreeScreen(fresh) {
+    const t = S.myTree;
+    const opened = S.opened;
+    const premium = t.ornaments.filter((o) => o.premium).length;
+    const el = setMain(`<div class="screen">
+      <div class="center hero-title"><div class="eyebrow">${opened ? 'Yangi yil muborak!' : 'Mening archam'}</div><h1 class="h1">${esc(t.title)}</h1></div>
+      ${treeHtml(t, opened)}
+      ${opened ? '' : countdownHtml()}
+      <div class="gap"></div>
+      <div class="stats">
+        <div class="stat glass"><img src="${IMG}ball-red.png" alt=""><div><b>${t.count}</b><small>tilak</small></div></div>
+        <div class="stat glass"><img src="${IMG}ball-kristall.png" alt=""><div><b>${premium}</b><small>premium shar</small></div></div>
+      </div>
+      <div class="gap"></div>
+      ${opened ? openedListHtml(t) : `
+        <button class="btn gold" data-share>📨 Do'stlarga yuborish</button>
+        <div class="row" style="margin-top:8px"><button class="btn ghost small" data-copy>🔗 Havolani nusxalash</button></div>
+        <p class="muted center" style="font-size:13px;margin-top:14px">${t.count ? "Sharlar muzlagan 🧊 — 1-yanvar 00:00 da eriydi. 🔐 belgili sharning topishmog'ini yechsangiz, oldinroq o'qiysiz." : "Hali tilak yo'q. Havolani guruh va do'stlaringizga yuboring!"}</p>`}
+    </div>`);
+    layoutTree(el, t);
+    tickCountdown(el);
+    const share = el.querySelector('[data-share]');
+    if (share) share.onclick = () => shareTree(t);
+    const copy = el.querySelector('[data-copy]');
+    if (copy) copy.onclick = () => copyText(t.link);
+    el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
+    el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.wish))));
+    if (fresh) setTimeout(() => toast('Archa tayyor! Endi havolani yuboring 🎁'), 300);
+    justHung = null;
+  }
+
+  function openedListHtml(t) {
+    const open = t.ornaments.filter((o) => o.open);
+    if (!open.length) return `<p class="muted center">Archangizga hali tilak osilmagan edi.</p>`;
+    const groups = {};
+    open.forEach((o) => { if (o.advice) (groups[o.advice.label] = groups[o.advice.label] || []).push(o); });
+    return `<div class="section"><h3>Tilaklar · ${open.length}</h3>
+      ${open.map((o) => `<button class="wish-row glass" data-wish="${o.id}"><img src="${IMG}ball-${o.kind}.png" alt="">
+        <div><b>${esc(o.author || 'Anonim')}</b><p>${esc(o.text)}</p></div></button>`).join('')}
+    </div>
+    ${Object.keys(groups).length ? `<div class="section"><h3>2027 uchun tavsiyalar</h3>
+      ${Object.entries(groups).map(([label, list]) => `<div class="adv-group glass"><b>${esc(label)}</b>
+        ${list.map((o) => `<div>${esc(o.advice.text)} <span>— ${esc(o.author || 'Anonim')}</span></div>`).join('')}</div>`).join('')}
+    </div>` : ''}`;
+  }
+
+  function shareTree(t) {
+    haptic();
+    const text = "🎄 Archamga tilak osib keting! 1-yanvar 00:00 da o'qiyman ✨";
+    openLink('https://t.me/share/url?url=' + encodeURIComponent(t.link) + '&text=' + encodeURIComponent(text));
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast('Havola nusxalandi ✅'); }
+    catch (_) { toast(text); }
+  }
+
+  // ------------------------------------------------------------------ shar bosilganda (egasi)
+  function sheet(html) {
+    const bg = h(`<div class="sheet-bg"><div class="sheet">${html}</div></div>`);
+    bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
+    document.body.appendChild(bg);
+    return bg;
+  }
+
+  function ornamentTap(t, id) {
+    const o = t.ornaments.find((x) => x.id === id);
+    if (!o || !t.isMine) return;
+    haptic();
+    if (o.open) return wishSheet(t, o);
+    if (o.riddleQ && o.triesLeft > 0) return riddleSheet(t, o);
+    if (o.riddleQ) return toast("Urinishlar tugadi — 1-yanvarda ochiladi 🔒");
+    toast('Bu shar 1-yanvar 00:00 da ochiladi ❄️');
+  }
+
+  function wishSheet(t, o) {
+    const bg = sheet(`<img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">
+      <div class="center eyebrow">${esc(o.author || 'Anonim')}${o.premium ? ' · premium' : ''}</div>
+      <p class="wish-text center">${esc(o.text)}</p>
+      ${o.advice ? `<div class="advice"><small>${esc(o.advice.label)}</small>${esc(o.advice.text)}</div>` : ''}
+      <div class="gap"></div>
+      <button class="btn ghost small" data-close>Yopish</button>
+      <button class="link" style="width:100%;color:var(--muted);font-weight:600" data-hide>Archadan olib tashlash</button>`);
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+    bg.querySelector('[data-hide]').onclick = async () => {
+      const r = await api('POST', `/api/wish/${o.id}/hide`, { hidden: true });
+      if (!r.ok) return toast(r.message);
+      bg.remove();
+      t.ornaments = t.ornaments.filter((x) => x.id !== o.id);
+      t.count = t.ornaments.length;
+      myTreeScreen();
+    };
+  }
+
+  function riddleSheet(t, o) {
+    const bg = sheet(`<img class="ball-big" src="${IMG}ball-${o.kind === 'yulduz' || o.premium ? o.kind : 'frost'}.png" alt="">
+      <div class="center eyebrow">🔐 Topishmoqli shar</div>
+      <p class="wish-text center">${esc(o.riddleQ)}</p>
+      <p class="muted center" style="margin:0 0 12px;font-size:13px">To'g'ri topsangiz, tilakni hoziroq o'qiysiz. Urinish: <b data-left>${o.triesLeft}</b></p>
+      <input class="dark-input" data-ans maxlength="40" placeholder="Javobingiz" autocomplete="off">
+      <div class="err" data-err></div>
+      <button class="btn gold" data-try>Tekshirish</button>`);
+    const input = bg.querySelector('[data-ans]');
+    setTimeout(() => input.focus(), 250);
+    bg.querySelector('[data-try]').onclick = async (e) => {
+      if (!input.value.trim()) return;
+      e.currentTarget.disabled = true;
+      const r = await api('POST', `/api/wish/${o.id}/riddle`, { answer: input.value });
+      e.currentTarget.disabled = false;
+      if (!r.ok) { bg.querySelector('[data-err]').textContent = r.message; return; }
+      if (r.solved) {
+        notify('success');
+        bg.remove();
+        await load();
+        const fresh = S.myTree && S.myTree.ornaments.find((x) => x.id === o.id);
+        if (fresh && fresh.open) wishSheet(S.myTree, fresh);
+        return;
+      }
+      notify('error');
+      o.triesLeft = r.triesLeft;
+      bg.querySelector('[data-left]').textContent = r.triesLeft;
+      input.value = '';
+      if (r.triesLeft <= 0) { bg.remove(); toast("Urinishlar tugadi — 1-yanvarda ochiladi 🔒"); }
+      else bg.querySelector('[data-err]').textContent = "Noto'g'ri. Yana urinib ko'ring.";
+    };
+  }
+
+  // ------------------------------------------------------------------ do'st archasi
+  function friendScreen() {
+    const v = S.view;
+    const el = setMain(`<div class="screen">
+      <div class="center hero-title"><div class="eyebrow">Archaga tilak osing</div><h1 class="h1">${esc(v.title)}</h1></div>
+      ${treeHtml(v, false)}
+      ${S.opened ? '' : countdownHtml()}
+      <div class="gap"></div>
+      ${S.opened
+        ? `<p class="muted center">Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak! 🎆</p>`
+        : `<p class="muted center" style="margin:0 0 12px">Shisha sharni tanlang, tilak yozing — ${esc(v.title)} uni 1-yanvar 00:00 da o'qiydi. Allaqachon <b style="color:var(--ink)">${v.count}</b> ta tilak osilgan.</p>
+           <button class="btn ruby" data-wish>🎁 Tilak osish</button>`}
+      <button class="link" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
+    </div>`);
+    layoutTree(el, v);
+    tickCountdown(el);
+    const w = el.querySelector('[data-wish]');
+    if (w) w.onclick = () => wishForm();
+    el.querySelector('[data-mine]').onclick = goMine;
+  }
+
+  function goMine() {
+    target = null;
+    history.replaceState(null, '', location.pathname + (qs.get('dev') ? '?dev=' + qs.get('dev') + '&name=' + encodeURIComponent(qs.get('name') || '') : ''));
+    qs.delete('t');
+    if (tg && tg.initDataUnsafe) tg.initDataUnsafe.start_param = '';
+    load();
+  }
+
+  // ------------------------------------------------------------------ tilak formasi
+  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'stars' };
+
+  function wishForm(channels) {
+    const v = S.view;
+    const cat = S.catalog;
+    if (S.freeUsed && !cat.premium.some((p) => p.kind === form.kind)) form.kind = cat.premium[0].kind;
+    const isPremium = () => cat.premium.some((p) => p.kind === form.kind);
+    const el = setMain(`<div class="screen">
+      <div class="row" style="align-items:center;flex:0 0 auto;margin-bottom:12px">
+        <button class="link" style="flex:0 0 auto;white-space:nowrap;padding:6px 0;text-align:left" data-back>← Orqaga</button>
+        <div style="flex:1;text-align:right" class="eyebrow">${esc(v.title)} archasi</div>
+      </div>
+      <h2 class="h2">Tilagingizni yozing</h2>
+      <p class="muted" style="margin:4px 0 14px">Faqat ${esc(v.title)} o'qiydi — 1-yanvar 00:00 da.</p>
+      <div class="paper">
+        <div class="lbl">Shar <span data-ballnote></span></div>
+        <div class="picker">
+          ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${S.freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png" alt=""></button>`).join('')}
+          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt=""><span class="price">${p.stars} ⭐</span></button>`).join('')}
+        </div>
+        <div data-premium></div>
+
+        <div class="lbl">Tilak <span data-len>0/300</span></div>
+        <textarea rows="4" maxlength="300" data-text placeholder="2027-yilda senga…">${esc(form.text)}</textarea>
+
+        <div class="lbl">2027 uchun tavsiya <span>ixtiyoriy</span></div>
+        <div class="chips">${cat.advice.map((a) => `<button class="chip" data-adv="${a.kind}">${esc(a.label)}</button>`).join('')}</div>
+        <input class="input" data-advtext maxlength="120" placeholder="Masalan: «Interstellar» filmini ko'r" value="${esc(form.adviceText)}">
+
+        <button class="tog" data-tog="showName"><span class="sw"></span><div>Ismim ko'rinsin<small>O'chirsangiz — «Anonim»</small></div></button>
+        <button class="tog" data-tog="riddle"><span class="sw"></span><div>Topishmoq qo'shish 🔐<small>Topsa — 1-yanvardan oldin o'qiy oladi (3 urinish)</small></div></button>
+        <div class="riddle-box" data-riddle>
+          <input class="input" data-rq maxlength="120" placeholder="Savol: Biz qayerda tanishganmiz?" value="${esc(form.riddleQ)}">
+          <input class="input" data-ra maxlength="40" placeholder="Javob: maktabda" value="${esc(form.riddleA)}">
+        </div>
+      </div>
+      ${channels ? channelsHtml(channels) : ''}
+      <div class="err" data-err></div>
+      <div class="gap"></div>
+      <button class="btn ruby" data-send>🎄 Archaga osish</button>
+    </div>`);
+
+    bindChannels(el, () => wishForm());
+    el.querySelector('[data-back]').onclick = friendScreen;
+    const $text = el.querySelector('[data-text]');
+    const $len = el.querySelector('[data-len]');
+    const $send = el.querySelector('[data-send]');
+
+    const sync = () => {
+      el.querySelectorAll('[data-kind]').forEach((b) => b.classList.toggle('sel', b.dataset.kind === form.kind));
+      el.querySelectorAll('[data-adv]').forEach((b) => b.classList.toggle('sel', b.dataset.adv === form.adviceKind));
+      el.querySelectorAll('[data-tog]').forEach((b) => b.querySelector('.sw').classList.toggle('on', !!form[b.dataset.tog]));
+      el.querySelector('[data-riddle]').style.display = form.riddle ? '' : 'none';
+      $len.textContent = form.text.length + '/300';
+      const p = cat.premium.find((x) => x.kind === form.kind);
+      el.querySelector('[data-ballnote]').textContent = p ? p.title : (S.freeUsed ? 'bepul shar ishlatilgan' : 'bepul');
+      const box = el.querySelector('[data-premium]');
+      if (p) {
+        if (!cat.card) form.pay = 'stars';
+        box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> archada alohida porlaydi va ${esc(v.title)}ga maxsus xabar boradi.
+          ${cat.card ? `<div class="chips" style="margin:9px 0 0">
+            <button class="chip ${form.pay === 'stars' ? 'sel' : ''}" data-pay="stars">${p.stars} ⭐ Stars</button>
+            <button class="chip ${form.pay === 'card' ? 'sel' : ''}" data-pay="card">💳 Karta · ${sum(p.uzs)}</button></div>` : ''}</div>`;
+        box.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => { form.pay = b.dataset.pay; haptic(); sync(); }));
+        $send.textContent = form.pay === 'card' ? `💳 ${sum(p.uzs)} — to'lash` : `⭐ ${p.stars} — to'lab osish`;
+      } else {
+        box.innerHTML = '';
+        $send.textContent = '🎄 Archaga osish';
+      }
+    };
+
+    el.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => { form.kind = b.dataset.kind; haptic(); sync(); }));
+    el.querySelectorAll('[data-adv]').forEach((b) => (b.onclick = () => { form.adviceKind = form.adviceKind === b.dataset.adv ? '' : b.dataset.adv; haptic(); sync(); }));
+    el.querySelectorAll('[data-tog]').forEach((b) => (b.onclick = () => { form[b.dataset.tog] = !form[b.dataset.tog]; haptic(); sync(); }));
+    $text.oninput = () => { form.text = $text.value; $len.textContent = form.text.length + '/300'; };
+    el.querySelector('[data-advtext]').oninput = (e) => (form.adviceText = e.target.value);
+    el.querySelector('[data-rq]').oninput = (e) => (form.riddleQ = e.target.value);
+    el.querySelector('[data-ra]').oninput = (e) => (form.riddleA = e.target.value);
+    sync();
+
+    $send.onclick = async () => {
+      const err = el.querySelector('[data-err]');
+      err.textContent = '';
+      if (form.text.trim().length < 3) { err.textContent = 'Tilakni yozing ✍️'; return; }
+      if (form.adviceText.trim() && !form.adviceKind) { err.textContent = 'Tavsiya turini tanlang'; return; }
+      if (form.riddle && (!form.riddleQ.trim() || !form.riddleA.trim())) { err.textContent = 'Topishmoq savoli va javobini yozing'; return; }
+      $send.disabled = true;
+      const r = await api('POST', '/api/wish', {
+        owner: v.owner, kind: form.kind, text: form.text, showName: form.showName,
+        adviceKind: form.adviceKind, adviceText: form.adviceText,
+        riddleQ: form.riddle ? form.riddleQ : '', riddleA: form.riddle ? form.riddleA : '',
+        pay: isPremium() ? form.pay : undefined,
+      });
+      $send.disabled = false;
+      if (r.code === 'sub') return wishForm(r.channels);
+      if (r.code === 'free_used') { S.freeUsed = true; form.kind = cat.premium[0].kind; toast(r.message); return wishForm(); }
+      if (!r.ok) { err.textContent = r.message; notify('error'); return; }
+      if (r.wish) return hung(r.wish);
+      if (r.method === 'stars') return payStars(r);
+      if (r.method === 'card') return cardSent(r);
+    };
+  }
+
+  function resetForm() {
+    Object.assign(form, { text: '', adviceKind: '', adviceText: '', riddle: false, riddleQ: '', riddleA: '' });
+  }
+
+  async function hung(wishId) {
+    notify('success');
+    resetForm();
+    justHung = wishId;
+    await load();
+    successSheet();
+  }
+
+  function successSheet(extra) {
+    const bg = sheet(`<div class="center" style="font-size:44px;margin-top:-4px">🎄</div>
+      <h2 class="h2 center">Tilagingiz osildi!</h2>
+      <p class="muted center">${extra || `${esc(S.view ? S.view.title : '')} uni 1-yanvar 00:00 da o'qiydi.`} Endi o'z archangizni yarating — do'stlaringiz sizga ham tilak qoldirsin.</p>
+      <button class="btn gold" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
+      <button class="link" style="width:100%" data-close>Yopish</button>`);
+    bg.querySelector('[data-mine]').onclick = () => { bg.remove(); goMine(); };
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+  }
+
+  function payStars(r) {
+    if (!r.invoice) { toast("DEV: to'lov oynasi yo'q"); return; }
+    if (!tg || !tg.openInvoice) { openLink(r.invoice); return; }
+    tg.openInvoice(r.invoice, async (status) => {
+      if (status === 'paid') {
+        toast("To'lov qabul qilindi ⏳");
+        for (let i = 0; i < 10; i++) {
+          const o = await api('GET', '/api/order/' + r.order);
+          if (o.status === 'paid') break;
+          await new Promise((res) => setTimeout(res, 1000));
+        }
+        hung(null);
+      } else if (status === 'failed') {
+        toast("To'lov amalga oshmadi");
+      }
+    });
+  }
+
+  function cardSent() {
+    resetForm();
+    friendScreen();
+    const bg = sheet(`<div class="center" style="font-size:44px">💳</div>
+      <h2 class="h2 center">To'lov ma'lumotlari botda</h2>
+      <p class="muted center">Karta raqami va summa bot chatiga yuborildi. To'lab, <b style="color:var(--ink)">chek rasmini botga yuboring</b> — tekshirilgach shar archaga osiladi.</p>
+      <button class="btn gold" data-bot>Botga o'tish</button>
+      <button class="link" style="width:100%" data-close>Keyinroq</button>`);
+    bg.querySelector('[data-bot]').onclick = () => { openLink('https://t.me/' + S.bot); try { tg.close(); } catch (_) {} };
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+  }
+
+  // ------------------------------------------------------------------ obuna
+  function channelsHtml(channels) {
+    return `<div class="channels"><p class="muted center" style="margin:0">Davom etish uchun kanalga obuna bo'ling:</p>
+      ${channels.map((c) => `<a class="channel glass" data-url="${esc(c.url || '')}">📢 ${esc(c.title)}</a>`).join('')}
+      <button class="btn ghost small" data-checksub>✅ Obuna bo'ldim</button></div>`;
+  }
+
+  function bindChannels(el, onDone) {
+    el.querySelectorAll('[data-url]').forEach((a) => (a.onclick = () => a.dataset.url && openLink(a.dataset.url)));
+    const btn = el.querySelector('[data-checksub]');
+    if (!btn) return;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      const r = await api('POST', '/api/check-sub');
+      btn.disabled = false;
+      if (r.ok && !r.channels.length) { notify('success'); toast('Rahmat! ✅'); onDone(); }
+      else toast("Hali obuna bo'lmadingiz");
+    };
+  }
+
+  // ------------------------------------------------------------------ qor
+  function snow() {
+    const c = document.getElementById('snow');
+    const ctx = c.getContext('2d');
+    let W, H;
+    const flakes = Array.from({ length: 55 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.8 + 0.6, s: Math.random() * 0.4 + 0.25, d: Math.random() * 6.28 }));
+    const size = () => { const dpr = Math.min(2, window.devicePixelRatio || 1); W = c.width = innerWidth * dpr; H = c.height = innerHeight * dpr; };
+    size();
+    window.addEventListener('resize', size);
+    const frame = () => {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      for (const f of flakes) {
+        f.y += f.s / 600; f.d += 0.01;
+        if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+        ctx.beginPath();
+        ctx.arc((f.x + Math.sin(f.d) * 0.01) * W, f.y * H, f.r * (W / innerWidth), 0, 6.283);
+        ctx.fill();
+      }
+      requestAnimationFrame(frame);
+    };
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) frame();
+  }
+
+  // ------------------------------------------------------------------ start
+  async function boot() {
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      try { tg.setHeaderColor('#07151a'); tg.setBackgroundColor('#07151a'); } catch (_) {}
+    }
+    snow();
+    try {
+      slots = await (await fetch(IMG + 'slots.json')).json();
+    } catch (_) { slots = []; }
+    spreadOrder();
+    load();
+  }
+  boot();
+})();

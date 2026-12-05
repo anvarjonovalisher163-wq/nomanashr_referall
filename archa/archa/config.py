@@ -1,0 +1,76 @@
+"""Muhit o'zgaruvchilaridan (.env) sozlamalar."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from dotenv import load_dotenv
+
+
+@dataclass(frozen=True)
+class Price:
+    stars: int
+    uzs: int
+
+
+@dataclass(frozen=True)
+class Config:
+    bot_token: str
+    admin_ids: frozenset[int]
+    db_path: str
+    tz: ZoneInfo
+    open_at: datetime                      # archalar ochiladigan payt (1-yanvar 00:00)
+    channels: tuple[str, ...]              # majburiy obuna: @kanal yoki -100...
+    webapp_url: str = ""
+    host: str = "0.0.0.0"
+    port: int = 8090
+    card_number: str = ""                  # bo'sh bo'lsa karta orqali to'lov o'chiq
+    card_holder: str = ""
+    prices: dict[str, Price] = field(default_factory=dict)
+    dev: bool = False                      # Telegram'siz sinov rejimi (faqat lokal)
+
+
+def _int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, "") or default)
+    except ValueError:
+        return default
+
+
+def load_config() -> Config:
+    load_dotenv()
+    dev = os.getenv("ARCHA_DEV", "") == "1"
+    token = os.getenv("ARCHA_BOT_TOKEN", "").strip()
+    if not token and not dev:
+        raise RuntimeError("ARCHA_BOT_TOKEN topilmadi (.env.example ga qarang).")
+    admins = frozenset(
+        int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.lstrip("-").isdigit()
+    )
+    tz = ZoneInfo(os.getenv("TIMEZONE", "Asia/Tashkent"))
+    raw_open = os.getenv("OPEN_AT", "2027-01-01T00:00:00")
+    open_at = datetime.fromisoformat(raw_open)
+    if open_at.tzinfo is None:
+        open_at = open_at.replace(tzinfo=tz)
+    channels = tuple(c.strip() for c in os.getenv("CHANNELS", "").split(",") if c.strip())
+    prices = {
+        "naqsh": Price(_int("PRICE_NAQSH_STARS", 25), _int("PRICE_NAQSH_UZS", 6000)),
+        "kristall": Price(_int("PRICE_KRISTALL_STARS", 50), _int("PRICE_KRISTALL_UZS", 12000)),
+        "yulduz": Price(_int("PRICE_YULDUZ_STARS", 150), _int("PRICE_YULDUZ_UZS", 35000)),
+    }
+    return Config(
+        bot_token=token or "0:dev",
+        admin_ids=admins,
+        db_path=os.getenv("DB_PATH", "data/archa.db"),
+        tz=tz,
+        open_at=open_at,
+        channels=channels,
+        webapp_url=os.getenv("WEBAPP_URL", "").strip().rstrip("/"),
+        host=os.getenv("HOST", "0.0.0.0"),
+        port=_int("PORT", 8090),
+        card_number=os.getenv("CARD_NUMBER", "").strip(),
+        card_holder=os.getenv("CARD_HOLDER", "").strip(),
+        prices=prices,
+        dev=dev,
+    )
