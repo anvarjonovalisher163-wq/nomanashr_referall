@@ -392,12 +392,20 @@
     var progress = '';
     if (job) {
       var done = job.sent + job.failed + job.blocked + (job.skipped || 0);
-      progress = '<div class="card ' + (job.done ? 'mint' : 'black') + '" style="gap:10px">' +
-        '<div class="between"><span style="font-weight:600">' + (job.done ? (job.test ? 'Sinov yuborildi' : 'E\'lon yuborildi') : 'Yuborilmoqda…') + '</span>' +
+      var title = job.done
+        ? (job.stopped ? 'E\'lon to\'xtatildi' : job.test ? 'Sinov yuborildi' : 'E\'lon yuborildi')
+        : (job.stopping ? 'To\'xtatilmoqda…' : 'Yuborilmoqda…');
+      progress = '<div class="card ' + (job.done ? (job.stopped ? 'peach' : 'mint') : 'black') + '" style="gap:10px">' +
+        '<div class="between"><span style="font-weight:600">' + title + '</span>' +
         '<span class="small sub">' + esc(job.segment) + '</span></div>' +
         '<div class="progress" style="background:' + (job.done ? 'var(--line)' : 'rgba(255,255,255,0.25)') + '"><div style="background:' + (job.done ? 'var(--mint-ink)' : '#fff') + ';width:' + pct(done, job.total) + '%"></div></div>' +
         '<div class="small sub">' + num(job.sent) + ' yetdi · ' + num(job.blocked) + ' bloklagan · ' + num(job.failed) + ' xato' +
-        (job.skipped ? ' · ' + num(job.skipped) + ' allaqachon obuna' : '') + ' · jami ' + num(job.total) + '</div></div>';
+        (job.skipped ? ' · ' + num(job.skipped) + ' allaqachon obuna' : '') + ' · jami ' + num(job.total) + '</div>' +
+        (!job.done && !job.test && !job.stopping
+          ? '<button class="soft-btn" data-a="send-stop" style="background:#fff;color:#B3261E">E\'lonni to\'xtatish</button>'
+          : '') +
+        (job.done && job.stopped ? '<div class="small sub">' + num(job.total - done) + ' kishiga yuborilmadi</div>' : '') +
+        '</div>';
     }
     var busy = job && !job.done;
     return '<div class="screen with-nav">' + top() +
@@ -778,6 +786,15 @@
       case 'msg-img-del': A.msg.image = ''; rerender(); break;
       case 'send': sendBroadcast(false); break;
       case 'send-test': sendBroadcast(true); break;
+      case 'send-stop':
+        confirmBox("E'lon yuborish to'xtatilsinmi? Yuborilganlar qoladi, qolganlarga bormaydi.").then(function (ok) {
+          if (!ok) return;
+          api('/api/admin/broadcast/stop', {}).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            A.job = r.job; haptic('success'); rerender(); pollJob();
+          });
+        });
+        break;
 
       // kanallar
       case 'ch-add':

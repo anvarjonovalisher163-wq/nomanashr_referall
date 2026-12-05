@@ -98,6 +98,7 @@ class AdminAPI:
         r.add_get("/api/admin/audiences", self.audiences)
         r.add_get("/api/admin/broadcast", self.broadcast_status)
         r.add_post("/api/admin/broadcast", self.broadcast)
+        r.add_post("/api/admin/broadcast/stop", self.broadcast_stop)
         BotSettingsAPI(self).routes(app)
 
     # ------------------------------------------------------------------ himoya
@@ -446,6 +447,17 @@ class AdminAPI:
         self._spawn(self._run(ids, text, image, rows, recheck))
         return _ok(job=self._job_view())
 
+    async def broadcast_stop(self, request: web.Request) -> web.Response:
+        """Yuborilayotgan e'lonni to'xtatish: navbatdagi odamdan oldin to'xtaydi, yuborilganlar qoladi."""
+        _, err = await self._admin(request)
+        if err:
+            return err
+        if not self.job or self.job["done"]:
+            return _fail("Hozir yuborilayotgan e'lon yo'q.")
+        self.job["_stop"] = True
+        self.job["stopping"] = True
+        return _ok(job=self._job_view())
+
     async def _run(self, ids: list[int], text: str, image: Path | None, rows, recheck: bool) -> None:
         result, job = BroadcastResult(total=len(ids)), self.job
         file_id: list[str] = []
@@ -465,6 +477,9 @@ class AdminAPI:
 
         try:
             for uid in ids:
+                if job.get("_stop"):
+                    job["stopped"] = True
+                    break
                 if recheck:
                     # «Obuna bo'lmaganlar»: yuborishdan oldin qayta tekshiriladi
                     missing = await subscription.unsubscribed_channels(self.bot, self.db, uid, use_cache=False)
