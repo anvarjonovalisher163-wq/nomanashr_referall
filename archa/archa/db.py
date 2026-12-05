@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS orders (
     amount      INTEGER NOT NULL, -- stars yoki so'm
     status      TEXT NOT NULL,    -- pending | review | paid | rejected | cancelled
     draft       TEXT NOT NULL,    -- tilak (JSON), to'lov tasdiqlangach osiladi
-    receipt     TEXT,             -- chek: Telegram file_id
+    receipt     TEXT,             -- chek: fayl yo'li (data/receipts) yoki Telegram file_id
     charge_id   TEXT,             -- Stars: telegram_payment_charge_id
     wish_id     INTEGER,
     created_at  TEXT NOT NULL,
@@ -257,6 +257,12 @@ class Database:
             "uzs": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method = 'card'"),
             "review": await self._scalar("SELECT COUNT(*) FROM orders WHERE status = 'review'"),
         }
+
+    async def orders_for_review(self, limit: int = 50) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT o.*, b.full_name AS buyer_name, b.username AS buyer_username, t.title AS tree_title "
+            "FROM orders o LEFT JOIN users b ON b.user_id = o.buyer_id LEFT JOIN trees t ON t.owner_id = o.owner_id "
+            "WHERE o.status = 'review' ORDER BY o.id LIMIT ?", limit)
 
     async def top_inviters(self, limit: int = 10) -> list[aiosqlite.Row]:
         return await self._all(

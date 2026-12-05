@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice, WebAppInfo
 from aiohttp import web
 
 from archa import logic
@@ -37,7 +37,7 @@ class Api:
         self._rate: dict[int, deque[float]] = defaultdict(deque)
 
     def app(self) -> web.Application:
-        app = web.Application(middlewares=[self._headers], client_max_size=64 * 1024)
+        app = web.Application(middlewares=[self._headers], client_max_size=7 * 1024 * 1024)
         app.router.add_get("/", self.index)
         app.router.add_static("/static/", STATIC, show_index=False)
         app.router.add_get("/api/state", self.state)
@@ -47,6 +47,12 @@ class Api:
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
         app.router.add_post("/api/wish/{id:\\d+}/hide", self.hide)
         app.router.add_get("/api/order/{id:\\d+}", self.order_status)
+        app.router.add_post("/api/order/{id:\\d+}/receipt", self.receipt)
+        app.router.add_post("/api/order/{id:\\d+}/cancel", self.cancel_order)
+        app.router.add_get("/api/admin", self.admin_state)
+        app.router.add_get("/api/admin/receipt/{id:\\d+}", self.admin_receipt)
+        app.router.add_post("/api/admin/order/{id:\\d+}", self.admin_decide)
+        app.router.add_post("/api/admin/wish/{id:\\d+}/hide", self.admin_hide)
         app.router.add_get("/healthz", self.health)
         return app
 
@@ -68,16 +74,18 @@ class Api:
         return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
     # ------------------------------------------------------------------ auth
-    async def _user(self, request: web.Request) -> WebAppUser | None:
+    async def _user(self, request: web.Request, referrer: int | None = None) -> WebAppUser | None:
         header = request.headers.get("Authorization", "")
         if self.config.dev and header.startswith("dev "):
             uid, _, name = header[4:].partition(":")
             if uid.isdigit():
-                return WebAppUser(int(uid), name or f"User {uid}", "", None, "")
+                dev_user = WebAppUser(int(uid), name or f"User {uid}", "", None, "")
+                await self.db.upsert_user(dev_user.id, dev_user.full_name, None, referrer)
+                return dev_user
         init_data = header[4:] if header.startswith("tma ") else ""
         user = validate_init_data(init_data, self.config.bot_token)
         if user:
-            await self.db.upsert_user(user.id, user.full_name, user.username)
+            await self.db.upsert_user(user.id, user.full_name, user.username, referrer)
         return user
 
     async def _body(self, request: web.Request) -> dict:
@@ -115,6 +123,7 @@ class Api:
             ],
             "advice": [{"kind": k, "label": v} for k, v in logic.ADVICE_KINDS.items()],
             "card": bool(self.config.card_number),
+            "stars": not self.config.shared,
         }
 
     async def _tree_view(self, owner_id: int, viewer_id: int) -> dict | None:
@@ -149,16 +158,18 @@ class Api:
         }
 
     async def state(self, request: web.Request) -> web.Response:
-        user = await self._user(request)
-        if not user:
-            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         target = request.query.get("t", "")
         target_id = int(target) if target.isdigit() else None
+        # Kimning archasi orqali kelgan bo'lsa — o'sha taklif qilgan (faqat yangi foydalanuvchiga yoziladi)
+        referrer = target_id if target_id and await self.db.get_tree(target_id) else None
+        user = await self._user(request, referrer)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         my_tree = await self._tree_view(user.id, user.id)
         view = await self._tree_view(target_id, user.id) if target_id and target_id != user.id else None
         free_used = bool(view) and await self.db.free_wish_exists(target_id, user.id)
         return ok(
-            me={"id": user.id, "name": user.first_name or user.full_name},
+            me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id)},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.config.open_at.isoformat(),
             opened=self.svc.opened(), myTree=my_tree, view=view, freeUsed=free_used,
             catalog=self._catalog(), bot=self.svc.bot_username,
@@ -242,27 +253,14 @@ class Api:
                        method: str) -> web.Response:
         price = self.config.prices[kind]
         name = logic.PREMIUM_TITLES[kind]
-        if method == "card":
+        if method == "card" or self.config.shared:
             if not self.config.card_number:
                 return fail("card", "Karta orqali to'lov hozircha yo'q.")
             order_id = await self.db.create_order(user.id, owner_id, kind, "card", price.uzs, draft)
-            text = (
-                f"💳 <b>Buyurtma #{order_id}</b> — {name}\n"
-                f"«{html.escape(title)}» archasi uchun\n\n"
-                f"Summa: <b>{logic.format_uzs(price.uzs)}</b>\n"
-                f"Karta: <code>{html.escape(self.config.card_number)}</code>\n"
-                + (f"Egasi: {html.escape(self.config.card_holder)}\n" if self.config.card_holder else "")
-                + "\nTo'lovdan so'ng <b>chek rasmini shu chatga yuboring</b>. "
-                "Tekshirilgach, shar archaga osiladi va sizga xabar keladi."
-            )
-            kb = InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text="❌ Bekor qilish", callback_data=f"cancel:{order_id}")
-            ]])
-            sent = await self.svc.send(user.id, text, kb)
-            if not sent:
-                await self.db.set_order(order_id, status="cancelled")
-                return fail("bot", "Bot sizga yozolmadi. Avval botga /start bosing.")
-            return ok(order=order_id, method="card")
+            return ok(order=order_id, method="card", card={
+                "number": self.config.card_number, "holder": self.config.card_holder,
+                "amount": price.uzs, "title": name,
+            })
 
         order_id = await self.db.create_order(user.id, owner_id, kind, "stars", price.stars, draft)
         if self.svc.bot is None:
@@ -289,6 +287,108 @@ class Api:
         if not order or order["buyer_id"] != user.id:
             return fail("order", "Buyurtma topilmadi.", status=404)
         return ok(status=order["status"])
+
+    def _receipts_dir(self) -> Path:
+        d = Path(self.config.db_path).resolve().parent / "receipts"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    async def receipt(self, request: web.Request) -> web.Response:
+        """Karta to'lovi cheki (rasm) — ilova ichidan yuklanadi, adminlarga yuboriladi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        order = await self.db.order(int(request.match_info["id"]))
+        if not order or order["buyer_id"] != user.id or order["method"] != "card":
+            return fail("order", "Buyurtma topilmadi.", status=404)
+        if order["status"] != "pending":
+            return fail("state", "Chek allaqachon yuborilgan.", status=409)
+        data = b""
+        try:
+            reader = await request.multipart()
+            part = await reader.next()
+            while part is not None and getattr(part, "name", None) != "file":
+                part = await reader.next()
+            if part is not None:
+                data = await part.read(decode=False)
+        except Exception:  # noqa: BLE001
+            data = b""
+        kinds = {b"\xff\xd8\xff": "jpg", b"\x89PNG": "png", b"RIFF": "webp"}
+        ext = next((v for k, v in kinds.items() if data.startswith(k)), None)
+        if not ext or len(data) > 6 * 1024 * 1024:
+            return fail("file", "Chek rasmini yuklang (JPG yoki PNG, 6 MB gacha).")
+        path = self._receipts_dir() / f"{order['id']}.{ext}"
+        path.write_bytes(data)
+        if not await self.db.claim_order(order["id"], ("pending",), status="review", receipt=str(path)):
+            return fail("state", "Chek allaqachon yuborilgan.", status=409)
+        await self._notify_admins(order, user, data)
+        return ok(status="review")
+
+    async def _notify_admins(self, order, user: WebAppUser, photo: bytes) -> None:
+        who = html.escape(user.full_name) + (f" (@{user.username})" if user.username else "")
+        caption = (f"💳 <b>Buyurtma #{order['id']}</b> — {logic.PREMIUM_TITLES.get(order['kind'], order['kind'])}\n"
+                   f"{who} · <code>{user.id}</code>\nSumma: <b>{logic.format_uzs(order['amount'])}</b>")
+        kb = None
+        if self.config.webapp_url:
+            kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+                text="🧾 Ko'rib chiqish", web_app=WebAppInfo(url=self.config.webapp_url + "/?admin=1"))]])
+        for admin in self.config.admin_ids:
+            await self.svc.send_photo(admin, photo, caption, kb)
+
+    async def cancel_order(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        order = await self.db.order(int(request.match_info["id"]))
+        if not order or order["buyer_id"] != user.id:
+            return fail("order", "Buyurtma topilmadi.", status=404)
+        await self.db.claim_order(order["id"], ("pending",), status="cancelled")
+        return ok()
+
+    # ----------------------------------------------------------------- admin
+    async def _admin(self, request: web.Request) -> WebAppUser | None:
+        user = await self._user(request)
+        return user if user and self.svc.is_admin(user.id) else None
+
+    async def admin_state(self, request: web.Request) -> web.Response:
+        if not await self._admin(request):
+            return fail("forbidden", "Faqat adminlar uchun.", status=403)
+        orders = [{
+            "id": o["id"], "kind": o["kind"], "title": logic.PREMIUM_TITLES.get(o["kind"], o["kind"]),
+            "amount": o["amount"], "buyer": o["buyer_name"] or str(o["buyer_id"]), "buyerId": o["buyer_id"],
+            "username": o["buyer_username"], "tree": o["tree_title"], "created": o["created_at"],
+        } for o in await self.db.orders_for_review()]
+        top = [{"name": r["full_name"] or str(r["user_id"]), "username": r["username"], "n": r["n"]}
+               for r in await self.db.top_inviters()]
+        return ok(stats=await self.db.stats(), orders=orders, top=top)
+
+    async def admin_receipt(self, request: web.Request) -> web.StreamResponse:
+        if not await self._admin(request):
+            return fail("forbidden", "Faqat adminlar uchun.", status=403)
+        order = await self.db.order(int(request.match_info["id"]))
+        path = Path(order["receipt"]) if order and order["receipt"] else None
+        if not path or not path.is_file() or path.parent != self._receipts_dir():
+            return fail("file", "Chek topilmadi.", status=404)
+        return web.FileResponse(path, headers={"Cache-Control": "no-store"})
+
+    async def admin_decide(self, request: web.Request) -> web.Response:
+        if not await self._admin(request):
+            return fail("forbidden", "Faqat adminlar uchun.", status=403)
+        order_id = int(request.match_info["id"])
+        decision = (await self._body(request)).get("decision")
+        done = await (self.svc.approve_order(order_id) if decision == "ok" else self.svc.reject_order(order_id))
+        if not done:
+            return fail("state", "Bu buyurtma allaqachon ko'rib chiqilgan.", status=409)
+        return ok()
+
+    async def admin_hide(self, request: web.Request) -> web.Response:
+        if not await self._admin(request):
+            return fail("forbidden", "Faqat adminlar uchun.", status=403)
+        wish_id = int(request.match_info["id"])
+        if not await self.db.wish(wish_id):
+            return fail("wish", "Tilak topilmadi.", status=404)
+        await self.db.hide_wish(wish_id, bool((await self._body(request)).get("hidden", True)))
+        return ok()
 
     async def _own_wish(self, request: web.Request, user: WebAppUser):
         wish = await self.db.wish(int(request.match_info["id"]))

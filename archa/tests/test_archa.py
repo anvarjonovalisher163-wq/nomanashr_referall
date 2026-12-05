@@ -4,6 +4,7 @@ import os
 
 os.environ.setdefault("ARCHA_DEV", "1")
 
+import aiohttp  # noqa: E402
 from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
 
 from archa import logic  # noqa: E402
@@ -26,6 +27,8 @@ def test_bad_words_and_answers():
 def test_flow(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
     monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
 
     async def run():
         config = load_config()
@@ -75,13 +78,35 @@ async def flow(client):
     st = await (await client.get("/api/state", headers=H(1))).json()
     assert st["myTree"]["ornaments"][0]["text"] == "Baxtli bo'l!"
 
-    # premium (dev: invoice bo'sh)
+    # premium: umumiy bot rejimi — faqat karta, chek ilova ichida
+    st = await (await client.get("/api/state?t=1", headers=H(2))).json()
+    assert st["catalog"]["stars"] is False and st["me"]["admin"] is False
     r = await (await client.post("/api/wish", json={**body, "kind": "yulduz", "pay": "stars"}, headers=H(2))).json()
-    assert r["ok"] and r["method"] == "stars"
-    o = await (await client.get(f"/api/order/{r['order']}", headers=H(2))).json()
-    assert o["status"] == "pending"
-    o = await (await client.get(f"/api/order/{r['order']}", headers=H(3))).json()
-    assert not o["ok"]
+    assert r["ok"] and r["method"] == "card" and r["card"]["amount"] == 35000
+    oid = r["order"]
+    form = aiohttp.FormData()
+    form.add_field("file", b"not an image", filename="x.jpg")
+    bad = await (await client.post(f"/api/order/{oid}/receipt", data=form, headers=H(2))).json()
+    assert bad["code"] == "file"
+    form = aiohttp.FormData()
+    form.add_field("file", b"\xff\xd8\xff\xe0fakejpeg", filename="chek.jpg", content_type="image/jpeg")
+    up = await (await client.post(f"/api/order/{oid}/receipt", data=form, headers=H(2))).json()
+    assert up == {"ok": True, "status": "review"}
+
+    assert (await client.get("/api/admin", headers=H(2))).status == 403
+    adm = await (await client.get("/api/admin", headers=H(1))).json()
+    assert [o["id"] for o in adm["orders"]] == [oid]
+    rc = await client.get(f"/api/admin/receipt/{oid}", headers=H(1))
+    assert rc.status == 200 and (await rc.read()).startswith(b"\xff\xd8")
+    ok_ = await (await client.post(f"/api/admin/order/{oid}", json={"decision": "ok"}, headers=H(1))).json()
+    assert ok_["ok"]
+    again = await client.post(f"/api/admin/order/{oid}", json={"decision": "no"}, headers=H(1))
+    assert again.status == 409
+    st = await (await client.get("/api/state", headers=H(1))).json()
+    assert st["myTree"]["count"] == 2 and any(o["kind"] == "yulduz" for o in st["myTree"]["ornaments"])
+
+    # referal: archa havolasi orqali kelgan yangi foydalanuvchi
+    await client.get("/api/state?t=1", headers=H(77))
 
     # boshqa odam egasining tilagini yashira olmaydi
     r = await client.post(f"/api/wish/{wid}/hide", json={}, headers=H(2))

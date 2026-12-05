@@ -30,6 +30,10 @@ class Config:
     card_holder: str = ""
     prices: dict[str, Price] = field(default_factory=dict)
     dev: bool = False                      # Telegram'siz sinov rejimi (faqat lokal)
+    # shared: boshqa botning (Aql chempionati) tokeni ishlatiladi — yangilanishlarni olmaymiz,
+    # faqat xabar yuboramiz va obunani tekshiramiz. Stars yo'q, karta cheki ilova ichida.
+    shared: bool = True
+    app_name: str = ""                     # BotFather /newapp qisqa nomi: t.me/<bot>/<app_name>
 
 
 def _int(name: str, default: int) -> int:
@@ -73,4 +77,6 @@ def load_config() -> Config:
         card_holder=os.getenv("CARD_HOLDER", "").strip(),
         prices=prices,
         dev=dev,
+        shared=os.getenv("BOT_MODE", "shared").strip().lower() != "own",
+        app_name=os.getenv("ARCHA_APP_NAME", "").strip(),
     )

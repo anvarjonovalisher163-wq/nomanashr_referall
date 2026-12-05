@@ -37,6 +37,24 @@ async def main() -> None:
     bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     me = await bot.get_me()
     svc = Service(bot, db, config, me.username or "")
+
+    if config.shared:
+        # Boshqa bot (Aql chempionati) tokeni: uning yangilanishlariga, buyruqlari va menyu tugmasiga
+        # tegmaymiz — faqat Mini App serveri, xabar yuborish va 1-yanvardagi ochilish.
+        if not config.app_name:
+            logging.warning("ARCHA_APP_NAME bo'sh: ulashish havolasi botning /start'iga olib boradi.")
+        runner = await start_web(svc)
+        opener = asyncio.create_task(svc.opener_loop())
+        logging.info("Archa (umumiy bot rejimi) ishga tushdi: @%s/%s", me.username, config.app_name)
+        try:
+            await asyncio.Event().wait()
+        finally:
+            opener.cancel()
+            await runner.cleanup()
+            await db.close()
+            await bot.session.close()
+        return
+
     dp = Dispatcher()
     dp["svc"] = svc
     dp.include_router(router)

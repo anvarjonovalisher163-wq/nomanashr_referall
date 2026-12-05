@@ -11,31 +11,35 @@ muzlagan — keyin bot hamma egalarga «Archangiz ochildi!» xabarini yuboradi.
 - Ism yoki «Anonim».
 - Har kishi bir archaga **1 ta bepul shar** osadi; ko'prog'i — **premium shar**:
   naqsh (25⭐ / 6 000 so'm), kristall (50⭐ / 12 000), yulduz (150⭐ / 35 000).
-- To'lov: **Telegram Stars** (ilova ichida) yoki **karta** (bot chatida chek rasmi → admin tasdiqlaydi).
+- To'lov: **karta** — rekvizitlar ilova ichida, odam chek rasmini shu yerda yuklaydi, adminlar ilovadagi «Admin» sahifasida tasdiqlaydi (Telegram Stars faqat `BOT_MODE=own` da).
 - Referal: archa egasi orqali kelganlar `referrer_id` bilan yoziladi; `/stats` da eng ko'p odam olib kelganlar.
 
-## O'rnatish
+## O'rnatish (Aql chempionati boti bilan)
 
-1. @BotFather da **yangi bot** yarating, Mini App domenini ulang (`/setdomain` yoki Bot Settings → Configure Mini App).
-2. Botni majburiy obuna kanaliga **admin** qilib qo'shing (a'zolarni tekshirishi uchun).
-3. Serverda `archa/.env.example` dan `archa/.env` yarating va to'ldiring. Token faqat serverdagi `.env` da turadi.
-4. HTTPS domen (masalan Caddy): `archa.domen.uz { reverse_proxy 127.0.0.1:8090 }` va `.env` da `WEBAPP_URL=https://archa.domen.uz`.
-5. Ishga tushirish:
+Archa **Aql chempionati botining** (shu repodagi `bot/`) tokeni va serveridan foydalanadi, lekin uning
+kodiga, buyruqlariga va menyu tugmasiga tegmaydi: yangilanishlarni olmaydi, faqat xabar yuboradi va
+kanal obunasini tekshiradi. Alohida jarayon, alohida port (8090), alohida baza (`archa/data/archa.db`).
+
+1. **Mini App ro'yxatdan o'tkazish:** @BotFather → `/newapp` → Aql chempionati botini tanlang →
+   nom, tavsif, rasm (640×360) → URL: `https://archa.<domeningiz>` → qisqa nom: `archa`.
+   Ulashish havolasi: `https://t.me/<aql_boti>/archa?startapp=t<id>` — bosilganda archa darhol ochiladi.
+2. **DNS:** `archa.<domeningiz>` server IP siga qarasin (DuckDNS'da `archa.noma.duckdns.org` o'zi ishlaydi).
+3. Bot majburiy obuna kanalida **admin** bo'lsin (Aql boti uchun allaqachon shunday bo'lsa, tayyor).
+4. Serverda, repo papkasida:
    ```bash
-   cd archa
-   docker build -t archa . && docker run -d --name archa --restart unless-stopped \
-     --env-file .env -p 127.0.0.1:8090:8090 -v archa-data:/app/data archa
+   git pull
+   sudo bash archa/deploy/install.sh archa.noma.duckdns.org
    ```
-   yoki `pip install -r requirements.txt && python -m archa`.
+   Skript tokenni Aql botining `.env` faylidan o'zi oladi (chatga yozish shart emas), Mini App qisqa
+   nomi, kanal va karta raqamini so'raydi, `archa` systemd xizmatini va Caddy HTTPS ni sozlaydi.
+5. Yangilash: `sudo bash archa/deploy/update.sh`
 
-Stars uchun qo'shimcha sozlama shart emas. Yig'ilgan Stars'ni @BotFather → Bot → Balance orqali yechib olasiz.
+## Admin (`ADMIN_IDS` dagilar uchun)
 
-## Admin buyruqlari (`ADMIN_IDS` dagilar uchun)
-
-- `/stats` — foydalanuvchilar, archalar, tilaklar, daromad, top taklif qilganlar
-- `/hide <tilak_id>` — shikoyat bo'lgan tilakni yashirish
-- `/refund <buyurtma_id>` — Stars to'lovini qaytarish
-- Karta cheklari adminlarga ✅/❌ tugmalari bilan keladi.
+Yangi chek kelganda adminlarga bot orqali rasm va «🧾 Ko'rib chiqish» tugmasi keladi. U ilovadagi
+**Admin** sahifasini ochadi (o'z archangiz pastida ham «⚙️ Admin» havolasi bor):
+statistika va daromad, tekshiruvdagi cheklar (✅ tasdiqlash / ❌ rad etish), tilakni yashirish,
+eng ko'p odam olib kelganlar. `BOT_MODE=own` da `/stats`, `/hide`, `/refund` buyruqlari ham ishlaydi.
 
 ## Lokal sinov
 

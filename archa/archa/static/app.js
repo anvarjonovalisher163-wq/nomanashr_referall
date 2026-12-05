@@ -55,6 +55,21 @@
     return null;
   }
 
+  function wantAdmin() {
+    const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    return qs.get('admin') === '1' || sp === 'admin';
+  }
+
+  // Bot shaxsiy xabar yubora olishi uchun ruxsat (Mini App to'g'ridan-to'g'ri ochilganda kerak)
+  function askWriteAccess() {
+    try {
+      if (tg && tg.requestWriteAccess && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9') && !askWriteAccess.done) {
+        askWriteAccess.done = true;
+        tg.requestWriteAccess();
+      }
+    } catch (_) {}
+  }
+
   function openLink(url) {
     if (tg && /^https:\/\/t\.me\//.test(url)) tg.openTelegramLink(url);
     else if (tg) tg.openLink(url);
@@ -136,7 +151,7 @@
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
             <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png" alt="">` : ''}
-            ${o.riddle && view.isMine && !o.open ? `<span class="charm"><i></i><img src="${IMG}lock.png?v=5" alt=""></span>` : ''}</span>
+            ${o.riddle && view.isMine && !o.open ? `<span class="charm"><i></i><img src="${IMG}lock.png?v=6" alt=""></span>` : ''}</span>
           </span></span>
         </button>`;
     });
@@ -255,7 +270,7 @@
         res();
       };
       img.onerror = () => res();
-      img.src = IMG + 'tree-mask.png?v=5';
+      img.src = IMG + 'tree-mask.png?v=6';
     });
   }
   function maskAt(x, y) {
@@ -272,6 +287,7 @@
     if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
     S = data;
     clockSkew = new Date(S.now).getTime() - Date.now();
+    if (wantAdmin() && S.me.admin) return adminScreen();
     if (S.view) return friendScreen();
     if (target && String(S.me.id) !== target) toast("Bu archa topilmadi — o'zingiznikini oching");
     if (!S.myTree) return createScreen();
@@ -307,6 +323,7 @@
       if (!r.ok) { el.querySelector('[data-err]').textContent = r.message; return; }
       notify('success');
       S.myTree = r.tree;
+      askWriteAccess();
       myTreeScreen(true);
     };
   }
@@ -328,6 +345,7 @@
       ${opened ? openedListHtml(t) : `
         <button class="btn gold" data-share>📨 Do'stlarga yuborish</button>
         <div class="row" style="margin-top:8px"><button class="btn ghost small" data-copy>🔗 Havolani nusxalash</button></div>
+        ${S.me.admin ? '<button class="link" style="width:100%" data-admin>⚙️ Admin: cheklar va statistika</button>' : ''}
         <p class="muted center" style="font-size:13px;margin-top:14px">${t.count ? "Sharlar muzlagan 🧊 — 1-yanvar 00:00 da eriydi. Qulfcha osilgan sharning topishmog'ini yechsangiz, oldinroq o'qiysiz." : "Hali tilak yo'q. Havolani guruh va do'stlaringizga yuboring!"}</p>`}
     </div>`);
     layoutTree(el, t);
@@ -336,6 +354,8 @@
     if (share) share.onclick = () => shareTree(t);
     const copy = el.querySelector('[data-copy]');
     if (copy) copy.onclick = () => copyText(t.link);
+    const adm = el.querySelector('[data-admin]');
+    if (adm) adm.onclick = adminScreen;
     el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
     el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.wish))));
     if (fresh) setTimeout(() => toast('Archa tayyor! Endi havolani yuboring 🎁'), 300);
@@ -363,8 +383,8 @@
     openLink('https://t.me/share/url?url=' + encodeURIComponent(t.link) + '&text=' + encodeURIComponent(text));
   }
 
-  async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); toast('Havola nusxalandi ✅'); }
+  async function copyText(text, msg) {
+    try { await navigator.clipboard.writeText(text); toast(msg || 'Havola nusxalandi ✅'); }
     catch (_) { toast(text); }
   }
 
@@ -407,7 +427,7 @@
 
   function riddleSheet(t, o) {
     const bg = sheet(`<div class="ball-big-wrap"><img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">
-        <span class="charm big"><i></i><img src="${IMG}lock.png?v=5" alt=""></span></div>
+        <span class="charm big"><i></i><img src="${IMG}lock.png?v=6" alt=""></span></div>
       <div class="center eyebrow">Topishmoqli shar</div>
       <p class="wish-text center">${esc(o.riddleQ)}</p>
       <p class="muted center" style="margin:0 0 12px;font-size:13px">To'g'ri topsangiz, tilakni hoziroq o'qiysiz. Urinish: <b data-left>${o.triesLeft}</b></p>
@@ -487,7 +507,7 @@
         <div class="lbl">Shar <span data-ballnote></span></div>
         <div class="picker">
           ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${S.freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png" alt=""></button>`).join('')}
-          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt=""><span class="price">${p.stars} ⭐</span></button>`).join('')}
+          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt=""><span class="price">${cat.stars ? p.stars + ' ⭐' : (p.uzs / 1000) + 'K'}</span></button>`).join('')}
         </div>
         <div data-premium></div>
 
@@ -528,8 +548,10 @@
       const box = el.querySelector('[data-premium]');
       if (p) {
         if (!cat.card) form.pay = 'stars';
+        if (!cat.stars) form.pay = 'card';
         box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> archada alohida porlaydi va ${esc(v.title)}ga maxsus xabar boradi.
-          ${cat.card ? `<div class="chips" style="margin:9px 0 0">
+          ${!cat.stars ? `<div style="margin-top:6px;font-weight:800">${sum(p.uzs)} · karta orqali</div>` : ''}
+          ${cat.card && cat.stars ? `<div class="chips" style="margin:9px 0 0">
             <button class="chip ${form.pay === 'stars' ? 'sel' : ''}" data-pay="stars">${p.stars} ⭐ Stars</button>
             <button class="chip ${form.pay === 'card' ? 'sel' : ''}" data-pay="card">💳 Karta · ${sum(p.uzs)}</button></div>` : ''}</div>`;
         box.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => { form.pay = b.dataset.pay; haptic(); sync(); }));
@@ -568,7 +590,7 @@
       if (!r.ok) { err.textContent = r.message; notify('error'); return; }
       if (r.wish) return hung(r.wish);
       if (r.method === 'stars') return payStars(r);
-      if (r.method === 'card') return cardSent(r);
+      if (r.method === 'card') return paySheet(r);
     };
   }
 
@@ -612,16 +634,130 @@
     });
   }
 
-  function cardSent() {
-    resetForm();
-    friendScreen();
-    const bg = sheet(`<div class="center" style="font-size:44px">💳</div>
-      <h2 class="h2 center">To'lov ma'lumotlari botda</h2>
-      <p class="muted center">Karta raqami va summa bot chatiga yuborildi. To'lab, <b style="color:var(--ink)">chek rasmini botga yuboring</b> — tekshirilgach shar archaga osiladi.</p>
-      <button class="btn gold" data-bot>Botga o'tish</button>
-      <button class="link" style="width:100%" data-close>Keyinroq</button>`);
-    bg.querySelector('[data-bot]').onclick = () => { openLink('https://t.me/' + S.bot); try { tg.close(); } catch (_) {} };
-    bg.querySelector('[data-close]').onclick = () => bg.remove();
+  // Karta: rekvizitlar shu yerda, chek rasmi ilova ichida yuklanadi → adminlar tasdiqlaydi
+  function paySheet(r) {
+    const c = r.card;
+    const bg = sheet(`<div class="center eyebrow">Buyurtma #${r.order} · ${esc(c.title)}</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">${sum(c.amount)}</h2>
+      <p class="muted center" style="margin:0 0 14px">Quyidagi kartaga o'tkazing va chek rasmini yuklang. Tekshirilgach, shar archaga osiladi.</p>
+      <button class="cardbox glass" data-copycard><small>Karta raqami · nusxalash uchun bosing</small><b>${esc(c.number)}</b>${c.holder ? `<span>${esc(c.holder)}</span>` : ''}</button>
+      <label class="btn gold" style="margin-top:14px" data-pick>📷 Chek rasmini yuklash<input type="file" accept="image/*" hidden data-file></label>
+      <div class="err" data-err></div>
+      <button class="link" style="width:100%;color:var(--muted);font-weight:600" data-cancel>Bekor qilish</button>`);
+    bg.onclick = null;   // tasodifan yopilib qolmasin
+    bg.querySelector('[data-copycard]').onclick = () => copyText(c.number.replace(/\s+/g, ''), 'Karta raqami nusxalandi ✅');
+    bg.querySelector('[data-cancel]').onclick = async () => {
+      await api('POST', `/api/order/${r.order}/cancel`);
+      bg.remove();
+    };
+    const pick = bg.querySelector('[data-pick]');
+    pick.addEventListener('click', askWriteAccess);
+    bg.querySelector('[data-file]').onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const err = bg.querySelector('[data-err]');
+      err.textContent = '';
+      pick.classList.add('busy');
+      pick.firstChild.textContent = '⏳ Yuklanmoqda…';
+      const fd = new FormData();
+      fd.append('file', await shrink(file), 'chek.jpg');
+      let res = {};
+      try {
+        res = await (await fetch(`/api/order/${r.order}/receipt`, { method: 'POST', headers: { Authorization: authHeader() }, body: fd })).json();
+      } catch (_) { res = { ok: false, message: 'Tarmoq xatosi. Qayta urinib ko\'ring.' }; }
+      pick.classList.remove('busy');
+      pick.firstChild.textContent = '📷 Chek rasmini yuklash';
+      e.target.value = '';
+      if (!res.ok) { err.textContent = res.message; notify('error'); return; }
+      notify('success');
+      bg.remove();
+      resetForm();
+      friendScreen();
+      const done = sheet(`<div class="center" style="font-size:44px">🧾</div>
+        <h2 class="h2 center">Chek yuborildi!</h2>
+        <p class="muted center">Admin tekshirgach, sharingiz archaga osiladi va sizga xabar keladi. Odatda bu ko'p vaqt olmaydi.</p>
+        <button class="btn gold" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
+        <button class="link" style="width:100%" data-close>Yopish</button>`);
+      done.querySelector('[data-mine]').onclick = () => { done.remove(); goMine(); };
+      done.querySelector('[data-close]').onclick = () => done.remove();
+    };
+  }
+
+  // Katta foto → ~1600px JPEG (tezroq yuklanadi)
+  function shrink(file) {
+    return new Promise((res) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => res(b || file), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); res(file); };
+      img.src = url;
+    });
+  }
+
+  // ------------------------------------------------------------------ admin
+  async function adminScreen() {
+    const el = setMain(`<div class="screen">
+      <div class="row" style="align-items:center;flex:0 0 auto;margin-bottom:8px">
+        <button class="link" style="flex:0 0 auto;white-space:nowrap;padding:6px 0;text-align:left" data-back>← Archa</button>
+        <div style="flex:1;text-align:right" class="eyebrow">Admin</div>
+      </div>
+      <div data-body><div class="boot" style="min-height:40vh"><div class="spinner"></div></div></div>
+    </div>`);
+    el.querySelector('[data-back]').onclick = () => { qs.delete('admin'); if (tg && tg.initDataUnsafe) tg.initDataUnsafe.start_param = ''; load(); };
+    const r = await api('GET', '/api/admin');
+    const body = el.querySelector('[data-body]');
+    if (!r.ok) { body.innerHTML = `<p class="muted center">${esc(r.message)}</p>`; return; }
+    const st = r.stats;
+    const n = (x) => Number(x || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
+    body.innerHTML = `
+      <div class="admin-grid">
+        ${[['Foydalanuvchi', st.users], ['Obuna bo\'lgan', st.subscribed], ['Archa', st.trees], ['Tilak', st.wishes], ['Premium', st.premium], ['Daromad', n(st.uzs) + " so'm"]]
+          .map(([l, v]) => `<div class="glass"><b>${typeof v === 'number' ? n(v) : v}</b><small>${l}</small></div>`).join('')}
+      </div>
+      <div class="section"><h3>Tekshiruvdagi cheklar · ${r.orders.length}</h3>
+        ${r.orders.length ? r.orders.map((o) => `<div class="order glass" data-order="${o.id}">
+          <div class="order-head"><b>#${o.id} · ${esc(o.title)}</b><span>${sum(o.amount)}</span></div>
+          <div class="muted" style="font-size:13px">${esc(o.buyer)}${o.username ? ' · @' + esc(o.username) : ''} → «${esc(o.tree || '')}» archasi</div>
+          <img class="receipt" alt="chek" data-receipt="${o.id}">
+          <div class="row"><button class="btn small ghost" data-no="${o.id}">❌ Rad etish</button><button class="btn small gold" data-ok="${o.id}">✅ Tasdiqlash</button></div>
+        </div>`).join('') : '<p class="muted">Hozircha yangi chek yo\'q.</p>'}
+      </div>
+      <div class="section"><h3>Tilakni yashirish (shikoyat bo'lsa)</h3>
+        <div class="row"><input class="dark-input" data-hideid inputmode="numeric" placeholder="Tilak raqami"><button class="btn small ghost" style="flex:0 0 120px" data-hide>Yashirish</button></div>
+      </div>
+      <div class="section"><h3>Eng ko'p odam olib kelganlar</h3>
+        ${r.top.length ? r.top.map((t, i) => `<div class="top-row"><span>${i + 1}. ${esc(t.name)}${t.username ? ' · @' + esc(t.username) : ''}</span><b>${t.n}</b></div>`).join('') : '<p class="muted">Hali yo\'q.</p>'}
+      </div>`;
+    body.querySelectorAll('[data-receipt]').forEach(async (img) => {
+      try {
+        const res = await fetch('/api/admin/receipt/' + img.dataset.receipt, { headers: { Authorization: authHeader() } });
+        if (res.ok) img.src = URL.createObjectURL(await res.blob());
+      } catch (_) {}
+      img.onclick = () => img.src && window.open(img.src, '_blank');
+    });
+    const decide = async (id, decision, btn) => {
+      btn.disabled = true;
+      const x = await api('POST', '/api/admin/order/' + id, { decision });
+      if (!x.ok) { toast(x.message); btn.disabled = false; return; }
+      notify('success');
+      toast(decision === 'ok' ? 'Tasdiqlandi — shar osildi ✅' : 'Rad etildi');
+      adminScreen();
+    };
+    body.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = () => decide(b.dataset.ok, 'ok', b)));
+    body.querySelectorAll('[data-no]').forEach((b) => (b.onclick = () => decide(b.dataset.no, 'no', b)));
+    body.querySelector('[data-hide]').onclick = async () => {
+      const id = body.querySelector('[data-hideid]').value.trim();
+      if (!/^\d+$/.test(id)) return toast('Tilak raqamini yozing');
+      const x = await api('POST', `/api/admin/wish/${id}/hide`, { hidden: true });
+      toast(x.ok ? `Tilak #${id} yashirildi` : x.message);
+    };
   }
 
   // ------------------------------------------------------------------ obuna
@@ -678,7 +814,7 @@
     snow();
     startMotion();
     try {
-      slots = await (await fetch(IMG + 'slots.json?v=5')).json();
+      slots = await (await fetch(IMG + 'slots.json?v=6')).json();
     } catch (_) { slots = []; }
     await loadMask();
     load();

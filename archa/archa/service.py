@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import json
 import logging
 import time
 from dataclasses import dataclass
@@ -11,10 +12,10 @@ from datetime import datetime, timezone
 from aiogram import Bot
 from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramRetryAfter
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from archa.config import Config
-from archa.db import Database
+from archa.db import Database, now_iso as _now
 from archa.logic import PREMIUM_TITLES
 
 log = logging.getLogger(__name__)
@@ -47,6 +48,8 @@ class Service:
         return (now or datetime.now(timezone.utc)) >= self.config.open_at
 
     def tree_link(self, owner_id: int) -> str:
+        if self.config.app_name:   # Mini App to'g'ridan-to'g'ri ochiladi (bot chatiga kirmasdan)
+            return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp=t{owner_id}"
         return f"https://t.me/{self.bot_username}?start=t{owner_id}"
 
     def app_url(self, owner_id: int | None = None) -> str:
@@ -77,6 +80,18 @@ class Service:
                 log.warning("Xabar yuborilmadi (%s): %s", user_id, exc)
                 return False
         return False
+
+    async def send_photo(self, user_id: int, photo: bytes, caption: str,
+                         markup: InlineKeyboardMarkup | None = None) -> bool:
+        if self.bot is None:
+            log.info("[dev] photo -> %s: %s", user_id, caption)
+            return True
+        try:
+            await self.bot.send_photo(user_id, BufferedInputFile(photo, "chek.jpg"), caption=caption, reply_markup=markup)
+            return True
+        except TelegramAPIError as exc:
+            log.warning("Rasm yuborilmadi (%s): %s", user_id, exc)
+            return False
 
     # ------------------------------------------------------------ obuna
     async def channels(self) -> list[Channel]:
@@ -146,9 +161,28 @@ class Service:
         else:
             text = f"🎁 Archangizga yangi tilak osildi! Jami: <b>{count}</b>\nUlar 1-yanvar 00:00 da ochiladi."
         if draft.get("riddle_q"):
-            text += "\n🔐 Bu tilak topishmoq bilan qulflangan — yechsangiz, hozir o'qiysiz."
+            text += "\n🔒 Bu tilak topishmoq bilan qulflangan — yechsangiz, hozir o'qiysiz."
         await self.send(owner_id, text, self.app_kb("🎄 Archamni ko'rish"))
         return wish_id
+
+    async def approve_order(self, order_id: int) -> bool:
+        """Karta to'lovi tasdiqlandi: shar archaga osiladi, xaridorga xabar."""
+        if not await self.db.claim_order(order_id, ("review", "pending"), status="paid", paid_at=_now()):
+            return False
+        order = await self.db.order(order_id)
+        wish_id = await self.hang_wish(order["owner_id"], order["buyer_id"], json.loads(order["draft"]))
+        await self.db.set_order(order_id, wish_id=wish_id)
+        await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! Sharingiz archaga osildi 🎄",
+                        self.app_kb("🎄 Archani ko'rish", order["owner_id"]))
+        return True
+
+    async def reject_order(self, order_id: int) -> bool:
+        if not await self.db.claim_order(order_id, ("review", "pending"), status="rejected"):
+            return False
+        order = await self.db.order(order_id)
+        await self.send(order["buyer_id"],
+                        f"❌ Buyurtma #{order_id} bo'yicha to'lov tasdiqlanmadi. Savol bo'lsa, adminga yozing.")
+        return True
 
     # --------------------------------------------------------------- ochilish
     async def opener_loop(self) -> None:
