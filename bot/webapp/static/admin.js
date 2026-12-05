@@ -140,11 +140,31 @@
     window.scrollTo(0, 0);
   }
 
+  // Matn yozilayotganda (maydon fokusda) fondagi yangilanishlar (e'lon holati, yuklash) sahifani qayta
+  // chizmaydi — aks holda maydon almashib, klaviatura yopilardi. Fokus chiqqach — kechiktirilgani chiziladi.
+  var deferred = false;
+  function typing() {
+    var a = document.activeElement;
+    return !!a && app.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'file'));
+  }
+
   function rerender() {
+    if (typing()) { deferred = true; return; }
+    deferred = false;
     var y = window.scrollY;
     render();
     window.scrollTo(0, y);
   }
+
+  // Klaviatura ochiq — pastki menyu matn maydonini yopmasin.
+  app.addEventListener('focusin', function () { if (typing()) document.body.classList.add('typing'); });
+  app.addEventListener('focusout', function () {
+    setTimeout(function () {
+      if (typing()) return;
+      document.body.classList.remove('typing');
+      if (deferred) rerender();
+    }, 60);
+  });
 
   function loading() { return '<div class="loader" style="min-height:50vh"><span></span></div>'; }
 
@@ -660,6 +680,8 @@
   app.addEventListener('click', function (e) {
     var el = e.target.closest('[data-a]');
     if (!el) return;
+    // Tugma bosildi — yozish tugadi (aks holda `rerender` kechiktirilib qolardi).
+    if (typing() && document.activeElement !== el) document.activeElement.blur();
     var a = el.dataset.a, c = A.ct;
     tap();
     switch (a) {

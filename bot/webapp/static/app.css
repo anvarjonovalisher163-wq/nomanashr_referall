@@ -142,6 +142,7 @@ svg { display: block; flex-shrink: 0; }
   display: flex; gap: 4px; padding: 6px; border-radius: 18px; background: #fff;
   box-shadow: 0 10px 30px rgba(29,36,51,0.14); z-index: 10;
 }
+body.typing .nav { display: none; }
 .nav button { width: 48px; height: 46px; border-radius: 13px; color: var(--muted); background: transparent; border: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; gap: 8px; font-size: 14px; font-weight: 600; }
 .nav button.on { width: auto; padding: 0 14px 0 12px; background: var(--accent-soft); color: var(--accent-ink); }
 
