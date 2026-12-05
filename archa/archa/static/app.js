@@ -6,6 +6,7 @@
   const $app = document.getElementById('app');
   const IMG = '/static/img/';
   const TREE_RATIO = 1240 / 1080;
+  const TUFT_W = [133, 135, 91, 105];   // tuft-N.png kengligi (px)
 
   let S = null;          // /api/state javobi
   let slots = [];        // archadagi joylar
@@ -95,11 +96,8 @@
   }
 
   // ------------------------------------------------------------------ archa chizish
-  function sprite(o, opened) {
-    if (o.premium) return IMG + 'ball-' + o.kind + '.png';
-    if (!opened && !o.open && !o.mine) return IMG + 'ball-frost.png';
-    return IMG + 'ball-' + o.kind + '.png';
-  }
+  // Muzlagan shar: rangi ko'rinadi, ustida qirov qatlami (matn baribir yopiq)
+  const frosted = (o, opened) => !o.premium && !opened && !o.open && !o.mine;
 
   // slots.json tartibi — to'ldirish tartibi: har qanday sonda sharlar archaga tekis tarqaladi.
   // Yulduz shar eng yuqoridagi bo'sh joyni oladi.
@@ -120,13 +118,29 @@
     return res;
   }
 
+  // Har bir shar: archa shoxiga ip bilan osilgan (shox — haqiqiy 3D render), ip tepasidan tebranadi.
+  const rand = (id, k) => { const x = Math.sin(id * 9301 + k * 49297) * 233280; return x - Math.floor(x); };
+
   function treeHtml(view, opened) {
     const placed = assignSlots(view.ornaments);
     const extra = view.ornaments.length - placed.length;
     return `<div class="tree ${opened ? 'open' : ''}" data-tree>
       <div class="glow"></div>
-      ${placed.map(({ o }, i) => `<button class="orn ${o.mine ? 'mine' : ''} ${view.isMine ? 'tap' : ''} ${justHung === o.id ? 'new' : ''}" data-i="${i}" data-id="${o.id}" style="animation-delay:${(i % 7) * -0.6}s">
-        <img src="${sprite(o, opened)}" alt="">${o.riddle && view.isMine && !o.open ? '<span class="lock">🔐</span>' : ''}</button>`).join('')}
+      ${placed.map(({ o, slot }, i) => {
+        const tuft = rand(o.id, 1) < 0.5 ? 2 : 3;   // oldinga qaragan shox uchi
+        const flip = rand(o.id, 6) < 0.5 ? ' flip' : '';
+        const amp = (1.6 + rand(o.id, 2) * 1.6).toFixed(2);
+        const dur = (3.2 + rand(o.id, 3) * 2.2).toFixed(2);
+        const ice = frosted(o, opened);
+        return `<button class="orn ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''}" data-i="${i}" data-id="${o.id}">
+          <span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
+            <i class="thread"></i>
+            <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png" alt="">` : ''}
+            ${o.riddle && view.isMine && !o.open ? '<span class="lock">🔐</span>' : ''}</span>
+          </span>
+          <img class="tuft${flip}" data-tuft="${tuft}" src="${IMG}tuft-${tuft}.png" alt="">
+        </button>`;
+      }).join('')}
       ${extra > 0 ? `<div class="more">+${extra} ta shar</div>` : ''}
     </div>`;
   }
@@ -140,17 +154,38 @@
       const H = W * TREE_RATIO;
       tree.querySelectorAll('.orn').forEach((btn) => {
         const { o, slot } = placed[Number(btn.dataset.i)];
-        const w = Math.max(24, slot.r * H * 2 * (o.kind === 'yulduz' ? 1.3 : 1.0));
-        const hgt = w * (o.kind === 'yulduz' ? 1 : 175 / 150);
-        const cx = slot.x * W;
-        const cy = slot.y * H;
-        btn.style.width = w + 'px';
-        btn.style.left = (cx - w / 2) + 'px';
-        btn.style.top = (o.kind === 'yulduz' ? cy - hgt / 2 : cy - (hgt - w / 2)) + 'px';
+        const star = o.kind === 'yulduz';
+        const w = Math.max(22, slot.r * H * 2 * (star ? 1.3 : 1.0));
+        const hgt = w * (star ? 1 : 175 / 150);
+        const thread = w * (0.45 + rand(o.id, 5) * 0.3);
+        const top = slot.y * H - (star ? hgt / 2 : hgt - w / 2) - thread;   // ilmoq (shoxdagi nuqta)
+        btn.style.cssText = `left:${slot.x * W - w / 2}px;top:${top}px;width:${w}px;height:${thread + hgt}px;--t:${thread}px`;
+        const tuft = btn.querySelector('.tuft');
+        tuft.style.width = (TUFT_W[tuft.dataset.tuft] * 0.75 / 1080) * W + 'px';   // archa ignalari bilan bir masshtab
       });
     };
     place();
     window.onresize = place;
+
+    // Tegilsa yoki barmoq ustidan o'tsa — shar chayqaladi
+    const kick = (btn, dir) => {
+      if (!btn || btn.dataset.kicking) return;
+      const sw = btn.querySelector('.swing');
+      btn.dataset.kicking = '1';
+      sw.style.setProperty('--k', (dir || (Math.random() < 0.5 ? -1 : 1)) * (9 + Math.random() * 5) + 'deg');
+      sw.classList.remove('kick'); void sw.offsetWidth; sw.classList.add('kick');
+      setTimeout(() => { sw.classList.remove('kick'); delete btn.dataset.kicking; }, 1900);
+    };
+    tree.querySelectorAll('.orn').forEach((btn) => btn.addEventListener('pointerdown', () => kick(btn)));
+    let last = null;
+    tree.addEventListener('pointermove', (e) => {
+      const dx = last ? e.clientX - last : 0;
+      last = e.clientX;
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const btn = hit && hit.closest && hit.closest('.orn');
+      if (btn && Math.abs(dx) > 1) kick(btn, Math.sign(dx));
+    });
+    tree.addEventListener('pointerleave', () => (last = null));
   }
 
   // ------------------------------------------------------------------ ekranlar
@@ -564,7 +599,7 @@
     }
     snow();
     try {
-      slots = await (await fetch(IMG + 'slots.json?v=2')).json();
+      slots = await (await fetch(IMG + 'slots.json?v=3')).json();
     } catch (_) { slots = []; }
     load();
   }

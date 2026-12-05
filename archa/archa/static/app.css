@@ -41,14 +41,26 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .tree::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--bg) 0%, rgba(7, 21, 26, 0) 14%, rgba(7, 21, 26, 0) 80%, var(--bg) 100%); }
 .tree .glow { position: absolute; left: 50%; top: 4%; width: 26%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 120, .45), rgba(255, 214, 120, 0) 70%); animation: pulse 3.2s ease-in-out infinite; pointer-events: none; z-index: 1; }
 @keyframes pulse { 50% { opacity: .55; transform: translateX(-50%) scale(1.12); } }
-.orn { position: absolute; z-index: 2; transform-origin: 50% 0; animation: sway 4.5s ease-in-out infinite; background: none; }
-.orn img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .45)); pointer-events: none; }
-.orn.mine img { filter: drop-shadow(0 0 9px rgba(255, 220, 140, .9)) drop-shadow(0 4px 5px rgba(0, 0, 0, .45)); }
-.orn.new { animation: drop .9s cubic-bezier(.3, 1.4, .5, 1) both, sway 4.5s 1s ease-in-out infinite; }
-.orn .lock { position: absolute; right: -6%; bottom: 4%; font-size: 11px; width: 18px; height: 18px; border-radius: 50%; background: rgba(7, 21, 26, .8); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, .25); }
-.orn.tap:active { transform: scale(.92); }
-@keyframes sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
-@keyframes drop { from { transform: translateY(-140px) scale(.6); opacity: 0; } }
+.orn { position: absolute; z-index: 2; background: none; padding: 0; touch-action: pan-y; }
+.orn .swing { position: absolute; left: 0; top: 0; width: 100%; transform-origin: 50% 0; animation: sway 4s ease-in-out infinite; }
+.orn .thread { display: block; width: 1.2px; height: var(--t); margin: 0 auto; background: linear-gradient(180deg, rgba(120, 90, 40, .2), #d8b56a 40%, #f3dca0); box-shadow: 0 0 2px rgba(0, 0, 0, .5); }
+.orn .ball { position: relative; display: block; margin-top: -1px; }
+.orn .ball img { display: block; width: 100%; height: auto; pointer-events: none; filter: drop-shadow(2px 5px 4px rgba(0, 0, 0, .55)); }
+.orn .ball.ice > img:first-child { filter: saturate(.7) brightness(1.05) drop-shadow(2px 5px 4px rgba(0, 0, 0, .55)); }
+.orn .ball .frost { position: absolute; left: 0; top: 0; opacity: .62; filter: none; mix-blend-mode: screen; }
+.orn.mine .ball > img:first-child { filter: drop-shadow(0 0 8px rgba(255, 220, 140, .85)) drop-shadow(2px 5px 4px rgba(0, 0, 0, .5)); }
+.orn .tuft { position: absolute; left: 50%; top: 0; height: auto; transform: translate(-50%, -58%); pointer-events: none; z-index: 2; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); }
+.orn .tuft.flip { transform: translate(-50%, -58%) scaleX(-1); }
+.orn .lock { position: absolute; right: -8%; bottom: 2%; font-size: 10px; width: 17px; height: 17px; border-radius: 50%; background: rgba(7, 21, 26, .85); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, .25); }
+.orn .swing.kick { animation: kick 1.8s cubic-bezier(.3, .6, .4, 1) both; }
+.orn.new .swing { animation: drop 1.1s cubic-bezier(.3, 1.5, .5, 1) both, sway 4s 1.1s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: rotate(calc(var(--a) * -1)); } 50% { transform: rotate(var(--a)); } }
+@keyframes kick {
+  0% { transform: rotate(0); } 14% { transform: rotate(var(--k)); } 34% { transform: rotate(calc(var(--k) * -.62)); }
+  54% { transform: rotate(calc(var(--k) * .36)); } 74% { transform: rotate(calc(var(--k) * -.18)); } 100% { transform: rotate(0); }
+}
+@keyframes drop { 0% { transform: translateY(-120%) scaleY(1.15); opacity: 0; } 60% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .orn .swing { animation: none !important; } }
 .more { position: absolute; right: 9%; bottom: 13%; z-index: 3; background: rgba(7, 21, 26, .75); border: 1px solid var(--line); border-radius: 99px; padding: 5px 10px; font-size: 12px; font-weight: 800; color: var(--gold); }
 
 .hero-title { position: relative; z-index: 3; margin-bottom: -28px; }
