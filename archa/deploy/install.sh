@@ -24,7 +24,7 @@ fi
 
 echo "==> 1/6 Paketlar"
 apt-get update -qq
-apt-get install -y -qq python3 python3-venv python3-pip curl >/dev/null
+apt-get install -y -qq python3 python3-venv python3-pip curl ffmpeg >/dev/null
 if [[ -z "${NO_CADDY:-}" ]] && ! command -v caddy >/dev/null; then
   apt-get install -y -qq caddy >/dev/null 2>&1 || {
     apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https gnupg >/dev/null

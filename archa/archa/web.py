@@ -1,10 +1,12 @@
 """Mini App: statik sahifa va JSON API (/api/*). Har so'rovda Telegram initData imzosi tekshiriladi."""
 from __future__ import annotations
 
+import asyncio
 import html
 import logging
 import re
 import secrets
+import shutil
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
@@ -24,6 +26,31 @@ STATIC = Path(__file__).parent / "static"
 WISHES_PER_HOUR = 30
 AUDIO_MAX = 10 * 1024 * 1024
 PHOTO_MAX = 6 * 1024 * 1024
+
+
+AUDIO_TYPES = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".webm": "audio/webm"}
+
+
+async def to_mp3(path: Path) -> Path:
+    """Har qanday yozuvni (iPhone mp4, Android webm/ogg) MP3 ga o'giradi — hamma telefonda ijro bo'ladi.
+    ffmpeg bo'lmasa yoki xato bo'lsa — asl fayl qaytadi."""
+    if path.suffix == ".mp3" or not shutil.which("ffmpeg"):
+        return path
+    target = path.with_suffix(".mp3")
+    if target.is_file():
+        return target
+    tmp = path.with_suffix(".tmp.mp3")
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-vn", "-codec:a", "libmp3lame", "-q:a", "4", str(tmp),
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        if await asyncio.wait_for(proc.wait(), 90) == 0 and tmp.is_file() and tmp.stat().st_size > 0:
+            tmp.replace(target)
+            return target
+    except Exception:  # noqa: BLE001
+        log.warning("Audio MP3 ga o'girilmadi: %s", path.name)
+    tmp.unlink(missing_ok=True)
+    return path
 
 
 def sniff(data: bytes, what: str) -> str | None:
@@ -526,9 +553,14 @@ class Api:
         if not ext or len(data) > limit:
             return fail("file", "MP3/M4A qo'shiq (10 MB gacha) yuklang." if what == "audio"
                         else "Rasm yuklang (JPG yoki PNG, 6 MB gacha).")
-        name = f"{user.id}-{secrets.token_hex(8)}.{ext}"
-        (self._media_dir() / name).write_bytes(data)
-        return ok(id=name)
+        path = self._media_dir() / f"{user.id}-{secrets.token_hex(8)}.{ext}"
+        path.write_bytes(data)
+        if what == "audio":
+            mp3 = await to_mp3(path)
+            if mp3 != path:
+                path.unlink(missing_ok=True)
+                path = mp3
+        return ok(id=path.name)
 
     async def wish_media(self, request: web.Request) -> web.StreamResponse:
         """Faqat archa egasi (tilak ochilgach), muallif yoki admin eshitadi/ko'radi."""
@@ -546,7 +578,11 @@ class Api:
         path = self._media_dir() / name
         if not path.is_file():
             return fail("file", "Topilmadi.", status=404)
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
+        headers = {"Cache-Control": "private, max-age=3600"}
+        if what == "audio":
+            path = await to_mp3(path)   # avval yuklangan yozuvlar ham
+            headers["Content-Type"] = AUDIO_TYPES.get(path.suffix, "audio/mpeg")
+        return web.FileResponse(path, headers=headers)
 
     async def hide(self, request: web.Request) -> web.Response:
         user = await self._user(request)
