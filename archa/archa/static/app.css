@@ -221,13 +221,13 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .orn.shine .ball::after { animation: none; } }
 
 /* ---------- bezash: fon va archa tanlash ---------- */
-.decor-preview { position: relative; width: 46%; margin: 8px auto 12px; aspect-ratio: 1080 / 1240; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
+.decor-preview { position: relative; width: 46%; height: 0; padding-bottom: 52.8%; margin: 8px auto 12px; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
 .decor-preview img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .decor-tabs { display: flex; gap: 6px; padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, .06); margin-bottom: 10px; }
 .decor-tabs button { flex: 1; padding: 9px 0; border-radius: 11px; font-weight: 700; color: var(--muted); }
 .decor-tabs button.on { background: var(--gold); color: #2a2008; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
-.decor-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
-.decor-item { position: relative; aspect-ratio: 1080 / 1240; border-radius: 12px; overflow: hidden; background: #0b1d24; outline: 2px solid transparent; outline-offset: -2px; transition: outline-color .15s, transform .15s; }
+.decor-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.decor-item { position: relative; display: block; width: 100%; min-width: 0; height: 0; padding: 0 0 114.8% 0; border-radius: 12px; overflow: hidden; background: #0b1d24; outline: 2px solid transparent; outline-offset: -2px; transition: outline-color .15s, transform .15s; }
 .decor-item.on { outline-color: var(--gold); transform: scale(1.03); }
 .decor-item img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .decor-item img.under { opacity: .55; }
