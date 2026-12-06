@@ -10,7 +10,7 @@ muzlagan — keyin bot hamma egalarga «Archangiz ochildi!» xabarini yuboradi.
 - **Topishmoqli shar** — egasi 3 urinishda topsa, tilakni oldinroq o'qiydi.
 - Ism yoki «Anonim».
 - Har kishi bir archaga **1 ta bepul shar** osadi; ko'prog'i — **premium shar**:
-  naqsh (25⭐ / 6 000 so'm), kristall (50⭐ / 12 000), yulduz (150⭐ / 35 000).
+  naqsh (6 000 so'm), kristall (12 000), musiqali va suratli (15 000), yurakli — sevishganlar uchun, ochilganda yuraklar yog'iladi (15 000), salyut (25 000), oltin yulduz (35 000).
 - **Shar paketlari:** masalan 3 ta kristall 30 000 so'm (bittalab 36 000). Paket bir marta to'lanadi, sharlar
   istalgan do'stlarning archalariga istalgan paytda, to'lovsiz va darhol osiladi (`PACKS` sozlamasi).
 - To'lov: **Click va Payme** — avtomatik, to'lov o'tishi bilan shar osiladi (admin kutilmaydi). Qo'shimcha ravishda **karta** — odam chek rasmini ilovada yuklaydi, admin tasdiqlaydi.

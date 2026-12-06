@@ -5,19 +5,20 @@ import re
 import unicodedata
 
 FREE_KINDS = ("red", "gold", "blue")
-PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "salyut", "yulduz")
+PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz")
 PREMIUM_TITLES = {
     "naqsh": "Naqshli shar", "kristall": "Kristall shar", "musiqa": "Musiqali shar",
-    "surat": "Suratli shar", "salyut": "Salyut shari", "yulduz": "Oltin yulduz",
+    "surat": "Suratli shar", "yurak": "Yurakli shar", "salyut": "Salyut shari", "yulduz": "Oltin yulduz",
 }
 # Har bir premium sharning haqiqiy imkoniyatlari:
 #   long — uzun tilak (MAX_LONG), shine — archada yaltiraydi, audio — qo'shiq/ovozli tabrik,
-#   photo — ichida surat, fireworks — ochilganda salyut, top — archa tepasida, birinchi ochiladi
+#   photo — ichida surat, hearts — ochilganda yuraklar yog'iladi, fireworks — ochilganda salyut, top — archa tepasida, birinchi ochiladi
 PERKS = {
     "naqsh": ("long",),
     "kristall": ("long", "shine"),
     "musiqa": ("audio",),
     "surat": ("photo",),
+    "yurak": ("long", "hearts"),
     "salyut": ("fireworks",),
     "yulduz": ("long", "shine", "audio", "photo", "fireworks", "top"),
 }
@@ -26,6 +27,7 @@ PERK_LABELS = {
     "kristall": "Archada yaltirab turadi, uzun tilak",
     "musiqa": "Qo'shiq yoki ovozli tabrik — ochilganda yangraydi",
     "surat": "Shar ichida suratingiz turadi",
+    "yurak": "Sevgan insoningizga: ochilganda ekranga yuraklar yog'iladi, uzun tilak",
     "salyut": "Ochilganda ekranda salyut otiladi",
     "yulduz": "Hammasi birga: musiqa + surat + salyut, archa tepasida, birinchi ochiladi",
 }

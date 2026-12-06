@@ -90,6 +90,7 @@ def load_config() -> Config:
         "kristall": Price(_int("PRICE_KRISTALL_STARS", 50), _int("PRICE_KRISTALL_UZS", 12000)),
         "musiqa": Price(_int("PRICE_MUSIQA_STARS", 60), _int("PRICE_MUSIQA_UZS", 15000)),
         "surat": Price(_int("PRICE_SURAT_STARS", 60), _int("PRICE_SURAT_UZS", 15000)),
+        "yurak": Price(_int("PRICE_YURAK_STARS", 60), _int("PRICE_YURAK_UZS", 15000)),
         "salyut": Price(_int("PRICE_SALYUT_STARS", 100), _int("PRICE_SALYUT_UZS", 25000)),
         "yulduz": Price(_int("PRICE_YULDUZ_STARS", 150), _int("PRICE_YULDUZ_UZS", 35000)),
     }

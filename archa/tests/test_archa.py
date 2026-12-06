@@ -219,7 +219,7 @@ async def flow(client):
                                  headers=H(8))).json()
     assert r["ok"]
     st = await (await client.get("/api/state?t=6", headers=H(8))).json()
-    assert {p["kind"] for p in st["catalog"]["premium"]} == {"naqsh", "kristall", "musiqa", "surat", "salyut", "yulduz"}
+    assert {p["kind"] for p in st["catalog"]["premium"]} == {"naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz"}
     assert st["catalog"]["free"] == ["red", "gold", "blue"]
 
     # muallif o'z tilagini o'chiradi; boshqa odam o'chira olmaydi; bepul shar qayta ochiladi

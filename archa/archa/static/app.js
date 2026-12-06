@@ -528,7 +528,7 @@
     open.forEach((o) => { if (o.advice) (groups[o.advice.label] = groups[o.advice.label] || []).push(o); });
     return `<div class="section"><h3>Tilaklar · ${open.length}</h3>
       ${open.map((o) => `<button class="wish-row glass" data-wish="${o.id}"><img src="${IMG}ball-${o.kind}.png" alt="">
-        <div><b>${esc(o.author || 'Anonim')}${o.audio ? ' 🎵' : ''}${o.photo ? ' 📸' : ''}${(o.perks || []).includes('fireworks') ? ' 🎆' : ''}</b><p>${esc(o.text)}</p></div></button>`).join('')}
+        <div><b>${esc(o.author || 'Anonim')}${o.audio ? ' 🎵' : ''}${o.photo ? ' 📸' : ''}${(o.perks || []).includes('fireworks') ? ' 🎆' : ''}${(o.perks || []).includes('hearts') ? ' ❤️' : ''}</b><p>${esc(o.text)}</p></div></button>`).join('')}
     </div>
     ${Object.keys(groups).length ? `<div class="section"><h3>2027 uchun tavsiyalar</h3>
       ${Object.entries(groups).map(([label, list]) => `<div class="adv-group glass"><b>${esc(label)}</b>
@@ -583,7 +583,7 @@
       <div class="gap"></div>
       <button class="btn ghost small" data-close>Yopish</button>
       <button class="link" style="width:100%;color:var(--muted);font-weight:600" data-hide>Archadan olib tashlash</button>`);
-    const stopFw = perks.includes('fireworks') ? fireworks() : null;
+    const stopFw = perks.includes('fireworks') ? fireworks() : perks.includes('hearts') ? hearts() : null;
     if (o.photo) mediaUrl(o.id, 'photo').then((u) => { const im = bg.querySelector('[data-ph]'); if (u && im) im.src = u; });
     if (o.audio) mediaUrl(o.id, 'audio').then((u) => {
       const au = bg.querySelector('[data-au]');
@@ -1105,6 +1105,52 @@
     return () => { stopped = true; c.remove(); };
   }
 
+
+  // Yurakli shar ochilganda: ekranga yuraklar sekin yog'iladi
+  function hearts() {
+    const c = h('<canvas class="fireworks"></canvas>');
+    document.body.appendChild(c);
+    const ctx = c.getContext('2d');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = (c.width = innerWidth * dpr), H = (c.height = innerHeight * dpr);
+    const COLS = ['#ff4d6d', '#ff8fa3', '#e63946', '#ffb3c1', '#ffd6a5'];
+    const items = Array.from({ length: 46 }, (_, i) => ({
+      x: Math.random() * W, y: -Math.random() * H * 0.9 - 20 * dpr, s: (9 + Math.random() * 15) * dpr,
+      vy: H * (0.12 + Math.random() * 0.1), sway: 0.6 + Math.random() * 1.4, ph: Math.random() * 6.3,
+      rot: (Math.random() - 0.5) * 0.6, col: COLS[i % COLS.length],
+    }));
+    const heart = (x, y, s, rot, col) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s / 16, s / 16);
+      ctx.beginPath();
+      ctx.moveTo(0, 5);
+      ctx.bezierCurveTo(-1, 3, -9, -1, -9, -6); ctx.bezierCurveTo(-9, -11, -3, -12, 0, -7);
+      ctx.bezierCurveTo(3, -12, 9, -11, 9, -6); ctx.bezierCurveTo(9, -1, 1, 3, 0, 5);
+      ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 8; ctx.fill();
+      ctx.restore();
+    };
+    let last = performance.now(), age = 0, stopped = false;
+    haptic('light');
+    const frame = (now) => {
+      if (stopped) return;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now; age += dt;
+      ctx.clearRect(0, 0, W, H);
+      let alive = 0;
+      for (const p of items) {
+        p.y += p.vy * dt;
+        if (p.y > H + 30 * dpr) continue;
+        alive++;
+        const fade = age > 5 ? Math.max(0, 1 - (age - 5) / 1.2) : 1;
+        ctx.globalAlpha = 0.9 * fade;
+        heart(p.x + Math.sin(age * p.sway + p.ph) * 18 * dpr, p.y, p.s, p.rot + Math.sin(age * 1.3 + p.ph) * 0.25, p.col);
+      }
+      ctx.globalAlpha = 1;
+      if (!alive || age > 6.2) { c.remove(); return; }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    return () => { stopped = true; c.remove(); };
+  }
 
   async function hung(wishId) {
     const wasFree = !S.catalog.premium.some((p) => p.kind === form.kind);
