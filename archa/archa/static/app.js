@@ -22,6 +22,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   const haptic = (kind = 'light') => { try { tg.HapticFeedback.impactOccurred(kind); } catch (_) {} };
+  if (window.ArchaFX) ArchaFX.haptic = () => haptic('light');
   const notify = (kind) => { try { tg.HapticFeedback.notificationOccurred(kind); } catch (_) {} };
   const sum = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ') + " so'm";
 
@@ -528,7 +529,7 @@
     open.forEach((o) => { if (o.advice) (groups[o.advice.label] = groups[o.advice.label] || []).push(o); });
     return `<div class="section"><h3>Tilaklar · ${open.length}</h3>
       ${open.map((o) => `<button class="wish-row glass" data-wish="${o.id}"><img src="${IMG}ball-${o.kind}.png" alt="">
-        <div><b>${esc(o.author || 'Anonim')}${o.audio ? ' 🎵' : ''}${o.photo ? ' 📸' : ''}${(o.perks || []).includes('fireworks') ? ' 🎆' : ''}${(o.perks || []).includes('hearts') ? ' ❤️' : ''}</b><p>${esc(o.text)}</p></div></button>`).join('')}
+        <div><b>${esc(o.author || 'Anonim')}${o.audio ? ' 🎵' : ''}${o.photo ? ' 📸' : ''}${(o.perks || []).includes('fireworks') ? ' 🎆' : ''}${o.kind === 'yurak' ? ' ❤️' : ''}</b><p>${esc(o.text)}</p></div></button>`).join('')}
     </div>
     ${Object.keys(groups).length ? `<div class="section"><h3>2027 uchun tavsiyalar</h3>
       ${Object.entries(groups).map(([label, list]) => `<div class="adv-group glass"><b>${esc(label)}</b>
@@ -575,16 +576,18 @@
 
   function wishSheet(t, o) {
     const perks = o.perks || [];
-    const bg = sheet(`${o.photo ? '<div class="wish-photo"><img data-ph alt=""></div>' : `<img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">`}
+    const nph = o.photos || (o.photo ? 1 : 0);
+    const card = perks.includes('card');
+    const bg = sheet(`${nph ? `<div class="album">${Array.from({ length: nph }, (_, i) => `<div class="wish-photo"><img data-ph="${i}" alt=""></div>`).join('')}</div>${nph > 1 ? `<div class="album-dots">${'<i></i>'.repeat(nph)}</div>` : ''}` : `<img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">`}
       <div class="center eyebrow">${esc(o.author || 'Anonim')}${o.premium ? ' · premium' : ''}</div>
-      <p class="wish-text center">${esc(o.text)}</p>
+      ${card ? `<div class="naqsh-card"><p class="wish-text center">${esc(o.text)}</p></div>` : `<p class="wish-text center">${esc(o.text)}</p>`}
       ${o.audio ? '<audio class="wish-audio" data-au controls></audio>' : ''}
       ${o.advice ? `<div class="advice"><small>${esc(o.advice.label)}</small>${esc(o.advice.text)}</div>` : ''}
       <div class="gap"></div>
       <button class="btn ghost small" data-close>Yopish</button>
       <button class="link" style="width:100%;color:var(--muted);font-weight:600" data-hide>Archadan olib tashlash</button>`);
-    const stopFw = perks.includes('fireworks') ? fireworks() : perks.includes('hearts') ? hearts() : null;
-    if (o.photo) mediaUrl(o.id, 'photo').then((u) => { const im = bg.querySelector('[data-ph]'); if (u && im) im.src = u; });
+    const stopFw = window.ArchaFX && o.premium ? ArchaFX.play(o.kind) : null;
+    for (let i = 0; i < nph; i++) mediaUrl(o.id, 'photo', i).then((u) => { const im = bg.querySelector(`[data-ph="${i}"]`); if (u && im) im.src = u; });
     if (o.audio) mediaUrl(o.id, 'audio').then((u) => {
       const au = bg.querySelector('[data-au]');
       if (!u || !au) return;
@@ -784,7 +787,8 @@
   }
 
   // ------------------------------------------------------------------ tilak formasi
-  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'card', audio: null, photo: null };
+  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'card', audio: null, photos: [] };
+  const maxPhotos = (kind) => (perk(kind, 'album') ? 3 : perk(kind, 'photo') ? 1 : 0);
   const perk = (kind, p) => { const x = S.catalog.premium.find((q) => q.kind === kind); return !!x && x.perks.includes(p); };
   const limitOf = (kind) => (perk(kind, 'long') ? 600 : 300);
   // Bepul sharni tanlaganda — hazil aralash premiumga undash
@@ -916,7 +920,7 @@
       if (form.adviceText.trim() && !form.adviceKind) { err.textContent = 'Tavsiya turini tanlang'; return; }
       if (form.riddle && (!form.riddleQ.trim() || !form.riddleA.trim())) { err.textContent = 'Topishmoq savoli va javobini yozing'; return; }
       if (form.kind === 'musiqa' && !form.audio) { err.textContent = "Qo'shiq yuklang yoki ovozli tabrik yozing 🎵"; return; }
-      if (form.kind === 'surat' && !form.photo) { err.textContent = 'Surat tanlang 📸'; return; }
+      if (form.kind === 'surat' && !form.photos.length) { err.textContent = 'Kamida bitta surat tanlang 📸'; return; }
       if (giftMode && isPremium() && !S.me.free && !((S.me.credits || {})[form.kind])) { err.textContent = "Bepul shar tanlang yoki paket oling"; return; }
       $send.disabled = true;
       const r = await api('POST', giftMode ? '/api/gift' : '/api/wish', {
@@ -925,7 +929,7 @@
         riddleQ: form.riddle ? form.riddleQ : '', riddleA: form.riddle ? form.riddleA : '',
         pay: isPremium() ? form.pay : undefined,
         audio: perk(form.kind, 'audio') && form.audio ? form.audio.id : undefined,
-        photo: perk(form.kind, 'photo') && form.photo ? form.photo.id : undefined,
+        photos: form.photos.slice(0, maxPhotos(form.kind)).map((x) => x.id),
       });
       $send.disabled = false;
       if (r.code === 'sub') return wishForm(r.channels);
@@ -949,7 +953,7 @@
   }
 
   function resetForm() {
-    Object.assign(form, { text: '', adviceKind: '', adviceText: '', riddle: false, riddleQ: '', riddleA: '', audio: null, photo: null });
+    Object.assign(form, { text: '', adviceKind: '', adviceText: '', riddle: false, riddleQ: '', riddleA: '', audio: null, photos: [] });
   }
 
   // ------------------------------------------------------------------ premium media (qo'shiq, ovoz, surat)
@@ -966,7 +970,8 @@
   function mediaBox(box) {
     const wantA = perk(form.kind, 'audio'), wantP = perk(form.kind, 'photo');
     if (!wantA && !wantP) { box.innerHTML = ''; return; }
-    const a = form.audio, ph = form.photo;
+    const a = form.audio, most = maxPhotos(form.kind);
+    if (form.photos.length > most) form.photos = form.photos.slice(0, most);
     box.innerHTML = `<div class="media-box">
       ${wantA ? `<div class="lbl">Qo'shiq yoki ovozli tabrik ${form.kind === 'musiqa' ? '' : '<span>ixtiyoriy</span>'}</div>
         ${a ? `<div class="media-row"><audio controls src="${a.url}"></audio><button class="x" data-rm="audio">✕</button></div>
@@ -974,14 +979,15 @@
             : `<div class="row media-btns">
                 <label class="mpick">🎵 Qo'shiq yuklash<input type="file" accept="audio/*,.mp3,.m4a" hidden data-afile></label>
                 <button class="mpick" data-rec>🎙 Ovoz yozish</button></div>`}` : ''}
-      ${wantP ? `<div class="lbl">Surat ${form.kind === 'surat' ? '' : '<span>ixtiyoriy</span>'}</div>
-        ${ph ? `<div class="media-row"><img class="media-photo" src="${ph.url}" alt=""><button class="x" data-rm="photo">✕</button></div>`
-             : `<label class="mpick">📷 Surat tanlash<input type="file" accept="image/*" hidden data-pfile></label>`}` : ''}
+      ${wantP ? `<div class="lbl">${most > 1 ? `Suratlar · ${form.photos.length}/${most}` : 'Surat'} ${form.kind === 'surat' ? '' : '<span>ixtiyoriy</span>'}</div>
+        <div class="photo-row">${form.photos.map((ph, i) => `<div class="media-row"><img class="media-photo" src="${ph.url}" alt=""><button class="x" data-rmp="${i}">✕</button></div>`).join('')}
+        ${form.photos.length < most ? `<label class="mpick">📷 ${form.photos.length ? "Yana qo'shish" : 'Surat tanlash'}<input type="file" accept="image/*" hidden data-pfile></label>` : ''}</div>` : ''}
       <div class="err" data-merr></div>
     </div>`;
     const merr = box.querySelector('[data-merr]');
     const busy = (lbl, on, text) => { if (lbl) { lbl.classList.toggle('busy', on); if (text) lbl.firstChild.textContent = text; } };
     box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { form[b.dataset.rm] = null; haptic(); mediaBox(box); }));
+    box.querySelectorAll('[data-rmp]').forEach((b) => (b.onclick = () => { form.photos.splice(Number(b.dataset.rmp), 1); haptic(); mediaBox(box); }));
     const af = box.querySelector('[data-afile]');
     if (af) af.onchange = async (e) => {
       const f = e.target.files && e.target.files[0];
@@ -1001,7 +1007,7 @@
       const small = await shrink(f);
       const r = await uploadMedia('photo', small, 'surat.jpg');
       if (!r.ok) { busy(pf.parentElement, false, '📷 Surat tanlash'); merr.textContent = r.message; notify('error'); return; }
-      form.photo = { id: r.id, url: URL.createObjectURL(small) };
+      form.photos.push({ id: r.id, url: URL.createObjectURL(small) });
       notify('success'); mediaBox(box);
     };
     const rec = box.querySelector('[data-rec]');
@@ -1041,115 +1047,11 @@
   }
 
   // Egasi uchun: premium media (fetch + Authorization, keyin blob URL)
-  async function mediaUrl(id, what) {
+  async function mediaUrl(id, what, i) {
     try {
-      const r = await fetch(`/api/wish/${id}/media/${what}`, { headers: { Authorization: authHeader() } });
+      const r = await fetch(`/api/wish/${id}/media/${what}${i ? '?i=' + i : ''}`, { headers: { Authorization: authHeader() } });
       return r.ok ? URL.createObjectURL(await r.blob()) : null;
     } catch (_) { return null; }
-  }
-
-  // Nafis salyut: raketa ko'tariladi, oltin-iliq uchqunlar yumshoq so'nadi (vaqtga bog'langan — 60/120 Hz bir xil)
-  function fireworks() {
-    const c = h('<canvas class="fireworks"></canvas>');
-    document.body.appendChild(c);
-    const ctx = c.getContext('2d');
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const W = (c.width = innerWidth * dpr), H = (c.height = innerHeight * dpr);
-    const PALETTES = [['#ffe3a3', '#fff6e0'], ['#ffd27a', '#ffb3a7'], ['#fff1c9', '#e9c46a'], ['#f6bd60', '#fff6e0']];
-    const shells = [], sparks = [];
-    const plan = [0, 0.45, 0.9, 1.5, 2.1];
-    plan.forEach((t, i) => shells.push({
-      at: t, x: W * (0.2 + ((i * 0.37) % 0.6)), y: H * 0.42, ty: H * (0.1 + (i % 3) * 0.07), vy: -H * 0.6, started: false, done: false,
-      pal: PALETTES[i % PALETTES.length],
-    }));
-    let last = performance.now(), age = 0, stopped = false;
-    const burst = (sh) => {
-      const n = 46, sp = Math.min(W, H) * 0.32;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + Math.random() * 0.15, v = sp * (0.5 + Math.random() * 0.5);
-        sparks.push({ x: sh.x, y: sh.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.55 + Math.random() * 0.25,
-          col: sh.pal[i % 2], tw: Math.random() < 0.35 });
-      }
-      haptic('light');
-    };
-    const frame = (now) => {
-      if (stopped) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now; age += dt;
-      ctx.clearRect(0, 0, W, H);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      for (const sh of shells) {
-        if (sh.done || age < sh.at) continue;
-        sh.started = true;
-        sh.y += sh.vy * dt;
-        ctx.strokeStyle = 'rgba(255,230,180,.55)'; ctx.lineWidth = 1.4 * dpr;
-        ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sh.x, sh.y + 26 * dpr); ctx.stroke();
-        if (sh.y <= sh.ty) { sh.done = true; burst(sh); }
-      }
-      for (let i = sparks.length - 1; i >= 0; i--) {
-        const p = sparks[i];
-        p.vx *= Math.pow(0.18, dt); p.vy = p.vy * Math.pow(0.18, dt) + H * 0.09 * dt;
-        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= p.decay * dt;
-        if (p.life <= 0) { sparks.splice(i, 1); continue; }
-        let al = Math.pow(p.life, 1.6) * 0.85;
-        if (p.tw && p.life < 0.5) al *= 0.4 + 0.6 * Math.abs(Math.sin(now / 45 + i));
-        ctx.globalAlpha = al; ctx.strokeStyle = p.col; ctx.lineWidth = 2 * dpr; ctx.shadowColor = p.col; ctx.shadowBlur = 6 * dpr;
-        ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.lineTo(p.x, p.y); ctx.stroke();
-      }
-      ctx.globalAlpha = 1; ctx.shadowBlur = 0;
-      if (shells.every((s) => s.done) && !sparks.length) { c.remove(); return; }
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-    return () => { stopped = true; c.remove(); };
-  }
-
-
-  // Yurakli shar ochilganda: ekranga yuraklar sekin yog'iladi
-  function hearts() {
-    const c = h('<canvas class="fireworks"></canvas>');
-    document.body.appendChild(c);
-    const ctx = c.getContext('2d');
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const W = (c.width = innerWidth * dpr), H = (c.height = innerHeight * dpr);
-    const COLS = ['#ff4d6d', '#ff8fa3', '#e63946', '#ffb3c1', '#ffd6a5'];
-    const items = Array.from({ length: 46 }, (_, i) => ({
-      x: Math.random() * W, y: -Math.random() * H * 0.9 - 20 * dpr, s: (9 + Math.random() * 15) * dpr,
-      vy: H * (0.12 + Math.random() * 0.1), sway: 0.6 + Math.random() * 1.4, ph: Math.random() * 6.3,
-      rot: (Math.random() - 0.5) * 0.6, col: COLS[i % COLS.length],
-    }));
-    const heart = (x, y, s, rot, col) => {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s / 16, s / 16);
-      ctx.beginPath();
-      ctx.moveTo(0, 5);
-      ctx.bezierCurveTo(-1, 3, -9, -1, -9, -6); ctx.bezierCurveTo(-9, -11, -3, -12, 0, -7);
-      ctx.bezierCurveTo(3, -12, 9, -11, 9, -6); ctx.bezierCurveTo(9, -1, 1, 3, 0, 5);
-      ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 8; ctx.fill();
-      ctx.restore();
-    };
-    let last = performance.now(), age = 0, stopped = false;
-    haptic('light');
-    const frame = (now) => {
-      if (stopped) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now; age += dt;
-      ctx.clearRect(0, 0, W, H);
-      let alive = 0;
-      for (const p of items) {
-        p.y += p.vy * dt;
-        if (p.y > H + 30 * dpr) continue;
-        alive++;
-        const fade = age > 5 ? Math.max(0, 1 - (age - 5) / 1.2) : 1;
-        ctx.globalAlpha = 0.9 * fade;
-        heart(p.x + Math.sin(age * p.sway + p.ph) * 18 * dpr, p.y, p.s, p.rot + Math.sin(age * 1.3 + p.ph) * 0.25, p.col);
-      }
-      ctx.globalAlpha = 1;
-      if (!alive || age > 6.2) { c.remove(); return; }
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-    return () => { stopped = true; c.remove(); };
   }
 
   async function hung(wishId) {

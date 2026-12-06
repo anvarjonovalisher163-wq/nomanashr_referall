@@ -207,7 +207,7 @@ async def flow(client):
     assert (await (await client.post(f"/api/admin/order/{r['order']}", json={"decision": "ok"}, headers=H(1))).json())["ok"]
     st = await (await client.get("/api/state", headers=H(6))).json()
     orn = next(o for o in st["myTree"]["ornaments"] if o["kind"] == "musiqa")
-    assert orn["perks"] == ["audio"] and "audio" not in orn   # 1-yanvargacha yopiq
+    assert orn["perks"] == ["long", "photo", "audio"] and "audio" not in orn   # 1-yanvargacha yopiq
     assert (await client.get(f"/api/wish/{orn['id']}/media/audio", headers=H(6))).status == 404
     st = await (await client.get("/api/state?preview=1", headers=H(6))).json()   # admin emas — sinov yo'q
     assert st["preview"] is False and not st["opened"]
@@ -730,6 +730,64 @@ def test_gift_wish_for_new_friend(tmp_path, monkeypatch):
                 r = await (await c.post("/api/gift", json={**body}, headers=H(8))).json()
                 assert r["ok"]
                 assert (await (await c.post("/api/gift", json={**body}, headers=H(8))).json())["code"] == "gift_limit"
+        finally:
+            await db.close()
+
+    asyncio.run(run())
+
+
+def test_album_and_photo_for_all_premium(tmp_path, monkeypatch):
+    import io
+    from PIL import Image
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    # har bir premium sharda uzun tilak va surat bor; albom faqat surat/yurak/yulduzda
+    for k in logic.PREMIUM_KINDS:
+        assert logic.has_perk(k, "long") and logic.has_perk(k, "photo")
+    assert {k for k in logic.PREMIUM_KINDS if logic.has_perk(k, "album")} == {"surat", "yurak", "yulduz"}
+
+    def jpg():
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 40), (200, 30, 30)).save(buf, "JPEG")
+        return buf.getvalue()
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Ali"}, headers=H(5))
+                ids = []
+                for _ in range(4):
+                    f = FormData()
+                    f.add_field("type", "photo")
+                    f.add_field("file", jpg(), filename="s.jpg", content_type="image/jpeg")
+                    up = await (await c.post("/api/media", data=f, headers=H(1))).json()
+                    assert up["ok"], up
+                    ids.append(up["id"])
+                w = {"owner": 5, "text": "Baxtli bo'l!"}
+                # kristall: bitta surat bo'ladi, ikkitasi — yo'q
+                assert (await (await c.post("/api/wish", json={**w, "kind": "kristall", "photos": ids[:2]}, headers=H(1))).json())["code"] == "media"
+                assert (await (await c.post("/api/wish", json={**w, "kind": "kristall", "photos": ids[:1]}, headers=H(1))).json())["ok"]
+                # surat: 3 tagacha
+                assert (await (await c.post("/api/wish", json={**w, "kind": "surat", "photos": ids}, headers=H(1))).json())["code"] == "media"
+                r = await (await c.post("/api/wish", json={**w, "kind": "surat", "photos": ids[1:]}, headers=H(1))).json()
+                assert r["ok"]
+                svc.open_at = svc.open_at.replace(year=2000)   # ochildi
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                orn = next(o for o in st["myTree"]["ornaments"] if o["kind"] == "surat")
+                assert orn["photos"] == 3 and "album" in orn["perks"]
+                for i in range(3):
+                    resp = await c.get(f"/api/wish/{r['wish']}/media/photo?i={i}", headers=H(5))
+                    assert resp.status == 200
+                assert (await c.get(f"/api/wish/{r['wish']}/media/photo?i=3", headers=H(5))).status == 404
+                # admin panel: sharlar ro'yxati
+                s = await (await c.get("/api/admin/settings", headers=H(1))).json()
+                assert [b["kind"] for b in s["balls"]] == list(logic.PREMIUM_KINDS) and all(b["anim"] for b in s["balls"])
         finally:
             await db.close()
 

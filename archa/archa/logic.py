@@ -10,26 +10,41 @@ PREMIUM_TITLES = {
     "naqsh": "Naqshli shar", "kristall": "Kristall shar", "musiqa": "Musiqali shar",
     "surat": "Suratli shar", "yurak": "Yurakli shar", "salyut": "Salyut shari", "yulduz": "Oltin yulduz",
 }
-# Har bir premium sharning haqiqiy imkoniyatlari:
-#   long — uzun tilak (MAX_LONG), shine — archada yaltiraydi, audio — qo'shiq/ovozli tabrik,
-#   photo — ichida surat, hearts — ochilganda yuraklar yog'iladi, fireworks — ochilganda salyut, top — archa tepasida, birinchi ochiladi
+# Har bir premium sharning imkoniyatlari. Hammasida: uzun tilak (long) va surat (photo).
+# Ustiga: card — naqshli otkritka ramkasi, shine — archada yaltiraydi, audio — qo'shiq/ovozli tabrik,
+#   album — 3 tagacha surat, fireworks — ochilganda salyut, top — archa tepasida, birinchi ochiladi.
+# Ochilish animatsiyasi har bir sharda o'ziga xos (app.js: EFFECTS[kind]).
+BASE_PERKS = ("long", "photo")
 PERKS = {
-    "naqsh": ("long",),
-    "kristall": ("long", "shine"),
-    "musiqa": ("audio",),
-    "surat": ("photo",),
-    "yurak": ("long", "hearts"),
-    "salyut": ("fireworks",),
-    "yulduz": ("long", "shine", "audio", "photo", "fireworks", "top"),
+    "naqsh": BASE_PERKS + ("card",),
+    "kristall": BASE_PERKS + ("shine",),
+    "musiqa": BASE_PERKS + ("audio",),
+    "surat": BASE_PERKS + ("album",),
+    "yurak": BASE_PERKS + ("card", "shine", "audio", "album", "fireworks"),
+    "salyut": BASE_PERKS + ("fireworks",),
+    "yulduz": BASE_PERKS + ("card", "shine", "audio", "album", "fireworks", "top"),
 }
 PERK_LABELS = {
-    "naqsh": "Uzun tilak (600 belgi) va o'zbekona naqsh",
-    "kristall": "Archada yaltirab turadi, uzun tilak",
-    "musiqa": "Qo'shiq yoki ovozli tabrik — ochilganda yangraydi",
-    "surat": "Shar ichida suratingiz turadi",
-    "yurak": "Sevgan insoningizga: ochilganda ekranga yuraklar yog'iladi, uzun tilak",
-    "salyut": "Ochilganda ekranda salyut otiladi",
-    "yulduz": "Hammasi birga: musiqa + surat + salyut, archa tepasida, birinchi ochiladi",
+    "naqsh": "Tilak o'zbekona naqshli otkritka bo'lib ochiladi, naqsh gullari yoyiladi",
+    "kristall": "Ochilmasdan oldin ham archada yaltirab turadi, ochilganda kristall uchqunlar sochiladi",
+    "musiqa": "Qo'shiq yoki ovozli tabrik yangraydi, ekranda notalar uchadi",
+    "surat": "3 tagacha surat — albom bo'lib ochiladi, fotoapparat chirog'i chaqnaydi",
+    "yurak": "Hammasi bor: otkritka, yaltirash, ovoz, 3 ta surat, salyut — ochilganda yuraklar yog'iladi",
+    "salyut": "Ochilganda osmonda rang-barang salyut otiladi",
+    "yulduz": "Hammasi bor va archa tepasida turadi, birinchi ochiladi — oltin nur va yulduzlar yog'iladi",
+}
+MAX_PHOTOS = 3
+# Admin panel uchun: funksiyalar nomi va ochilish animatsiyasi tavsifi
+PERK_NAMES = {
+    "long": "Uzun tilak (600 belgi)", "photo": "Surat", "card": "Naqshli otkritka", "shine": "Archada yaltiraydi",
+    "audio": "Qo'shiq / ovozli tabrik", "album": "3 tagacha surat (albom)", "fireworks": "Salyut",
+    "top": "Archa tepasida, birinchi ochiladi",
+}
+ANIMATIONS = {
+    "naqsh": "O'zbekona naqsh gullari aylanib yoyiladi", "kristall": "Kristall uchqunlar va nur chizig'i",
+    "musiqa": "Notalar pastdan uchib chiqadi", "surat": "Fotoapparat chirog'i, polaroidlar yog'iladi",
+    "yurak": "Yuraklar yog'iladi + pushti salyut", "salyut": "Rang-barang salyut",
+    "yulduz": "Oltin nurlar, yulduz yomg'iri + oltin salyut",
 }
 
 # Archa bezaklari: fon va archa ko'rinishi. Bepullari hammaga ochiq, premiumi bir marta sotib olinadi.

@@ -266,3 +266,21 @@ body.quiet .music-btn, body:has(.sheet-bg) .music-btn, body:has(input:focus, tex
 .pay-wait { font-size: 13px; margin: 2px 0 8px; }
 .pay-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .pay-or::before, .pay-or::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, .12); }
+
+/* albom: 3 tagacha surat, yonga suriladi */
+.album { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 11% 6px; margin: 0 -18px; scrollbar-width: none; }
+.album::-webkit-scrollbar { display: none; }
+.album .wish-photo { flex: 0 0 78%; margin: 0 0 12px; scroll-snap-align: center; }
+.album .wish-photo:nth-child(2) { transform: rotate(1.5deg); }
+.album-dots { display: flex; justify-content: center; gap: 6px; margin: -4px 0 10px; }
+.album-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .35); }
+.photo-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.photo-row .media-photo { width: 88px; height: 88px; }
+/* naqshli otkritka ramkasi */
+.naqsh-card { position: relative; margin: 8px 0 4px; padding: 22px 18px; border-radius: 16px; background: #fbf4e4; color: #3a2a12;
+  border: 3px solid #c9953a; box-shadow: inset 0 0 0 5px #fbf4e4, inset 0 0 0 7px #1a7f86, 0 14px 30px -14px rgba(0, 0, 0, .6);
+  background-image: radial-gradient(circle at 0 0, rgba(26, 127, 134, .18) 0 18px, transparent 19px), radial-gradient(circle at 100% 0, rgba(184, 50, 47, .16) 0 18px, transparent 19px),
+    radial-gradient(circle at 0 100%, rgba(184, 50, 47, .16) 0 18px, transparent 19px), radial-gradient(circle at 100% 100%, rgba(26, 127, 134, .18) 0 18px, transparent 19px); }
+.naqsh-card::before, .naqsh-card::after { content: '✦'; position: absolute; left: 50%; transform: translateX(-50%); color: #c9953a; font-size: 16px; }
+.naqsh-card::before { top: 2px; } .naqsh-card::after { bottom: 2px; }
+.naqsh-card .wish-text { margin: 0; color: #3a2a12; }

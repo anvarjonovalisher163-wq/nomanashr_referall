@@ -324,6 +324,7 @@ class Api:
                     advice={"kind": w["advice_kind"], "label": logic.ADVICE_KINDS.get(w["advice_kind"] or "", ""),
                             "text": w["advice_text"]} if w["advice_text"] else None,
                     audio=bool(w["audio"]), photo=bool(w["photo"]),
+                    photos=len(w["photo"].split(",")) if w["photo"] else 0,
                 )
             items.append(item)
         return {
@@ -439,13 +440,21 @@ class Api:
             return None, fail("bad", "Matnda nojo'ya so'z bor. Iltimos, tilakni samimiy yozing 🙂")
 
         media = {}
-        for what in ("audio", "photo"):
-            name = str(body.get(what) or "")
-            if not name:
-                continue
-            if not logic.has_perk(kind, what) or not self._media_ok(name, user.id):
+        name = str(body.get("audio") or "")
+        if name:
+            if not logic.has_perk(kind, "audio") or not self._media_ok(name, user.id):
                 return None, fail("media", "Fayl topilmadi — qayta yuklang.")
-            media[what] = name
+            media["audio"] = name
+        photos = body.get("photos")
+        if not isinstance(photos, list):
+            photos = [body.get("photo")] if body.get("photo") else []
+        photos = [str(x) for x in photos if x]
+        if photos:
+            most = logic.MAX_PHOTOS if logic.has_perk(kind, "album") else 1
+            if not logic.has_perk(kind, "photo") or len(photos) > most or len(set(photos)) != len(photos) \
+                    or not all(self._media_ok(x, user.id) for x in photos):
+                return None, fail("media", "Fayl topilmadi — qayta yuklang.")
+            media["photo"] = ",".join(photos)
         draft = {
             "author_name": (user.first_name or user.full_name)[:40] if body.get("showName", True) else None,
             "kind": kind, "premium": premium, "text": text,
@@ -829,6 +838,10 @@ class Api:
         wish = await self.db.wish(int(request.match_info["id"]))
         what = request.match_info["what"]
         name = wish[what] if wish else None
+        if name and what == "photo":   # albom: ?i=0..2
+            names = name.split(",")
+            i = request.query.get("i", "0")
+            name = names[int(i)] if i.isdigit() and int(i) < len(names) else None
         if not name:
             return fail("file", "Topilmadi.", status=404)
         owner_sees = wish["owner_id"] == user.id and not wish["hidden"] and (self.svc.opened() or wish["unlocked_at"])
@@ -855,9 +868,10 @@ class Api:
             return fail("read", "Bu tilak allaqachon o'qilgan — endi o'chirib bo'lmaydi.", status=409)
         await self.db.delete_wish(wish["id"])
         for what in ("audio", "photo"):
-            if wish[what]:
-                for f in self._media_dir().glob(Path(wish[what]).stem + ".*"):
-                    f.unlink(missing_ok=True)
+            for name in (wish[what] or "").split(","):
+                if name:
+                    for f in self._media_dir().glob(Path(name).stem + ".*"):
+                        f.unlink(missing_ok=True)
         return ok()
 
     async def hide(self, request: web.Request) -> web.Response:

@@ -127,6 +127,7 @@
       case 'text': html = screenText(); break;
       case 'admins': html = screenAdmins(); break;
       case 'users': html = screenUsers(); break;
+      case 'balls': html = screenBalls(); break;
       default: html = screenHome();
     }
     app.innerHTML = html;
@@ -221,6 +222,7 @@
       action('yellow', I.receipt, 'Cheklarni tekshirish', st.review ? 'To\'lov cheklari tasdiq kutmoqda' : 'Yangi chek yo\'q', 'data-a="tab" data-to="orders"', st.review ? num(st.review) : '') +
       action('mint', I.mega, "E'lon yuborish", 'Foydalanuvchilarga xabar', 'data-a="tab" data-to="send"') +
       action('peach', I.ball, 'Tilaklar', 'Ko\'rish va shikoyat bo\'lsa yashirish', 'data-a="go-wishes"') +
+      action('yellow', I.ball, 'Sharlar', 'Har birining funksiyasi va animatsiyasi', 'data-a="go-balls"') +
       action('mint', I.grid, 'Kimlar kirdi', 'Ro\'yxat, kunlik o\'sish, kim orqali kelgan', 'data-a="go-users"') +
       action('lilac', I.file, 'Foydalanuvchilar (Excel)', 'CSV fayl botga yuboriladi', 'data-a="export"') +
       '</div>' +
@@ -477,6 +479,25 @@
       '<div class="tiny muted" style="padding:8px 0 10px;line-height:1.4">Ulangan bo\'lsa, odamlar to\'lagan zahoti shar osiladi — chek tekshirish shart emas. Karta ham kiritilgan bo\'lsa, «yoki kartaga o\'tkazma» varianti qo\'shimcha ko\'rinadi.</div></div>';
   }
 
+  // =================================================== SHARLAR (funksiya va animatsiya namoyishi)
+  function screenBalls() {
+    var T = A.set;
+    var body = !T ? loading() : T.balls.map(function (b) {
+      return '<div class="card white" style="gap:10px">' +
+        '<div class="row" style="gap:14px;align-items:center"><img src="/static/img/ball-' + b.kind + '.png" alt="" style="width:64px;height:75px;object-fit:contain;flex:0 0 auto">' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;font-size:17px">' + esc(b.title) + '</span>' +
+        '<span class="small muted">' + som(b.uzs) + '</span></span></div>' +
+        '<div class="small" style="line-height:1.4">' + esc(b.about) + '</div>' +
+        '<div class="row" style="flex-wrap:wrap;gap:6px">' + b.perks.map(function (p) { return '<span class="chip bg">' + esc(p) + '</span>'; }).join('') + '</div>' +
+        '<button class="pill-btn" data-a="fx" data-k="' + b.kind + '">▶ Animatsiyani ko\'rish<span class="arrow">' + I.arrow + '</span></button>' +
+        '<div class="tiny muted">' + esc(b.anim) + '</div></div>';
+    }).join('') + '<div class="card white" style="gap:8px"><span style="font-weight:600">Bepul sharlar</span>' +
+      '<div class="row" style="gap:10px">' + T.free.map(function (k) { return '<img src="/static/img/ball-' + k + '.png" alt="" style="width:44px;height:52px;object-fit:contain">'; }).join('') + '</div>' +
+      '<div class="tiny muted">Har kishi har archaga 1 ta, oddiy tilak (300 belgi), animatsiyasiz.</div></div>';
+    return '<div class="screen">' + backRow() + '<h1 class="h-light">Sharlar</h1>' +
+      '<div class="small muted" style="line-height:1.4">Hamma premium sharda: uzun tilak va surat. Ustiga har birining o\'z funksiyasi va ochilganda o\'z animatsiyasi bor. Narxlar — Sozlamalar bo\'limida.</div>' + body + '</div>';
+  }
+
   function screenTexts() {
     var T = A.set;
     var body = !T ? loading() : '<div class="card white list">' + T.texts.map(function (t) {
@@ -693,7 +714,7 @@
     if (screen === 'wishes') { A.wishes = null; loadWishes(); }
     if (screen === 'admins') { loadAdmins(); }
     if (screen === 'users') { A.users = null; A.userQ = ''; loadUsers(); }
-    if (screen === 'texts' && !A.set) { loadSettings(); }
+    if ((screen === 'texts' || screen === 'balls') && !A.set) { loadSettings(); }
     show(screen);
   }
   function back() {
@@ -789,6 +810,8 @@
       case 'go-texts': open('texts'); break;
       case 'go-admins': open('admins'); break;
       case 'go-users': open('users'); break;
+      case 'go-balls': open('balls'); break;
+      case 'fx': if (window.ArchaFX) { ArchaFX.backdrop = true; if (A.stopFx) A.stopFx(); A.stopFx = ArchaFX.play(el.dataset.k); haptic('success'); } break;
       case 'users-more': loadUsers(true); break;
       case 'users-find':
         A.userQ = (app.querySelector('[data-uq]') || {}).value || '';
