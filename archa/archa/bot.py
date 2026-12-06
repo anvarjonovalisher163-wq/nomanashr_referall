@@ -15,6 +15,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
     PreCheckoutQuery,
+    WebAppInfo,
 )
 
 from archa import logic
@@ -51,11 +52,7 @@ async def _welcome(svc: Service, user_id: int, name: str, owner_id: int | None) 
             )
             return
     mine = await svc.db.get_tree(user_id)
-    text = (
-        f"Salom, {html.escape(name)}! 🎄\n\n"
-        "O'z Yangi yil archangizni yarating va havolani do'stlaringizga yuboring. Ular archangizga "
-        "tilak osadi, siz esa ularni <b>1-yanvar soat 00:00</b> da o'qiysiz."
-    )
+    text = svc.text("welcome", name=html.escape(name))
     await svc.send(user_id, text, svc.app_kb("🎄 Archamni ochish" if mine else "🎄 Archa yaratish"))
 
 
@@ -153,7 +150,7 @@ async def receipt(message: Message, bot: Bot, svc: Service) -> None:
         InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"cpay:ok:{order['id']}"),
         InlineKeyboardButton(text="❌ Rad etish", callback_data=f"cpay:no:{order['id']}"),
     ]])
-    for admin in svc.config.admin_ids:
+    for admin in svc.admin_ids():
         try:
             if message.photo:
                 await bot.send_photo(admin, file_id, caption=caption, reply_markup=kb)
@@ -203,6 +200,15 @@ async def cancel_order(call: CallbackQuery, svc: Service) -> None:
 
 
 # ---------------------------------------------------------------------- admin
+@router.message(Command("admin"))
+async def admin_panel(message: Message, svc: Service) -> None:
+    if not svc.is_admin(message.from_user.id) or not svc.config.webapp_url:
+        return
+    await message.answer("⚙️ Admin panel", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="⚙️ Admin panelni ochish", web_app=WebAppInfo(url=svc.config.webapp_url + "/admin"))
+    ]]))
+
+
 @router.message(Command("stats"))
 async def stats(message: Message, svc: Service) -> None:
     if not svc.is_admin(message.from_user.id):

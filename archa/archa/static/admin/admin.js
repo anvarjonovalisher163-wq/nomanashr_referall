@@ -1,0 +1,768 @@
+/* Archa — admin panel (Telegram Mini App, /admin).
+   Ekranlar: Boshqaruv · Cheklar · E'lon · Sozlamalar (+ tilaklar, bot matnlari, adminlar). */
+(function () {
+  'use strict';
+
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var app = document.getElementById('app');
+  var qs = new URLSearchParams(location.search);
+  var S = { screen: qs.get('tab') === 'orders' ? 'orders' : 'home' };
+  var A = {
+    ov: null, orders: null, ordersTab: 'review', wishes: null, wishQuery: '',
+    set: null, aud: null, job: null, admins: null, text: null,
+    msg: { segment: 'all', text: '', button: true, file: null, preview: '' },
+    timer: null, jobTimer: null
+  };
+  var KINDS = { red: 'qizil shar', gold: 'oltinrang shar', blue: "ko'k shar", green: 'yashil shar', silver: 'kumush shar', pink: 'pushti shar', purple: 'binafsha shar', naqsh: 'naqshli shar', kristall: 'kristall shar', yulduz: 'oltin yulduz' };
+  var MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+
+  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#F6EEE2'); tg.setBackgroundColor('#F6EEE2'); } catch (e) { /* eski versiya */ } }
+
+  // ---------------------------------------------------------------- ikonlar
+  function svg(d, w, sw) {
+    return '<svg width="' + (w || 18) + '" height="' + (w || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) +
+      '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  }
+  var I = {
+    arrow: svg('<path d="M7 17 17 7M8 7h9v9"></path>'),
+    back: svg('<path d="m15 18-6-6 6-6"></path>'),
+    check: svg('<path d="M20 6 9 17l-5-5"></path>'),
+    cross: svg('<path d="M6 6l12 12M18 6 6 18"></path>'),
+    plus: svg('<path d="M12 5v14M5 12h14"></path>', 18, 2.4),
+    minus: svg('<path d="M5 12h14"></path>', 18, 2.4),
+    grid: svg('<rect x="3" y="3" width="7" height="7" rx="2"></rect><rect x="14" y="3" width="7" height="7" rx="2"></rect><rect x="3" y="14" width="7" height="7" rx="2"></rect><rect x="14" y="14" width="7" height="7" rx="2"></rect>', 20),
+    receipt: svg('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"></path>', 20),
+    mega: svg('<path d="M3 11v2a1 1 0 0 0 1 1h3l8 5V5L7 10H4a1 1 0 0 0-1 1zM19 9a4 4 0 0 1 0 6"></path>', 20),
+    gear: svg('<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>', 20),
+    tree: svg('<path d="M12 2 6 10h3l-4 6h5v4h4v-4h5l-4-6h3z"></path>'),
+    ball: svg('<circle cx="12" cy="14" r="7"></circle><path d="M10 7V5h4v2M12 3v2"></path>'),
+    users: svg('<circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 8v6M14 11h6"></path>'),
+    file: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9 15l3 3 3-3"></path>'),
+    image: svg('<rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="2"></circle><path d="m21 16-5-5-9 9"></path>', 20, 1.8),
+    music: svg('<path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle>'),
+    play: svg('<path d="M7 4v16l13-8z"></path>'),
+    pause: svg('<path d="M7 4h4v16H7zM14 4h4v16h-4z"></path>'),
+    eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle>'),
+    eyeOff: svg('<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.1 6.1C3.6 7.8 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1"></path>'),
+    speaker: svg('<path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6"></path>'),
+    search: svg('<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>')
+  };
+
+  // ------------------------------------------------------------- yordamchi
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function num(n) { return String(n == null ? 0 : n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+  function som(n) { return num(n) + " so'm"; }
+  function haptic(t) { try { tg.HapticFeedback.notificationOccurred(t); } catch (e) { /* yo'q */ } }
+  function tap() { try { tg.HapticFeedback.impactOccurred('light'); } catch (e) { /* yo'q */ } }
+  function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
+  // Toshkent vaqti (UTC+5) bilan sana
+  function when(iso) {
+    var d = new Date(new Date(iso).getTime() + 5 * 3600000);
+    if (isNaN(d)) return '';
+    function p(x) { return (x < 10 ? '0' : '') + x; }
+    return d.getUTCDate() + '-' + MONTHS[d.getUTCMonth()] + ', ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+  function left(iso) {
+    var ms = Math.max(new Date(iso).getTime() - Date.now(), 0);
+    var s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    function p(x) { return (x < 10 ? '0' : '') + x; }
+    return (d > 0 ? d + ' kun ' : '') + p(h) + ':' + p(m) + ':' + p(sec);
+  }
+  function toast(text) {
+    var el = document.createElement('div');
+    el.className = 'toast pop';
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 2800);
+  }
+  function auth() {
+    if (tg && tg.initData) return { Authorization: 'tma ' + tg.initData };
+    if (qs.get('dev')) return { Authorization: 'dev ' + qs.get('dev') + ':' + (qs.get('name') || 'Admin') };
+    return {};
+  }
+  function request(path, opts) {
+    return fetch(path, opts).then(function (r) {
+      return r.json().catch(function () { return { ok: false, message: 'Server javob bermadi.' }; });
+    }).catch(function () { return { ok: false, message: "Internet bilan aloqa yo'q." }; });
+  }
+  function api(path, body) {
+    var opts = { headers: auth() };
+    if (body !== undefined) {
+      opts.method = 'POST';
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    return request(path, opts);
+  }
+  function upload(path, fd) { return request(path, { method: 'POST', headers: auth(), body: fd }); }
+  function confirmBox(text) {
+    return new Promise(function (resolve) {
+      if (tg && tg.showConfirm && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) tg.showConfirm(text, resolve);
+      else resolve(window.confirm(text));
+    });
+  }
+  function pickFile(accept, cb) {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = function () { if (input.files[0]) cb(input.files[0]); };
+    input.click();
+  }
+
+  // ------------------------------------------------------------- render
+  function show(screen) { S.screen = screen; render(); window.scrollTo(0, 0); }
+  function rerender() { var y = window.scrollY; render(); window.scrollTo(0, y); }
+  function render() {
+    var html;
+    switch (S.screen) {
+      case 'orders': html = screenOrders(); break;
+      case 'send': html = screenSend(); break;
+      case 'settings': html = screenSettings(); break;
+      case 'wishes': html = screenWishes(); break;
+      case 'texts': html = screenTexts(); break;
+      case 'text': html = screenText(); break;
+      case 'admins': html = screenAdmins(); break;
+      default: html = screenHome();
+    }
+    app.innerHTML = html;
+    loadReceipts();
+    if (tg && tg.BackButton) {
+      if (['wishes', 'texts', 'text', 'admins'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
+    }
+  }
+  function loading() { return '<div class="loader" style="min-height:50vh"><span></span></div>'; }
+
+  function top() {
+    return '<div class="between">' +
+      '<button class="row" data-a="exit" style="height:40px;padding:0 14px 0 10px;border-radius:999px;background:#fff;border:0;font-size:14px;font-weight:600;gap:6px;cursor:pointer">' +
+      I.tree + 'Archaga</button>' +
+      '<span class="brand" style="font-size:12px;color:var(--muted)">Admin panel</span>' +
+      '<span class="ico yellow lg" style="font-weight:700;font-size:15px">A</span></div>';
+  }
+  function nav(active) {
+    var items = [['home', I.grid, 'Boshqaruv'], ['orders', I.receipt, 'Cheklar'], ['send', I.mega, "E'lon"], ['settings', I.gear, 'Sozlamalar']];
+    return '<nav class="nav" aria-label="Admin menyu">' + items.map(function (it) {
+      var on = it[0] === active;
+      return '<button data-a="tab" data-to="' + it[0] + '" class="' + (on ? 'on' : '') + '" aria-label="' + it[2] + '"' +
+        (on ? ' aria-current="page"' : '') + '>' + it[1] + (on ? it[2] : '') + '</button>';
+    }).join('') + '</nav>';
+  }
+  function backRow(extra) {
+    return '<div class="between"><button class="round-btn" data-a="back" aria-label="Orqaga">' + I.back + '</button>' +
+      '<div class="row">' + (extra || '') + '</div></div>';
+  }
+  function toggle(on, act) {
+    return '<button data-a="' + act + '" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" style="width:52px;height:30px;border-radius:999px;border:0;cursor:pointer;padding:3px;display:flex;flex-shrink:0;' +
+      'justify-content:' + (on ? 'flex-end' : 'flex-start') + ';background:' + (on ? 'var(--ink)' : '#E6DACA') + '">' +
+      '<span style="width:24px;height:24px;border-radius:999px;background:' + (on ? 'var(--yellow)' : '#fff') + '"></span></button>';
+  }
+  function head(t) { return '<div class="brand" style="font-size:11px;color:var(--muted);padding-top:12px">' + t + '</div>'; }
+  function row(label, right, sub) {
+    return '<div class="lrow"><span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + label + '</span>' +
+      (sub ? '<span class="tiny muted">' + sub + '</span>' : '') + '</span>' + right + '</div>';
+  }
+  function linkRow(act, label, value, sub, extra) {
+    return '<button class="lrow tapable" data-a="' + act + '"' + (extra || '') + ' style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left">' +
+      '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + label + '</span>' + (sub ? '<span class="tiny muted">' + sub + '</span>' : '') + '</span>' +
+      (value ? '<span class="chip bg" style="max-width:150px;overflow:hidden;text-overflow:ellipsis">' + esc(value) + '</span>' : '') + I.arrow + '</button>';
+  }
+  function addRow(act, label) {
+    return '<button class="lrow tapable" data-a="' + act + '" style="width:100%;background:none;border:0;text-align:left"><span class="ico lg yellow">' + I.plus + '</span><span style="font-weight:600">' + label + '</span></button>';
+  }
+  function delBtn(act, attrs) {
+    return '<button class="round-btn" data-a="' + act + '" ' + attrs + ' aria-label="O\'chirish" style="width:34px;height:34px;background:var(--bg)">' + I.cross + '</button>';
+  }
+  var fieldCss = 'width:100%;border:0;outline:none;background:#fff;border-radius:18px;padding:13px 16px;font-size:16px;resize:vertical';
+
+  // =================================================== BOSHQARUV
+  function screenHome() {
+    var o = A.ov;
+    if (!o) return '<div class="screen with-nav">' + top() + loading() + '</div>' + nav('home');
+    var st = o.stats;
+    var chip = o.opened ? '<span class="chip mint">Archalar ochildi</span>'
+      : o.accepting ? '<span class="chip yellow">● Tilaklar qabul qilinmoqda</span>' : '<span class="chip pink">Tilak osish to\'xtatilgan</span>';
+    var hero = '<div class="card lg black" style="gap:16px">' +
+      '<div class="between">' + chip + '<span class="small sub">' + esc(when(o.openAt)) + '</span></div>' +
+      (o.opened
+        ? '<div style="font-size:22px;font-weight:500;line-height:1.25">Yangi yil muborak! Tilaklar egalariga ochildi.</div>'
+        : '<div class="small sub">Archalar ochilishiga</div><div class="num-light" style="font-size:40px" data-countdown="' + esc(o.openAt) + '">' + left(o.openAt) + '</div>') +
+      (!o.card ? '<button class="pill-btn" style="background:#fff;color:var(--ink)" data-a="tab" data-to="settings">Karta raqamini kiriting<span class="arrow" style="background:var(--ink);color:#fff">' + I.arrow + '</span></button>' : '') +
+      '</div>';
+    function stat(color, label, value, sub) {
+      return '<div class="card ' + color + '" style="gap:10px"><div class="small sub" style="font-weight:500">' + label + '</div>' +
+        '<div class="num-light" style="font-size:32px">' + value + '</div><div class="tiny sub">' + sub + '</div></div>';
+    }
+    function action(color, icon, title, sub, act, badge) {
+      return '<button class="lrow tapable" ' + act + ' style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left">' +
+        '<span class="ico lg ' + color + '">' + icon + '</span><span class="grow"><span style="display:block;font-weight:600">' + title + '</span>' +
+        '<span class="tiny muted">' + sub + '</span></span>' + (badge ? '<span class="chip dark">' + badge + '</span>' : '') + I.arrow + '</button>';
+    }
+    var top10 = o.top.length ? o.top.map(function (t, i) {
+      return '<div class="lrow" style="padding:8px 0"><span class="avatar" style="background:' + ['var(--yellow)', 'var(--peach)', 'var(--lilac)'][i] + ';' + (i > 2 ? 'background:var(--bg)' : '') + '">' + (i + 1) + '</span>' +
+        '<span class="grow small" style="font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(t.name) + (t.username ? ' <span class="muted" style="font-weight:500">@' + esc(t.username) + '</span>' : '') + '</span>' +
+        '<span class="num-light" style="font-size:20px">' + num(t.n) + '</span></div>';
+    }).join('') : '<div class="small muted" style="padding:6px 0">Hali hech kim do\'st taklif qilmagan.</div>';
+
+    return '<div class="screen with-nav">' + top() +
+      '<h1 class="h-light" style="margin-top:6px">Boshqaruv</h1>' + hero +
+      '<div class="grid2">' +
+      stat('mint', 'Foydalanuvchilar', num(st.users), '+' + num(st.users_today) + ' bugun') +
+      stat('peach', 'Archalar', num(st.trees), '+' + num(st.trees_today) + ' bugun') +
+      stat('lilac', 'Tilaklar', num(st.wishes), '+' + num(st.wishes_today) + ' bugun · ' + num(st.premium) + ' premium') +
+      stat('pink', 'Daromad', num(st.uzs), "so'm · " + num(st.packs) + ' paket') +
+      '</div>' +
+      '<div class="card white list">' +
+      action('yellow', I.receipt, 'Cheklarni tekshirish', st.review ? 'To\'lov cheklari tasdiq kutmoqda' : 'Yangi chek yo\'q', 'data-a="tab" data-to="orders"', st.review ? num(st.review) : '') +
+      action('mint', I.mega, "E'lon yuborish", 'Foydalanuvchilarga xabar', 'data-a="tab" data-to="send"') +
+      action('peach', I.ball, 'Tilaklar', 'Ko\'rish va shikoyat bo\'lsa yashirish', 'data-a="go-wishes"') +
+      action('lilac', I.file, 'Foydalanuvchilar (Excel)', 'CSV fayl botga yuboriladi', 'data-a="export"') +
+      '</div>' +
+      '<div class="card white" style="gap:6px"><div class="between"><span style="font-weight:600">Eng ko\'p do\'st chaqirganlar</span><span class="tiny muted">' + num(st.blocked) + ' kishi botni bloklagan</span></div>' + top10 + '</div>' +
+      '</div>' + nav('home');
+  }
+
+  // =================================================== CHEKLAR
+  function orderCard(o, review) {
+    var what = o.pack ? '<b>' + o.pack + ' × ' + esc(o.title.toLowerCase()) + '</b> paketi' : '<b>' + esc(o.title) + '</b> → «' + esc(o.tree || '') + '» archasi';
+    var status = { paid: '<span class="chip mint">Tasdiqlangan</span>', rejected: '<span class="chip pink">Rad etilgan</span>' }[o.status] || '';
+    return '<div class="card white" style="gap:12px">' +
+      '<div class="between"><span class="chip bg">#' + o.id + ' · ' + esc(when(o.created)) + '</span>' +
+      '<span class="num-light" style="font-size:22px">' + (o.method === 'stars' ? num(o.amount) + ' ⭐' : som(o.amount)) + '</span></div>' +
+      '<div class="row" style="gap:10px"><span class="avatar" style="background:var(--lilac)">' + esc((o.buyer || '?')[0].toUpperCase()) + '</span>' +
+      '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(o.buyer) + (o.username ? ' <span class="muted" style="font-weight:500">@' + esc(o.username) + '</span>' : '') + '</span>' +
+      '<span class="small muted">' + what + '</span></span>' + status + '</div>' +
+      (review && o.receipt ? '<img class="puzzle-img" data-receipt="' + o.id + '" alt="Chek" style="max-height:340px;object-fit:contain;background:var(--bg);cursor:zoom-in">' : '') +
+      (review ? '<div class="grid2"><button class="soft-btn" data-a="order-no" data-id="' + o.id + '" style="background:var(--bg);color:var(--ember)">Rad etish</button>' +
+        '<button class="pill-btn" data-a="order-ok" data-id="' + o.id + '" style="justify-content:center;padding:0">Tasdiqlash</button></div>' : '') +
+      '</div>';
+  }
+  function screenOrders() {
+    var O = A.orders;
+    var tabs = '<div class="row"><button class="tab' + (A.ordersTab === 'review' ? ' on' : '') + '" data-a="otab" data-t="review">Kutilmoqda' + (O && O.review.length ? ' · ' + O.review.length : '') + '</button>' +
+      '<button class="tab' + (A.ordersTab === 'history' ? ' on' : '') + '" data-a="otab" data-t="history">Tarix</button></div>';
+    var list = !O ? loading() : (A.ordersTab === 'review'
+      ? (O.review.length ? O.review.map(function (o) { return orderCard(o, true); }).join('')
+        : '<div class="card mint lg" style="gap:6px"><div style="font-size:20px;font-weight:500">Hamma cheklar ko\'rib chiqilgan</div><div class="small sub">Yangi chek kelsa, bot sizga xabar yuboradi.</div></div>')
+      : (O.history.length ? O.history.map(function (o) { return orderCard(o, false); }).join('') : '<div class="small muted">Hali to\'lov yo\'q.</div>'));
+    return '<div class="screen with-nav">' + top() + '<h1 class="h-light" style="margin-top:6px">Cheklar</h1>' +
+      '<div class="small muted" style="line-height:1.4">Odam kartaga pul o\'tkazib, chek rasmini yuklaydi. Pul kelganini tekshirib tasdiqlang — shar o\'sha zahoti archaga osiladi.</div>' +
+      tabs + list + '</div>' + nav('orders');
+  }
+  function loadReceipts() {
+    var imgs = app.querySelectorAll('[data-receipt]');
+    Array.prototype.forEach.call(imgs, function (img) {
+      if (img.src) return;
+      fetch('/api/admin/receipt/' + img.dataset.receipt, { headers: auth() }).then(function (r) { return r.ok ? r.blob() : null; })
+        .then(function (b) { if (b) img.src = URL.createObjectURL(b); }).catch(function () { /* yo'q */ });
+    });
+  }
+
+  // =================================================== TILAKLAR
+  function screenWishes() {
+    var W = A.wishes;
+    var list = !W ? loading() : (W.length ? W.map(function (w) {
+      return '<div class="card white" style="gap:10px;' + (w.hidden ? 'opacity:.55' : '') + '">' +
+        '<div class="between"><span class="chip ' + (w.premium ? 'yellow' : 'bg') + '">#' + w.id + ' · ' + esc(w.kind) + '</span><span class="tiny muted">' + esc(when(w.created)) + '</span></div>' +
+        '<p class="body-text" style="font-size:15px">' + esc(w.text) + '</p>' +
+        (w.advice ? '<div class="small" style="background:var(--bg);border-radius:14px;padding:8px 12px">2027 uchun: ' + esc(w.advice) + '</div>' : '') +
+        (w.riddle ? '<div class="small muted">Topishmoq: ' + esc(w.riddle) + '</div>' : '') +
+        '<div class="between"><span class="small muted" style="min-width:0">' + esc(w.author) + (w.authorUser ? ' @' + esc(w.authorUser) : '') + (w.anon ? ' (anonim)' : '') + ' → «' + esc(w.tree || '') + '»</span>' +
+        '<button class="chip ' + (w.hidden ? 'mint' : 'pink') + '" data-a="wish-hide" data-id="' + w.id + '" data-h="' + (w.hidden ? 0 : 1) + '" style="border:0;cursor:pointer;gap:4px">' +
+        (w.hidden ? I.eye + 'Qaytarish' : I.eyeOff + 'Yashirish') + '</button></div></div>';
+    }).join('') : '<div class="small muted">Tilak topilmadi.</div>');
+    return '<div class="screen">' + backRow() + '<h1 class="h-light">Tilaklar</h1>' +
+      '<div class="small muted" style="line-height:1.4">Archa egalari tilaklarni 1-yanvargacha ko\'rmaydi, siz esa shikoyat bo\'lsa shu yerda tekshirib yashira olasiz.</div>' +
+      '<div class="answer-box"><input id="wish-q" inputmode="numeric" placeholder="Tilak raqami (masalan 125)" value="' + esc(A.wishQuery) + '">' +
+      '<button class="send" data-a="wish-find" aria-label="Qidirish">' + I.search + '</button></div>' + list + '</div>';
+  }
+
+  // =================================================== E'LON
+  var SEGMENTS_HELP = { all: 'Botni ochgan hamma', owners: "O'z archasini yaratganlar", no_tree: 'Kirgan, lekin archa yaratmaganlar', empty: 'Archasiga hali hech kim tilak osmagan' };
+  function screenSend() {
+    var m = A.msg, job = A.job;
+    var aud = A.aud ? A.aud.map(function (a) {
+      var on = a.key === m.segment;
+      return '<button data-a="seg" data-k="' + a.key + '" class="card white" style="gap:8px;cursor:pointer;border:2px solid ' + (on ? 'var(--ink)' : 'transparent') + '">' +
+        '<div class="between" style="width:100%"><span class="num-light" style="font-size:24px">' + num(a.count) + '</span>' +
+        '<span style="width:22px;height:22px;border-radius:999px;display:flex;align-items:center;justify-content:center;' +
+        (on ? 'background:var(--ink);color:#fff' : 'border:2px solid #E6DACA') + '">' + (on ? I.check.replace(/18/g, '14') : '') + '</span></div>' +
+        '<div class="small" style="font-weight:600;line-height:1.25">' + esc(a.label) + '</div><div class="tiny muted" style="line-height:1.3">' + esc(SEGMENTS_HELP[a.key] || '') + '</div></button>';
+    }).join('') : '';
+    var count = 0;
+    (A.aud || []).forEach(function (a) { if (a.key === m.segment) count = a.count; });
+    var minutes = Math.max(1, Math.ceil(count / 25 / 60));
+    var progress = '';
+    if (job) {
+      var done = job.sent + job.failed + job.blocked;
+      progress = '<div class="card ' + (job.done ? 'mint' : 'black') + '" style="gap:10px">' +
+        '<div class="between"><span style="font-weight:600">' + (job.done ? (job.test ? 'Sinov yuborildi' : 'E\'lon yuborildi') : 'Yuborilmoqda…') + '</span>' +
+        '<span class="small sub">' + esc(job.segment) + '</span></div>' +
+        '<div class="progress" style="background:' + (job.done ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.15)') + '"><div style="background:' + (job.done ? 'var(--ink)' : 'var(--yellow)') + ';width:' + pct(done, job.total) + '%"></div></div>' +
+        '<div class="small sub">' + num(job.sent) + ' yetdi · ' + num(job.blocked) + ' bloklagan · ' + num(job.failed) + ' xato · jami ' + num(job.total) + '</div></div>';
+    }
+    var busy = job && !job.done;
+    return '<div class="screen with-nav">' + top() +
+      '<h1 class="h-light" style="margin-top:6px">E\'lon</h1>' + progress +
+      '<div class="label">Kimga?</div>' + (A.aud ? '<div class="grid2">' + aud + '</div>' : loading()) +
+      '<div class="label">Xabar</div>' +
+      '<textarea data-m="text" rows="6" maxlength="3800" placeholder="Archangizga hali tilak osilmadimi? Havolani do\'stlaringizga yuboring…" style="' + fieldCss + '">' + esc(m.text) + '</textarea>' +
+      '<div class="tiny muted" style="padding:0 6px">**qalin** va _qiya_ yozish mumkin.</div>' +
+      (m.preview ? '<div style="position:relative"><img class="puzzle-img" src="' + esc(m.preview) + '" alt="">' +
+        '<button class="round-btn" data-a="msg-img-del" aria-label="Rasmni olib tashlash" style="position:absolute;right:10px;top:10px;width:36px;height:36px">' + I.cross + '</button></div>' : '') +
+      '<div class="between" style="flex-wrap:wrap">' +
+      '<span class="row" style="gap:10px">' + toggle(m.button, 'msg-btn') + '<span class="small" style="font-weight:500">«🎄 Archani ochish» tugmasi</span></span>' +
+      (m.preview ? '' : '<button class="chip lg" data-a="msg-img" style="border:0;cursor:pointer;gap:6px">' + I.image.replace(/20/g, '16') + 'Rasm qo\'shish</button>') + '</div>' +
+      (count ? '<div class="card lilac" style="padding:12px 16px"><div class="small sub">' + num(count) + ' kishiga taxminan ' + minutes + ' daqiqada yetib boradi</div></div>' : '') +
+      '<button class="pill-btn tall" data-a="send"' + (busy || !count ? ' disabled' : '') + '>' + num(count) + ' kishiga yuborish<span class="arrow">' + I.arrow + '</span></button>' +
+      '<button class="soft-btn" data-a="send-test"' + (busy ? ' disabled' : '') + '>Avval o\'zimga sinab ko\'rish</button>' +
+      '</div>' + nav('send');
+  }
+
+  // =================================================== SOZLAMALAR
+  function screenSettings() {
+    var T = A.set;
+    if (!T) return '<div class="screen with-nav">' + top() + loading() + '</div>' + nav('settings');
+    var timeCss = 'border:0;background:var(--bg);border-radius:12px;padding:8px 10px;font-weight:600;max-width:190px';
+    var prices = T.prices.map(function (p) {
+      return linkRow('price', p.title, som(p.uzs) + (T.stars ? ' · ' + p.stars + ' ⭐' : ''), '', ' data-k="' + p.kind + '"');
+    }).join('');
+    var packs = T.packs.map(function (p) {
+      var save = p.full - p.uzs;
+      return '<div class="lrow"><span class="ico lg peach">' + I.ball + '</span><span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + p.qty + ' × ' + esc(p.title.toLowerCase()) + '</span>' +
+        '<span class="tiny muted">' + som(p.uzs) + (save > 0 ? ' · ' + som(save) + ' tejaladi' : '') + '</span></span>' + delBtn('pack-del', 'data-id="' + esc(p.id) + '"') + '</div>';
+    }).join('');
+    var channels = T.channels.length ? T.channels.map(function (c) {
+      return '<div class="lrow"><span class="ico lg mint">' + I.speaker + '</span>' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.title) + '</span>' +
+        '<span class="tiny muted">' + esc(c.ref) + '</span></span>' +
+        (c.admin === false ? '<span class="chip pink">Bot admin emas</span>' : c.admin ? '<span class="chip mint">Bot admin</span>' : '') +
+        delBtn('ch-del', 'data-ref="' + esc(c.ref) + '"') + '</div>';
+    }).join('') : '<div class="small muted" style="padding:10px 0">Majburiy kanal yo\'q — hamma darhol foydalana oladi.</div>';
+    var mu = T.music;
+    var music = '<div class="card white list">' + head('Fon musiqasi') +
+      row('Musiqa', toggle(mu.on, 'music-toggle'), mu.file ? (mu.on ? 'Ilova ochilganda orqada yangraydi' : "O'chirilgan") : 'Fayl yuklanmagan') +
+      (mu.file ? '<div class="lrow"><button class="round-btn" data-a="music-play" aria-label="Eshitish" style="background:var(--ink);color:#fff">' + (A.playing ? I.pause : I.play) + '</button>' +
+        '<span class="grow" style="font-weight:600">Yuklangan musiqa</span><button class="chip" data-a="music-up" style="border:0;cursor:pointer">Almashtirish</button>' +
+        delBtn('music-del', '') + '</div>' +
+        row('Ovoz balandligi', '<div class="row" style="gap:6px"><button class="round-btn" style="width:36px;height:36px;background:var(--bg)" data-a="vol" data-d="-10" aria-label="Pasaytirish">' + I.minus + '</button>' +
+          '<span class="num-light" style="min-width:52px;text-align:center;font-size:22px">' + mu.volume + '%</span>' +
+          '<button class="round-btn" style="width:36px;height:36px;background:var(--bg)" data-a="vol" data-d="10" aria-label="Oshirish">' + I.plus + '</button></div>')
+        : addRow('music-up', 'MP3 yuklash')) +
+      '<div class="tiny muted" style="padding:8px 0 10px;line-height:1.4">Telefonlar ovozni foydalanuvchi ekranga tekkandan keyingina yoqishga ruxsat beradi. Ilovada ovozni o\'chirish tugmasi bor.</div></div>';
+
+    return '<div class="screen with-nav">' + top() +
+      '<h1 class="h-light" style="margin-top:6px">Sozlamalar</h1>' +
+      '<div class="card white list">' + head('Archa') +
+      row('Ochilish vaqti', '<input type="datetime-local" data-s="openAt" value="' + esc(T.openAt) + '" style="' + timeCss + '">', 'Toshkent vaqti bilan · tilaklar shu payt ochiladi') +
+      row('Tilak qabul qilish', toggle(T.accepting, 'accept-toggle'), T.accepting ? 'Do\'stlar tilak osa oladi' : 'Vaqtincha to\'xtatilgan') +
+      '</div>' +
+      '<div class="card white list">' + head("To'lov kartasi") +
+      linkRow('card', 'Karta raqami', T.card ? T.card.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') : 'kiritilmagan', T.card ? 'Odamlar shu kartaga pul o\'tkazadi' : 'Bo\'sh bo\'lsa premium sharlar sotilmaydi') +
+      linkRow('holder', 'Karta egasi', T.holder || '—', 'To\'lov oynasida ko\'rinadi') +
+      '</div>' +
+      '<div class="card white list">' + head('Premium sharlar narxi') + prices + '</div>' +
+      '<div class="card white list">' + head('Shar paketlari') + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
+      '<div class="card white list">' + head('Majburiy kanal') + channels + addRow('ch-add', "Kanal qo'shish") + '</div>' +
+      music +
+      '<div class="card white list">' + head('Bot') +
+      linkRow('go-texts', 'Bot matnlari', '', 'ulashish matni, /start xabari, 1-yanvar xabari') +
+      linkRow('go-admins', 'Adminlar', T.admins + ' ta', "qo'shish va olib tashlash") +
+      '</div>' +
+      '</div>' + nav('settings');
+  }
+
+  function screenTexts() {
+    var T = A.set;
+    var body = !T ? loading() : '<div class="card white list">' + T.texts.map(function (t) {
+      return '<button class="lrow tapable" data-a="text" data-k="' + t.key + '" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left">' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(t.title) + '</span><span class="tiny muted">' + esc(t.sub) + '</span></span>' +
+        (t.custom ? '<span class="chip mint">o\'zgargan</span>' : '') + I.arrow + '</button>';
+    }).join('') + '</div>';
+    return '<div class="screen">' + backRow() + '<h1 class="h-light">Bot matnlari</h1>' +
+      '<div class="small muted" style="line-height:1.4">Foydalanuvchilarga boradigan xabarlar. O\'zgartirsangiz, darhol kuchga kiradi.</div>' + body + '</div>';
+  }
+  function screenText() {
+    var t = A.text;
+    if (!t) return '<div class="screen">' + backRow() + loading() + '</div>';
+    var ph = t.placeholders.length ? '<div class="row" style="flex-wrap:wrap;gap:6px"><span class="tiny muted">Bosing — matnga qo\'shiladi:</span>' +
+      t.placeholders.map(function (p) { return '<button class="chip lilac" data-a="ph" data-p="' + esc(p) + '" style="border:0;cursor:pointer">{' + esc(p) + '}</button>'; }).join('') + '</div>' : '';
+    return '<div class="screen">' + backRow(t.custom ? '<span class="chip mint">o\'zgartirilgan</span>' : '<span class="chip">standart</span>') +
+      '<div class="small muted" style="font-weight:500">' + esc(t.sub) + '</div>' +
+      '<h1 class="h-light" style="font-size:28px">' + esc(t.title) + '</h1>' +
+      '<textarea data-t="text" rows="' + (t.key === 'share' ? 3 : 8) + '" maxlength="1500" style="' + fieldCss + ';font-size:15px;line-height:1.45">' + esc(t.text) + '</textarea>' +
+      (t.key !== 'share' ? '<div class="tiny muted" style="padding:0 6px;line-height:1.5">&lt;b&gt;qalin&lt;/b&gt; va &lt;i&gt;kursiv&lt;/i&gt; ishlaydi.</div>' : '') + ph +
+      '<button class="pill-btn tall" data-a="tx-save">Saqlash<span class="arrow">' + I.check + '</span></button>' +
+      (t.custom ? '<button class="soft-btn" data-a="tx-reset" style="color:var(--ember)">Standartga qaytarish</button>' : '') + '</div>';
+  }
+  function screenAdmins() {
+    var B = A.admins;
+    var list = !B ? loading() : '<div class="card white list">' + B.items.map(function (a) {
+      return '<div class="lrow"><span class="avatar" style="background:' + (a.main ? 'var(--yellow)' : 'var(--lilac)') + '">' + esc((a.name || '?')[0].toUpperCase()) + '</span>' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(a.name || 'Nomaʼlum') + (a.me ? ' <span class="muted" style="font-weight:500">(siz)</span>' : '') + '</span>' +
+        '<span class="tiny muted">' + a.id + (a.username ? ' · @' + esc(a.username) : '') + '</span></span>' +
+        (a.main ? '<span class="chip yellow">asosiy</span>' : (B.can_manage ? delBtn('adm-del', 'data-id="' + a.id + '"') : '')) + '</div>';
+    }).join('') + (B.can_manage ? addRow('adm-add', "Admin qo'shish") : '') + '</div>';
+    return '<div class="screen">' + backRow() + '<h1 class="h-light">Adminlar</h1>' + list +
+      '<div class="tiny muted" style="padding:0 6px;line-height:1.5">' + (B && B.can_manage
+        ? 'Yangi admin avval botni ochgan bo\'lishi kerak. Telegram ID ni @userinfobot orqali bilish mumkin.'
+        : 'Adminlarni faqat asosiy adminlar qo\'sha oladi.') + ' Asosiy adminlar serverdagi .env faylida (ADMIN_IDS).</div></div>';
+  }
+
+  // ------------------------------------------------------------- oynalar
+  function sheet(inner, onClick) {
+    var bg = document.createElement('div');
+    bg.className = 'sheet-bg';
+    bg.innerHTML = '<div class="sheet pop">' + inner + '</div>';
+    document.body.appendChild(bg);
+    bg.addEventListener('click', function (e) {
+      if (e.target === bg || e.target.closest('[data-cancel]')) { bg.remove(); return; }
+      onClick(e, bg, function () { bg.remove(); });
+    });
+    var first = bg.querySelector('input,textarea');
+    if (first) setTimeout(function () { first.focus(); }, 50);
+    return bg;
+  }
+  var saveBtns = '<button class="pill-btn" data-save>Saqlash<span class="arrow">' + I.check + '</span></button><button class="soft-btn" data-cancel>Bekor qilish</button>';
+  function textSheet(title, placeholder, value, onSave, mode) {
+    sheet('<div style="font-size:22px;font-weight:500">' + esc(title) + '</div>' +
+      '<input placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"' + (mode ? ' inputmode="' + mode + '"' : '') + '>' + saveBtns,
+    function (e, bg, close) { if (e.target.closest('[data-save]')) onSave(bg.querySelector('input').value.trim(), close); });
+  }
+  function priceSheet(p) {
+    var T = A.set;
+    sheet('<div style="font-size:22px;font-weight:500">' + esc(p.title) + '</div>' +
+      '<div class="label">Narxi (so\'m)</div><input data-v="uzs" inputmode="numeric" value="' + p.uzs + '">' +
+      (T.stars ? '<div class="label">Telegram Stars</div><input data-v="stars" inputmode="numeric" value="' + p.stars + '">' : '') + saveBtns,
+    function (e, bg, close) {
+      if (!e.target.closest('[data-save]')) return;
+      var body = { kind: p.kind, uzs: +bg.querySelector('[data-v="uzs"]').value.replace(/\D/g, '') };
+      var st = bg.querySelector('[data-v="stars"]');
+      if (st) body.stars = +st.value.replace(/\D/g, '');
+      saveSetting({ price: body }, 'Narx saqlandi').then(function (ok) { if (ok) close(); });
+    });
+  }
+  function packSheet() {
+    var T = A.set, kind = T.prices[0].kind;
+    var bg = sheet('<div style="font-size:22px;font-weight:500">Yangi paket</div>' +
+      '<div class="row" style="flex-wrap:wrap">' + T.prices.map(function (p, i) {
+        return '<button class="tab' + (i ? '' : ' on') + '" data-kind="' + p.kind + '">' + esc(p.title) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="label">Nechta shar</div><input data-v="qty" inputmode="numeric" value="3">' +
+      '<div class="label">Paket narxi (so\'m)</div><input data-v="uzs" inputmode="numeric" placeholder="masalan 30000">' +
+      '<div class="small muted" data-hint></div>' + saveBtns,
+    function (e, el, close) {
+      var k = e.target.closest('[data-kind]');
+      if (k) {
+        kind = k.dataset.kind;
+        Array.prototype.forEach.call(el.querySelectorAll('[data-kind]'), function (b) { b.classList.toggle('on', b === k); });
+        hint();
+        return;
+      }
+      if (!e.target.closest('[data-save]')) return;
+      api('/api/admin/pack', { kind: kind, qty: +el.querySelector('[data-v="qty"]').value, uzs: +el.querySelector('[data-v="uzs"]').value.replace(/\D/g, '') })
+        .then(function (r) { if (!r.ok) { toast(r.message); return; } close(); toast("Paket qo'shildi"); loadSettings(); });
+    });
+    function hint() {
+      var p = T.prices.filter(function (x) { return x.kind === kind; })[0];
+      var q = +bg.querySelector('[data-v="qty"]').value || 0;
+      bg.querySelector('[data-hint]').textContent = q > 1 ? 'Bittalab: ' + som(p.uzs * q) : '';
+    }
+    bg.addEventListener('input', hint);
+    hint();
+  }
+
+  // ------------------------------------------------------------- yuklash
+  function loadOverview() { api('/api/admin/overview').then(function (r) { if (r.ok) { A.ov = r; rerender(); } else fatal(r.message); }); }
+  function loadOrders() { api('/api/admin/orders').then(function (r) { if (r.ok) { A.orders = r; rerender(); } else toast(r.message); }); }
+  function loadWishes() {
+    api('/api/admin/wishes' + (A.wishQuery ? '?id=' + encodeURIComponent(A.wishQuery) : '')).then(function (r) { if (r.ok) { A.wishes = r.items; rerender(); } else toast(r.message); });
+  }
+  function loadSettings(cb) { api('/api/admin/settings').then(function (r) { if (!r.ok) { toast(r.message); return; } A.set = r; if (cb) cb(); else rerender(); }); }
+  function loadAudiences() { api('/api/admin/audiences').then(function (r) { if (r.ok) { A.aud = r.items; rerender(); } }); }
+  function loadAdmins() { api('/api/admin/admins').then(function (r) { if (r.ok) { A.admins = r; rerender(); } else toast(r.message); }); }
+  function pollJob() {
+    clearTimeout(A.jobTimer);
+    api('/api/admin/broadcast').then(function (r) {
+      if (!r.ok) return;
+      A.job = r.job;
+      if (S.screen === 'send') rerender();
+      if (r.job && !r.job.done) A.jobTimer = setTimeout(pollJob, 1500);
+    });
+  }
+  function saveSetting(data, note) {
+    return api('/api/admin/settings', data).then(function (r) {
+      if (!r.ok) { haptic('error'); toast(r.message); loadSettings(); return false; }
+      haptic('success');
+      if (note) toast(note);
+      loadSettings();
+      return true;
+    });
+  }
+  function fatal(text) {
+    app.innerHTML = '<div class="screen" style="justify-content:center;align-items:center;text-align:center;gap:16px">' +
+      '<div class="ico lg dark">' + I.gear + '</div><h1 class="h-light" style="font-size:26px">' + esc(text) + '</h1>' +
+      '<button class="soft-btn" data-a="exit" style="max-width:240px">Archaga qaytish</button></div>';
+  }
+
+  function open(screen) {
+    if (screen === 'home') { loadOverview(); }
+    if (screen === 'orders') { loadOrders(); }
+    if (screen === 'send') { loadAudiences(); pollJob(); }
+    if (screen === 'settings') { loadSettings(); }
+    if (screen === 'wishes') { A.wishes = null; loadWishes(); }
+    if (screen === 'admins') { loadAdmins(); }
+    if (screen === 'texts' && !A.set) { loadSettings(); }
+    show(screen);
+  }
+  function back() {
+    stopPreview();
+    if (S.screen === 'text') { show('texts'); return; }
+    if (S.screen === 'texts' || S.screen === 'admins') { open('settings'); return; }
+    open('home');
+  }
+  if (tg && tg.BackButton) tg.BackButton.onClick(back);
+
+  // ---------------------------------------------------------------- musiqa
+  var audio = null;
+  function stopPreview() { if (audio) { audio.pause(); audio = null; } A.playing = false; }
+  function togglePreview() {
+    if (A.playing) { stopPreview(); rerender(); return; }
+    audio = new Audio(A.set.music.url);
+    audio.volume = A.set.music.volume / 100;
+    audio.onended = function () { stopPreview(); rerender(); };
+    audio.play().then(function () { A.playing = true; rerender(); }).catch(function () { toast("Musiqani ijro etib bo'lmadi."); });
+  }
+  function uploadMusic() {
+    pickFile('audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/ogg,.mp3,.m4a,.ogg', function (f) {
+      if (f.size > 12 * 1024 * 1024) { toast('Fayl 12 MB dan katta.'); return; }
+      var fd = new FormData();
+      fd.append('file', f, f.name);
+      toast('Musiqa yuklanmoqda…');
+      upload('/api/admin/music', fd).then(function (r) {
+        if (!r.ok) { haptic('error'); toast(r.message); return; }
+        haptic('success'); toast('Musiqa yuklandi va yoqildi'); stopPreview(); loadSettings();
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- e'lon
+  function sendBroadcast(test) {
+    var m = A.msg;
+    if (!m.text.trim() && !m.file) { toast('Xabar matnini yozing.'); return; }
+    var go = function () {
+      var fd = new FormData();
+      fd.append('segment', m.segment);
+      fd.append('text', m.text);
+      fd.append('button', m.button ? '1' : '0');
+      fd.append('test', test ? '1' : '0');
+      if (m.file) fd.append('file', m.file, m.file.name || 'rasm.jpg');
+      upload('/api/admin/broadcast', fd).then(function (r) {
+        if (!r.ok) { haptic('error'); toast(r.message); return; }
+        A.job = r.job;
+        if (!test) { m.text = ''; m.file = null; m.preview = ''; }
+        haptic('success');
+        rerender();
+        pollJob();
+      });
+    };
+    if (test) { go(); return; }
+    var count = 0;
+    (A.aud || []).forEach(function (a) { if (a.key === m.segment) count = a.count; });
+    confirmBox(num(count) + " kishiga e'lon yuborilsinmi?").then(function (ok) { if (ok) go(); });
+  }
+
+  // ---------------------------------------------------------------- hodisalar
+  app.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset.m) A.msg[t.dataset.m] = t.value;
+    if (t.dataset.t && A.text) A.text.text = t.value;
+    if (t.id === 'wish-q') A.wishQuery = t.value.trim();
+  });
+  app.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.s === 'openAt' && t.value) saveSetting({ openAt: t.value }, 'Ochilish vaqti saqlandi');
+  });
+  app.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.id === 'wish-q') { e.preventDefault(); A.wishes = null; rerender(); loadWishes(); }
+  });
+  app.addEventListener('focusin', function (e) { if (/INPUT|TEXTAREA/.test(e.target.tagName)) document.body.classList.add('typing'); });
+  app.addEventListener('focusout', function () { document.body.classList.remove('typing'); });
+
+  app.addEventListener('click', function (e) {
+    var img = e.target.closest('[data-receipt]');
+    if (img && img.src) { window.open(img.src, '_blank'); return; }
+    var el = e.target.closest('[data-a]');
+    if (!el) return;
+    var a = el.dataset.a, T = A.set;
+    tap();
+    switch (a) {
+      case 'exit': stopPreview(); location.href = '/'; break;
+      case 'tab': stopPreview(); open(el.dataset.to); break;
+      case 'back': back(); break;
+      case 'go-wishes': open('wishes'); break;
+      case 'go-texts': open('texts'); break;
+      case 'go-admins': open('admins'); break;
+      case 'export':
+        toast('Fayl tayyorlanmoqda…');
+        api('/api/admin/export', {}).then(function (r) { toast(r.ok ? 'Fayl botga yuborildi (' + num(r.total) + ' kishi)' : r.message); });
+        break;
+
+      // cheklar
+      case 'otab': A.ordersTab = el.dataset.t; rerender(); break;
+      case 'order-ok':
+      case 'order-no':
+        var ok = a === 'order-ok';
+        confirmBox(ok ? "To'lov tasdiqlansinmi? Shar darhol archaga osiladi." : "To'lov rad etilsinmi? Odamga xabar boradi.").then(function (yes) {
+          if (!yes) return;
+          el.disabled = true;
+          api('/api/admin/order/' + el.dataset.id, { decision: ok ? 'ok' : 'no' }).then(function (r) {
+            if (!r.ok) { toast(r.message); el.disabled = false; return; }
+            haptic('success');
+            toast(ok ? 'Tasdiqlandi — shar osildi' : 'Rad etildi');
+            loadOrders();
+          });
+        });
+        break;
+
+      // tilaklar
+      case 'wish-find': A.wishes = null; rerender(); loadWishes(); break;
+      case 'wish-hide':
+        var hide = el.dataset.h === '1';
+        api('/api/admin/wish/' + el.dataset.id + '/hide', { hidden: hide }).then(function (r) {
+          if (!r.ok) { toast(r.message); return; }
+          toast(hide ? 'Tilak yashirildi' : 'Tilak qaytarildi');
+          loadWishes();
+        });
+        break;
+
+      // e'lon
+      case 'seg': A.msg.segment = el.dataset.k; rerender(); break;
+      case 'msg-btn': A.msg.button = !A.msg.button; rerender(); break;
+      case 'msg-img':
+        pickFile('image/jpeg,image/png,image/webp', function (f) {
+          if (f.size > 8 * 1024 * 1024) { toast('Rasm 8 MB dan katta.'); return; }
+          A.msg.file = f;
+          A.msg.preview = URL.createObjectURL(f);
+          rerender();
+        });
+        break;
+      case 'msg-img-del': A.msg.file = null; A.msg.preview = ''; rerender(); break;
+      case 'send': sendBroadcast(false); break;
+      case 'send-test': sendBroadcast(true); break;
+
+      // sozlamalar
+      case 'accept-toggle':
+        var on = !T.accepting;
+        confirmBox(on ? 'Tilak osish qayta yoqilsinmi?' : "Tilak osish vaqtincha to'xtatilsinmi? Do'stlar yangi tilak osa olmaydi.").then(function (y) {
+          if (y) saveSetting({ accepting: on }, on ? 'Tilak osish yoqildi' : "Tilak osish to'xtatildi");
+        });
+        break;
+      case 'card':
+        textSheet('Karta raqami', '8600 0000 0000 0000', T.card, function (v, close) {
+          saveSetting({ card: v }, v ? 'Karta saqlandi' : "Karta o'chirildi").then(function (r) { if (r) close(); });
+        }, 'numeric');
+        break;
+      case 'holder':
+        textSheet('Karta egasi', 'Ism Familiya', T.holder, function (v, close) {
+          saveSetting({ holder: v }, 'Saqlandi').then(function (r) { if (r) close(); });
+        });
+        break;
+      case 'price': priceSheet(T.prices.filter(function (p) { return p.kind === el.dataset.k; })[0]); break;
+      case 'pack-add': packSheet(); break;
+      case 'pack-del':
+        confirmBox("Paket o'chirilsinmi? Sotib olinganlari saqlanib qoladi.").then(function (y) {
+          if (y) api('/api/admin/pack/delete', { id: el.dataset.id }).then(function (r) { if (!r.ok) toast(r.message); loadSettings(); });
+        });
+        break;
+      case 'ch-add':
+        textSheet("Kanal qo'shish", '@kanal yoki https://t.me/kanal', '', function (v, close) {
+          if (!v) return;
+          api('/api/admin/channel', { ref: v }).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            close(); toast("Qo'shildi: " + r.title); loadSettings();
+          });
+        });
+        break;
+      case 'ch-del':
+        confirmBox('Kanal majburiy obunadan olib tashlansinmi?').then(function (y) {
+          if (y) api('/api/admin/channel/delete', { ref: el.dataset.ref }).then(function (r) { if (!r.ok) toast(r.message); loadSettings(); });
+        });
+        break;
+      case 'music-toggle':
+        if (!T.music.file) { uploadMusic(); break; }
+        saveSetting({ music: { on: !T.music.on } }, T.music.on ? "Musiqa o'chirildi" : 'Musiqa yoqildi');
+        break;
+      case 'music-up': uploadMusic(); break;
+      case 'music-play': togglePreview(); break;
+      case 'music-del':
+        confirmBox("Musiqa o'chirilsinmi?").then(function (y) {
+          if (y) { stopPreview(); api('/api/admin/music/delete', {}).then(function (r) { if (!r.ok) toast(r.message); loadSettings(); }); }
+        });
+        break;
+      case 'vol':
+        var v = Math.max(10, Math.min(100, T.music.volume + +el.dataset.d));
+        if (v === T.music.volume) break;
+        T.music.volume = v;
+        if (audio) audio.volume = v / 100;
+        rerender();
+        clearTimeout(A.volTimer);
+        A.volTimer = setTimeout(function () { api('/api/admin/settings', { music: { volume: v } }); }, 600);
+        break;
+
+      // matnlar
+      case 'text':
+        var t = A.set.texts.filter(function (x) { return x.key === el.dataset.k; })[0];
+        A.text = JSON.parse(JSON.stringify(t));
+        show('text');
+        break;
+      case 'ph':
+        var box = app.querySelector('[data-t="text"]');
+        if (box) {
+          var ins = '{' + el.dataset.p + '}', pos = box.selectionStart || box.value.length;
+          box.value = box.value.slice(0, pos) + ins + box.value.slice(pos);
+          A.text.text = box.value;
+          box.focus();
+        }
+        break;
+      case 'tx-save':
+        saveSetting({ text: { key: A.text.key, value: A.text.text } }, 'Matn saqlandi').then(function (r) {
+          if (r) loadSettings(function () { show('texts'); });
+        });
+        break;
+      case 'tx-reset':
+        confirmBox('Matn standart holatga qaytarilsinmi?').then(function (y) {
+          if (y) saveSetting({ text: { key: A.text.key, value: '' } }, 'Standart matn tiklandi').then(function (r) {
+            if (r) loadSettings(function () { show('texts'); });
+          });
+        });
+        break;
+
+      // adminlar
+      case 'adm-add':
+        textSheet("Admin qo'shish", 'Telegram ID (masalan 123456789)', '', function (v, close) {
+          api('/api/admin/admins', { id: v }).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            close(); toast('Admin qilindi: ' + r.name); loadAdmins();
+          });
+        }, 'numeric');
+        break;
+      case 'adm-del':
+        confirmBox('Adminlikdan olinsinmi?').then(function (y) {
+          if (y) api('/api/admin/admins/' + el.dataset.id + '/delete', {}).then(function (r) { if (!r.ok) toast(r.message); loadAdmins(); });
+        });
+        break;
+    }
+  });
+
+  // Ochilishgacha qolgan vaqt har soniyada yangilanadi
+  setInterval(function () {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-countdown]'), function (n) { n.textContent = left(n.dataset.countdown); });
+  }, 1000);
+
+  if (!auth().Authorization) { fatal('Admin panelni bot orqali oching'); return; }
+  open(S.screen);
+})();

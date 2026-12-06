@@ -1,0 +1,422 @@
+"""Admin panel API (/admin sahifasi): boshqaruv, cheklar, tilaklar, e'lon, sozlamalar, adminlar, musiqa."""
+from __future__ import annotations
+
+import csv
+import html
+import io
+import logging
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from aiogram.enums import ChatMemberStatus
+from aiogram.exceptions import TelegramAPIError
+from aiogram.types import BufferedInputFile
+from aiohttp import web
+
+from archa import logic
+from archa.config import Pack
+from archa.service import DEFAULT_TEXTS, TEXT_INFO
+
+if TYPE_CHECKING:
+    from archa.web import Api as Web
+
+log = logging.getLogger(__name__)
+STATIC = Path(__file__).parent / "static"
+_SEGMENTS = {
+    "all": "Hamma foydalanuvchilar",
+    "owners": "Archa yaratganlar",
+    "no_tree": "Hali archa yaratmaganlar",
+    "empty": "Archasi bo'sh (tilak yo'q)",
+}
+_AUDIO = {b"ID3": "mp3", b"\xff\xfb": "mp3", b"\xff\xf3": "mp3", b"\xff\xf2": "mp3", b"OggS": "ogg"}
+
+
+def ok(**data) -> web.Response:
+    return web.json_response({"ok": True, **data})
+
+
+def fail(message: str, status: int = 400) -> web.Response:
+    return web.json_response({"ok": False, "message": message}, status=status)
+
+
+def _rich(text: str) -> str:
+    """E'lon matni: HTML belgilar ekranlanadi, **qalin** va _qiya_ ishlaydi."""
+    t = html.escape(text.strip())
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t, flags=re.S)
+    return re.sub(r"(?<![\w/])_(.+?)_(?!\w)", r"<i>\1</i>", t, flags=re.S)
+
+
+def _audio_ext(data: bytes) -> str | None:
+    if data[4:8] == b"ftyp":
+        return "m4a"
+    for magic, ext in _AUDIO.items():
+        if data.startswith(magic):
+            return ext
+    return None
+
+
+class AdminApi:
+    def __init__(self, web_: Web) -> None:
+        self.web = web_
+        self.svc = web_.svc
+        self.db = web_.svc.db
+
+    def routes(self, app: web.Application) -> None:
+        r = app.router
+        r.add_get("/admin", self.page)
+        r.add_get("/music", self.music_file)
+        r.add_get("/api/admin/overview", self.overview)
+        r.add_get("/api/admin/orders", self.orders)
+        r.add_get("/api/admin/wishes", self.wishes)
+        r.add_get("/api/admin/settings", self.settings)
+        r.add_post("/api/admin/settings", self.save_settings)
+        r.add_post("/api/admin/channel", self.add_channel)
+        r.add_post("/api/admin/channel/delete", self.del_channel)
+        r.add_post("/api/admin/pack", self.add_pack)
+        r.add_post("/api/admin/pack/delete", self.del_pack)
+        r.add_get("/api/admin/admins", self.admins)
+        r.add_post("/api/admin/admins", self.add_admin)
+        r.add_post("/api/admin/admins/{id:\\d+}/delete", self.del_admin)
+        r.add_get("/api/admin/audiences", self.audiences)
+        r.add_get("/api/admin/broadcast", self.job)
+        r.add_post("/api/admin/broadcast", self.broadcast)
+        r.add_post("/api/admin/export", self.export)
+        r.add_post("/api/admin/music", self.upload_music)
+        r.add_post("/api/admin/music/delete", self.delete_music)
+
+    async def _who(self, request: web.Request):
+        user = await self.web._user(request)
+        return user if user and self.svc.is_admin(user.id) else None
+
+    # ------------------------------------------------------------- sahifalar
+    async def page(self, _: web.Request) -> web.Response:
+        return web.FileResponse(STATIC / "admin" / "index.html", headers={"Cache-Control": "no-cache"})
+
+    async def music_file(self, _: web.Request) -> web.StreamResponse:
+        path = self._data_dir() / self.svc.music_file if self.svc.music_file else None
+        if not path or not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
+
+    def _data_dir(self) -> Path:
+        d = Path(self.svc.config.db_path).resolve().parent
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    # ------------------------------------------------------------ boshqaruv
+    async def overview(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        top = [{"name": r["full_name"] or str(r["user_id"]), "username": r["username"], "n": r["n"]}
+               for r in await self.db.top_inviters()]
+        return ok(stats=await self.db.stats(), openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
+                  now=datetime.now(timezone.utc).isoformat(), accepting=self.svc.accepting,
+                  card=bool(self.svc.card_number), top=top, bot=self.svc.bot_username)
+
+    async def orders(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+
+        def row(o) -> dict:
+            return {"id": o["id"], "kind": o["kind"], "pack": o["pack_qty"], "amount": o["amount"],
+                    "method": o["method"], "status": o["status"],
+                    "title": logic.PREMIUM_TITLES.get(o["kind"], o["kind"]),
+                    "buyer": o["buyer_name"] or str(o["buyer_id"]), "username": o["buyer_username"],
+                    "tree": o["tree_title"], "created": o["created_at"], "receipt": bool(o["receipt"])}
+        return ok(review=[row(o) for o in await self.db.orders_for_review()],
+                  history=[row(o) for o in await self.db.orders_history()])
+
+    async def wishes(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        raw = request.query.get("id", "").strip().lstrip("#")
+        rows = await self.db.recent_wishes(wish_id=int(raw)) if raw.isdigit() else await self.db.recent_wishes()
+        return ok(items=[{
+            "id": w["id"], "kind": w["kind"], "premium": bool(w["premium"]), "text": w["text"],
+            "advice": w["advice_text"], "riddle": w["riddle_q"], "hidden": bool(w["hidden"]),
+            "author": w["author_full"] or str(w["author_id"]), "authorUser": w["author_username"],
+            "anon": not w["author_name"], "tree": w["tree_title"], "created": w["created_at"],
+        } for w in rows])
+
+    # ------------------------------------------------------------ sozlamalar
+    async def settings(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        s = self.svc
+        channels = []
+        for ch in await s.channels():
+            channels.append({"ref": ch.ref, "title": ch.title, "url": ch.url, "admin": await self._bot_admin(ch.ref)})
+        local = s.open_at.astimezone(s.config.tz)
+        return ok(
+            card=s.card_number, holder=s.card_holder, channels=channels,
+            prices=[{"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": s.prices[k].stars, "uzs": s.prices[k].uzs}
+                    for k in logic.PREMIUM_KINDS],
+            packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
+                    "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],
+            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=not s.config.shared,
+            texts=[{"key": k, "title": TEXT_INFO[k][0], "sub": TEXT_INFO[k][1], "placeholders": TEXT_INFO[k][2],
+                    "text": s.text(k), "custom": k in s.texts} for k in DEFAULT_TEXTS],
+            music={"on": s.music_on, "file": bool(s.music_file), "volume": s.music_volume,
+                   "url": "/music?v=" + s.music_file if s.music_file else ""},
+            admins=len(s.admin_ids()),
+        )
+
+    async def _bot_admin(self, ref: str) -> bool | None:
+        bot = self.svc.bot
+        if bot is None:
+            return None
+        try:
+            me = await bot.get_me()
+            m = await bot.get_chat_member(ref, me.id)
+            return m.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR)
+        except TelegramAPIError:
+            return False
+
+    async def save_settings(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        b = await self.web._body(request)
+        s = self.svc
+        if "card" in b or "holder" in b:
+            digits = re.sub(r"\D", "", str(b.get("card", s.card_number)))
+            if digits and not 12 <= len(digits) <= 19:
+                return fail("Karta raqami noto'g'ri (16 ta raqam).")
+            card = " ".join(digits[i:i + 4] for i in range(0, len(digits), 4))
+            holder = " ".join(str(b.get("holder", s.card_holder)).split())[:64]
+            await s.set_card(card, holder)
+        if "openAt" in b:
+            try:
+                when = datetime.fromisoformat(str(b["openAt"]))
+            except ValueError:
+                return fail("Sana noto'g'ri.")
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=s.config.tz)
+            await s.set_open_at(when)
+        if "accepting" in b:
+            await s.set_accepting(bool(b["accepting"]))
+        if "price" in b:
+            p = b["price"] if isinstance(b["price"], dict) else {}
+            kind = p.get("kind")
+            if kind not in s.prices:
+                return fail("Shar turi topilmadi.")
+            try:
+                uzs = int(p.get("uzs", s.prices[kind].uzs))
+                stars = int(p.get("stars", s.prices[kind].stars))
+            except (TypeError, ValueError):
+                return fail("Narx raqam bo'lishi kerak.")
+            if not (500 <= uzs <= 10_000_000 and 1 <= stars <= 100_000):
+                return fail("Narx juda kichik yoki juda katta.")
+            await s.set_price(kind, stars, uzs)
+        if "text" in b:
+            t = b["text"] if isinstance(b["text"], dict) else {}
+            key = t.get("key")
+            if key not in DEFAULT_TEXTS:
+                return fail("Matn topilmadi.")
+            value = str(t.get("value", "")).strip()[:1500]
+            if key != "share" and value and "<" in value and not re.fullmatch(r"(?s)(?:[^<]|<(/?)(b|i|u|s|code)>)*", value):
+                return fail("Faqat <b>, <i>, <u>, <s>, <code> teglari ishlaydi.")
+            await s.set_text(key, value)
+        if "music" in b:
+            m = b["music"] if isinstance(b["music"], dict) else {}
+            on = bool(m["on"]) if "on" in m else None
+            if on and not s.music_file:
+                return fail("Avval musiqa faylini yuklang.")
+            try:
+                vol = int(m["volume"]) if "volume" in m else None
+            except (TypeError, ValueError):
+                vol = None
+            await s.set_music(on=on, volume=vol)
+        return ok()
+
+    async def add_channel(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        ref = str((await self.web._body(request)).get("ref", "")).strip()
+        ref = re.sub(r"^(https?://)?t\.me/", "@", ref).split("?")[0].rstrip("/")
+        if not (re.fullmatch(r"@[A-Za-z0-9_]{4,32}", ref) or re.fullmatch(r"-100\d{5,}", ref)):
+            return fail("Kanal @kanal, t.me/kanal yoki -100… ko'rinishida bo'lsin.")
+        if ref in self.svc.channel_refs:
+            return fail("Bu kanal allaqachon bor.")
+        title = ref
+        if self.svc.bot is not None:
+            try:
+                chat = await self.svc.bot.get_chat(ref)
+                title = chat.title or ref
+            except TelegramAPIError:
+                return fail("Kanal topilmadi. Botni kanalga admin qilib qo'shing va qayta urining.")
+            if not await self._bot_admin(ref):
+                return fail("Bot kanalda admin emas — obunani tekshirib bo'lmaydi. Avval botni admin qiling.")
+        await self.svc.set_channels(self.svc.channel_refs + (ref,))
+        return ok(title=title)
+
+    async def del_channel(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        ref = str((await self.web._body(request)).get("ref", ""))
+        await self.svc.set_channels(tuple(c for c in self.svc.channel_refs if c != ref))
+        return ok()
+
+    async def add_pack(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        b = await self.web._body(request)
+        kind = b.get("kind")
+        try:
+            qty, uzs = int(b.get("qty")), int(b.get("uzs"))
+        except (TypeError, ValueError):
+            return fail("Soni va narxini raqam bilan yozing.")
+        if kind not in self.svc.prices:
+            return fail("Shar turini tanlang.")
+        if not (2 <= qty <= 50 and 500 <= uzs <= 50_000_000):
+            return fail("Soni 2–50 orasida, narx 500 so'mdan katta bo'lsin.")
+        packs = tuple(p for p in self.svc.packs if not (p.kind == kind and p.qty == qty))
+        packs = tuple(sorted(packs + (Pack(f"{kind}{qty}", kind, qty, uzs),),
+                             key=lambda p: (logic.PREMIUM_KINDS.index(p.kind), p.qty)))
+        await self.svc.set_packs(packs)
+        return ok()
+
+    async def del_pack(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        pid = str((await self.web._body(request)).get("id", ""))
+        await self.svc.set_packs(tuple(p for p in self.svc.packs if p.id != pid))
+        return ok()
+
+    # --------------------------------------------------------------- adminlar
+    async def admins(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        ids = self.svc.admin_ids()
+        users = await self.db.users_by_ids(ids)
+        main = self.svc.config.admin_ids
+        return ok(can_manage=me.id in main, items=[{
+            "id": i, "name": users[i]["full_name"] if i in users else "", "username": users[i]["username"] if i in users else None,
+            "main": i in main, "me": i == me.id} for i in ids])
+
+    async def add_admin(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        if me.id not in self.svc.config.admin_ids:
+            return fail("Adminlarni faqat asosiy adminlar qo'sha oladi.", 403)
+        raw = str((await self.web._body(request)).get("id", "")).strip()
+        if not raw.isdigit():
+            return fail("Telegram ID raqamini yozing (masalan 123456789).")
+        uid = int(raw)
+        user = await self.db.get_user(uid)
+        if not user:
+            return fail("Bu odam hali botga kirmagan. Avval botni ochsin.")
+        await self.svc.set_admins(self.svc.extra_admins | {uid})
+        return ok(name=user["full_name"] or raw)
+
+    async def del_admin(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        if me.id not in self.svc.config.admin_ids:
+            return fail("Adminlarni faqat asosiy adminlar o'chira oladi.", 403)
+        uid = int(request.match_info["id"])
+        await self.svc.set_admins(frozenset(i for i in self.svc.extra_admins if i != uid))
+        return ok()
+
+    # ------------------------------------------------------------------ e'lon
+    async def audiences(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        return ok(items=[{"key": k, "label": v, "count": await self.db.segment_count(k)} for k, v in _SEGMENTS.items()])
+
+    async def job(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        return ok(job=self.svc.job)
+
+    async def broadcast(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        if self.svc.job and not self.svc.job["done"]:
+            return fail("Oldingi e'lon hali yuborilmoqda.")
+        form = await request.post()
+        fields = {k: str(v)[:4000] for k, v in form.items() if isinstance(v, str)}
+        upload = form.get("file")
+        photo: bytes | None = upload.file.read() if isinstance(upload, web.FileField) else None
+        photo = photo or None
+        if photo and len(photo) > 8 * 1024 * 1024:
+            return fail("Rasm 8 MB dan katta.")
+        if photo and not (photo.startswith(b"\xff\xd8") or photo.startswith(b"\x89PNG") or photo[8:12] == b"WEBP"):
+            return fail("Rasm JPG, PNG yoki WEBP bo'lsin.")
+        text = _rich(fields.get("text", ""))
+        if not text and not photo:
+            return fail("Xabar matnini yozing.")
+        if photo and len(text) > 1024:
+            return fail("Rasmli xabar matni 1024 belgidan oshmasin.")
+        segment = fields.get("segment", "all")
+        if segment not in _SEGMENTS:
+            return fail("Auditoriya topilmadi.")
+        test = fields.get("test") == "1"
+        ids = [me.id] if test else await self.db.segment_ids(segment)
+        if not ids:
+            return fail("Bu auditoriyada hech kim yo'q.")
+        job = self.svc.start_broadcast(ids, text, photo, fields.get("button") == "1",
+                                       "Sinov" if test else _SEGMENTS[segment], test)
+        return ok(job=job)
+
+    # ---------------------------------------------------------------- eksport
+    async def export(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        rows = await self.db.users_export()
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["ID", "Ism", "Username", "Qo'shilgan", "Obuna", "Bloklagan", "Kim orqali",
+                    "Archa", "Archadagi tilaklar", "Osgan tilaklari", "Taklif qilganlari"])
+        for r in rows:
+            w.writerow([r["user_id"], r["full_name"], ("@" + r["username"]) if r["username"] else "", r["created_at"][:16],
+                        "ha" if r["subscribed"] else "", "ha" if r["blocked"] else "", r["referrer_id"] or "",
+                        r["tree"] or "", r["wishes"], r["hung"], r["invited"]])
+        if self.svc.bot is None:
+            return ok(total=len(rows))
+        data = ("﻿" + buf.getvalue()).encode("utf-8")
+        try:
+            await self.svc.bot.send_document(me.id, BufferedInputFile(data, "archa-foydalanuvchilar.csv"),
+                                             caption=f"👥 Foydalanuvchilar: {len(rows)} ta")
+        except TelegramAPIError as exc:
+            return fail(f"Fayl yuborilmadi: {exc}. Botga /start bosing.")
+        return ok(total=len(rows))
+
+    # ----------------------------------------------------------------- musiqa
+    async def upload_music(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        reader = await request.multipart()
+        part = await reader.next()
+        if not part or part.name != "file":
+            return fail("Fayl topilmadi.")
+        data = await part.read(decode=False)
+        if len(data) > 12 * 1024 * 1024:
+            return fail("Musiqa 12 MB dan katta. Qisqaroq yoki siqilgan mp3 yuklang.")
+        ext = _audio_ext(data)
+        if not ext:
+            return fail("Faqat MP3, M4A yoki OGG fayl yuklang.")
+        d = self._data_dir()
+        old = d / self.svc.music_file if self.svc.music_file else None
+        name = f"music-{int(datetime.now(timezone.utc).timestamp())}.{ext}"
+        (d / name).write_bytes(data)
+        if old and old.is_file() and old.name.startswith("music-"):
+            old.unlink()
+        await self.svc.set_music(file=name, on=True)
+        return ok(url="/music?v=" + name)
+
+    async def delete_music(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        if self.svc.music_file:
+            path = self._data_dir() / self.svc.music_file
+            if path.is_file() and path.name.startswith("music-"):
+                path.unlink()
+        await self.svc.set_music(file="", on=False)
+        return ok()

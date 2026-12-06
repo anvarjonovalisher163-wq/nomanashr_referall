@@ -289,7 +289,8 @@
     if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
     S = data;
     clockSkew = new Date(S.now).getTime() - Date.now();
-    if (wantAdmin() && S.me.admin) return adminScreen();
+    if (wantAdmin() && S.me.admin) { location.replace('/admin'); return; }
+    startMusic(S.music);
     if (S.view) return friendScreen();
     if (target && String(S.me.id) !== target) toast("Bu archa topilmadi — o'zingiznikini oching");
     if (!S.myTree) return createScreen();
@@ -361,7 +362,7 @@
     const packsBtn = el.querySelector('[data-packs]');
     if (packsBtn) packsBtn.onclick = packsSheet;
     const adm = el.querySelector('[data-admin]');
-    if (adm) adm.onclick = adminScreen;
+    if (adm) adm.onclick = () => { location.href = '/admin'; };
     el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
     el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.wish))));
     if (fresh) setTimeout(() => toast('Archa tayyor! Endi havolani yuboring 🎁'), 300);
@@ -385,7 +386,7 @@
 
   function shareTree(t) {
     haptic();
-    const text = "🎄 Archamga tilak osib keting! 1-yanvar 00:00 da o'qiyman ✨";
+    const text = S.shareText || "🎄 Archamga tilak osib keting! 1-yanvar 00:00 da o'qiyman ✨";
     openLink('https://t.me/share/url?url=' + encodeURIComponent(t.link) + '&text=' + encodeURIComponent(text));
   }
 
@@ -748,93 +749,6 @@
   }
 
   // ------------------------------------------------------------------ admin
-  async function adminScreen() {
-    const el = setMain(`<div class="screen">
-      <div class="row" style="align-items:center;flex:0 0 auto;margin-bottom:8px">
-        <button class="link" style="flex:0 0 auto;white-space:nowrap;padding:6px 0;text-align:left" data-back>← Archa</button>
-        <div style="flex:1;text-align:right" class="eyebrow">Admin</div>
-      </div>
-      <div data-body><div class="boot" style="min-height:40vh"><div class="spinner"></div></div></div>
-    </div>`);
-    el.querySelector('[data-back]').onclick = () => { qs.delete('admin'); if (tg && tg.initDataUnsafe) tg.initDataUnsafe.start_param = ''; load(); };
-    const r = await api('GET', '/api/admin');
-    const body = el.querySelector('[data-body]');
-    if (!r.ok) { body.innerHTML = `<p class="muted center">${esc(r.message)}</p>`; return; }
-    const st = r.stats;
-    const n = (x) => Number(x || 0).toLocaleString('ru-RU').replace(/,/g, ' ');
-    body.innerHTML = `
-      <div class="admin-grid">
-        ${[['Foydalanuvchi', st.users], ['Obuna bo\'lgan', st.subscribed], ['Archa', st.trees], ['Tilak', st.wishes], ['Premium', st.premium], ['Paket', st.packs], ['Daromad', n(st.uzs) + " so'm"]]
-          .map(([l, v]) => `<div class="glass"><b>${typeof v === 'number' ? n(v) : v}</b><small>${l}</small></div>`).join('')}
-      </div>
-      <div class="section"><h3>Tekshiruvdagi cheklar · ${r.orders.length}</h3>
-        ${r.orders.length ? r.orders.map((o) => `<div class="order glass" data-order="${o.id}">
-          <div class="order-head"><b>#${o.id} · ${esc(o.title)}</b><span>${sum(o.amount)}</span></div>
-          <div class="muted" style="font-size:13px">${esc(o.buyer)}${o.username ? ' · @' + esc(o.username) : ''} ${o.pack ? ' · paket' : ` → «${esc(o.tree || '')}» archasi`}</div>
-          <img class="receipt" alt="chek" data-receipt="${o.id}">
-          <div class="row"><button class="btn small ghost" data-no="${o.id}">❌ Rad etish</button><button class="btn small gold" data-ok="${o.id}">✅ Tasdiqlash</button></div>
-        </div>`).join('') : '<p class="muted">Hozircha yangi chek yo\'q.</p>'}
-      </div>
-      <div class="section"><h3>To'lov va obuna sozlamalari</h3>
-        <label class="muted" style="font-size:13px">Karta raqami (bo'sh = karta to'lovi o'chiq)</label>
-        <input class="dark-input" data-s-card inputmode="numeric" maxlength="23" placeholder="8600 0000 0000 0000" value="${esc(r.settings.card)}">
-        <label class="muted" style="font-size:13px">Karta egasi</label>
-        <input class="dark-input" data-s-holder maxlength="64" placeholder="Ism Familiya" value="${esc(r.settings.holder)}">
-        <label class="muted" style="font-size:13px">Majburiy obuna kanallari (vergul bilan, bo'sh = yo'q)</label>
-        <input class="dark-input" data-s-channels placeholder="@kanal" value="${esc(r.settings.channels)}">
-        <p class="muted" style="font-size:12px;margin:6px 0">Bot kanalda admin bo'lishi kerak, aks holda obuna tekshirilmaydi.</p>
-        <button class="btn small gold" data-s-save>💾 Saqlash</button>
-      </div>
-      <div class="section"><h3>Tilakni yashirish (shikoyat bo'lsa)</h3>
-        <div class="row"><input class="dark-input" data-hideid inputmode="numeric" placeholder="Tilak raqami"><button class="btn small ghost" style="flex:0 0 120px" data-hide>Yashirish</button></div>
-      </div>
-      <div class="section"><h3>Eng ko'p odam olib kelganlar</h3>
-        ${r.top.length ? r.top.map((t, i) => `<div class="top-row"><span>${i + 1}. ${esc(t.name)}${t.username ? ' · @' + esc(t.username) : ''}</span><b>${t.n}</b></div>`).join('') : '<p class="muted">Hali yo\'q.</p>'}
-      </div>`;
-    body.querySelectorAll('[data-receipt]').forEach(async (img) => {
-      try {
-        const res = await fetch('/api/admin/receipt/' + img.dataset.receipt, { headers: { Authorization: authHeader() } });
-        if (res.ok) img.src = URL.createObjectURL(await res.blob());
-      } catch (_) {}
-      img.onclick = () => img.src && window.open(img.src, '_blank');
-    });
-    const decide = async (id, decision, btn) => {
-      btn.disabled = true;
-      const x = await api('POST', '/api/admin/order/' + id, { decision });
-      if (!x.ok) { toast(x.message); btn.disabled = false; return; }
-      notify('success');
-      toast(decision === 'ok' ? 'Tasdiqlandi — shar osildi ✅' : 'Rad etildi');
-      adminScreen();
-    };
-    body.querySelectorAll('[data-ok]').forEach((b) => (b.onclick = () => decide(b.dataset.ok, 'ok', b)));
-    body.querySelectorAll('[data-no]').forEach((b) => (b.onclick = () => decide(b.dataset.no, 'no', b)));
-    body.querySelector('[data-s-card]').oninput = (e) => {
-      const d = e.target.value.replace(/\D/g, '').slice(0, 19);
-      e.target.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
-    };
-    body.querySelector('[data-s-save]').onclick = async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      const x = await api('POST', '/api/admin/settings', {
-        card: body.querySelector('[data-s-card]').value,
-        holder: body.querySelector('[data-s-holder]').value,
-        channels: body.querySelector('[data-s-channels]').value,
-      });
-      btn.disabled = false;
-      if (!x.ok) return toast(x.message);
-      notify('success');
-      toast('Saqlandi ✅');
-      body.querySelector('[data-s-card]').value = x.settings.card;
-      body.querySelector('[data-s-channels]').value = x.settings.channels;
-    };
-    body.querySelector('[data-hide]').onclick = async () => {
-      const id = body.querySelector('[data-hideid]').value.trim();
-      if (!/^\d+$/.test(id)) return toast('Tilak raqamini yozing');
-      const x = await api('POST', `/api/admin/wish/${id}/hide`, { hidden: true });
-      toast(x.ok ? `Tilak #${id} yashirildi` : x.message);
-    };
-  }
-
   // ------------------------------------------------------------------ obuna
   function channelsHtml(channels) {
     return `<div class="channels"><p class="muted center" style="margin:0">Davom etish uchun kanalga obuna bo'ling:</p>
@@ -856,6 +770,35 @@
   }
 
   // ------------------------------------------------------------------ qor
+  // ------------------------------------------------------------------ musiqa
+  let music = null;
+  function startMusic(m) {
+    if (!m || !m.url || music) return;
+    music = new Audio(m.url);
+    music.loop = true;
+    music.volume = Math.min(1, (m.volume || 40) / 100);
+    let muted = localStorage.getItem('archa-muted') === '1';
+    const btn = document.createElement('button');
+    btn.className = 'music-btn';
+    btn.setAttribute('aria-label', 'Musiqa');
+    const paint = () => { btn.classList.toggle('off', muted); btn.innerHTML = muted ? '♪̸' : '♪'; };
+    const play = () => { if (!muted && document.visibilityState === 'visible') music.play().catch(() => {}); };
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      muted = !muted;
+      localStorage.setItem('archa-muted', muted ? '1' : '0');
+      paint();
+      if (muted) music.pause(); else play();
+    };
+    paint();
+    document.body.appendChild(btn);
+    // Telefonlar ovozni faqat foydalanuvchi ekranga tekkandan keyin yoqishga ruxsat beradi
+    const unlock = () => { play(); window.removeEventListener('pointerdown', unlock, true); };
+    window.addEventListener('pointerdown', unlock, true);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') play(); else music.pause(); });
+    play();
+  }
+
   function snow() {
     const c = document.getElementById('snow');
     const ctx = c.getContext('2d');

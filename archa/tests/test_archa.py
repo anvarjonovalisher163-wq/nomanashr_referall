@@ -5,6 +5,7 @@ import os
 os.environ.setdefault("ARCHA_DEV", "1")
 
 import aiohttp  # noqa: E402
+from aiohttp import FormData  # noqa: E402
 from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
 
 from archa import logic  # noqa: E402
@@ -35,9 +36,11 @@ def test_flow(tmp_path, monkeypatch):
         db = Database(config.db_path)
         await db.connect()
         svc = Service(None, db, config, "test_bot")
-        async with TestClient(TestServer(Api(svc).app())) as c:
-            await flow(c)
-        await db.close()
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await flow(c)
+        finally:
+            await db.close()
 
     asyncio.run(run())
 
@@ -96,12 +99,44 @@ async def flow(client):
     assert (await client.get("/api/admin", headers=H(2))).status == 403
     assert (await client.post("/api/admin/settings", json={"card": "1"}, headers=H(2))).status == 403
     bad = await (await client.post("/api/admin/settings", json={"card": "123"}, headers=H(1))).json()
-    assert bad["code"] == "card"
-    bad = await (await client.post("/api/admin/settings", json={"card": "", "channels": "kanal"}, headers=H(1))).json()
-    assert bad["code"] == "channels"
-    st = await (await client.post("/api/admin/settings", json={
-        "card": "9860123412341234", "holder": " Ali  Valiyev ", "channels": ""}, headers=H(1))).json()
-    assert st["settings"] == {"card": "9860 1234 1234 1234", "holder": "Ali Valiyev", "channels": ""}
+    assert not bad["ok"]
+    assert (await (await client.post("/api/admin/settings", json={
+        "card": "9860123412341234", "holder": " Ali  Valiyev "}, headers=H(1))).json())["ok"]
+    st = await (await client.get("/api/admin/settings", headers=H(1))).json()
+    assert st["card"] == "9860 1234 1234 1234" and st["holder"] == "Ali Valiyev"
+    assert (await (await client.post("/api/admin/settings", json={"price": {"kind": "kristall", "uzs": 15000}},
+                                     headers=H(1))).json())["ok"]
+    assert (await (await client.post("/api/admin/pack", json={"kind": "naqsh", "qty": 5, "uzs": 25000},
+                                     headers=H(1))).json())["ok"]
+    assert (await (await client.post("/api/admin/settings", json={"text": {"key": "share", "value": "Salom!"}},
+                                     headers=H(1))).json())["ok"]
+    assert (await (await client.post("/api/admin/channel", json={"ref": "kanal"}, headers=H(1))).json())["ok"] is False
+    assert (await (await client.post("/api/admin/channel", json={"ref": "https://t.me/archa_kanal"},
+                                     headers=H(1))).json())["ok"]
+    await client.post("/api/admin/channel/delete", json={"ref": "@archa_kanal"}, headers=H(1))
+    st = await (await client.get("/api/admin/settings", headers=H(1))).json()
+    assert [p for p in st["prices"] if p["kind"] == "kristall"][0]["uzs"] == 15000
+    assert any(p["id"] == "naqsh5" for p in st["packs"]) and st["channels"] == []
+    state = await (await client.get("/api/state", headers=H(3))).json()
+    assert state["shareText"] == "Salom!"
+    await client.post("/api/admin/pack/delete", json={"id": "naqsh5"}, headers=H(1))
+    await client.post("/api/admin/settings", json={"price": {"kind": "kristall", "uzs": 12000}}, headers=H(1))
+    ov = await (await client.get("/api/admin/overview", headers=H(1))).json()
+    assert ov["ok"] and ov["stats"]["users"] >= 2
+    aud = await (await client.get("/api/admin/audiences", headers=H(1))).json()
+    assert {a["key"] for a in aud["items"]} == {"all", "owners", "no_tree", "empty"}
+    music = FormData()
+    music.add_field("file", b"ID3" + b"\0" * 500, filename="m.mp3")
+    assert (await (await client.post("/api/admin/music", data=music, headers=H(1))).json())["ok"]
+    state = await (await client.get("/api/state", headers=H(3))).json()
+    assert state["music"]["url"].startswith("/music")
+    assert (await client.get(state["music"]["url"])).status == 200
+    await client.post("/api/admin/music/delete", headers=H(1))
+    form = FormData()
+    form.add_field("text", "**Salom** hammaga")
+    form.add_field("test", "1")
+    bc = await (await client.post("/api/admin/broadcast", data=form, headers=H(1))).json()
+    assert bc["ok"] and bc["job"]["total"] == 1
     adm = await (await client.get("/api/admin", headers=H(1))).json()
     assert [o["id"] for o in adm["orders"]] == [oid]
     rc = await client.get(f"/api/admin/receipt/{oid}", headers=H(1))

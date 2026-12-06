@@ -14,7 +14,7 @@ from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
-from archa.config import Config
+from archa.config import Config, Pack, Price, _packs
 from archa.db import Database, now_iso as _now
 from archa.logic import PREMIUM_TITLES
 
@@ -31,11 +31,25 @@ class Channel:
     url: str
 
 
-_SETTINGS = {"card_number": "card_number", "card_holder": "card_holder", "channels": "channel_refs"}
+DEFAULT_TEXTS = {
+    "share": "🎄 Archamga tilak osib keting! 1-yanvar 00:00 da o'qiyman ✨",
+    "welcome": ("Salom, {name}! 🎄\n\nO'z Yangi yil archangizni yarating va havolani do'stlaringizga yuboring. "
+                "Ular archangizga tilak osadi, siz esa ularni <b>1-yanvar soat 00:00</b> da o'qiysiz."),
+    "opened": "🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi — sizni <b>{count}</b> ta tilak kutmoqda.",
+}
+TEXT_INFO = {
+    "share": ("Ulashish matni", "Do'stlarga yuborilganda havola bilan birga boradi", []),
+    "welcome": ("/start xabari", "Botga birinchi kirganda", ["name"]),
+    "opened": ("1-yanvar xabari", "Archalar ochilganda har bir egaga", ["count"]),
+}
 
 
 def _split_channels(raw: str) -> tuple[str, ...]:
     return tuple(c.strip() for c in raw.replace("\n", ",").split(",") if c.strip())
+
+
+def _int_set(raw: str) -> frozenset[int]:
+    return frozenset(int(x) for x in raw.replace(" ", "").split(",") if x.lstrip("-").isdigit())
 
 
 class Service:
@@ -50,33 +64,110 @@ class Service:
         self.card_number = config.card_number
         self.card_holder = config.card_holder
         self.channel_refs: tuple[str, ...] = config.channels
+        self.prices: dict[str, Price] = dict(config.prices)
+        self.packs: tuple[Pack, ...] = config.packs
+        self.open_at: datetime = config.open_at
+        self.extra_admins: frozenset[int] = frozenset()
+        self.accepting = True
+        self.texts: dict[str, str] = {}
+        self.job: dict | None = None
+        self.music_file = ""        # data/ ichidagi fayl nomi
+        self.music_on = False
+        self.music_volume = 40      # foiz
+        self._job_task: asyncio.Task | None = None
 
     async def load_settings(self) -> None:
-        for key, attr in _SETTINGS.items():
-            value = await self.db.get_setting(key, None)
-            if value is not None:
-                setattr(self, attr, value)
-        if isinstance(self.channel_refs, str):
-            self.channel_refs = _split_channels(self.channel_refs)
+        g = self.db.get_setting
+        if (v := await g("card_number", None)) is not None:
+            self.card_number = v
+        if (v := await g("card_holder", None)) is not None:
+            self.card_holder = v
+        if (v := await g("channels", None)) is not None:
+            self.channel_refs = _split_channels(v)
+        if v := await g("prices", None):
+            for kind, pair in json.loads(v).items():
+                if kind in self.prices:
+                    self.prices[kind] = Price(int(pair[0]), int(pair[1]))
+        if (v := await g("packs", None)) is not None:
+            self.packs = tuple(p for p in _packs(v) if p.kind in self.prices)
+        if v := await g("open_at", None):
+            self.open_at = datetime.fromisoformat(v)
+        if v := await g("admins", None):
+            self.extra_admins = _int_set(v)
+        self.accepting = (await g("accepting", "1")) != "0"
+        self.music_file = await g("music_file", "") or ""
+        self.music_on = (await g("music_on", "0")) == "1" and bool(self.music_file)
+        self.music_volume = int(await g("music_volume", "40") or 40)
+        if v := await g("texts", None):
+            self.texts = {k: t for k, t in json.loads(v).items() if k in DEFAULT_TEXTS}
 
-    async def save_settings(self, card_number: str, card_holder: str, channels: str) -> None:
-        self.card_number, self.card_holder = card_number, card_holder
-        self.channel_refs = _split_channels(channels)
-        await self.db.set_setting("card_number", card_number)
-        await self.db.set_setting("card_holder", card_holder)
-        await self.db.set_setting("channels", ",".join(self.channel_refs))
+    def text(self, key: str, **values) -> str:
+        raw = self.texts.get(key) or DEFAULT_TEXTS[key]
+        for k, v in values.items():
+            raw = raw.replace("{" + k + "}", str(v))
+        return raw
+
+    # -------------------------------------------------- admin panelidan o'zgartirish
+    async def set_card(self, number: str, holder: str) -> None:
+        self.card_number, self.card_holder = number, holder
+        await self.db.set_setting("card_number", number)
+        await self.db.set_setting("card_holder", holder)
+
+    async def set_channels(self, refs: tuple[str, ...]) -> None:
+        self.channel_refs = refs
+        await self.db.set_setting("channels", ",".join(refs))
         self._channels = None
         self._sub_cache.clear()
 
-    def settings(self) -> dict:
-        return {"card": self.card_number, "holder": self.card_holder, "channels": ", ".join(self.channel_refs)}
+    async def set_price(self, kind: str, stars: int, uzs: int) -> None:
+        self.prices[kind] = Price(stars, uzs)
+        await self.db.set_setting("prices", json.dumps({k: [p.stars, p.uzs] for k, p in self.prices.items()}))
+
+    async def set_packs(self, packs: tuple[Pack, ...]) -> None:
+        self.packs = packs
+        await self.db.set_setting("packs", ",".join(f"{p.kind}:{p.qty}:{p.uzs}" for p in packs))
+
+    async def set_open_at(self, when: datetime) -> None:
+        self.open_at = when
+        await self.db.set_setting("open_at", when.isoformat())
+        if not self.opened():
+            await self.db.set_setting("opened_sent", "0")
+
+    async def set_accepting(self, on: bool) -> None:
+        self.accepting = on
+        await self.db.set_setting("accepting", "1" if on else "0")
+
+    async def set_admins(self, ids: frozenset[int]) -> None:
+        self.extra_admins = frozenset(i for i in ids if i not in self.config.admin_ids)
+        await self.db.set_setting("admins", ",".join(str(i) for i in sorted(self.extra_admins)))
+
+    async def set_text(self, key: str, value: str) -> None:
+        if value.strip() and value != DEFAULT_TEXTS[key]:
+            self.texts[key] = value
+        else:
+            self.texts.pop(key, None)
+        await self.db.set_setting("texts", json.dumps(self.texts, ensure_ascii=False))
+
+    async def set_music(self, file: str | None = None, on: bool | None = None, volume: int | None = None) -> None:
+        if file is not None:
+            self.music_file = file
+            await self.db.set_setting("music_file", file)
+        if on is not None:
+            await self.db.set_setting("music_on", "1" if on else "0")
+        if volume is not None:
+            self.music_volume = max(5, min(100, volume))
+            await self.db.set_setting("music_volume", str(self.music_volume))
+        self.music_on = (await self.db.get_setting("music_on", "0")) == "1" and bool(self.music_file)
+
+    def admin_ids(self) -> list[int]:
+        return sorted(self.config.admin_ids | self.extra_admins)
 
     # ---------------------------------------------------------------- helpers
     def is_admin(self, user_id: int) -> bool:
-        return user_id in self.config.admin_ids
+        return user_id in self.config.admin_ids or user_id in self.extra_admins
 
     def opened(self, now: datetime | None = None) -> bool:
-        return (now or datetime.now(timezone.utc)) >= self.config.open_at
+        return (now or datetime.now(timezone.utc)) >= self.open_at
 
     def tree_link(self, owner_id: int) -> str:
         if self.config.app_name:   # Mini App to'g'ridan-to'g'ri ochiladi (bot chatiga kirmasdan)
@@ -95,22 +186,50 @@ class Service:
         ]])
 
     async def send(self, user_id: int, text: str, markup: InlineKeyboardMarkup | None = None) -> bool:
+        return await self.deliver(user_id, text, markup) == "ok"
+
+    async def deliver(self, user_id: int, text: str, markup: InlineKeyboardMarkup | None = None,
+                      photo: bytes | None = None) -> str:
+        """Xabar (ixtiyoriy rasm bilan) yuboradi: ok | blocked | fail."""
         if self.bot is None:
             log.info("[dev] -> %s: %s", user_id, text)
-            return True
+            return "ok"
         for _ in range(3):
             try:
-                await self.bot.send_message(user_id, text, reply_markup=markup)
-                return True
+                if photo:
+                    await self.bot.send_photo(user_id, BufferedInputFile(photo, "rasm.jpg"),
+                                              caption=text or None, reply_markup=markup)
+                else:
+                    await self.bot.send_message(user_id, text, reply_markup=markup)
+                return "ok"
             except TelegramRetryAfter as exc:
                 await asyncio.sleep(exc.retry_after + 0.5)
             except TelegramForbiddenError:
                 await self.db.set_blocked(user_id)
-                return False
+                return "blocked"
             except TelegramAPIError as exc:
                 log.warning("Xabar yuborilmadi (%s): %s", user_id, exc)
-                return False
-        return False
+                return "fail"
+        return "fail"
+
+    # ----------------------------------------------------------------- e'lon
+    def start_broadcast(self, ids: list[int], text: str, photo: bytes | None, button: bool,
+                        label: str, test: bool = False) -> dict:
+        job = {"total": len(ids), "sent": 0, "blocked": 0, "failed": 0, "done": False,
+               "segment": label, "test": test}
+        self.job = job
+        markup = self.app_kb("🎄 Archani ochish") if button else None
+
+        async def run() -> None:
+            for i, uid in enumerate(ids):
+                res = await self.deliver(uid, text, markup, photo)
+                job["sent" if res == "ok" else "blocked" if res == "blocked" else "failed"] += 1
+                if i % 25 == 24:
+                    await asyncio.sleep(1.1)
+            job["done"] = True
+
+        self._job_task = asyncio.create_task(run())
+        return job
 
     async def send_photo(self, user_id: int, photo: bytes, caption: str,
                          markup: InlineKeyboardMarkup | None = None) -> bool:
@@ -242,7 +361,7 @@ class Service:
         for i, owner in enumerate(owners):
             count = await self.db.wish_count(owner)
             if count:
-                text = f"🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi — sizni <b>{count}</b> ta tilak kutmoqda."
+                text = self.text("opened", count=count)
             else:
                 text = "🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi. Yangi yilda barcha orzularingiz ushalsin!"
             await self.send(owner, text, kb)

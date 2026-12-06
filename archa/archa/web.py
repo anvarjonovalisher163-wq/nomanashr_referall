@@ -14,6 +14,7 @@ from aiohttp import web
 
 from archa import logic
 from archa.auth import WebAppUser, validate_init_data
+from archa.admin import AdminApi
 from archa.service import Service
 
 log = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ class Api:
         self._rate: dict[int, deque[float]] = defaultdict(deque)
 
     def app(self) -> web.Application:
-        app = web.Application(middlewares=[self._headers], client_max_size=7 * 1024 * 1024)
+        app = web.Application(middlewares=[self._headers], client_max_size=14 * 1024 * 1024)
         app.router.add_get("/", self.index)
         app.router.add_static("/static/", STATIC, show_index=False)
         app.router.add_get("/api/state", self.state)
@@ -59,8 +60,8 @@ class Api:
         app.router.add_get("/api/admin/receipt/{id:\\d+}", self.admin_receipt)
         app.router.add_post("/api/admin/order/{id:\\d+}", self.admin_decide)
         app.router.add_post("/api/admin/wish/{id:\\d+}/hide", self.admin_hide)
-        app.router.add_post("/api/admin/settings", self.admin_settings)
         app.router.add_get("/healthz", self.health)
+        AdminApi(self).routes(app)
         app.on_startup.append(self._load)
         return app
 
@@ -125,7 +126,7 @@ class Api:
 
     # ----------------------------------------------------------------- state
     def _catalog(self) -> dict:
-        prices = self.config.prices
+        prices = self.svc.prices
         return {
             "free": list(logic.FREE_KINDS),
             "premium": [
@@ -137,7 +138,7 @@ class Api:
             "packs": [
                 {"id": p.id, "kind": p.kind, "title": logic.PREMIUM_TITLES[p.kind], "qty": p.qty, "uzs": p.uzs,
                  "full": p.qty * prices[p.kind].uzs}
-                for p in self.config.packs
+                for p in self.svc.packs
             ] if self.svc.card_number else [],
             "stars": not self.config.shared,
         }
@@ -187,7 +188,8 @@ class Api:
         return ok(
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
                 "credits": await self.db.credits(user.id)},
-            now=datetime.now(timezone.utc).isoformat(), openAt=self.config.open_at.isoformat(),
+            now=datetime.now(timezone.utc).isoformat(), openAt=self.svc.open_at.isoformat(), shareText=self.svc.text("share"),
+            music={"url": "/music?v=" + self.svc.music_file, "volume": self.svc.music_volume} if self.svc.music_on else None,
             opened=self.svc.opened(), myTree=my_tree, view=view, freeUsed=free_used,
             catalog=self._catalog(), bot=self.svc.bot_username,
         )
@@ -230,6 +232,8 @@ class Api:
             return fail("owner", "Archa topilmadi.")
         if self.svc.opened():
             return fail("closed", "Archalar ochildi — yangi tilaklar qabul qilinmaydi.")
+        if not self.svc.accepting:
+            return fail("paused", "Tilak osish vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
         if err := await self._sub_error(user.id):
             return err
 
@@ -273,7 +277,7 @@ class Api:
 
     async def _premium(self, user: WebAppUser, owner_id: int, title: str, kind: str, draft: dict,
                        method: str) -> web.Response:
-        price = self.config.prices[kind]
+        price = self.svc.prices[kind]
         name = logic.PREMIUM_TITLES[kind]
         if method == "card" or self.config.shared:
             if not self.svc.card_number:
@@ -306,11 +310,13 @@ class Api:
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         pack_id = str((await self._body(request)).get("pack"))
-        pack = next((p for p in self.config.packs if p.id == pack_id), None)
+        pack = next((p for p in self.svc.packs if p.id == pack_id), None)
         if not pack or not self.svc.card_number:
             return fail("pack", "Paket topilmadi.")
         if self.svc.opened():
             return fail("closed", "Archalar ochildi — yangi tilaklar qabul qilinmaydi.")
+        if not self.svc.accepting:
+            return fail("paused", "Tilak osish vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
         if self._limited(user.id):
             return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
         title = order_title(pack.kind, pack.qty)
@@ -371,8 +377,8 @@ class Api:
         kb = None
         if self.config.webapp_url:
             kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-                text="🧾 Ko'rib chiqish", web_app=WebAppInfo(url=self.config.webapp_url + "/?admin=1"))]])
-        for admin in self.config.admin_ids:
+                text="🧾 Ko'rib chiqish", web_app=WebAppInfo(url=self.config.webapp_url + "/admin"))]])
+        for admin in self.svc.admin_ids():
             await self.svc.send_photo(admin, photo, caption, kb)
 
     async def cancel_order(self, request: web.Request) -> web.Response:
@@ -400,7 +406,7 @@ class Api:
         } for o in await self.db.orders_for_review()]
         top = [{"name": r["full_name"] or str(r["user_id"]), "username": r["username"], "n": r["n"]}
                for r in await self.db.top_inviters()]
-        return ok(stats=await self.db.stats(), orders=orders, top=top, settings=self.svc.settings())
+        return ok(stats=await self.db.stats(), orders=orders, top=top)
 
     async def admin_receipt(self, request: web.Request) -> web.StreamResponse:
         if not await self._admin(request):
@@ -420,25 +426,6 @@ class Api:
         if not done:
             return fail("state", "Bu buyurtma allaqachon ko'rib chiqilgan.", status=409)
         return ok()
-
-    async def admin_settings(self, request: web.Request) -> web.Response:
-        if not await self._admin(request):
-            return fail("forbidden", "Faqat adminlar uchun.", status=403)
-        body = await self._body(request)
-        card = "".join(ch for ch in str(body.get("card", "")) if ch.isdigit() or ch == " ").strip()
-        card = " ".join(card.split())
-        digits = card.replace(" ", "")
-        if digits and not 12 <= len(digits) <= 19:
-            return fail("card", "Karta raqami noto'g'ri (16 ta raqam).")
-        if digits and len(digits) == 16:
-            card = " ".join(digits[i:i + 4] for i in range(0, 16, 4))
-        holder = " ".join(str(body.get("holder", "")).split())[:64]
-        channels = str(body.get("channels", ""))[:300]
-        for ref in (c.strip() for c in channels.replace("\n", ",").split(",")):
-            if ref and not (ref.startswith("@") and len(ref) > 2 or ref.lstrip("-").isdigit()):
-                return fail("channels", f"Kanal noto'g'ri: {ref} (@kanal yoki -100... ko'rinishida)")
-        await self.svc.save_settings(card, holder, channels)
-        return ok(settings=self.svc.settings())
 
     async def admin_hide(self, request: web.Request) -> web.Response:
         if not await self._admin(request):

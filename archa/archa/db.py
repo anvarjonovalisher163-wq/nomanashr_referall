@@ -77,6 +77,14 @@ CREATE TABLE IF NOT EXISTS settings (
 """
 
 
+def _day_start() -> str:
+    """Toshkent vaqti bilan bugungi kun boshi (UTC ISO) — «bugun» hisoblari uchun."""
+    from datetime import timedelta
+    tash = datetime.now(timezone.utc) + timedelta(hours=5)
+    start = tash.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5)
+    return start.isoformat(timespec="seconds")
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -287,7 +295,55 @@ class Database:
             "stars": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method = 'stars'"),
             "uzs": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method = 'card'"),
             "review": await self._scalar("SELECT COUNT(*) FROM orders WHERE status = 'review'"),
+            "blocked": await self._scalar("SELECT COUNT(*) FROM users WHERE blocked = 1"),
+            "users_today": await self._scalar("SELECT COUNT(*) FROM users WHERE created_at >= ?", _day_start()),
+            "trees_today": await self._scalar("SELECT COUNT(*) FROM trees WHERE created_at >= ?", _day_start()),
+            "wishes_today": await self._scalar("SELECT COUNT(*) FROM wishes WHERE created_at >= ?", _day_start()),
+            "hidden": await self._scalar("SELECT COUNT(*) FROM wishes WHERE hidden = 1"),
         }
+
+    # ------------------------------------------------------------------ admin
+    _SEGMENTS = {
+        "all": "SELECT user_id FROM users WHERE blocked = 0",
+        "owners": "SELECT u.user_id FROM users u JOIN trees t ON t.owner_id = u.user_id WHERE u.blocked = 0",
+        "no_tree": "SELECT u.user_id FROM users u LEFT JOIN trees t ON t.owner_id = u.user_id "
+                   "WHERE u.blocked = 0 AND t.owner_id IS NULL",
+        "empty": "SELECT u.user_id FROM users u JOIN trees t ON t.owner_id = u.user_id WHERE u.blocked = 0 "
+                 "AND NOT EXISTS (SELECT 1 FROM wishes w WHERE w.owner_id = u.user_id)",
+    }
+
+    async def segment_ids(self, key: str) -> list[int]:
+        return [r[0] for r in await self._all(self._SEGMENTS[key])]
+
+    async def segment_count(self, key: str) -> int:
+        return await self._scalar(f"SELECT COUNT(*) FROM ({self._SEGMENTS[key]})")
+
+    async def recent_wishes(self, limit: int = 40, wish_id: int | None = None) -> list[aiosqlite.Row]:
+        sql = ("SELECT w.*, a.full_name AS author_full, a.username AS author_username, t.title AS tree_title "
+               "FROM wishes w LEFT JOIN users a ON a.user_id = w.author_id LEFT JOIN trees t ON t.owner_id = w.owner_id ")
+        if wish_id:
+            return await self._all(sql + "WHERE w.id = ?", wish_id)
+        return await self._all(sql + "ORDER BY w.id DESC LIMIT ?", limit)
+
+    async def orders_history(self, limit: int = 30) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT o.*, b.full_name AS buyer_name, b.username AS buyer_username, t.title AS tree_title "
+            "FROM orders o LEFT JOIN users b ON b.user_id = o.buyer_id LEFT JOIN trees t ON t.owner_id = o.owner_id "
+            "WHERE o.status IN ('paid', 'rejected') ORDER BY o.id DESC LIMIT ?", limit)
+
+    async def users_export(self) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT u.user_id, u.full_name, u.username, u.created_at, u.subscribed, u.blocked, u.referrer_id, "
+            "t.title AS tree, (SELECT COUNT(*) FROM wishes w WHERE w.owner_id = u.user_id) AS wishes, "
+            "(SELECT COUNT(*) FROM wishes w WHERE w.author_id = u.user_id) AS hung, "
+            "(SELECT COUNT(*) FROM users r WHERE r.referrer_id = u.user_id) AS invited "
+            "FROM users u LEFT JOIN trees t ON t.owner_id = u.user_id ORDER BY u.created_at")
+
+    async def users_by_ids(self, ids: list[int]) -> dict[int, aiosqlite.Row]:
+        if not ids:
+            return {}
+        marks = ",".join("?" * len(ids))
+        return {r["user_id"]: r for r in await self._all(f"SELECT * FROM users WHERE user_id IN ({marks})", *ids)}
 
     async def orders_for_review(self, limit: int = 50) -> list[aiosqlite.Row]:
         return await self._all(
