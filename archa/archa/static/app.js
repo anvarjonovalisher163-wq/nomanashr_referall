@@ -7,8 +7,8 @@
   const IMG = '/static/img/';
   const TREE_RATIO = 1240 / 1080;
   const TH = IMG + 'themes/';
-  const THEME_V = 3;
-  const DEFAULT_THEME = { bg: 'ormon', tree: 'klassik' };
+  const THEME_V = 4;
+  const DEFAULT_THEME = { bg: 'xona', tree: 'klassik' };
 
   let S = null;          // /api/state javobi
   let themeMeta = { trees: {} };   // themes.json: har bir archa uchun shar joylari va uchi
@@ -162,7 +162,9 @@
     return `<div class="tree ${opened ? 'open' : ''}" data-tree data-style="${th.tree}">
       <img class="t-bg" src="${TH}bg-${th.bg}.webp?v=${THEME_V}" alt="">
       <div class="glow" style="top:${(tip * 100 - 3).toFixed(1)}%"></div>
+      ${bgFx(th.bg)}
       <img class="t-tree" src="${TH}tree-${th.tree}.webp?v=${THEME_V}" alt="">
+      <div class="sparks" data-sparks></div>
       ${balls.join('')}
       ${extra > 0 ? `<div class="more">+${extra} ta shar</div>` : ''}
     </div>`;
@@ -173,7 +175,8 @@
     if (!tree) return;
     const th = themeOf(view);
     const placed = assignSlots(view.ornaments, slotsOf(th.tree));
-    const mask = treeMask(th.tree, () => place());
+    const mask = treeMask(th.tree, () => { place(); sparkle(tree, mask, th.tree); });
+    sparkle(tree, mask, th.tree);
     const place = () => {
       const W = tree.clientWidth;
       const H = W * TREE_RATIO;
@@ -257,6 +260,32 @@
         && !(tg && tg.DeviceOrientation)) {
       DeviceOrientationEvent.requestPermission().then((r) => { if (r === 'granted') { startMotion.done = false; startMotion(); } }).catch(() => {});
     }
+  }
+
+  // ------------------------------------------------------------------ jonli archa
+  // Chiroqlar: archa konturi ichida tasodifiy nuqtalarda miltillaydi (har archa o'z rangida)
+  const SPARK_COLORS = { sehrli: ['#a6ffe0', '#dcbcff', '#ffe7a3'], atlas: ['#ffe39a', '#9ef0ff', '#ffb3d9'] };
+  function sparkle(tree, mask, id) {
+    const box = tree.querySelector('[data-sparks]');
+    if (!box || box.dataset.done || !(mask && mask.data)) return;
+    box.dataset.done = '1';
+    const colors = SPARK_COLORS[id] || ['#fff1c4', '#ffd98a', '#ffe9b0'];
+    const meta = themeMeta.trees[id] || { tip: 0.06 };
+    const out = [];
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let tries = 0; out.length < 34 && tries < 3000; tries++) {
+      const x = 0.12 + rnd() * 0.76, y = meta.tip + 0.08 + rnd() * (0.8 - meta.tip);
+      if (maskAt(mask, x, y) < 0.95 || maskAt(mask, x, y + 0.03) < 0.9) continue;   // shoxlar ichida, chetida emas
+      const big = rnd() < 0.18;
+      out.push(`<i class="spark${big ? ' glint' : ''}" style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%;--c:${colors[out.length % colors.length]};--d:${(2.2 + rnd() * 3).toFixed(2)}s;--dl:-${(rnd() * 5).toFixed(2)}s"></i>`);
+    }
+    box.innerHTML = out.join('');
+  }
+  // Fon jonliligi: kaminda olov, chiroqlarda iliq nur (themes.json → bgfx)
+  function bgFx(id) {
+    const fx = (themeMeta.bgfx || {})[id] || [];
+    return fx.map((f) => `<i class="bgfx ${f.k}" style="left:${f.x * 100}%;top:${f.y * 100}%;width:${f.w * 100}%"></i>`).join('');
   }
 
   // Archa konturi niqobi — archa rasmining o'zi (shaffof fon): iplar shox ichida boshlanadi

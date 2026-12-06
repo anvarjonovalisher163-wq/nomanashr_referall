@@ -85,7 +85,7 @@ def load_config() -> Config:
         "salyut": Price(_int("PRICE_SALYUT_STARS", 100), _int("PRICE_SALYUT_UZS", 25000)),
         "yulduz": Price(_int("PRICE_YULDUZ_STARS", 150), _int("PRICE_YULDUZ_UZS", 35000)),
     }
-    for item in ("bg:kamin", "bg:shafaq", "bg:samarqand", "tree:qorli", "tree:sehrli", "tree:atlas"):
+    for item in ("bg:kamin", "bg:kutubxona", "bg:mehmonxona", "tree:nurli", "tree:sehrli", "tree:atlas"):
         prices[item] = Price(50, 12000)
     return Config(
         bot_token=token or "0:dev",

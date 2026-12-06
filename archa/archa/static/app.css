@@ -236,3 +236,20 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .decor-item .tag.free { background: rgba(255, 255, 255, .85); color: #2a6b3f; }
 .decor-item .tag.own { background: #2a6b3f; color: #fff; }
 .decor-item .tag.paid { background: linear-gradient(135deg, #f6d98d, #c99a3c); color: #3a2a08; }
+
+/* ---------- jonli archa: miltillovchi chiroqlar va fon effektlari ---------- */
+.sparks { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.spark { position: absolute; width: 3%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%) scale(.3); opacity: 0;
+  background: radial-gradient(circle, #fff 0%, var(--c) 28%, transparent 70%); mix-blend-mode: screen;
+  animation: twinkle var(--d) ease-in-out var(--dl) infinite; }
+.spark.glint { width: 6%; background: radial-gradient(circle, #fff 0%, var(--c) 16%, transparent 46%),
+  linear-gradient(90deg, transparent 46%, var(--c) 50%, transparent 54%), linear-gradient(0deg, transparent 46%, var(--c) 50%, transparent 54%); }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(0deg); } 45% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(20deg); } 60% { opacity: .85; } }
+.bgfx { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; mix-blend-mode: screen; }
+.bgfx.fire { background: radial-gradient(circle, rgba(255, 170, 70, .55), rgba(255, 120, 40, .18) 45%, transparent 70%); animation: fire 1.7s steps(1, end) infinite, firesoft 3.1s ease-in-out infinite; }
+.bgfx.lamp { background: radial-gradient(circle, rgba(255, 214, 140, .32), transparent 68%); animation: lamp 5s ease-in-out infinite; }
+.bgfx.window { background: radial-gradient(circle, rgba(200, 225, 255, .22), transparent 70%); animation: lamp 7s ease-in-out infinite; }
+@keyframes fire { 0% { opacity: .85; } 13% { opacity: .55; } 27% { opacity: 1; } 41% { opacity: .7; } 58% { opacity: .95; } 72% { opacity: .6; } 86% { opacity: .9; } }
+@keyframes firesoft { 50% { transform: translate(-50%, -52%) scale(1.08); } }
+@keyframes lamp { 50% { opacity: .55; transform: translate(-50%, -50%) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .spark, .bgfx { animation: none; opacity: .6; } }

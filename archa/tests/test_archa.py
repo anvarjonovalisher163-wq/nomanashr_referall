@@ -261,7 +261,7 @@ def test_themes(tmp_path, monkeypatch):
                 assert r["code"] == "tree"
                 await c.post("/api/tree", json={"title": "Vali"}, headers=H(5))
                 st = await (await c.get("/api/state", headers=H(5))).json()
-                assert st["myTree"]["theme"] == {"bg": "ormon", "tree": "klassik"}
+                assert st["myTree"]["theme"] == {"bg": "xona", "tree": "klassik"}
                 cat = st["catalog"]["themes"]
                 assert len(cat["bg"]) == 5 and len(cat["tree"]) == 5
                 assert sum(not x["premium"] for x in cat["bg"]) == 2 and sum(x["premium"] for x in cat["tree"]) == 3
@@ -270,20 +270,20 @@ def test_themes(tmp_path, monkeypatch):
                 assert r["ok"] and r["tree"]["theme"]["tree"] == "tuvak"
                 assert (await (await c.post("/api/theme", json={"item": "tree:yoq"}, headers=H(5))).json())["code"] == "theme"
                 # premium — karta buyurtmasi, tasdiqlangach sotib olingan va qo'yilgan
-                r = await (await c.post("/api/theme", json={"item": "bg:samarqand", "pay": "card"}, headers=H(5))).json()
+                r = await (await c.post("/api/theme", json={"item": "bg:mehmonxona", "pay": "card"}, headers=H(5))).json()
                 assert r["ok"] and r["method"] == "card" and r["card"]["amount"] == 12000
-                assert "Samarqand" in r["card"]["title"]
+                assert "mehmonxona" in r["card"]["title"]
                 assert await svc.approve_order(r["order"])
                 st = await (await c.get("/api/state", headers=H(5))).json()
-                assert st["myTree"]["theme"] == {"bg": "samarqand", "tree": "tuvak"}
-                assert st["me"]["themes"] == ["bg:samarqand"]
+                assert st["myTree"]["theme"] == {"bg": "mehmonxona", "tree": "tuvak"}
+                assert st["me"]["themes"] == ["bg:mehmonxona"]
                 # do'st ham shu ko'rinishni ko'radi
                 fr = await (await c.get("/api/state?t=5", headers=H(6))).json()
-                assert fr["view"]["theme"]["bg"] == "samarqand"
+                assert fr["view"]["theme"]["bg"] == "mehmonxona"
                 # sotib olingani — keyin to'lovsiz qaytadan qo'yiladi
-                await c.post("/api/theme", json={"item": "bg:ormon"}, headers=H(5))
-                r = await (await c.post("/api/theme", json={"item": "bg:samarqand"}, headers=H(5))).json()
-                assert r["ok"] and r["tree"]["theme"]["bg"] == "samarqand"
+                await c.post("/api/theme", json={"item": "bg:oq"}, headers=H(5))
+                r = await (await c.post("/api/theme", json={"item": "bg:mehmonxona"}, headers=H(5))).json()
+                assert r["ok"] and r["tree"]["theme"]["bg"] == "mehmonxona"
                 # admin narxni o'zgartiradi
                 assert (await (await c.post("/api/admin/settings", json={"price": {"kind": "tree:atlas", "uzs": 20000}},
                                             headers=H(1))).json())["ok"]
