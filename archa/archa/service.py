@@ -70,6 +70,7 @@ class Service:
         self.config = config
         self.bot_username = bot_username
         self._sub_cache: dict[int, float] = {}
+        self.seen: dict[int, tuple] = {}   # bazaga yozilgan foydalanuvchilar (ism, username) — web keshi
         self._channels: list[Channel] | None = None
         # Admin panelidan o'zgaradigan sozlamalar (.env dagilar boshlang'ich qiymat)
         self.card_number = config.card_number
@@ -221,6 +222,7 @@ class Service:
                 await asyncio.sleep(exc.retry_after + 0.5)
             except TelegramForbiddenError:
                 await self.db.set_blocked(user_id)
+                self.seen.pop(user_id, None)   # qaytib kirsa — «bloklagan» belgisi olinadi
                 return "blocked"
             except TelegramAPIError as exc:
                 log.warning("Xabar yuborilmadi (%s): %s", user_id, exc)

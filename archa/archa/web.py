@@ -143,17 +143,28 @@ class Api:
     # ------------------------------------------------------------------ auth
     async def _user(self, request: web.Request, referrer: int | None = None) -> WebAppUser | None:
         header = request.headers.get("Authorization", "")
+        user = None
         if self.config.dev and header.startswith("dev "):
             uid, _, name = header[4:].partition(":")
             if uid.isdigit():
-                dev_user = WebAppUser(int(uid), name or f"User {uid}", "", None, "")
-                await self.db.upsert_user(dev_user.id, dev_user.full_name, None, referrer)
-                return dev_user
-        init_data = header[4:] if header.startswith("tma ") else ""
-        user = validate_init_data(init_data, self.config.bot_token)
+                user = WebAppUser(int(uid), name or f"User {uid}", "", None, "")
+        else:
+            init_data = header[4:] if header.startswith("tma ") else ""
+            user = validate_init_data(init_data, self.config.bot_token)
         if user:
-            await self.db.upsert_user(user.id, user.full_name, user.username, referrer)
+            await self._remember(user, referrer)
         return user
+
+    async def _remember(self, user: WebAppUser, referrer: int | None) -> None:
+        """Foydalanuvchini bazaga yozadi — faqat yangi bo'lsa yoki ismi o'zgargan bo'lsa (har so'rovda emas):
+        yangi yil kechasi minglab so'rovda SQLite yozuvlari navbatga tizilib qolmasin."""
+        key = (user.full_name, user.username)
+        if self.svc.seen.get(user.id) == key:
+            return
+        await self.db.upsert_user(user.id, user.full_name, user.username, referrer)
+        if len(self.svc.seen) > 200_000:
+            self.svc.seen.clear()
+        self.svc.seen[user.id] = key
 
     async def _body(self, request: web.Request) -> dict:
         try:
