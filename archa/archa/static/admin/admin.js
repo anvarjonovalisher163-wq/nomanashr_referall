@@ -126,13 +126,14 @@
       case 'texts': html = screenTexts(); break;
       case 'text': html = screenText(); break;
       case 'admins': html = screenAdmins(); break;
+      case 'users': html = screenUsers(); break;
       default: html = screenHome();
     }
     app.innerHTML = html;
     loadReceipts();
     loadWishMedia();
     if (tg && tg.BackButton) {
-      if (['wishes', 'texts', 'text', 'admins'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
+      if (['wishes', 'texts', 'text', 'admins', 'users'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
     }
   }
   function loading() { return '<div class="loader" style="min-height:50vh"><span></span></div>'; }
@@ -211,7 +212,7 @@
     return '<div class="screen with-nav">' + top() +
       '<h1 class="h-light" style="margin-top:6px">Boshqaruv</h1>' + hero +
       '<div class="grid2">' +
-      stat('mint', 'Foydalanuvchilar', num(st.users), '+' + num(st.users_today) + ' bugun') +
+      '<button data-a="go-users" style="all:unset;display:block;cursor:pointer">' + stat('mint', 'Foydalanuvchilar →', num(st.users), '+' + num(st.users_today) + ' bugun') + '</button>' +
       stat('peach', 'Archalar', num(st.trees), '+' + num(st.trees_today) + ' bugun') +
       stat('lilac', 'Tilaklar', num(st.wishes), '+' + num(st.wishes_today) + ' bugun · ' + num(st.premium) + ' premium') +
       stat('pink', 'Daromad', num(st.uzs), "so'm · " + num(st.packs) + ' paket') +
@@ -220,6 +221,7 @@
       action('yellow', I.receipt, 'Cheklarni tekshirish', st.review ? 'To\'lov cheklari tasdiq kutmoqda' : 'Yangi chek yo\'q', 'data-a="tab" data-to="orders"', st.review ? num(st.review) : '') +
       action('mint', I.mega, "E'lon yuborish", 'Foydalanuvchilarga xabar', 'data-a="tab" data-to="send"') +
       action('peach', I.ball, 'Tilaklar', 'Ko\'rish va shikoyat bo\'lsa yashirish', 'data-a="go-wishes"') +
+      action('mint', I.grid, 'Kimlar kirdi', 'Ro\'yxat, kunlik o\'sish, kim orqali kelgan', 'data-a="go-users"') +
       action('lilac', I.file, 'Foydalanuvchilar (Excel)', 'CSV fayl botga yuboriladi', 'data-a="export"') +
       '</div>' +
       '<div class="card white" style="gap:6px"><div class="between"><span style="font-weight:600">Eng ko\'p do\'st chaqirganlar</span><span class="tiny muted">' + num(st.blocked) + ' kishi botni bloklagan</span></div>' + top10 + '</div>' +
@@ -391,6 +393,9 @@
       linkRow('go-admins', 'Adminlar', T.admins + ' ta', "qo'shish va olib tashlash") +
       linkRow('backup', 'Baza zaxirasi', T.lastBackup ? when(T.lastBackup) : "hali olinmagan", "Har kuni 04:00 da avtomatik · bosing — hozir olib, botga yuboradi") +
       '</div>' +
+      '<div class="card white list">' + head('Xavfli zona') +
+      linkRow('wipe', 'Tabrik va daromadni tozalash', '', "Sinov ma'lumotlarini o'chirish · avval zaxira olinadi") +
+      '</div>' +
       '</div>' + nav('settings');
   }
 
@@ -495,6 +500,81 @@
       '<button class="pill-btn tall" data-a="tx-save">Saqlash<span class="arrow">' + I.check + '</span></button>' +
       (t.custom ? '<button class="soft-btn" data-a="tx-reset" style="color:var(--ember)">Standartga qaytarish</button>' : '') + '</div>';
   }
+  // =================================================== KIMLAR KIRDI (kanal statistikasidek)
+  function loadUsers(more) {
+    var off = more && A.users ? A.users.items.length : 0;
+    api('/api/admin/users?offset=' + off + (A.userQ ? '&q=' + encodeURIComponent(A.userQ) : '')).then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      if (more && A.users) { A.users.items = A.users.items.concat(r.items); A.users.total = r.total; }
+      else { if (A.users && A.users.daily && !r.daily) { r.daily = A.users.daily; r.summary = A.users.summary; } A.users = r; }
+      rerender();
+    });
+  }
+  function screenUsers() {
+    var U = A.users;
+    var head0 = '<div class="screen">' + top() + '<h1 class="h-light" style="margin-top:6px">Kimlar kirdi</h1>';
+    if (!U) return head0 + loading() + '</div>';
+    var out = head0;
+    if (U.summary) {
+      var sm = U.summary;
+      var max = Math.max.apply(null, U.daily.map(function (x) { return x.n; }).concat([1]));
+      var bars = U.daily.map(function (x, i) {
+        var h = Math.max(3, Math.round(x.n / max * 100));
+        var last = i === U.daily.length - 1;
+        return '<div title="' + esc(x.d) + ': ' + x.n + '" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%">' +
+          (x.n && (last || (x.n === max && i < U.daily.length - 3)) ? '<span class="tiny" style="font-weight:600">' + num(x.n) + '</span>' : '') +
+          '<span style="display:block;width:100%;height:' + h + '%;border-radius:5px;background:' + (last ? 'var(--ink)' : x.n ? '#f2c94c' : 'var(--bg)') + '"></span></div>';
+      }).join('');
+      var d0 = U.daily[0].d.slice(5).split('-').reverse().join('.'), d1 = U.daily[U.daily.length - 1].d.slice(5).split('-').reverse().join('.');
+      out += '<div class="grid2">' +
+        '<div class="card mint" style="gap:8px"><div class="small sub">Jami</div><div class="num-light" style="font-size:32px">' + num(sm.total) + '</div><div class="tiny sub">+' + num(sm.today) + ' bugun · +' + num(sm.week) + ' hafta</div></div>' +
+        '<div class="card peach" style="gap:8px"><div class="small sub">Do\'st havolasi orqali</div><div class="num-light" style="font-size:32px">' + (sm.total ? Math.round(sm.via_friend / sm.total * 100) : 0) + '%</div><div class="tiny sub">' + num(sm.via_friend) + ' kishi</div></div>' +
+        '<div class="card lilac" style="gap:8px"><div class="small sub">Archa yaratgan</div><div class="num-light" style="font-size:32px">' + num(sm.with_tree) + '</div><div class="tiny sub">' + (sm.total ? Math.round(sm.with_tree / sm.total * 100) : 0) + '% foydalanuvchi</div></div>' +
+        '<div class="card pink" style="gap:8px"><div class="small sub">Botni bloklagan</div><div class="num-light" style="font-size:32px">' + num(sm.blocked) + '</div><div class="tiny sub">xabar bormaydi</div></div>' +
+        '</div>' +
+        '<div class="card white" style="gap:10px"><div class="between"><span style="font-weight:600">Yangi foydalanuvchilar · 30 kun</span><span class="tiny muted">kunlik</span></div>' +
+        '<div style="display:flex;gap:3px;align-items:flex-end;height:130px">' + bars + '</div>' +
+        '<div class="between tiny muted"><span>' + d0 + '</span><span>bugun ' + d1 + '</span></div></div>';
+    }
+    out += '<div class="card white" style="gap:8px;padding:10px 14px"><div class="row" style="gap:8px">' +
+      '<input data-uq placeholder="Ism, @username yoki ID" value="' + esc(A.userQ || '') + '" style="flex:1;border:0;background:var(--bg);border-radius:12px;padding:10px 12px;font:inherit">' +
+      '<button class="chip lg" data-a="users-find" style="border:0;cursor:pointer">Qidirish</button></div></div>';
+    var list = U.items.map(function (u) {
+      var tags = [];
+      if (u.tree) tags.push('🎄 archa · ' + num(u.wishes) + ' tilak');
+      if (u.hung) tags.push('✍️ ' + num(u.hung) + ' ta tilak yozgan');
+      if (u.ref) tags.push('👥 ' + esc(u.ref) + ' orqali');
+      return '<div class="lrow" style="align-items:flex-start"><span class="avatar" style="background:' + ['var(--yellow)', 'var(--peach)', 'var(--lilac)', 'var(--mint)'][u.id % 4] + '">' + esc((u.name || '?').trim().charAt(0).toUpperCase()) + '</span>' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(u.name) +
+        (u.username ? ' <span class="muted" style="font-weight:500">@' + esc(u.username) + '</span>' : '') + (u.blocked ? ' <span class="chip pink">bloklagan</span>' : '') + '</span>' +
+        '<span class="tiny muted" style="display:block">' + esc(when(u.joined)) + ' · ID ' + u.id + '</span>' +
+        (tags.length ? '<span class="tiny" style="display:block;margin-top:2px">' + tags.join(' · ') + '</span>' : '') + '</span></div>';
+    }).join('');
+    out += '<div class="card white list"><div class="between" style="padding-top:12px"><span class="brand" style="font-size:11px;color:var(--muted)">' + (A.userQ ? 'Qidiruv natijasi' : 'Oxirgi qo\'shilganlar') + '</span><span class="tiny muted">' + num(U.total) + ' kishi</span></div>' +
+      (list || '<div class="small muted" style="padding:10px 0">Hech kim topilmadi.</div>') +
+      (U.items.length < U.total ? '<button class="soft-btn" data-a="users-more" style="margin:10px 0">Yana ko\'rsatish (' + num(U.total - U.items.length) + ')</button>' : '') + '</div>';
+    return out + '</div>';
+  }
+  function wipeSheet() {
+    sheet('<div style="font-size:22px;font-weight:500">Tabrik va daromadni tozalash</div>' +
+      '<div class="small" style="line-height:1.5">Hamma <b>tilaklar</b> (ovoz va suratlari bilan), <b>buyurtmalar va daromad</b>, cheklar, sotib olingan paket va bezaklar o\'chadi. Foydalanuvchilar va ularning archalari qoladi.<br><br>Oldin baza zaxirasi olinib, botga yuboriladi.</div>' +
+      '<div class="label">Tasdiqlash uchun <b>TOZALASH</b> deb yozing</div><input data-v="c" autocomplete="off" placeholder="TOZALASH">' +
+      '<button class="pill-btn" data-save style="background:#c0392b">O\'chirish<span class="arrow">' + I.check + '</span></button><button class="soft-btn" data-cancel>Bekor qilish</button>',
+    function (e, el, close) {
+      if (!e.target.closest('[data-save]')) return;
+      var v = el.querySelector('[data-v="c"]').value.trim();
+      if (v.toUpperCase() !== 'TOZALASH') { toast('TOZALASH deb yozing'); return; }
+      var btn = el.querySelector('[data-save]'); btn.disabled = true;
+      api('/api/admin/wipe', { confirm: v }).then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) { haptic('error'); toast(r.message); return; }
+        haptic('success'); close();
+        toast(num(r.wishes) + ' tilak va ' + num(r.orders) + ' buyurtma o\'chirildi. Zaxira botda.');
+        loadSettings();
+      });
+    });
+  }
+
   function screenAdmins() {
     var B = A.admins;
     var list = !B ? loading() : '<div class="card white list">' + B.items.map(function (a) {
@@ -612,6 +692,7 @@
     if (screen === 'settings') { loadSettings(); }
     if (screen === 'wishes') { A.wishes = null; loadWishes(); }
     if (screen === 'admins') { loadAdmins(); }
+    if (screen === 'users') { A.users = null; A.userQ = ''; loadUsers(); }
     if (screen === 'texts' && !A.set) { loadSettings(); }
     show(screen);
   }
@@ -707,6 +788,13 @@
       case 'go-wishes': open('wishes'); break;
       case 'go-texts': open('texts'); break;
       case 'go-admins': open('admins'); break;
+      case 'go-users': open('users'); break;
+      case 'users-more': loadUsers(true); break;
+      case 'users-find':
+        A.userQ = (app.querySelector('[data-uq]') || {}).value || '';
+        A.users = null; rerender(); loadUsers();
+        break;
+      case 'wipe': wipeSheet(); break;
       case 'backup':
         toast('Zaxira olinmoqda…');
         api('/api/admin/backup', {}).then(function (r) {

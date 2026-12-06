@@ -88,6 +88,8 @@ class AdminApi:
         r.add_post("/api/admin/broadcast", self.broadcast)
         r.add_post("/api/admin/export", self.export)
         r.add_post("/api/admin/backup", self.backup)
+        r.add_get("/api/admin/users", self.users)
+        r.add_post("/api/admin/wipe", self.wipe)
         r.add_post("/api/admin/music", self.upload_music)
         r.add_post("/api/admin/music/delete", self.delete_music)
         r.add_post("/api/admin/theme", self.upload_theme)
@@ -384,6 +386,61 @@ class AdminApi:
         return ok(job=job)
 
     # ---------------------------------------------------------------- eksport
+    async def users(self, request: web.Request) -> web.Response:
+        """Kanal statistikasidek: kim qachon kirgan, kunlik o'sish, qayerdan kelgan."""
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        from datetime import timedelta
+        q = request.query.get("q", "").strip()[:64]
+        try:
+            offset = max(0, int(request.query.get("offset", 0)))
+        except ValueError:
+            offset = 0
+        rows = await self.db.users_page(offset, 50, q)
+        items = [{"id": r["user_id"], "name": r["full_name"] or str(r["user_id"]), "username": r["username"],
+                  "joined": r["created_at"], "blocked": bool(r["blocked"]), "tree": r["tree"],
+                  "wishes": r["wishes"], "hung": r["hung"],
+                  "ref": (r["ref_name"] or str(r["referrer_id"])) if r["referrer_id"] else None} for r in rows]
+        out = {"items": items, "total": await self.db.users_count(q), "offset": offset}
+        if not offset and not q:
+            daily = await self.db.users_daily(30)
+            today = datetime.now(self.svc.config.tz).date()
+            out["daily"] = [{"d": (today - timedelta(days=i)).isoformat(),
+                             "n": daily.get((today - timedelta(days=i)).isoformat(), 0)} for i in range(29, -1, -1)]
+            out["summary"] = await self.db.users_summary()
+        return ok(**out)
+
+    async def wipe(self, request: web.Request) -> web.Response:
+        """Tabriklar va daromadni tozalash — faqat asosiy adminlar, oldin zaxira olinadi."""
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        if me.id not in self.svc.config.admin_ids:
+            return fail("Buni faqat asosiy adminlar qila oladi.", 403)
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        if str(body.get("confirm", "")).strip().upper() != "TOZALASH":
+            return fail("Tasdiqlash uchun TOZALASH deb yozing.")
+        try:
+            backup = await self.svc.backup([me.id], "(tozalashdan oldin)")
+        except Exception:  # noqa: BLE001
+            log.exception("Tozalashdan oldin zaxira olinmadi")
+            return fail("Zaxira olinmadi — tozalash bekor qilindi.", 500)
+        counts = await self.db.wipe_wishes_and_revenue(set(logic.theme_premium()))
+        data = self._data_dir()
+        removed = 0
+        for sub in ("media", "receipts", "share"):
+            d = data / sub
+            if d.is_dir():
+                for f in d.iterdir():
+                    if f.is_file():
+                        f.unlink(missing_ok=True)
+                        removed += 1
+        log.warning("Admin %s tabrik va daromadni tozaladi: %s, %d fayl", me.id, counts, removed)
+        return ok(**counts, files=removed, backup=backup.name)
+
     async def backup(self, request: web.Request) -> web.Response:
         me = await self._who(request)
         if not me:

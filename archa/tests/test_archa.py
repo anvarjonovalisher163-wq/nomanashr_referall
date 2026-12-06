@@ -587,3 +587,48 @@ def test_opening_backup(tmp_path, monkeypatch):
         await db.close()
 
     asyncio.run(run())
+
+
+def test_users_stats_and_wipe(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "w.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Ali"}, headers=H(5))
+                await c.get("/api/state?t=5", headers={"Authorization": "dev 6:Vali"})   # 5 ning havolasi orqali
+                await c.post("/api/wish", json={"owner": 5, "kind": "red", "text": "Baxtli bo'ling!"}, headers=H(6))
+                r = await (await c.post("/api/theme", json={"item": "bg:kamin"}, headers=H(5))).json()
+                assert await svc.approve_order(r["order"])
+                assert (await db.stats())["uzs"] > 0
+
+                assert (await c.get("/api/admin/users", headers=H(5))).status == 403
+                u = await (await c.get("/api/admin/users", headers=H(1))).json()
+                assert u["total"] == 3 and u["summary"]["total"] == 3 and u["summary"]["with_tree"] == 1
+                assert len(u["daily"]) == 30 and u["daily"][-1]["n"] == 3
+                vali = next(x for x in u["items"] if x["id"] == 6)
+                assert vali["hung"] == 1 and vali["ref"] == "User5"
+                found = await (await c.get("/api/admin/users?q=user6", headers=H(1))).json()
+                assert [x["id"] for x in found["items"]] == [6] and "daily" not in found
+
+                assert not (await (await c.post("/api/admin/wipe", json={"confirm": "ha"}, headers=H(1))).json())["ok"]
+                svc.extra_admins = frozenset({7})
+                assert (await c.post("/api/admin/wipe", json={"confirm": "TOZALASH"}, headers=H(7))).status == 403
+                w = await (await c.post("/api/admin/wipe", json={"confirm": "tozalash"}, headers=H(1))).json()
+                assert w["ok"] and w["wishes"] == 1 and w["orders"] == 1 and w["backup"]
+                st = await db.stats()
+                assert st["wishes"] == 0 and st["uzs"] == 0 and st["users"] == 4 and st["trees"] == 1
+                assert await db.owned_themes(5) == set()
+                assert (await db.get_tree(5))["bg"] is None
+                assert len(list(svc.backups_dir().glob("archa-*.db.gz"))) == 1
+        finally:
+            await db.close()
+
+    asyncio.run(run())

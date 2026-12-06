@@ -421,6 +421,63 @@ class Database:
             "FROM orders o LEFT JOIN users b ON b.user_id = o.buyer_id LEFT JOIN trees t ON t.owner_id = o.owner_id "
             "WHERE o.status = 'review' ORDER BY o.id LIMIT ?", limit)
 
+    # ------------------------------------------------- foydalanuvchilar (kanal statistikasidek)
+    async def users_page(self, offset: int = 0, limit: int = 50, q: str = "") -> list[aiosqlite.Row]:
+        where, args = "", []
+        if q:
+            like = f"%{q.lstrip('@')}%"
+            where = "WHERE u.full_name LIKE ? OR u.username LIKE ? OR CAST(u.user_id AS TEXT) = ?"
+            args = [like, like, q]
+        return await self._all(
+            "SELECT u.user_id, u.full_name, u.username, u.created_at, u.blocked, u.subscribed, u.referrer_id, "
+            "r.full_name AS ref_name, t.title AS tree, "
+            "(SELECT COUNT(*) FROM wishes w WHERE w.owner_id = u.user_id) AS wishes, "
+            "(SELECT COUNT(*) FROM wishes w WHERE w.author_id = u.user_id) AS hung "
+            f"FROM users u LEFT JOIN users r ON r.user_id = u.referrer_id LEFT JOIN trees t ON t.owner_id = u.user_id "
+            f"{where} ORDER BY u.created_at DESC, u.user_id DESC LIMIT ? OFFSET ?", *args, limit, offset)
+
+    async def users_count(self, q: str = "") -> int:
+        if not q:
+            return await self._scalar("SELECT COUNT(*) FROM users")
+        like = f"%{q.lstrip('@')}%"
+        return await self._scalar("SELECT COUNT(*) FROM users WHERE full_name LIKE ? OR username LIKE ? "
+                                  "OR CAST(user_id AS TEXT) = ?", like, like, q)
+
+    async def users_daily(self, days: int = 30) -> dict[str, int]:
+        """Toshkent sanasi bo'yicha har kuni qo'shilganlar."""
+        rows = await self._all(
+            "SELECT date(created_at, '+5 hours') AS d, COUNT(*) AS n FROM users "
+            "WHERE created_at >= datetime('now', ?) GROUP BY d", f"-{days + 1} days")
+        return {r["d"]: r["n"] for r in rows}
+
+    async def users_summary(self) -> dict[str, int]:
+        return {
+            "total": await self._scalar("SELECT COUNT(*) FROM users"),
+            "today": await self._scalar("SELECT COUNT(*) FROM users WHERE created_at >= ?", _day_start()),
+            "week": await self._scalar("SELECT COUNT(*) FROM users WHERE created_at >= datetime('now', '-7 days')"),
+            "via_friend": await self._scalar("SELECT COUNT(*) FROM users WHERE referrer_id IS NOT NULL"),
+            "with_tree": await self._scalar("SELECT COUNT(*) FROM trees"),
+            "blocked": await self._scalar("SELECT COUNT(*) FROM users WHERE blocked = 1"),
+        }
+
+    async def wipe_wishes_and_revenue(self, premium_themes: set[str]) -> dict[str, int]:
+        """Tabriklar va daromadni tozalaydi (foydalanuvchilar va archalar qoladi)."""
+        counts = {
+            "wishes": await self._scalar("SELECT COUNT(*) FROM wishes"),
+            "orders": await self._scalar("SELECT COUNT(*) FROM orders"),
+        }
+        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes"):
+            await self.conn.execute(f"DELETE FROM {table}")
+        # sotib olingan bezaklar o'chdi — premium fon/archa qo'yilgan archalar standartga qaytadi
+        for part, col in (("bg", "bg"), ("tree", "style")):
+            ids = [i.split(":", 1)[1] for i in premium_themes if i.startswith(part + ":")]
+            if ids:
+                marks = ",".join("?" * len(ids))
+                await self.conn.execute(f"UPDATE trees SET {col} = NULL WHERE {col} IN ({marks})", ids)
+        await self.conn.execute("DELETE FROM sqlite_sequence WHERE name IN ('wishes', 'orders')")
+        await self.conn.commit()
+        return counts
+
     async def top_inviters(self, limit: int = 10) -> list[aiosqlite.Row]:
         return await self._all(
             "SELECT r.referrer_id AS user_id, o.full_name, o.username, COUNT(*) AS n "
