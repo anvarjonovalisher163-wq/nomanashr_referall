@@ -595,7 +595,7 @@
   }
 
   // ------------------------------------------------------------------ tilak formasi
-  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'stars', audio: null, photo: null };
+  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'card', audio: null, photo: null };
   const perk = (kind, p) => { const x = S.catalog.premium.find((q) => q.kind === kind); return !!x && x.perks.includes(p); };
   const limitOf = (kind) => (perk(kind, 'long') ? 600 : 300);
   // Bepul sharni tanlaganda — hazil aralash premiumga undash
@@ -625,7 +625,7 @@
         <div class="lbl">Shar <span data-ballnote></span></div>
         <div class="picker">
           ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${S.freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png" alt=""></button>`).join('')}
-          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price">${cat.stars ? p.stars + ' ⭐' : (p.uzs / 1000) + 'K'}</span>`}</button>`).join('')}
+          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price">${(p.uzs / 1000) + 'K'}</span>`}</button>`).join('')}
         </div>
         <div data-premium></div>
 
@@ -677,21 +677,16 @@
         box.innerHTML = `<div class="premium-note">🎁 Paketingizda <b>${have} ta ${esc(p.title.toLowerCase())}</b> bor — to'lovsiz, darhol osiladi.</div>`;
         $send.textContent = `🎁 Paketdan osish (${have} ta)`;
       } else if (p) {
-        if (!cat.card) form.pay = 'stars';
-        if (!cat.stars) form.pay = 'card';
+        form.pay = 'card';
         box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}. ${esc(v.title)}ga maxsus xabar ham boradi.
-          ${!cat.stars ? `<div style="margin-top:6px;font-weight:800">${sum(p.uzs)} · karta orqali</div>` : ''}
-          ${cat.card && cat.stars ? `<div class="chips" style="margin:9px 0 0">
-            <button class="chip ${form.pay === 'stars' ? 'sel' : ''}" data-pay="stars">${p.stars} ⭐ Stars</button>
-            <button class="chip ${form.pay === 'card' ? 'sel' : ''}" data-pay="card">💳 Karta · ${sum(p.uzs)}</button></div>` : ''}</div>`;
+          <div style="margin-top:6px;font-weight:800">${sum(p.uzs)} · karta orqali</div></div>`;
         if (pack) {
           box.firstElementChild.insertAdjacentHTML('beforeend', `<button class="pack-offer" data-buypack="${pack.id}">
             <b>🎁 Paket: ${pack.qty} ta — ${sum(pack.uzs)}</b>
             <span>${sum(pack.full - pack.uzs)} tejaysiz · istalgan do'stlaringiz archasiga osasiz</span></button>`);
           box.querySelector('[data-buypack]').onclick = () => buyPack(pack.id);
         }
-        box.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => { form.pay = b.dataset.pay; haptic(); sync(); }));
-        $send.textContent = form.pay === 'card' ? `💳 ${sum(p.uzs)} — to'lash` : `⭐ ${p.stars} — to'lab osish`;
+        $send.textContent = `💳 ${sum(p.uzs)} — to'lash`;
       } else {
         box.innerHTML = `<button class="nudge" data-upsell><span>${esc(nudge())}</span><i class="cta">Premium sharlarni ko'rish →</i></button>`;
         box.querySelector('[data-upsell]').onclick = () => { form.kind = 'musiqa'; haptic(); sync(); };
@@ -732,7 +727,6 @@
       if (r.code === 'credit') { S.me.credits = {}; toast(r.message); return wishForm(); }
       if (r.credits) S.me.credits = r.credits;
       if (r.wish) return hung(r.wish);
-      if (r.method === 'stars') return payStars(r);
       if (r.method === 'card') return paySheet(r);
     };
   }
@@ -942,7 +936,7 @@
       grid.innerHTML = cat[tab].map((it) => `<button class="decor-item ${pick[tab] === it.id ? 'on' : ''} di-${tab}" data-id="${it.id}">
           ${tab === 'tree' ? `<img class="under" src="${TH}bg-${pick.bg}-s.webp?v=${THEME_V}" alt="">` : ''}
           <img src="${TH}${tab}-${it.id}-s.webp?v=${THEME_V}" alt="">
-          <span class="tag ${has(tab, it) ? (it.premium ? 'own' : 'free') : 'paid'}">${has(tab, it) ? (it.premium ? '✓ sizniki' : 'bepul') : (S.catalog.stars ? it.stars + ' ⭐' : (it.uzs / 1000) + 'K')}</span>
+          <span class="tag ${has(tab, it) ? (it.premium ? 'own' : 'free') : 'paid'}">${has(tab, it) ? (it.premium ? '✓ sizniki' : 'bepul') : ((it.uzs / 1000) + 'K')}</span>
           <small>${esc(it.title)}</small></button>`).join('');
       grid.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { haptic(); pick[tab] = b.dataset.id; render(); }));
       // tugmalar: tanlangan bezaklardan to'lanmagani bo'lsa — sotib olish, aks holda qo'yish
@@ -953,9 +947,7 @@
         const [part, it] = need[0];
         const card = S.catalog.card;
         action.innerHTML = `<div class="premium-note" style="margin:4px 0 10px">✨ <b>${esc(it.title)}</b> — premium. Bir marta to'laysiz, keyin doim sizniki: xohlagan paytda almashtirasiz. Do'stlaringiz ham archangizni shu ko'rinishda ko'radi.</div>
-          ${S.catalog.stars ? `<button class="btn gold" data-buy="stars" data-item="${part}:${it.id}">⭐ ${it.stars} Stars bilan olish</button>` : ''}
-          ${card ? `<button class="btn ${S.catalog.stars ? 'ghost small' : 'gold'}" style="margin-top:8px" data-buy="card" data-item="${part}:${it.id}">💳 ${sum(it.uzs)} · karta orqali</button>` : ''}
-          ${!S.catalog.stars && !card ? '<p class="muted center">To\'lov hozircha yoqilmagan.</p>' : ''}`;
+          ${card ? `<button class="btn gold" data-buy="card" data-item="${part}:${it.id}">💳 ${sum(it.uzs)} · karta orqali</button>` : '<p class="muted center">To\'lov hozircha yoqilmagan.</p>'}`;
       } else {
         action.innerHTML = `<button class="btn gold" data-apply ${same ? 'disabled' : ''}>${same ? '✓ Archangizda shu turibdi' : '✅ Archaga qo\'yish'}</button>`;
       }
@@ -986,26 +978,7 @@
     if (!r.ok) { sheetEl.querySelector('[data-err]').textContent = r.message; notify('error'); return; }
     if (r.tree) { S.myTree = r.tree; sheetEl.remove(); myTreeScreen(); return; }
     sheetEl.remove();
-    if (r.method === 'stars') return payStars(r, async () => { await load(); toast('Bezak archangizga qo\'yildi 🎨'); });
     paySheet({ ...r, theme: true });
-  }
-
-  function payStars(r, after) {
-    if (!r.invoice) { toast("DEV: to'lov oynasi yo'q"); return; }
-    if (!tg || !tg.openInvoice) { openLink(r.invoice); return; }
-    tg.openInvoice(r.invoice, async (status) => {
-      if (status === 'paid') {
-        toast("To'lov qabul qilindi ⏳");
-        for (let i = 0; i < 10; i++) {
-          const o = await api('GET', '/api/order/' + r.order);
-          if (o.status === 'paid') break;
-          await new Promise((res) => setTimeout(res, 1000));
-        }
-        if (after) after(); else hung(null);
-      } else if (status === 'failed') {
-        toast("To'lov amalga oshmadi");
-      }
-    });
   }
 
   // Karta: rekvizitlar shu yerda, chek rasmi ilova ichida yuklanadi → adminlar tasdiqlaydi

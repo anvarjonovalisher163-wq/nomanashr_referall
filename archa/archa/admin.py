@@ -163,7 +163,7 @@ class AdminApi:
                     for k in logic.PREMIUM_KINDS + logic.THEME_PREMIUM],
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
                     "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],
-            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=not s.config.shared,
+            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False,
             texts=[{"key": k, "title": TEXT_INFO[k][0], "sub": TEXT_INFO[k][1], "placeholders": TEXT_INFO[k][2],
                     "text": s.text(k), "custom": k in s.texts} for k in DEFAULT_TEXTS],
             music={"on": s.music_on, "file": bool(s.music_tracks), "volume": s.music_volume, "max": MAX_TRACKS,

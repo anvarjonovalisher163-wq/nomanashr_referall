@@ -12,8 +12,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 
-from aiogram.exceptions import TelegramAPIError
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice, WebAppInfo
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiohttp import web
 
 from archa import logic
@@ -194,7 +193,7 @@ class Api:
                  "full": p.qty * prices[p.kind].uzs}
                 for p in self.svc.packs
             ] if self.svc.card_number else [],
-            "stars": not self.config.shared,
+            "stars": False,   # Telegram Stars o'chirilgan — to'lov faqat karta orqali
             "themes": {
                 part: [{"id": tid, "title": title, "premium": paid,
                         **({"stars": prices[f"{part}:{tid}"].stars, "uzs": prices[f"{part}:{tid}"].uzs} if paid else {})}
@@ -356,40 +355,22 @@ class Api:
                 return fail("credit", "Paketingizda bu turdagi shar qolmagan.")
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
             return ok(wish=wish_id, credits=await self.db.credits(user.id))
-        return await self._premium(user, owner_id, tree["title"], kind, draft, str(body.get("pay", "stars")))
+        return await self._premium(user, owner_id, tree["title"], kind, draft, "card")
 
     async def _premium(self, user: WebAppUser, owner_id: int, title: str, kind: str, draft: dict,
-                       method: str) -> web.Response:
+                       method: str = "card") -> web.Response:
+        """Premium shar: faqat karta orqali (chek ilova ichida yuklanadi, admin tasdiqlaydi)."""
         price = self.svc.prices[kind]
-        name = logic.PREMIUM_TITLES[kind]
-        if method == "card" or self.config.shared:
-            if not self.svc.card_number:
-                return fail("card", "Karta orqali to'lov hozircha yo'q.")
-            order_id = await self.db.create_order(user.id, owner_id, kind, "card", price.uzs, draft)
-            return ok(order=order_id, method="card", card={
-                "number": self.svc.card_number, "holder": self.svc.card_holder,
-                "amount": price.uzs, "title": name,
-            })
-
-        order_id = await self.db.create_order(user.id, owner_id, kind, "stars", price.stars, draft)
-        if self.svc.bot is None:
-            return ok(order=order_id, method="stars", invoice="")
-        try:
-            link = await self.svc.bot.create_invoice_link(
-                title=name,
-                description=f"«{title}» archasiga {name.lower()} va tilagingiz",
-                payload=f"o:{order_id}",
-                currency="XTR",
-                prices=[LabeledPrice(label=name, amount=price.stars)],
-            )
-        except TelegramAPIError as exc:
-            log.warning("Invoice yaratilmadi: %s", exc)
-            await self.db.set_order(order_id, status="cancelled")
-            return fail("invoice", "To'lovni ochib bo'lmadi. Keyinroq urinib ko'ring.", status=502)
-        return ok(order=order_id, method="stars", invoice=link)
+        if not self.svc.card_number:
+            return fail("card", "Karta orqali to'lov hozircha yo'q.")
+        order_id = await self.db.create_order(user.id, owner_id, kind, "card", price.uzs, draft)
+        return ok(order=order_id, method="card", card={
+            "number": self.svc.card_number, "holder": self.svc.card_holder,
+            "amount": price.uzs, "title": logic.PREMIUM_TITLES[kind],
+        })
 
     async def theme(self, request: web.Request) -> web.Response:
-        """Fon yoki archani tanlash: bepul / sotib olingan — darhol, premium — to'lov (karta yoki Stars)."""
+        """Fon yoki archani tanlash: bepul / sotib olingan — darhol, premium — karta orqali to'lov."""
         user = await self._user(request)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
@@ -407,27 +388,13 @@ class Api:
         if self._limited(user.id):
             return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
         price = self.svc.prices[item]
-        name = logic.PREMIUM_TITLES[item]
-        if body.get("pay") == "card" or self.config.shared:
-            if not self.svc.card_number:
-                return fail("card", "Karta orqali to'lov hozircha yo'q.")
-            order_id = await self.db.create_order(user.id, user.id, item, "card", price.uzs, {})
-            return ok(order=order_id, method="card", card={
-                "number": self.svc.card_number, "holder": self.svc.card_holder, "amount": price.uzs, "title": name,
-            })
-        order_id = await self.db.create_order(user.id, user.id, item, "stars", price.stars, {})
-        if self.svc.bot is None:
-            return ok(order=order_id, method="stars", invoice="")
-        try:
-            link = await self.svc.bot.create_invoice_link(
-                title=name, description=f"Archangiz uchun bezak: {name.lower()} — bir marta to'lanadi, doim sizniki",
-                payload=f"o:{order_id}", currency="XTR", prices=[LabeledPrice(label=name, amount=price.stars)],
-            )
-        except TelegramAPIError as exc:
-            log.warning("Invoice yaratilmadi: %s", exc)
-            await self.db.set_order(order_id, status="cancelled")
-            return fail("invoice", "To'lovni ochib bo'lmadi. Keyinroq urinib ko'ring.", status=502)
-        return ok(order=order_id, method="stars", invoice=link)
+        if not self.svc.card_number:
+            return fail("card", "Karta orqali to'lov hozircha yo'q.")
+        order_id = await self.db.create_order(user.id, user.id, item, "card", price.uzs, {})
+        return ok(order=order_id, method="card", card={
+            "number": self.svc.card_number, "holder": self.svc.card_holder, "amount": price.uzs,
+            "title": logic.PREMIUM_TITLES[item],
+        })
 
     async def buy_pack(self, request: web.Request) -> web.Response:
         user = await self._user(request)
