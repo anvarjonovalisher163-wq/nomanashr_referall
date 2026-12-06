@@ -7,7 +7,7 @@
   const IMG = '/static/img/';
   const TREE_RATIO = 1240 / 1080;
   const TH = IMG + 'themes/';
-  const THEME_V = 1;
+  const THEME_V = 2;
   const DEFAULT_THEME = { bg: 'ormon', tree: 'klassik' };
 
   let S = null;          // /api/state javobi
@@ -910,7 +910,7 @@
       bg.querySelector('[data-pv="bg"]').src = `${TH}bg-${pick.bg}-s.webp?v=${THEME_V}`;
       bg.querySelector('[data-pv="tree"]').src = `${TH}tree-${pick.tree}-s.webp?v=${THEME_V}`;
       bg.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-      grid.innerHTML = cat[tab].map((it) => `<button class="decor-item ${pick[tab] === it.id ? 'on' : ''} ${tab}" data-id="${it.id}">
+      grid.innerHTML = cat[tab].map((it) => `<button class="decor-item ${pick[tab] === it.id ? 'on' : ''} di-${tab}" data-id="${it.id}">
           ${tab === 'tree' ? `<img class="under" src="${TH}bg-${pick.bg}-s.webp?v=${THEME_V}" alt="">` : ''}
           <img src="${TH}${tab}-${it.id}-s.webp?v=${THEME_V}" alt="">
           <span class="tag ${has(tab, it) ? (it.premium ? 'own' : 'free') : 'paid'}">${has(tab, it) ? (it.premium ? '✓ sizniki' : 'bepul') : (S.catalog.stars ? it.stars + ' ⭐' : (it.uzs / 1000) + 'K')}</span>
