@@ -96,6 +96,17 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL
 );
 
+-- Jamoaviy shar: do'stlar bitta tilakka o'z qatorini qo'shadi
+CREATE TABLE IF NOT EXISTS group_lines (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    wish_id    INTEGER NOT NULL,
+    user_id    INTEGER NOT NULL,
+    name       TEXT NOT NULL,
+    text       TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (wish_id, user_id)
+);
+
 -- Botda hali yo'q do'stga oldindan yozilgan tilak: do'st havolani ochib archa yaratganda osiladi
 CREATE TABLE IF NOT EXISTS gifts (
     code       TEXT PRIMARY KEY,
@@ -141,9 +152,12 @@ class Database:
         if "pack_qty" not in cols:   # paket buyurtmasi: nechta shar (0 — oddiy bitta tilak)
             await self._conn.execute("ALTER TABLE orders ADD COLUMN pack_qty INTEGER NOT NULL DEFAULT 0")
         wcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(wishes)")).fetchall()}
-        for col in ("audio", "photo"):   # premium media: data/media ichidagi fayl nomi
+        for col in ("audio", "photo", "video", "open_on", "group_code"):   # media fayl nomi, kapsula sanasi, jamoa kodi
             if col not in wcols:
                 await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} TEXT")
+        for col in ("guess_tries", "guessed", "notified"):   # sirli shar urinishlari, topildi, kapsula/pochta xabari yuborildi
+            if col not in wcols:
+                await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
         tcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(trees)")).fetchall()}
         for col in ("bg", "style"):   # tanlangan fon va archa ko'rinishi (NULL — standart)
             if col not in tcols:
@@ -246,11 +260,13 @@ class Database:
     async def add_wish(self, owner_id: int, author_id: int, data: dict) -> int:
         cur = await self.conn.execute(
             "INSERT INTO wishes (owner_id, author_id, author_name, kind, premium, text, advice_kind, advice_text, "
-            "riddle_q, riddle_a, audio, photo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "riddle_q, riddle_a, audio, photo, video, open_on, group_code, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 owner_id, author_id, data.get("author_name"), data["kind"], int(bool(data.get("premium"))),
                 data["text"], data.get("advice_kind"), data.get("advice_text"),
-                data.get("riddle_q"), data.get("riddle_a"), data.get("audio"), data.get("photo"), now_iso(),
+                data.get("riddle_q"), data.get("riddle_a"), data.get("audio"), data.get("photo"),
+                data.get("video"), data.get("open_on"), data.get("group_code"), now_iso(),
             ),
         )
         await self.conn.commit()
@@ -365,6 +381,47 @@ class Database:
             "UPDATE credits SET qty = qty - 1 WHERE user_id = ? AND kind = ? AND qty > 0", (user_id, kind))
         await self.conn.commit()
         return cur.rowcount > 0
+
+    # ------------------------------------------------------------------ yangi sharlar
+    async def wish_by_group(self, code: str) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM wishes WHERE group_code = ?", code)
+
+    async def group_lines(self, wish_id: int) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM group_lines WHERE wish_id = ? ORDER BY id", wish_id)
+
+    async def add_group_line(self, wish_id: int, user_id: int, name: str, text: str) -> bool:
+        cur = await self.conn.execute(
+            "INSERT OR IGNORE INTO group_lines (wish_id, user_id, name, text, created_at) VALUES (?, ?, ?, ?, ?)",
+            (wish_id, user_id, name, text, now_iso()))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def guess(self, wish_id: int, ok: bool) -> None:
+        await self.conn.execute(
+            "UPDATE wishes SET guess_tries = guess_tries + 1, guessed = MAX(guessed, ?) WHERE id = ?", (int(ok), wish_id))
+        await self.conn.commit()
+
+    async def tree_author_names(self, owner_id: int) -> list[str]:
+        rows = await self._all(
+            "SELECT DISTINCT author_name FROM wishes WHERE owner_id = ? AND author_name IS NOT NULL", owner_id)
+        return [r["author_name"] for r in rows]
+
+    async def recent_names(self, limit: int = 60) -> list[str]:
+        rows = await self._all("SELECT full_name FROM users WHERE full_name != '' ORDER BY rowid DESC LIMIT ?", limit)
+        return [r["full_name"] for r in rows]
+
+    async def due_capsules(self, today: str) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT * FROM wishes WHERE open_on IS NOT NULL AND open_on <= ? AND notified = 0 AND hidden = 0", today)
+
+    async def mail_wishes(self, kinds: tuple[str, ...]) -> list[aiosqlite.Row]:
+        marks = ",".join("?" * len(kinds))
+        return await self._all(
+            f"SELECT * FROM wishes WHERE kind IN ({marks}) AND notified = 0 AND hidden = 0 AND open_on IS NULL", *kinds)
+
+    async def set_notified(self, wish_id: int) -> None:
+        await self.conn.execute("UPDATE wishes SET notified = 1 WHERE id = ?", (wish_id,))
+        await self.conn.commit()
 
     # ------------------------------------------------------------------ gifts
     async def add_gift(self, code: str, author_id: int, draft: dict, paid_with: str | None) -> None:
@@ -518,7 +575,7 @@ class Database:
             "wishes": await self._scalar("SELECT COUNT(*) FROM wishes"),
             "orders": await self._scalar("SELECT COUNT(*) FROM orders"),
         }
-        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes", "gifts"):
+        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes", "gifts", "group_lines"):
             await self.conn.execute(f"DELETE FROM {table}")
         # sotib olingan bezaklar o'chdi — premium fon/archa qo'yilgan archalar standartga qaytadi
         for part, col in (("bg", "bg"), ("tree", "style")):

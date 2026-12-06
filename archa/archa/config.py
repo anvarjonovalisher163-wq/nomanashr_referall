@@ -93,6 +93,13 @@ def load_config() -> Config:
         "yurak": Price(_int("PRICE_YURAK_STARS", 60), _int("PRICE_YURAK_UZS", 15000)),
         "salyut": Price(_int("PRICE_SALYUT_STARS", 100), _int("PRICE_SALYUT_UZS", 25000)),
         "yulduz": Price(_int("PRICE_YULDUZ_STARS", 150), _int("PRICE_YULDUZ_UZS", 35000)),
+        "sirli": Price(_int("PRICE_SIRLI_STARS", 50), _int("PRICE_SIRLI_UZS", 12000)),
+        "jamoa": Price(_int("PRICE_JAMOA_STARS", 80), _int("PRICE_JAMOA_UZS", 20000)),
+        "kapsula": Price(_int("PRICE_KAPSULA_STARS", 60), _int("PRICE_KAPSULA_UZS", 15000)),
+        "qor": Price(_int("PRICE_QOR_STARS", 40), _int("PRICE_QOR_UZS", 10000)),
+        "pochta": Price(_int("PRICE_POCHTA_STARS", 50), _int("PRICE_POCHTA_UZS", 12000)),
+        "bashorat": Price(_int("PRICE_BASHORAT_STARS", 35), _int("PRICE_BASHORAT_UZS", 8000)),
+        "video": Price(_int("PRICE_VIDEO_STARS", 100), _int("PRICE_VIDEO_UZS", 25000)),
     }
     for item in ("bg:kamin", "bg:kutubxona", "bg:mehmonxona", "tree:nurli", "tree:sehrli", "tree:atlas"):
         prices[item] = Price(50, 12000)

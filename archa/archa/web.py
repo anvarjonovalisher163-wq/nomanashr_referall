@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import html
 import json
+import random
 import logging
 import re
 import secrets
@@ -27,6 +28,8 @@ STATIC = Path(__file__).parent / "static"
 WISHES_PER_HOUR = 30
 AUDIO_MAX = 10 * 1024 * 1024
 PHOTO_MAX = 6 * 1024 * 1024
+VIDEO_MAX = 20 * 1024 * 1024
+VIDEO_TYPES = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm"}
 
 
 AUDIO_TYPES = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".webm": "audio/webm"}
@@ -56,6 +59,10 @@ async def to_mp3(path: Path) -> Path:
 
 def sniff(data: bytes, what: str) -> str | None:
     """Fayl turini «sehrli baytlar»dan aniqlaydi (kengaytmaga ishonilmaydi)."""
+    if what == "video":
+        if data[4:8] == b"ftyp":
+            return "mov" if data[8:10] == b"qt" else "mp4"
+        return "webm" if data.startswith(b"\x1a\x45\xdf\xa3") else None
     if what == "photo":
         for magic, ext in ((b"\xff\xd8\xff", "jpg"), (b"\x89PNG", "png")):
             if data.startswith(magic):
@@ -86,6 +93,7 @@ def order_title(kind: str, pack_qty: int = 0) -> str:
 
 
 GIFT_RE = re.compile(r"g[0-9a-f]{12}")
+GROUP_RE = re.compile(r"j[0-9a-f]{12}")
 MAX_PENDING_GIFTS = 10
 
 
@@ -98,7 +106,7 @@ class Api:
         self.pay = Payments(svc)
 
     def app(self) -> web.Application:
-        app = web.Application(middlewares=[self._headers], client_max_size=14 * 1024 * 1024)
+        app = web.Application(middlewares=[self._headers], client_max_size=22 * 1024 * 1024)
         app.router.add_get("/", self.index)
         app.router.add_static("/static/", STATIC, show_index=False)
         app.router.add_get("/api/state", self.state)
@@ -112,10 +120,12 @@ class Api:
         app.router.add_post("/api/pack", self.buy_pack)
         app.router.add_post("/api/theme", self.theme)
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
+        app.router.add_post("/api/wish/{id:\\d+}/guess", self.guess)
+        app.router.add_post("/api/group/join", self.join_group)
         app.router.add_post("/api/wish/{id:\\d+}/hide", self.hide)
         app.router.add_post("/api/wish/{id:\\d+}/delete", self.delete_own)
         app.router.add_post("/api/media", self.upload_media)
-        app.router.add_get("/api/wish/{id:\\d+}/media/{what:audio|photo}", self.wish_media)
+        app.router.add_get("/api/wish/{id:\\d+}/media/{what:audio|photo|video}", self.wish_media)
         app.router.add_get("/api/order/{id:\\d+}", self.order_status)
         app.router.add_post("/api/order/{id:\\d+}/receipt", self.receipt)
         app.router.add_post("/api/order/{id:\\d+}/cancel", self.cancel_order)
@@ -302,19 +312,23 @@ class Api:
         if not tree:
             return None
         is_owner = owner_id == viewer_id
-        opened = self.svc.opened() or preview
         items = []
         for w in await self.db.wishes(owner_id):
             if w["hidden"]:
                 continue
-            visible = is_owner and (opened or bool(w["unlocked_at"]))
+            visible = is_owner and self.svc.wish_open(w, preview)
             item = {
                 "id": w["id"], "kind": w["kind"], "premium": bool(w["premium"]),
                 "riddle": bool(w["riddle_q"]) and not w["unlocked_at"], "mine": w["author_id"] == viewer_id,
                 "open": visible, "perks": list(logic.PERKS.get(w["kind"], ())),
             }
+            if w["open_on"]:
+                item["openOn"] = w["open_on"]
             if w["author_id"] == viewer_id and not is_owner:   # muallif o'z tilagini ko'radi va o'chira oladi
                 item["text"] = w["text"]
+                if w["group_code"]:
+                    item["groupLink"] = self.svc.group_link(w["group_code"])
+                    item["groupCount"] = len(await self.db.group_lines(w["id"]))
             if is_owner and w["riddle_q"] and not visible:
                 item["riddleQ"] = w["riddle_q"]
                 item["triesLeft"] = max(0, logic.RIDDLE_TRIES - w["riddle_tries"])
@@ -324,14 +338,108 @@ class Api:
                     advice={"kind": w["advice_kind"], "label": logic.ADVICE_KINDS.get(w["advice_kind"] or "", ""),
                             "text": w["advice_text"]} if w["advice_text"] else None,
                     audio=bool(w["audio"]), photo=bool(w["photo"]),
-                    photos=len(w["photo"].split(",")) if w["photo"] else 0,
+                    photos=len(w["photo"].split(",")) if w["photo"] else 0, video=bool(w["video"]),
                 )
+                await self._extras(w, item)
             items.append(item)
         return {
             "owner": owner_id, "title": tree["title"], "isMine": is_owner, "count": len(items),
             "link": self.svc.tree_link(owner_id), "ornaments": items,
             "theme": self._theme_of(tree),
         }
+
+    async def _extras(self, w, item: dict) -> None:
+        """Ochilgan tilakning yangi shar imkoniyatlari: sirli muallif, jamoa qatorlari, bashorat."""
+        kind = w["kind"]
+        if logic.has_perk(kind, "fortune"):
+            item["fortune"] = logic.fortune(w["id"])
+        if w["group_code"]:
+            item["group"] = [{"name": g["name"], "text": g["text"]} for g in await self.db.group_lines(w["id"])]
+        if logic.has_perk(kind, "mystery") and w["author_name"]:
+            left = max(0, logic.MYSTERY_TRIES - w["guess_tries"])
+            if w["guessed"] or not left:
+                item["mystery"] = {"done": True, "guessed": bool(w["guessed"])}
+            else:
+                item["author"] = None
+                item["mystery"] = {"done": False, "triesLeft": left, "options": await self._mystery_options(w)}
+
+    async def _mystery_options(self, w) -> list[str]:
+        real = w["author_name"]
+        rnd = random.Random(w["id"])
+        pool = [n for n in await self.db.tree_author_names(w["owner_id"]) if n and n != real]
+        rnd.shuffle(pool)
+        extra = [n for n in await self.db.recent_names() if n and n != real and n not in pool]
+        rnd.shuffle(extra)
+        names = []
+        for n in pool + extra + list(logic.MYSTERY_NAMES):
+            n = n[:40]
+            if n != real and n not in names:
+                names.append(n)
+            if len(names) == 3:
+                break
+        names.append(real)
+        rnd.shuffle(names)
+        return names
+
+    async def guess(self, request: web.Request) -> web.Response:
+        """Sirli shar: egasi kim yozganini topadi (3 urinish)."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        wish = await self._own_wish(request, user)
+        if not wish or not logic.has_perk(wish["kind"], "mystery") or not self.svc.wish_open(wish):
+            return fail("wish", "Tilak topilmadi.", status=404)
+        left = logic.MYSTERY_TRIES - wish["guess_tries"]
+        if wish["guessed"] or left <= 0:
+            return ok(correct=bool(wish["guessed"]), triesLeft=0, author=wish["author_name"])
+        name = str((await self._body(request)).get("name", ""))
+        correct = name == wish["author_name"]
+        await self.db.guess(wish["id"], correct)
+        left = 0 if correct else left - 1
+        return ok(correct=correct, triesLeft=left, author=wish["author_name"] if correct or not left else None)
+
+    # ------------------------------------------------------------------ jamoa
+    async def _group_info(self, code: str, user_id: int) -> dict | None:
+        if not GROUP_RE.fullmatch(code):
+            return None
+        wish = await self.db.wish_by_group(code)
+        if not wish or wish["hidden"]:
+            return None
+        tree = await self.db.get_tree(wish["owner_id"])
+        lines = await self.db.group_lines(wish["id"])
+        mine = next((g["text"] for g in lines if g["user_id"] == user_id), None)
+        return {"code": code, "link": self.svc.group_link(code), "kind": wish["kind"], "to": tree["title"] if tree else "", "owner": wish["owner_id"],
+                "author": wish["author_name"] or "Do'stingiz", "count": len(lines), "max": logic.MAX_GROUP,
+                "mine": mine, "isAuthor": wish["author_id"] == user_id, "isOwner": wish["owner_id"] == user_id,
+                "closed": self.svc.opened() or len(lines) >= logic.MAX_GROUP}
+
+    async def join_group(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        body = await self._body(request)
+        code = str(body.get("code", ""))
+        wish = await self.db.wish_by_group(code) if GROUP_RE.fullmatch(code) else None
+        if not wish or wish["hidden"]:
+            return fail("group", "Jamoaviy tilak topilmadi.", status=404)
+        if wish["owner_id"] == user.id:
+            return fail("owner", "Bu tilak sizga atalgan — 1-yanvargacha sabr qiling 🙂")
+        if wish["author_id"] == user.id:
+            return fail("author", "Siz bu tilakning muallifisiz — havolani do'stlaringizga yuboring.")
+        if self.svc.opened():
+            return fail("closed", "Archalar ochildi — endi qo'shib bo'lmaydi.")
+        if self._limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin urinib ko'ring.", status=429)
+        text = logic.clean_text(body.get("text"), logic.MAX_GROUP_LINE)
+        if len(text) < 3:
+            return fail("text", "Bir-ikki og'iz tilak yozing.")
+        if logic.has_bad_words(text):
+            return fail("bad", "Matnda nojo'ya so'z bor. Iltimos, tilakni samimiy yozing 🙂")
+        if len(await self.db.group_lines(wish["id"])) >= logic.MAX_GROUP:
+            return fail("full", "Bu tilakka allaqachon 10 kishi qo'shilgan.")
+        if not await self.db.add_group_line(wish["id"], user.id, (user.first_name or user.full_name)[:40], text):
+            return fail("joined", "Siz allaqachon qo'shilgansiz.")
+        return ok(group=await self._group_info(code, user.id))
 
     @staticmethod
     def _theme_of(tree) -> dict:
@@ -355,8 +463,9 @@ class Api:
         view = await self._tree_view(target_id, user.id) if target_id and target_id != user.id else None
         free_used = bool(view) and await self.db.free_wish_exists(target_id, user.id)
         gift = await self._gift_info(request.query.get("g", ""), user.id) if request.query.get("g") else None
+        group = await self._group_info(request.query.get("j", ""), user.id) if request.query.get("j") else None
         return ok(
-            gift=gift, gifts=await self._gifts(user.id),
+            gift=gift, group=group, capsule=self.svc.capsule_range(), gifts=await self._gifts(user.id),
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
                 "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id)),
                 "free": self.svc.is_admin(user.id)},
@@ -434,6 +543,8 @@ class Api:
             return None, fail("advice", "Tavsiya turini tanlang.")
         riddle_q = logic.clean_text(body.get("riddleQ"), logic.MAX_RIDDLE)
         riddle_a = logic.normalize_answer(logic.clean_text(body.get("riddleA"), logic.MAX_ANSWER))
+        if logic.has_perk(kind, "capsule"):   # kapsula o'z sanasida ochiladi — topishmoq kerak emas
+            riddle_q = riddle_a = ""
         if bool(riddle_q) != bool(riddle_a):
             return None, fail("riddle", "Topishmoq uchun savol va javobni yozing.")
         if any(logic.has_bad_words(x) for x in (text, advice_text, riddle_q)):
@@ -455,8 +566,22 @@ class Api:
                     or not all(self._media_ok(x, user.id) for x in photos):
                 return None, fail("media", "Fayl topilmadi — qayta yuklang.")
             media["photo"] = ",".join(photos)
+        name = str(body.get("video") or "")
+        if name:
+            if not logic.has_perk(kind, "video") or not self._media_ok(name, user.id):
+                return None, fail("media", "Fayl topilmadi — qayta yuklang.")
+            media["video"] = name
+        if logic.has_perk(kind, "capsule"):
+            first, last = self.svc.capsule_range()
+            day = str(body.get("openOn") or "")
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or not first <= day <= last:
+                return None, fail("date", f"Kapsula ochiladigan sanani tanlang ({first} — {last}).")
+            media["open_on"] = day
+        if logic.has_perk(kind, "group"):
+            media["group_code"] = "j" + secrets.token_hex(6)
+        show_name = body.get("showName", True) or logic.has_perk(kind, "mystery")   # sirli: ism topish uchun kerak
         draft = {
-            "author_name": (user.first_name or user.full_name)[:40] if body.get("showName", True) else None,
+            "author_name": (user.first_name or user.full_name)[:40] if show_name else None,
             "kind": kind, "premium": premium, "text": text,
             "advice_kind": advice_kind if advice_text else None, "advice_text": advice_text or None,
             "riddle_q": riddle_q or None, "riddle_a": riddle_a or None, **media,
@@ -494,17 +619,15 @@ class Api:
             return fail("free_used", "Bu archaga bepul sharingizni osgansiz. Yana tilak uchun premium shar tanlang.")
         if self._limited(user.id):
             return fail("rate", "Juda ko'p tilak. Birozdan keyin urinib ko'ring.", status=429)
-        if not premium:
+        group = self.svc.group_link(draft["group_code"]) if draft.get("group_code") else None
+        if not premium or self.svc.is_admin(user.id):   # bepul shar; admin uchun hammasi tekin
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
-            return ok(wish=wish_id)
-        if self.svc.is_admin(user.id):   # admin uchun hammasi tekin
-            wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
-            return ok(wish=wish_id)
+            return ok(wish=wish_id, group=group)
         if body.get("pay") == "credit":   # paketdan: to'lovsiz, darhol osiladi
             if not await self.db.use_credit(user.id, kind):
                 return fail("credit", "Paketingizda bu turdagi shar qolmagan.")
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
-            return ok(wish=wish_id, credits=await self.db.credits(user.id))
+            return ok(wish=wish_id, group=group, credits=await self.db.credits(user.id))
         return await self._premium(user, owner_id, tree["title"], kind, draft, "card")
 
     # ------------------------------------------------------------------ gift
@@ -797,7 +920,7 @@ class Api:
         return d
 
     def _media_ok(self, name: str, user_id: int) -> bool:
-        return bool(re.fullmatch(rf"{user_id}-[0-9a-f]{{16}}\.(mp3|m4a|ogg|webm|jpg|png|webp)", name)) \
+        return bool(re.fullmatch(rf"{user_id}-[0-9a-f]{{16}}\.(mp3|m4a|ogg|webm|jpg|png|webp|mp4|mov)", name)) \
             and (self._media_dir() / name).is_file()
 
     async def upload_media(self, request: web.Request) -> web.Response:
@@ -813,14 +936,15 @@ class Api:
             return fail("file", "Fayl yuklanmadi.")
         what = str(form.get("type", ""))
         field = form.get("file")
-        if what not in ("audio", "photo") or not hasattr(field, "file"):
+        if what not in ("audio", "photo", "video") or not hasattr(field, "file"):
             return fail("file", "Fayl yuklanmadi.")
-        data = field.file.read(AUDIO_MAX + 1)
+        limit = {"audio": AUDIO_MAX, "photo": PHOTO_MAX, "video": VIDEO_MAX}[what]
+        data = field.file.read(limit + 1)
         ext = sniff(data, what)
-        limit = AUDIO_MAX if what == "audio" else PHOTO_MAX
         if not ext or len(data) > limit:
-            return fail("file", "MP3/M4A qo'shiq (10 MB gacha) yuklang." if what == "audio"
-                        else "Rasm yuklang (JPG yoki PNG, 6 MB gacha).")
+            return fail("file", {"audio": "MP3/M4A qo'shiq (10 MB gacha) yuklang.",
+                                 "photo": "Rasm yuklang (JPG yoki PNG, 6 MB gacha).",
+                                 "video": "Video yuklang (MP4/MOV, 1 daqiqagacha, 20 MB gacha)."}[what])
         path = self._media_dir() / f"{user.id}-{secrets.token_hex(8)}.{ext}"
         path.write_bytes(data)
         if what == "audio":
@@ -844,7 +968,7 @@ class Api:
             name = names[int(i)] if i.isdigit() and int(i) < len(names) else None
         if not name:
             return fail("file", "Topilmadi.", status=404)
-        owner_sees = wish["owner_id"] == user.id and not wish["hidden"] and (self.svc.opened() or wish["unlocked_at"])
+        owner_sees = wish["owner_id"] == user.id and not wish["hidden"] and self.svc.wish_open(wish)
         if not (owner_sees or wish["author_id"] == user.id or self.svc.is_admin(user.id)):
             return fail("file", "Topilmadi.", status=404)
         path = self._media_dir() / name
@@ -854,6 +978,8 @@ class Api:
         if what == "audio":
             path = await to_mp3(path)   # avval yuklangan yozuvlar ham
             headers["Content-Type"] = AUDIO_TYPES.get(path.suffix, "audio/mpeg")
+        if what == "video":
+            headers["Content-Type"] = VIDEO_TYPES.get(path.suffix, "video/mp4")
         return web.FileResponse(path, headers=headers)
 
     async def delete_own(self, request: web.Request) -> web.Response:
@@ -867,7 +993,7 @@ class Api:
         if self.svc.opened() or wish["unlocked_at"]:
             return fail("read", "Bu tilak allaqachon o'qilgan — endi o'chirib bo'lmaydi.", status=409)
         await self.db.delete_wish(wish["id"])
-        for what in ("audio", "photo"):
+        for what in ("audio", "photo", "video"):
             for name in (wish[what] or "").split(","):
                 if name:
                     for f in self._media_dir().glob(Path(name).stem + ".*"):

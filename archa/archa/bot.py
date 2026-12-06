@@ -74,6 +74,10 @@ async def start(message: Message, command: CommandObject, svc: Service) -> None:
         await svc.send(user.id, "🎁 Sizga tilak yozishdi! Uni olish uchun archangizni yarating — tilak darhol osiladi "
                                 "va 1-yanvar 00:00 da ochiladi ✨", svc.app_kb("🎁 Tilakni olish", gift=gift))
         return
+    if len(gift) == 13 and gift.startswith("j"):   # jamoaviy tilakka qo'shilish
+        await svc.send(user.id, "👥 Do'stlaringiz birgalikda tilak yozyapti — siz ham bir-ikki og'iz qo'shing!",
+                       svc.app_kb("✍️ Tilakka qo'shilish", gift=gift))
+        return
     await _welcome(svc, user.id, user.first_name or user.full_name, owner_id)
 
 

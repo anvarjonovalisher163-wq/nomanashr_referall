@@ -5,10 +5,13 @@ import re
 import unicodedata
 
 FREE_KINDS = ("red", "gold", "blue")
-PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz")
+PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz",
+                 "sirli", "jamoa", "kapsula", "qor", "pochta", "bashorat", "video")
 PREMIUM_TITLES = {
     "naqsh": "Naqshli shar", "kristall": "Kristall shar", "musiqa": "Musiqali shar",
     "surat": "Suratli shar", "yurak": "Yurakli shar", "salyut": "Salyut shari", "yulduz": "Oltin yulduz",
+    "sirli": "Sirli shar", "jamoa": "Jamoaviy shar", "kapsula": "Vaqt kapsulasi", "qor": "Qorli shar",
+    "pochta": "Pochta shari", "bashorat": "Bashorat shari", "video": "Video shar",
 }
 # Har bir premium sharning imkoniyatlari. Hammasida: uzun tilak (long) va surat (photo).
 # Ustiga: card — naqshli otkritka ramkasi, shine — archada yaltiraydi, audio — qo'shiq/ovozli tabrik,
@@ -20,32 +23,91 @@ PERKS = {
     "kristall": BASE_PERKS + ("shine",),
     "musiqa": BASE_PERKS + ("audio",),
     "surat": BASE_PERKS + ("album",),
-    "yurak": BASE_PERKS + ("card", "shine", "audio", "album", "fireworks"),
+    "yurak": BASE_PERKS + ("card", "shine", "audio", "album", "fireworks", "video", "mail", "fortune"),
     "salyut": BASE_PERKS + ("fireworks",),
-    "yulduz": BASE_PERKS + ("card", "shine", "audio", "album", "fireworks", "top"),
+    "yulduz": BASE_PERKS + ("card", "shine", "audio", "album", "fireworks", "video", "mail", "fortune", "top"),
+    # mystery — muallif yashirin, egasi 4 ta ismdan topadi; group — do'stlar o'z qatorini qo'shadi;
+    # capsule — tanlangan sanada ochiladi; shake — telefonni silkitib ochiladi; mail — 1-yanvarda xat bo'lib
+    # botga keladi; fortune — tilak ostida hazil bashorat; video — 1 daqiqalik video tabrik.
+    "sirli": BASE_PERKS + ("mystery",),
+    "jamoa": BASE_PERKS + ("group",),
+    "kapsula": BASE_PERKS + ("capsule",),
+    "qor": BASE_PERKS + ("shake",),
+    "pochta": BASE_PERKS + ("mail",),
+    "bashorat": BASE_PERKS + ("fortune",),
+    "video": BASE_PERKS + ("video",),
 }
 PERK_LABELS = {
     "naqsh": "Tilak o'zbekona naqshli otkritka bo'lib ochiladi, naqsh gullari yoyiladi",
     "kristall": "Ochilmasdan oldin ham archada yaltirab turadi, ochilganda kristall uchqunlar sochiladi",
     "musiqa": "Qo'shiq yoki ovozli tabrik yangraydi, ekranda notalar uchadi",
     "surat": "3 tagacha surat — albom bo'lib ochiladi, fotoapparat chirog'i chaqnaydi",
-    "yurak": "Hammasi bor: otkritka, yaltirash, ovoz, 3 ta surat, salyut — ochilganda yuraklar yog'iladi",
+    "yurak": "Hammasi bor: otkritka, yaltirash, ovoz, 3 ta surat, video, xat, bashorat, salyut — yuraklar yog'iladi",
     "salyut": "Ochilganda osmonda rang-barang salyut otiladi",
     "yulduz": "Hammasi bor va archa tepasida turadi, birinchi ochiladi — oltin nur va yulduzlar yog'iladi",
+    "sirli": "Ismingiz sir: do'stingiz 4 ta ismdan kim yozganini topishi kerak (3 urinish)",
+    "jamoa": "Bitta tilakka do'stlar o'z qatorini qo'shadi — havolani guruhga tashlang (10 kishigacha)",
+    "kapsula": "1-yanvarda emas, siz tanlagan kunda ochiladi — tug'ilgan kun, to'y yoki imtihon kuni",
+    "qor": "Ochish uchun telefonni silkitish kerak — ekranni qor bo'roni qoplaydi",
+    "pochta": "1-yanvar 00:00 da tilagingiz botga xat bo'lib keladi",
+    "bashorat": "Tilak ostida do'stingizga 2027-yil uchun hazil bashorat chiqadi",
+    "video": "1 daqiqalik video tabrik (20 MB gacha) — kino lentasi bo'lib ochiladi",
 }
 MAX_PHOTOS = 3
 # Admin panel uchun: funksiyalar nomi va ochilish animatsiyasi tavsifi
 PERK_NAMES = {
     "long": "Uzun tilak (600 belgi)", "photo": "Surat", "card": "Naqshli otkritka", "shine": "Archada yaltiraydi",
     "audio": "Qo'shiq / ovozli tabrik", "album": "3 tagacha surat (albom)", "fireworks": "Salyut",
-    "top": "Archa tepasida, birinchi ochiladi",
+    "top": "Archa tepasida, birinchi ochiladi", "mystery": "Sirli muallif (topish o'yini)",
+    "group": "Jamoaviy tilak (10 kishigacha)", "capsule": "O'zi tanlagan kunda ochiladi", "shake": "Silkitib ochiladi",
+    "mail": "Botga xat bo'lib keladi", "fortune": "Hazil bashorat", "video": "Video tabrik (1 daqiqa)",
 }
 ANIMATIONS = {
     "naqsh": "O'zbekona naqsh gullari aylanib yoyiladi", "kristall": "Kristall uchqunlar va nur chizig'i",
     "musiqa": "Notalar pastdan uchib chiqadi", "surat": "Fotoapparat chirog'i, polaroidlar yog'iladi",
     "yurak": "Yuraklar yog'iladi + pushti salyut", "salyut": "Rang-barang salyut",
     "yulduz": "Oltin nurlar, yulduz yomg'iri + oltin salyut",
+    "sirli": "Binafsha tuman ichidan so'roq belgilari suzib chiqadi", "jamoa": "Rang-barang konfetti yog'iladi",
+    "kapsula": "Qum soati aylanadi, oltin qum zarralari to'kiladi", "qor": "Qalin qor bo'roni",
+    "pochta": "Konvertlar uchib keladi", "bashorat": "Kosmik spiral va yulduzlar aylanadi",
+    "video": "Kino lentasi o'tadi, projektor nuri yonadi",
 }
+MAX_GROUP = 10
+MAX_GROUP_LINE = 200
+MYSTERY_TRIES = 3
+MYSTERY_NAMES = ("Aziz", "Dilnoza", "Jasur", "Malika", "Sardor", "Nilufar", "Bekzod", "Shahzoda", "Otabek", "Madina")
+FORTUNES = (
+    "2027-yilda kutilmagan joydan pul topasiz — eski kurtka cho'ntagidan bo'lsa ham 😄",
+    "Bu yil shunchalik ko'p sayohat qilasizki, chamadoningiz sizni tanib qoladi ✈️",
+    "Sizni katta muvaffaqiyat kutyapti. U allaqachon yo'lda, faqat tirbandlikda qolgan 🚗",
+    "2027-yil — siz «ertaga boshlayman» demay, bugun boshlaydigan yil 💪",
+    "Yil oxirigacha kamida bitta yangi do'st, bitta yangi hobbi va bitta yaxshi kitob topasiz 📚",
+    "Muzlatkichingiz bu yil hech qachon bo'sh qolmaydi 🍰",
+    "Kimdir sizga juda yoqimli xabar yozmoqchi — telefoningiz zaryadini to'liq tuting 📱",
+    "Bu yil sport zaliga borasiz. Kamida bir marta. Ehtimol ikki 🏋️",
+    "Omadingiz shunchalik kelsinki, avtobus har doim siz bekatga yetganda kelsin 🚌",
+    "2027-yilda kamroq tashvish, ko'proq kulgi — bashorat 100% aniq 😊",
+    "Siz bu yil kimgadir katta yordam berasiz va buni u umr bo'yi eslaydi 🤝",
+    "Yangi yilda ishlaringiz shunchalik yurishadiki, hatto Wi-Fi ham tezlashadi 📶",
+    "Bu yil orzu qilgan narsangizni sotib olasiz — chegirmada! 🛍",
+    "Oshxonada yangi taom kashf qilasiz. Hamma maqtaydi. Siz ham 🍲",
+    "2027-yil — ertalab erta turish odatiga ega bo'ladigan yilingiz. Hech bo'lmasa bir hafta ⏰",
+    "Siz uchun bu yil «ha» deyiladigan yil: imtihonlar, takliflar, orzular — hammasiga ha ✅",
+    "Yangi yilda shunchalik ko'p kulasizki, qorin muskullari o'z-o'zidan chiqadi 😂",
+    "Kutilmagan sayohat: rejada yo'q, lekin eng yaxshi xotiraga aylanadi 🗺",
+    "Bu yil sizning eng yaxshi suratingiz olinadi — tayyor turing 📸",
+    "2027-yil sizga tinchlik, sog'lik va to'la hamyon olib keladi 💰",
+    "Siz bu yil biror narsani birinchi marta qilasiz va «nega oldinroq qilmagan ekanman» deysiz 🌟",
+    "Do'stlaringiz bu yil sizni yanada ko'proq qadrlaydi — siz bunga loyiqsiz 💛",
+    "Yangi yilda ota-onangiz siz bilan yanada ko'proq faxrlanadi 🏡",
+    "Bu yil uyquga to'yasiz. Bu — eng katta mo''jiza bo'ladi 😴",
+    "Sizni yaxshi yangilik kutyapti — u bahorda keladi 🌷",
+    "2027-yilda maqsadlaringizdan kamida uchtasi ro'yobga chiqadi 🎯",
+    "Bu yil choy ichib o'tirib, eng zo'r g'oyangizni topasiz 🍵",
+    "Yilning eng baxtli kuni hali oldinda — va u siz o'ylagandan tezroq keladi ✨",
+    "Bu yil hamma tug'ilgan kunlarni o'z vaqtida eslaysiz. Telefon eslatmasi yordamida 🎂",
+    "Siz bu yil kimnidir ilhomlantirasiz — o'zingiz bilmagan holda 🔥",
+)
 
 # Archa bezaklari: fon va archa ko'rinishi. Bepullari hammaga ochiq, premiumi bir marta sotib olinadi.
 # Buyurtma turi: "bg:<id>" yoki "tree:<id>" (narxlari PREMIUM sharlar bilan bir joyda, admin o'zgartiradi).
@@ -175,6 +237,10 @@ def format_uzs(amount: int) -> str:
 
 def has_perk(kind: str, perk: str) -> bool:
     return perk in PERKS.get(kind, ())
+
+
+def fortune(wish_id: int) -> str:
+    return FORTUNES[(wish_id * 7) % len(FORTUNES)]
 
 
 def text_limit(kind: str) -> int:

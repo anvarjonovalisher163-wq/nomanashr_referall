@@ -16,6 +16,7 @@
   let timer = null;
   let justHung = null;
   let giftMode = false;     // botda yo'q do'stga oldindan tilak yozish
+  let groupCode = null;     // jamoaviy tilak havolasi (j + 12 hex)
   let giftCode = null;      // ochilgan sovg'a havolasi (g + 12 hex)   // yangi osilgan tilak (animatsiya uchun)
 
   // ------------------------------------------------------------------ yordamchilar
@@ -67,6 +68,13 @@
     if (fromQuery && /^g[0-9a-f]{12}$/.test(fromQuery)) return fromQuery;
     const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
     return sp && /^g[0-9a-f]{12}$/.test(sp) ? sp : null;
+  }
+
+  function groupParam() {
+    const fromQuery = qs.get('j');
+    if (fromQuery && /^j[0-9a-f]{12}$/.test(fromQuery)) return fromQuery;
+    const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    return sp && /^j[0-9a-f]{12}$/.test(sp) ? sp : null;
   }
 
   function wantAdmin() {
@@ -414,6 +422,8 @@
     if (target) prm.set('t', target);
     if (giftCode === null) giftCode = giftParam() || '';
     if (giftCode) prm.set('g', giftCode);
+    if (groupCode === null) groupCode = groupParam() || '';
+    if (groupCode) prm.set('j', groupCode);
     if (sessionStorage.getItem('archa-preview') === '1') prm.set('preview', '1');
     const data = await api('GET', '/api/state' + (prm.toString() ? '?' + prm : ''));
     if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
@@ -428,6 +438,11 @@
         : S.gift.status === 'taken' ? "Bu sovg'a tilak allaqachon olingan" : "Sovg'a topilmadi — muallif uni o'chirgan bo'lishi mumkin");
     }
     if (S.gift && S.gift.status === 'ok' && S.myTree) return claimGift();
+    if (groupCode) {
+      if (S.group) return groupScreen();
+      groupCode = '';
+      toast("Jamoaviy tilak topilmadi — muallif uni o'chirgan bo'lishi mumkin");
+    }
     if (S.view) return friendScreen();
     if (target && String(S.me.id) !== target) toast("Bu archa topilmadi — o'zingiznikini oching");
     if (!S.myTree) return createScreen();
@@ -529,7 +544,7 @@
     open.forEach((o) => { if (o.advice) (groups[o.advice.label] = groups[o.advice.label] || []).push(o); });
     return `<div class="section"><h3>Tilaklar · ${open.length}</h3>
       ${open.map((o) => `<button class="wish-row glass" data-wish="${o.id}"><img src="${IMG}ball-${o.kind}.png?v=3" alt="">
-        <div><b>${esc(o.author || 'Anonim')}${o.audio ? ' 🎵' : ''}${o.photo ? ' 📸' : ''}${(o.perks || []).includes('fireworks') ? ' 🎆' : ''}${o.kind === 'yurak' ? ' ❤️' : ''}</b><p>${esc(o.text)}</p></div></button>`).join('')}
+        <div><b>${o.mystery && !o.mystery.done ? "🕵️ Sirli do'st" : esc(o.author || 'Anonim')}${o.video ? ' 🎬' : ''}${o.group && o.group.length ? ' 👥' : ''}${o.audio ? ' 🎵' : ''}${o.photo ? ' 📸' : ''}${(o.perks || []).includes('fireworks') ? ' 🎆' : ''}${o.kind === 'yurak' ? ' ❤️' : ''}</b><p>${esc(o.text)}</p></div></button>`).join('')}
     </div>
     ${Object.keys(groups).length ? `<div class="section"><h3>2027 uchun tavsiyalar</h3>
       ${Object.entries(groups).map(([label, list]) => `<div class="adv-group glass"><b>${esc(label)}</b>
@@ -568,10 +583,62 @@
     const o = t.ornaments.find((x) => x.id === id);
     if (!o || !t.isMine) return;
     haptic();
-    if (o.open) return wishSheet(t, o);
+    if (o.open) return (o.perks || []).includes('shake') ? shakeSheet(t, o) : wishSheet(t, o);
+    if (o.openOn && S.opened) return toast(`⏳ Vaqt kapsulasi — ${fmtDay(o.openOn)} kuni ochiladi`);
+    if (o.openOn) return toast(`⏳ Vaqt kapsulasi — 1-yanvarda emas, ${fmtDay(o.openOn)} kuni ochiladi`);
     if (o.riddleQ && o.triesLeft > 0) return riddleSheet(t, o);
     if (o.riddleQ) return toast("Urinishlar tugadi — 1-yanvarda ochiladi 🔒");
     toast('Bu shar 1-yanvar 00:00 da ochiladi ❄️');
+  }
+
+  const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+  const fmtDay = (d) => { const [y, m, dd] = String(d).split('-').map(Number); return `${y}-yil ${dd}-${MONTHS[m - 1]}`; };
+
+  // Qorli shar: ochish uchun telefonni silkitish (silkitib bo'lmasa — 5 marta bosish)
+  function shakeSheet(t, o) {
+    const bg = sheet(`<div class="ball-big-wrap shake-ball"><img class="ball-big" src="${IMG}ball-${o.kind}.png?v=3" alt=""></div>
+      <div class="center eyebrow">Qorli shar</div>
+      <h2 class="h2 center">Telefonni silkiting! ❄️</h2>
+      <p class="muted center" style="margin:6px 0 12px">Yoki sharni 5 marta bosing</p>
+      <div class="shake-bar"><i data-bar></i></div>`);
+    let power = 0, done = false, last = null;
+    const bar = bg.querySelector('[data-bar]');
+    const ball = bg.querySelector('.shake-ball');
+    const bump = (v) => {
+      if (done) return;
+      power = Math.min(1, power + v);
+      bar.style.width = Math.round(power * 100) + '%';
+      ball.classList.remove('jiggle'); void ball.offsetWidth; ball.classList.add('jiggle');
+      haptic();
+      if (power >= 1) {
+        done = true;
+        window.removeEventListener('devicemotion', onMotion);
+        setTimeout(() => { bg.remove(); wishSheet(t, o); }, 250);
+      }
+    };
+    const onMotion = (e) => {
+      const a = e.accelerationIncludingGravity || e.acceleration;
+      if (!a || a.x == null) return;
+      if (last) {
+        const d = Math.abs(a.x - last.x) + Math.abs(a.y - last.y) + Math.abs(a.z - last.z);
+        if (d > 14) bump(0.12);
+      }
+      last = { x: a.x, y: a.y, z: a.z };
+    };
+    const listen = () => window.addEventListener('devicemotion', onMotion);
+    if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') {
+      ball.addEventListener('click', () => DeviceMotionEvent.requestPermission().then((r) => { if (r === 'granted') listen(); }).catch(() => {}), { once: true });
+    } else listen();
+    ball.addEventListener('click', () => bump(0.2));
+    const close = () => { window.removeEventListener('devicemotion', onMotion); bg.remove(); };
+    bg.onclick = (e) => { if (e.target === bg) close(); };
+  }
+
+  function mysteryHtml(o) {
+    const m = o.mystery;
+    if (!m || m.done) return '';
+    return `<div class="mystery" data-mystery><b>🕵️ Kim yozganini toping!</b><small>Urinish: <span data-mleft>${m.triesLeft}</span></small>
+      <div class="chips">${m.options.map((n) => `<button class="chip" data-guess="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`;
   }
 
   function wishSheet(t, o) {
@@ -579,14 +646,42 @@
     const nph = o.photos || (o.photo ? 1 : 0);
     const card = perks.includes('card');
     const bg = sheet(`${nph ? `<div class="album">${Array.from({ length: nph }, (_, i) => `<div class="wish-photo"><img data-ph="${i}" alt=""></div>`).join('')}</div>${nph > 1 ? `<div class="album-dots">${'<i></i>'.repeat(nph)}</div>` : ''}` : `<img class="ball-big" src="${IMG}ball-${o.kind}.png?v=3" alt="">`}
-      <div class="center eyebrow">${esc(o.author || 'Anonim')}${o.premium ? ' · premium' : ''}</div>
+      <div class="center eyebrow" data-author>${o.mystery && !o.mystery.done ? "🕵️ Sirli do'st" : esc(o.author || 'Anonim')}${o.premium ? ' · premium' : ''}</div>
+      ${mysteryHtml(o)}
       ${card ? `<div class="naqsh-card"><p class="wish-text center">${esc(o.text)}</p></div>` : `<p class="wish-text center">${esc(o.text)}</p>`}
+      ${o.group && o.group.length ? `<div class="group-lines">${o.group.map((g) => `<div><p>${esc(g.text)}</p><span>— ${esc(g.name)}</span></div>`).join('')}</div>` : ''}
+      ${o.video ? '<video class="wish-video" data-vid controls playsinline preload="metadata"></video>' : ''}
       ${o.audio ? '<audio class="wish-audio" data-au controls></audio>' : ''}
+      ${o.fortune ? `<div class="fortune"><small>🔮 2027 uchun bashorat</small>${esc(o.fortune)}</div>` : ''}
       ${o.advice ? `<div class="advice"><small>${esc(o.advice.label)}</small>${esc(o.advice.text)}</div>` : ''}
       <div class="gap"></div>
       <button class="btn ghost small" data-close>Yopish</button>
       <button class="link" style="width:100%;color:var(--muted);font-weight:600" data-hide>Archadan olib tashlash</button>`);
     const stopFw = window.ArchaFX && o.premium ? ArchaFX.play(o.kind) : null;
+    if (o.video) mediaUrl(o.id, 'video').then((u) => {
+      const vd = bg.querySelector('[data-vid]');
+      if (!u || !vd) return;
+      vd.src = u;
+      vd.onplay = () => { if (music) music.pause(); };
+    });
+    bg.querySelectorAll('[data-guess]').forEach((b) => (b.onclick = async () => {
+      bg.querySelectorAll('[data-guess]').forEach((x) => (x.disabled = true));
+      const r = await api('POST', `/api/wish/${o.id}/guess`, { name: b.dataset.guess });
+      if (!r.ok) { toast(r.message); return; }
+      if (r.correct) { notify('success'); toast('🎉 Topdingiz!'); }
+      else { notify('error'); b.classList.add('wrong'); }
+      if (r.author) {
+        o.author = r.author;
+        o.mystery = { done: true, guessed: r.correct };
+        bg.querySelector('[data-author]').textContent = r.author + (o.premium ? ' · premium' : '');
+        bg.querySelector('[data-mystery]').remove();
+        if (!r.correct) toast(`Bu ${r.author} edi 🙂`);
+        return;
+      }
+      o.mystery.triesLeft = r.triesLeft;
+      bg.querySelector('[data-mleft]').textContent = r.triesLeft;
+      bg.querySelectorAll('[data-guess]').forEach((x) => (x.disabled = x.classList.contains('wrong')));
+    }));
     for (let i = 0; i < nph; i++) mediaUrl(o.id, 'photo', i).then((u) => { const im = bg.querySelector(`[data-ph="${i}"]`); if (u && im) im.src = u; });
     if (o.audio) mediaUrl(o.id, 'audio').then((u) => {
       const au = bg.querySelector('[data-au]');
@@ -595,7 +690,7 @@
       if (music) music.pause();
       au.play().catch(() => {});
     });
-    const close = () => { const au = bg.querySelector('[data-au]'); if (au) au.pause(); if (stopFw) stopFw(); bg.remove(); };
+    const close = () => { const au = bg.querySelector('[data-au]'); if (au) au.pause(); const vd = bg.querySelector('[data-vid]'); if (vd) vd.pause(); if (stopFw) stopFw(); bg.remove(); };
     bg.onclick = (e) => { if (e.target === bg) close(); };
     bg.querySelector('[data-close]').onclick = close;
     bg.querySelector('[data-hide]').onclick = async () => {
@@ -681,10 +776,15 @@
     const bg = sheet(`<img class="ball-big" src="${IMG}ball-${o.kind}.png?v=3" alt="">
       <div class="center eyebrow">Sizning tilagingiz${o.premium ? ' · premium' : ''}</div>
       <p class="wish-text center">${esc(o.text || '')}</p>
+      ${o.openOn ? `<p class="muted center">⏳ ${fmtDay(o.openOn)} kuni ochiladi</p>` : ''}
+      ${o.groupLink ? `<div class="premium-note">👥 Jamoaviy tilak: <b>${o.groupCount || 0}/10</b> do'st qo'shildi. Havolani guruhga tashlang — har kim bir-ikki og'iz qo'shadi.
+        <button class="btn gold small" style="margin-top:8px" data-gshare>📨 Do'stlarni chaqirish</button></div>` : ''}
       <div class="gap"></div>
       <button class="btn ghost small" data-close>Yopish</button>
       <button class="link" style="width:100%;color:#e87979;font-weight:700" data-del>🗑 Tilakni o'chirish</button>`);
     bg.querySelector('[data-close]').onclick = () => bg.remove();
+    const gs = bg.querySelector('[data-gshare]');
+    if (gs) gs.onclick = () => groupShare(o.groupLink, S.view ? S.view.title : '');
     bg.querySelector('[data-del]').onclick = () => {
       bg.remove();
       const cf = sheet(`<div class="center" style="font-size:40px">🗑</div>
@@ -707,6 +807,52 @@
         await load();
         toast("Tilak o'chirildi");
       };
+    };
+  }
+
+  // ------------------------------------------------------------------ jamoaviy tilak
+  function groupShare(link, to) {
+    const text = `👥 ${to ? to + 'ga ' : ''}birgalikda Yangi yil tilagi yozyapmiz! Sen ham bir-ikki og'iz qo'sh 🎄`;
+    openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
+  }
+
+  function groupScreen() {
+    const g = S.group;
+    const el = setMain(`<div class="screen">
+      <div class="grow"></div>
+      <img class="ball-big" src="${IMG}ball-${g.kind}.png?v=3" alt="">
+      <div class="center eyebrow">👥 Jamoaviy tilak</div>
+      <h2 class="h2 center">${esc(g.to)}ga birgalikda tilak</h2>
+      <p class="muted center" style="margin:4px 0 14px"><b style="color:var(--ink)">${esc(g.author)}</b> boshlagan tilakka do'stlar o'z qatorini qo'shyapti. 1-yanvar 00:00 da ${esc(g.to)} hammasini birga o'qiydi. Qo'shilganlar: <b style="color:var(--ink)">${g.count}/${g.max}</b></p>
+      ${g.mine ? `<div class="paper"><div class="lbl">Siz yozdingiz ✅</div><p class="wish-text" style="color:#3a2a12">${esc(g.mine)}</p></div>`
+        : g.isOwner ? `<p class="muted center">Bu tilak sizga atalgan — 1-yanvargacha sabr qiling 🙂</p>`
+        : g.isAuthor ? `<p class="muted center">Siz bu tilakning muallifisiz — havolani do'stlaringizga yuboring.</p><button class="btn gold" data-gshare>📨 Do'stlarni chaqirish</button>`
+        : g.closed ? `<p class="muted center">Bu tilakka endi qo'shib bo'lmaydi.</p>`
+        : `<div class="paper"><div class="lbl">Sizning qatoringiz <span data-glen>0/200</span></div>
+            <textarea rows="3" maxlength="200" data-gtext placeholder="Yangi yilda senga…"></textarea></div>
+           <div class="err" data-err></div>
+           <button class="btn ruby" data-join>✍️ Qo'shilish</button>`}
+      <div class="grow"></div>
+      <button class="link" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
+    </div>`);
+    const leave = () => { groupCode = ''; S.group = null; goMine(); };
+    el.querySelector('[data-mine]').onclick = leave;
+    const gs = el.querySelector('[data-gshare]');
+    if (gs) gs.onclick = () => groupShare(g.link, g.to);
+    const ta = el.querySelector('[data-gtext]');
+    if (ta) ta.oninput = () => (el.querySelector('[data-glen]').textContent = ta.value.length + '/200');
+    const join = el.querySelector('[data-join]');
+    if (join) join.onclick = async () => {
+      const err = el.querySelector('[data-err]');
+      if (ta.value.trim().length < 3) { err.textContent = "Bir-ikki og'iz yozing ✍️"; return; }
+      join.disabled = true;
+      const r = await api('POST', '/api/group/join', { code: g.code, text: ta.value });
+      join.disabled = false;
+      if (!r.ok) { err.textContent = r.message; notify('error'); return; }
+      notify('success');
+      S.group = r.group;
+      groupScreen();
+      toast("Qo'shildingiz! 1-yanvarda birga ochiladi 🎄");
     };
   }
 
@@ -787,7 +933,7 @@
   }
 
   // ------------------------------------------------------------------ tilak formasi
-  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'card', audio: null, photos: [] };
+  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'card', audio: null, photos: [], video: null, openOn: '' };
   const maxPhotos = (kind) => (perk(kind, 'album') ? 3 : perk(kind, 'photo') ? 1 : 0);
   const perk = (kind, p) => { const x = S.catalog.premium.find((q) => q.kind === kind); return !!x && x.perks.includes(p); };
   const limitOf = (kind) => (perk(kind, 'long') ? 600 : 300);
@@ -824,6 +970,7 @@
         <div data-premium></div>
 
         <div data-media></div>
+        <div data-extra></div>
 
         <div class="lbl">Tilak <span data-len>0/300</span></div>
         <textarea rows="4" maxlength="600" data-text placeholder="2027-yilda senga…">${esc(form.text)}</textarea>
@@ -832,8 +979,8 @@
         <div class="chips">${cat.advice.map((a) => `<button class="chip" data-adv="${a.kind}">${esc(a.label)}</button>`).join('')}</div>
         <input class="input" data-advtext maxlength="120" placeholder="Masalan: «Interstellar» filmini ko'r" value="${esc(form.adviceText)}">
 
-        <button class="tog" data-tog="showName"><span class="sw"></span><div>Ismim ko'rinsin<small>O'chirsangiz — «Anonim»</small></div></button>
-        <button class="tog" data-tog="riddle"><span class="sw"></span><div>Topishmoq qo'shish<small>Topsa — 1-yanvardan oldin o'qiy oladi (3 urinish)</small></div></button>
+        <button class="tog" data-tog="showName" data-namebox><span class="sw"></span><div>Ismim ko'rinsin<small>O'chirsangiz — «Anonim»</small></div></button>
+        <button class="tog" data-tog="riddle" data-riddlebox><span class="sw"></span><div>Topishmoq qo'shish<small>Topsa — 1-yanvardan oldin o'qiy oladi (3 urinish)</small></div></button>
         <div class="riddle-box" data-riddle>
           <input class="input" data-rq maxlength="120" placeholder="Savol: Biz qayerda tanishganmiz?" value="${esc(form.riddleQ)}">
           <input class="input" data-ra maxlength="40" placeholder="Javob: maktabda" value="${esc(form.riddleA)}">
@@ -856,7 +1003,11 @@
       el.querySelectorAll('[data-kind]').forEach((b) => b.classList.toggle('sel', b.dataset.kind === form.kind));
       el.querySelectorAll('[data-adv]').forEach((b) => b.classList.toggle('sel', b.dataset.adv === form.adviceKind));
       el.querySelectorAll('[data-tog]').forEach((b) => b.querySelector('.sw').classList.toggle('on', !!form[b.dataset.tog]));
-      el.querySelector('[data-riddle]').style.display = form.riddle ? '' : 'none';
+      const capsule = perk(form.kind, 'capsule'), mystery = perk(form.kind, 'mystery');
+      el.querySelector('[data-riddlebox]').style.display = capsule ? 'none' : '';
+      el.querySelector('[data-namebox]').style.display = mystery ? 'none' : '';
+      el.querySelector('[data-riddle]').style.display = form.riddle && !capsule ? '' : 'none';
+      extraBox(el.querySelector('[data-extra]'));
       const lim = limitOf(form.kind);
       if (form.text.length > lim) { form.text = form.text.slice(0, lim); $text.value = form.text; }
       $text.maxLength = lim;
@@ -921,12 +1072,16 @@
       if (form.riddle && (!form.riddleQ.trim() || !form.riddleA.trim())) { err.textContent = 'Topishmoq savoli va javobini yozing'; return; }
       if (form.kind === 'musiqa' && !form.audio) { err.textContent = "Qo'shiq yuklang yoki ovozli tabrik yozing 🎵"; return; }
       if (form.kind === 'surat' && !form.photos.length) { err.textContent = 'Kamida bitta surat tanlang 📸'; return; }
+      if (form.kind === 'video' && !form.video) { err.textContent = 'Video tabrik yuklang 🎬'; return; }
+      if (perk(form.kind, 'capsule') && !form.openOn) { err.textContent = 'Kapsula ochiladigan sanani tanlang ⏳'; return; }
       if (giftMode && isPremium() && !S.me.free && !((S.me.credits || {})[form.kind])) { err.textContent = "Bepul shar tanlang yoki paket oling"; return; }
       $send.disabled = true;
       const r = await api('POST', giftMode ? '/api/gift' : '/api/wish', {
         owner: v.owner, kind: form.kind, text: form.text, showName: form.showName,
         adviceKind: form.adviceKind, adviceText: form.adviceText,
-        riddleQ: form.riddle ? form.riddleQ : '', riddleA: form.riddle ? form.riddleA : '',
+        riddleQ: form.riddle && !perk(form.kind, 'capsule') ? form.riddleQ : '', riddleA: form.riddle && !perk(form.kind, 'capsule') ? form.riddleA : '',
+        video: perk(form.kind, 'video') && form.video ? form.video.id : undefined,
+        openOn: perk(form.kind, 'capsule') ? form.openOn : undefined,
         pay: isPremium() ? form.pay : undefined,
         audio: perk(form.kind, 'audio') && form.audio ? form.audio.id : undefined,
         photos: form.photos.slice(0, maxPhotos(form.kind)).map((x) => x.id),
@@ -947,13 +1102,13 @@
       if (!r.ok) { err.textContent = r.message; notify('error'); return; }
       if (r.code === 'credit') { S.me.credits = {}; toast(r.message); return wishForm(); }
       if (r.credits) S.me.credits = r.credits;
-      if (r.wish) return hung(r.wish);
+      if (r.wish) return hung(r.wish, r.group);
       if (r.method === 'card') return paySheet(r);
     };
   }
 
   function resetForm() {
-    Object.assign(form, { text: '', adviceKind: '', adviceText: '', riddle: false, riddleQ: '', riddleA: '', audio: null, photos: [] });
+    Object.assign(form, { text: '', adviceKind: '', adviceText: '', riddle: false, riddleQ: '', riddleA: '', audio: null, photos: [], video: null, openOn: '' });
   }
 
   // ------------------------------------------------------------------ premium media (qo'shiq, ovoz, surat)
@@ -966,13 +1121,34 @@
     } catch (_) { return { ok: false, message: "Tarmoq xatosi. Qayta urinib ko'ring." }; }
   }
 
+  // Yangi sharlar: kapsula sanasi, sirli/jamoa/pochta/bashorat izohi
+  function extraBox(box) {
+    const k = form.kind;
+    if (perk(k, 'capsule')) {
+      const [lo, hi] = S.capsule || ['', ''];
+      box.innerHTML = `<div class="lbl">Kapsula qachon ochilsin?</div>
+        <input class="input" type="date" data-day min="${lo}" max="${hi}" value="${esc(form.openOn)}">
+        <small class="muted" style="display:block;margin:-4px 0 8px">Tug'ilgan kun, to'y, imtihon kuni… (${fmtDay(lo)} — ${fmtDay(hi)})</small>`;
+      box.querySelector('[data-day]').onchange = (e) => (form.openOn = e.target.value);
+    } else if (perk(k, 'mystery') && !perk(k, 'group')) {
+      box.innerHTML = `<div class="premium-note">🕵️ Ismingiz yashirin bo'ladi — do'stingiz uni 4 ta ism orasidan topishi kerak.</div>`;
+    } else if (perk(k, 'group')) {
+      box.innerHTML = `<div class="premium-note">👥 Yuborgandan keyin havola olasiz — do'stlaringiz unga o'z qatorini qo'shadi (10 kishigacha).</div>`;
+    } else box.innerHTML = '';
+  }
+
   let recorder = null;
   function mediaBox(box) {
-    const wantA = perk(form.kind, 'audio'), wantP = perk(form.kind, 'photo');
-    if (!wantA && !wantP) { box.innerHTML = ''; return; }
+    const wantA = perk(form.kind, 'audio'), wantP = perk(form.kind, 'photo'), wantV = perk(form.kind, 'video');
+    if (!wantA && !wantP && !wantV) { box.innerHTML = ''; return; }
+    const vd = form.video;
     const a = form.audio, most = maxPhotos(form.kind);
     if (form.photos.length > most) form.photos = form.photos.slice(0, most);
     box.innerHTML = `<div class="media-box">
+      ${wantV ? `<div class="lbl">Video tabrik ${form.kind === 'video' ? '' : '<span>ixtiyoriy</span>'}</div>
+        ${vd ? `<div class="media-row"><video class="media-video" src="${vd.url}" controls playsinline></video><button class="x" data-rm="video">✕</button></div>`
+          : `<div class="row media-btns"><label class="mpick">🎬 Video tanlash<input type="file" accept="video/*" hidden data-vfile></label></div>
+             <small class="muted">1 daqiqagacha, 20 MB gacha</small>`}` : ''}
       ${wantA ? `<div class="lbl">Qo'shiq yoki ovozli tabrik ${form.kind === 'musiqa' ? '' : '<span>ixtiyoriy</span>'}</div>
         ${a ? `<div class="media-row"><audio controls src="${a.url}"></audio><button class="x" data-rm="audio">✕</button></div>
               <small class="muted">${a.voice ? '🎙 Ovozli tabrik' : '🎵 ' + esc(a.name)} — 1-yanvarda ochilganda yangraydi</small>`
@@ -1008,6 +1184,20 @@
       const r = await uploadMedia('photo', small, 'surat.jpg');
       if (!r.ok) { busy(pf.parentElement, false, '📷 Surat tanlash'); merr.textContent = r.message; notify('error'); return; }
       form.photos.push({ id: r.id, url: URL.createObjectURL(small) });
+      notify('success'); mediaBox(box);
+    };
+    const vf = box.querySelector('[data-vfile]');
+    if (vf) vf.onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (f.size > 20 * 1024 * 1024) { merr.textContent = 'Video katta — 20 MB gacha (1 daqiqagacha) tanlang.'; return; }
+      const url = URL.createObjectURL(f);
+      const dur = await new Promise((ok) => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => ok(v.duration); v.onerror = () => ok(0); v.src = url; });
+      if (dur > 65) { merr.textContent = 'Video 1 daqiqadan uzun — qisqaroq tanlang.'; return; }
+      busy(vf.parentElement, true, '⏳ Yuklanmoqda…');
+      const r = await uploadMedia('video', f, f.name || 'video.mp4');
+      if (!r.ok) { busy(vf.parentElement, false, '🎬 Video tanlash'); merr.textContent = r.message; notify('error'); return; }
+      form.video = { id: r.id, url };
       notify('success'); mediaBox(box);
     };
     const rec = box.querySelector('[data-rec]');
@@ -1054,13 +1244,23 @@
     } catch (_) { return null; }
   }
 
-  async function hung(wishId) {
+  async function hung(wishId, group) {
     const wasFree = !S.catalog.premium.some((p) => p.kind === form.kind);
     notify('success');
     resetForm();
     justHung = wishId;
     await load();
-    successSheet(null, wasFree);
+    if (!group) return successSheet(null, wasFree);
+    const to = S.view ? S.view.title : '';
+    const bg = sheet(`<div class="center" style="font-size:44px">👥</div>
+      <h2 class="h2 center">Jamoaviy tilak osildi!</h2>
+      <p class="muted center">Endi havolani do'stlaringizga yoki guruhga yuboring — har biri ${esc(to)}ga bir-ikki og'iz qo'shadi. 1-yanvarda hammasi birga ochiladi.</p>
+      <button class="btn gold" data-send>📨 Do'stlarni chaqirish</button>
+      <button class="btn ghost small" style="margin-top:8px" data-copy>🔗 Havolani nusxalash</button>
+      <button class="link" style="width:100%" data-close>Yopish</button>`);
+    bg.querySelector('[data-send]').onclick = () => groupShare(group, to);
+    bg.querySelector('[data-copy]').onclick = () => copyText(group);
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
   }
 
   function successSheet(extra, wasFree) {

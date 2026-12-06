@@ -219,7 +219,8 @@ async def flow(client):
                                  headers=H(8))).json()
     assert r["ok"]
     st = await (await client.get("/api/state?t=6", headers=H(8))).json()
-    assert {p["kind"] for p in st["catalog"]["premium"]} == {"naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz"}
+    assert {p["kind"] for p in st["catalog"]["premium"]} == {"naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz",
+                                                              "sirli", "jamoa", "kapsula", "qor", "pochta", "bashorat", "video"}
     assert st["catalog"]["free"] == ["red", "gold", "blue"]
 
     # muallif o'z tilagini o'chiradi; boshqa odam o'chira olmaydi; bepul shar qayta ochiladi
@@ -788,6 +789,105 @@ def test_album_and_photo_for_all_premium(tmp_path, monkeypatch):
                 # admin panel: sharlar ro'yxati
                 s = await (await c.get("/api/admin/settings", headers=H(1))).json()
                 assert [b["kind"] for b in s["balls"]] == list(logic.PREMIUM_KINDS) and all(b["anim"] for b in s["balls"])
+        finally:
+            await db.close()
+
+    asyncio.run(run())
+
+
+def test_new_premium_balls(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Ali"}, headers=H(5))
+                for uid in (2, 3):   # boshqa mualliflar — sirli shar uchun «chalg'ituvchi» ismlar
+                    await c.post("/api/wish", json={"owner": 5, "kind": "red", "text": "Salom!"}, headers=H(uid))
+                w = {"owner": 5, "text": "Baxtli bo'l!"}
+
+                # sirli: ism majburan saqlanadi
+                r = await (await c.post("/api/wish", json={**w, "kind": "sirli", "showName": False}, headers=H(1))).json()
+                sirli = r["wish"]
+                # jamoa: havola beriladi, do'stlar qo'shiladi
+                r = await (await c.post("/api/wish", json={**w, "kind": "jamoa"}, headers=H(1))).json()
+                assert r["ok"] and "startapp=j" in r["group"] or "start=j" in r["group"]
+                code = r["group"].rsplit("=", 1)[1]
+                st = await (await c.get(f"/api/state?j={code}", headers=H(4))).json()
+                assert st["group"]["to"] == "Ali" and st["group"]["count"] == 0
+                assert (await (await c.post("/api/group/join", json={"code": code, "text": "Omad!"}, headers=H(5))).json())["code"] == "owner"
+                assert (await (await c.post("/api/group/join", json={"code": code, "text": "Omad!"}, headers=H(1))).json())["code"] == "author"
+                r = await (await c.post("/api/group/join", json={"code": code, "text": "Omad tilayman!"}, headers=H(4))).json()
+                assert r["ok"] and r["group"]["mine"] == "Omad tilayman!"
+                assert (await (await c.post("/api/group/join", json={"code": code, "text": "Yana"}, headers=H(4))).json())["code"] == "joined"
+                st = await (await c.get("/api/state?t=5", headers=H(1))).json()
+                assert next(o for o in st["view"]["ornaments"] if o["kind"] == "jamoa")["groupCount"] == 1
+                # kapsula: sana oralig'i
+                first, last = svc.capsule_range()
+                assert first == "2099-01-02"
+                assert (await (await c.post("/api/wish", json={**w, "kind": "kapsula", "openOn": "2098-05-01"}, headers=H(1))).json())["code"] == "date"
+                r = await (await c.post("/api/wish", json={**w, "kind": "kapsula", "openOn": "2099-03-08",
+                                                           "riddleQ": "?", "riddleA": "x"}, headers=H(1))).json()
+                assert r["ok"]
+                # video
+                f = FormData()
+                f.add_field("type", "video")
+                f.add_field("file", b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64, filename="v.mp4", content_type="video/mp4")
+                up = await (await c.post("/api/media", data=f, headers=H(1))).json()
+                assert up["ok"] and up["id"].endswith(".mp4")
+                assert (await (await c.post("/api/wish", json={**w, "kind": "naqsh", "video": up["id"]}, headers=H(1))).json())["code"] == "media"
+                r = await (await c.post("/api/wish", json={**w, "kind": "video", "video": up["id"]}, headers=H(1))).json()
+                video = r["wish"]
+                for k in ("bashorat", "pochta", "qor"):
+                    assert (await (await c.post("/api/wish", json={**w, "kind": k}, headers=H(1))).json())["ok"]
+
+                # ochilishdan oldin: kapsula sanasi ko'rinadi, video yopiq
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                kap = next(o for o in st["myTree"]["ornaments"] if o["kind"] == "kapsula")
+                assert kap["openOn"] == "2099-03-08" and not kap["riddle"]
+                assert (await c.get(f"/api/wish/{video}/media/video", headers=H(5))).status == 404
+
+                svc.open_at = svc.open_at.replace(year=2000)   # ochildi
+                monkeypatch.setattr(svc, "today", lambda: "2000-01-01")
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                orns = {o["kind"]: o for o in st["myTree"]["ornaments"]}
+                assert not orns["kapsula"]["open"]   # o'z sanasini kutadi
+                assert orns["bashorat"]["fortune"] in logic.FORTUNES
+                assert orns["jamoa"]["group"] == [{"name": "User4", "text": "Omad tilayman!"}]
+                m = orns["sirli"]["mystery"]
+                assert orns["sirli"]["author"] is None and len(m["options"]) == 4 and "User1" in m["options"]
+                assert {"User2", "User3"} <= set(m["options"])
+                r = await (await c.post(f"/api/wish/{sirli}/guess", json={"name": "User2"}, headers=H(5))).json()
+                assert r == {"ok": True, "correct": False, "triesLeft": 2, "author": None}
+                r = await (await c.post(f"/api/wish/{sirli}/guess", json={"name": "User1"}, headers=H(5))).json()
+                assert r["correct"] and r["author"] == "User1"
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                orn = next(o for o in st["myTree"]["ornaments"] if o["kind"] == "sirli")
+                assert orn["author"] == "User1" and orn["mystery"]["done"]
+                assert orns["video"]["video"] and (await c.get(f"/api/wish/{video}/media/video", headers=H(5))).status == 200
+                assert (await (await c.post("/api/group/join", json={"code": code, "text": "Kech!"}, headers=H(6))).json())["code"] == "closed"
+
+                # pochta xati bir marta yuboriladi; kapsula o'z kunida
+                sent = []
+
+                async def fake_send(uid, text, markup=None):
+                    sent.append(text)
+                    return True
+                monkeypatch.setattr(svc, "send", fake_send)
+                await svc._send_letters()
+                await svc._send_letters()
+                assert len(sent) == 1 and "xat" in sent[0]
+                monkeypatch.setattr(svc, "today", lambda: "2099-03-08")
+                await svc._send_letters()
+                assert len(sent) == 2 and "kapsula" in sent[1].lower()
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert next(o for o in st["myTree"]["ornaments"] if o["kind"] == "kapsula")["open"]
         finally:
             await db.close()
 

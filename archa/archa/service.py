@@ -20,7 +20,7 @@ from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboar
 
 from archa.config import Config, Pack, Price, _packs
 from archa.db import Database, now_iso as _now
-from archa.logic import PREMIUM_TITLES, theme_item
+from archa.logic import PERKS, PREMIUM_TITLES, theme_item
 
 log = logging.getLogger(__name__)
 
@@ -189,6 +189,25 @@ class Service:
     def opened(self, now: datetime | None = None) -> bool:
         return (now or datetime.now(timezone.utc)) >= self.open_at
 
+    def today(self) -> str:
+        return datetime.now(self.config.tz).date().isoformat()
+
+    def wish_open(self, w, preview: bool = False) -> bool:
+        """Tilak egasiga ochiqmi: kapsula — o'z sanasida, qolganlari 1-yanvarda yoki topishmoq yechilganda."""
+        if preview:
+            return True
+        if w["open_on"]:
+            return self.opened() and self.today() >= w["open_on"]
+        return self.opened() or bool(w["unlocked_at"])
+
+    def capsule_range(self) -> tuple[str, str]:
+        """Vaqt kapsulasi sanasi: ochilish kunidan keyingi kundan boshlab bir yil ichida."""
+        first = self.open_at.astimezone(self.config.tz).date() + timedelta(days=1)
+        return first.isoformat(), (first + timedelta(days=364)).isoformat()
+
+    def group_link(self, code: str) -> str:
+        return self.gift_link(code)
+
     def tree_link(self, owner_id: int) -> str:
         if self.config.app_name:   # Mini App to'g'ridan-to'g'ri ochiladi (bot chatiga kirmasdan)
             return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp=t{owner_id}"
@@ -202,7 +221,7 @@ class Service:
     def app_url(self, owner_id: int | None = None, gift: str | None = None) -> str:
         base = self.config.webapp_url + "/"
         if gift:
-            return base + f"?g={gift}"
+            return base + (f"?j={gift}" if gift.startswith("j") else f"?g={gift}")
         return base + (f"?t={owner_id}" if owner_id else "")
 
     def app_kb(self, text: str, owner_id: int | None = None, gift: str | None = None) -> InlineKeyboardMarkup | None:
@@ -355,6 +374,9 @@ class Service:
                     f"Jami tilaklar: <b>{count}</b>")
         else:
             text = f"🎁 Archangizga yangi tilak osildi! Jami: <b>{count}</b>\nUlar 1-yanvar 00:00 da ochiladi."
+        if draft.get("open_on"):
+            text = (f"⏳ Archangizga <b>Vaqt kapsulasi</b> osildi! U <b>{draft['open_on']}</b> kuni ochiladi.\n"
+                    f"Jami tilaklar: <b>{count}</b>")
         if draft.get("riddle_q"):
             text += "\n🔒 Bu tilak topishmoq bilan qulflangan — yechsangiz, hozir o'qiysiz."
         await self.send(owner_id, text, self.app_kb("🎄 Archamni ko'rish"))
@@ -487,9 +509,26 @@ class Service:
                     except Exception:  # noqa: BLE001
                         log.exception("Ochilish oldidan zaxira olinmadi")
                     await self._broadcast_open()
+                if self.opened():
+                    await self._send_letters()
             except Exception:  # noqa: BLE001
                 log.exception("Ochilish xabarida xato")
             await asyncio.sleep(15)
+
+    async def _send_letters(self) -> None:
+        """Pochta shari — 1-yanvarda tilak botga xat bo'lib keladi; vaqt kapsulasi — o'z sanasida xabar."""
+        mail = tuple(k for k in PREMIUM_TITLES if "mail" in PERKS.get(k, ()))
+        for i, w in enumerate(await self.db.mail_wishes(mail)):
+            await self.db.set_notified(w["id"])
+            who = html.escape(w["author_name"] or "Anonim do'st")
+            await self.send(w["owner_id"], f"💌 <b>{who}dan xat</b>\n\n{html.escape(w['text'])}",
+                            self.app_kb("🎄 Archamni ochish"))
+            if i % 25 == 24:
+                await asyncio.sleep(1.1)
+        for w in await self.db.due_capsules(self.today()):
+            await self.db.set_notified(w["id"])
+            await self.send(w["owner_id"], "⏳ <b>Vaqt kapsulasi ochildi!</b>\n\nBugun uchun saqlab qo'yilgan tilak "
+                            "archangizda sizni kutyapti.", self.app_kb("⏳ Kapsulani ochish"))
 
     async def _broadcast_open(self) -> None:
         owners = await self.db.tree_owner_ids()
