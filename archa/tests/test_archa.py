@@ -309,3 +309,112 @@ def test_themes(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_payments(tmp_path, monkeypatch):
+    """Click (prepare/complete) va Payme (Merchant API) — to'lov o'tishi bilan buyurtma bajariladi."""
+    import base64
+    import hashlib
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "p.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+    monkeypatch.setenv("CLICK_SERVICE_ID", "111")
+    monkeypatch.setenv("CLICK_MERCHANT_ID", "222")
+    monkeypatch.setenv("CLICK_SECRET_KEY", "sekret")
+    monkeypatch.setenv("PAYME_MERCHANT_ID", "m123")
+    monkeypatch.setenv("PAYME_KEY", "pkey")
+
+    def click_form(order, amount, action, prepare=None, tx="9001"):
+        f = {"click_trans_id": tx, "service_id": "111", "click_paydoc_id": "1", "merchant_trans_id": str(order),
+             "amount": f"{amount}.00", "action": str(action), "error": "0", "error_note": "ok",
+             "sign_time": "2026-12-06 10:00:00"}
+        if prepare is not None:
+            f["merchant_prepare_id"] = str(prepare)
+        raw = f["click_trans_id"] + "111" + "sekret" + f["merchant_trans_id"] + (str(prepare) if prepare is not None else "") \
+            + f["amount"] + f["action"] + f["sign_time"]
+        f["sign_string"] = hashlib.md5(raw.encode()).hexdigest()
+        return f
+
+    payme_auth = {"Authorization": "Basic " + base64.b64encode(b"Paycom:pkey").decode()}
+
+    async def rpc(c, method, params, auth=payme_auth):
+        return await (await c.post("/pay/payme", json={"id": 1, "method": method, "params": params}, headers=auth)).json()
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Ali"}, headers=H(5))
+                st = await (await c.get("/api/state", headers=H(6))).json()
+                assert st["catalog"]["card"] and st["catalog"]["online"] == ["click", "payme"]
+                body = {"owner": 5, "kind": "kristall", "text": "Baxtli bo'ling!"}
+                r = await (await c.post("/api/wish", json=body, headers=H(6))).json()
+                assert r["ok"] and r["card"] is None and set(r["links"]) == {"click", "payme"}
+                order, amount = r["order"], r["amount"]
+                assert "transaction_param=%d" % order in r["links"]["click"]
+                assert base64.b64decode(r["links"]["payme"].rsplit("/", 1)[1]).decode().startswith(
+                    f"m=m123;ac.order_id={order};a={amount * 100};")
+
+                # --- Click
+                bad = click_form(order, amount, 0)
+                bad["sign_string"] = "0" * 32
+                assert (await (await c.post("/pay/click/prepare", data=bad)).json())["error"] == -1
+                assert (await (await c.post("/pay/click/prepare", data=click_form(order, amount + 1, 0))).json())["error"] == -2
+                assert (await (await c.post("/pay/click/prepare", data=click_form(99999, amount, 0))).json())["error"] == -5
+                p = await (await c.post("/pay/click/prepare", data=click_form(order, amount, 0))).json()
+                assert p["error"] == 0 and p["merchant_prepare_id"] == order
+                done = await (await c.post("/pay/click/complete", data=click_form(order, amount, 1, order))).json()
+                assert done["error"] == 0 and done["merchant_confirm_id"] == order
+                again = await (await c.post("/pay/click/complete", data=click_form(order, amount, 1, order))).json()
+                assert again["error"] == -4
+                assert (await (await c.get(f"/api/order/{order}", headers=H(6))).json())["status"] == "paid"
+                assert (await db.order(order))["method"] == "click"
+                assert await db.wish_count(5) == 1
+
+                # --- Payme: bezak sotib olish
+                r = await (await c.post("/api/theme", json={"item": "bg:kamin"}, headers=H(5))).json()
+                order, tiyin = r["order"], r["amount"] * 100
+                acc = {"order_id": str(order)}
+                assert (await rpc(c, "CheckPerformTransaction", {"amount": tiyin, "account": acc},
+                                  auth={"Authorization": "Basic eDp5"}))["error"]["code"] == -32504
+                assert (await rpc(c, "CheckPerformTransaction", {"amount": tiyin + 100, "account": acc}))["error"]["code"] == -31001
+                assert (await rpc(c, "CheckPerformTransaction", {"amount": tiyin, "account": {"order_id": "77777"}}))["error"]["code"] == -31050
+                assert (await rpc(c, "CheckPerformTransaction", {"amount": tiyin, "account": acc}))["result"]["allow"]
+                now = int(__import__("time").time() * 1000)
+                cr = await rpc(c, "CreateTransaction", {"id": "tx1", "time": now, "amount": tiyin, "account": acc})
+                assert cr["result"]["state"] == 1
+                assert (await rpc(c, "CreateTransaction", {"id": "tx1", "time": now, "amount": tiyin, "account": acc}))["result"]["state"] == 1
+                busy = await rpc(c, "CreateTransaction", {"id": "tx2", "time": now, "amount": tiyin, "account": acc})
+                assert busy["error"]["code"] == -31051
+                assert (await rpc(c, "PerformTransaction", {"id": "nope"}))["error"]["code"] == -31003
+                pf = await rpc(c, "PerformTransaction", {"id": "tx1"})
+                assert pf["result"]["state"] == 2
+                assert (await rpc(c, "PerformTransaction", {"id": "tx1"}))["result"]["perform_time"] == pf["result"]["perform_time"]
+                assert (await rpc(c, "CancelTransaction", {"id": "tx1", "reason": 5}))["error"]["code"] == -31007
+                ch = await rpc(c, "CheckTransaction", {"id": "tx1"})
+                assert ch["result"]["state"] == 2 and ch["result"]["transaction"] == "tx1"
+                stmt = await rpc(c, "GetStatement", {"from": now - 10_000, "to": now + 60_000})
+                assert [t["id"] for t in stmt["result"]["transactions"]] == ["tx1"]
+                assert "bg:kamin" in await db.owned_themes(5)
+                assert (await db.get_tree(5))["bg"] == "kamin"
+
+                # --- Payme: yaratilgan, keyin bekor qilingan tranzaksiya → buyurtma yana to'lanishi mumkin
+                r = await (await c.post("/api/pack", json={"pack": svc.packs[0].id}, headers=H(6))).json()
+                order, tiyin = r["order"], r["amount"] * 100
+                acc = {"order_id": str(order)}
+                await rpc(c, "CreateTransaction", {"id": "tx3", "time": now, "amount": tiyin, "account": acc})
+                cl = await rpc(c, "CancelTransaction", {"id": "tx3", "reason": 3})
+                assert cl["result"]["state"] == -1
+                assert (await rpc(c, "PerformTransaction", {"id": "tx3"}))["error"]["code"] == -31008
+                assert (await rpc(c, "CheckPerformTransaction", {"amount": tiyin, "account": acc}))["result"]["allow"]
+                assert (await db.order(order))["status"] == "pending"
+                stats = await db.stats()
+                assert stats["uzs"] == svc.prices["kristall"].uzs + svc.prices["bg:kamin"].uzs
+        finally:
+            await db.close()
+
+    asyncio.run(run())

@@ -191,7 +191,7 @@
       (o.opened
         ? '<div style="font-size:22px;font-weight:500;line-height:1.25">Yangi yil muborak! Tilaklar egalariga ochildi.</div>'
         : '<div class="small sub">Archalar ochilishiga</div><div class="num-light" style="font-size:40px" data-countdown="' + esc(o.openAt) + '">' + left(o.openAt) + '</div>') +
-      (!o.card ? '<button class="pill-btn" style="background:#fff;color:var(--ink)" data-a="tab" data-to="settings">Karta raqamini kiriting<span class="arrow" style="background:var(--ink);color:#fff">' + I.arrow + '</span></button>' : '') +
+      (!o.card ? '<button class="pill-btn" style="background:#fff;color:var(--ink)" data-a="tab" data-to="settings">To\'lov usulini sozlang<span class="arrow" style="background:var(--ink);color:#fff">' + I.arrow + '</span></button>' : '') +
       '</div>';
     function stat(color, label, value, sub) {
       return '<div class="card ' + color + '" style="gap:10px"><div class="small sub" style="font-weight:500">' + label + '</div>' +
@@ -376,7 +376,8 @@
       row('Ochilish vaqti', '<input type="datetime-local" data-s="openAt" value="' + esc(T.openAt) + '" style="' + timeCss + '">', 'Toshkent vaqti bilan · tilaklar shu payt ochiladi') +
       row('Tilak qabul qilish', toggle(T.accepting, 'accept-toggle'), T.accepting ? 'Do\'stlar tilak osa oladi' : 'Vaqtincha to\'xtatilgan') +
       '</div>' +
-      '<div class="card white list">' + head("To'lov kartasi") +
+      onlineCard(T.online) +
+      '<div class="card white list">' + head("To'lov kartasi (chek bilan)") +
       linkRow('card', 'Karta raqami', T.card ? T.card.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') : 'kiritilmagan', T.card ? 'Odamlar shu kartaga pul o\'tkazadi' : 'Bo\'sh bo\'lsa premium sharlar sotilmaydi') +
       linkRow('holder', 'Karta egasi', T.holder || '—', 'To\'lov oynasida ko\'rinadi') +
       '</div>' +
@@ -389,6 +390,23 @@
       linkRow('go-admins', 'Adminlar', T.admins + ' ta', "qo'shish va olib tashlash") +
       '</div>' +
       '</div>' + nav('settings');
+  }
+
+  // Click / Payme: kalitlar faqat serverdagi .env da — bu yerda holati va kassa kabinetiga yoziladigan manzillar
+  function onlineCard(on) {
+    if (!on) return '';
+    var base = on.base || location.origin;
+    function line(name, enabled, urls, envs) {
+      return '<div class="lrow" style="align-items:flex-start"><span class="grow" style="min-width:0">' +
+        '<span style="display:block;font-weight:600">' + name + ' ' + (enabled ? '<span class="chip mint">Ulangan</span>' : '<span class="chip pink">Ulanmagan</span>') + '</span>' +
+        urls.map(function (u) { return '<span class="tiny muted" style="display:block;word-break:break-all">' + esc(u[0]) + ': <b>' + esc(base + u[1]) + '</b></span>'; }).join('') +
+        (enabled ? '' : '<span class="tiny muted" style="display:block;margin-top:4px">Serverdagi .env ga yozing: ' + esc(envs) + '</span>') +
+        '</span></div>';
+    }
+    return '<div class="card white list">' + head("Click va Payme (avtomatik)") +
+      line('Click', on.click, [['Prepare URL', '/pay/click/prepare'], ['Complete URL', '/pay/click/complete']], 'CLICK_SERVICE_ID, CLICK_MERCHANT_ID, CLICK_SECRET_KEY') +
+      line('Payme' + (on.test ? ' (sinov)' : ''), on.payme, [['Endpoint URL', '/pay/payme']], 'PAYME_MERCHANT_ID, PAYME_KEY') +
+      '<div class="tiny muted" style="padding:8px 0 10px;line-height:1.4">Ulangan bo\'lsa, odamlar to\'lagan zahoti shar osiladi — chek tekshirish shart emas. Karta ham kiritilgan bo\'lsa, «yoki kartaga o\'tkazma» varianti qo\'shimcha ko\'rinadi.</div></div>';
   }
 
   function screenTexts() {

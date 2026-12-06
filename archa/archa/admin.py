@@ -120,7 +120,7 @@ class AdminApi:
                for r in await self.db.top_inviters()]
         return ok(stats=await self.db.stats(), openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
                   now=datetime.now(timezone.utc).isoformat(), accepting=self.svc.accepting,
-                  card=bool(self.svc.card_number), top=top, bot=self.svc.bot_username)
+                  card=self.web.can_pay(), top=top, bot=self.svc.bot_username)
 
     async def orders(self, request: web.Request) -> web.Response:
         if not await self._who(request):
@@ -159,6 +159,8 @@ class AdminApi:
         local = s.open_at.astimezone(s.config.tz)
         return ok(
             card=s.card_number, holder=s.card_holder, channels=channels,
+            online={"click": self.web.pay.click_on, "payme": self.web.pay.payme_on,
+                    "test": s.config.payme_test, "base": s.config.webapp_url},
             prices=[{"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": s.prices[k].stars, "uzs": s.prices[k].uzs}
                     for k in logic.PREMIUM_KINDS + logic.THEME_PREMIUM],
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],

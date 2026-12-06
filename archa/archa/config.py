@@ -53,6 +53,14 @@ class Config:
     shared: bool = True
     app_name: str = ""                     # BotFather /newapp qisqa nomi: t.me/<bot>/<app_name>
     packs: tuple[Pack, ...] = ()           # shar paketlari (faqat karta orqali)
+    # Click (SHOP API) va Payme (Merchant API) — kalitlar faqat serverdagi .env da
+    click_service_id: str = ""
+    click_merchant_id: str = ""
+    click_secret: str = ""
+    payme_merchant_id: str = ""
+    payme_key: str = ""
+    payme_test: bool = False               # checkout.test.paycom.uz (sinov kassasi)
+    backup_keep: int = 14                  # kunlik zaxira nusxalari soni
 
 
 def _int(name: str, default: int) -> int:
@@ -103,6 +111,13 @@ def load_config() -> Config:
         dev=dev,
         shared=os.getenv("BOT_MODE", "shared").strip().lower() != "own",
         app_name=os.getenv("ARCHA_APP_NAME", "").strip(),
+        click_service_id=os.getenv("CLICK_SERVICE_ID", "").strip(),
+        click_merchant_id=os.getenv("CLICK_MERCHANT_ID", "").strip(),
+        click_secret=os.getenv("CLICK_SECRET_KEY", "").strip(),
+        payme_merchant_id=os.getenv("PAYME_MERCHANT_ID", "").strip(),
+        payme_key=os.getenv("PAYME_KEY", "").strip(),
+        payme_test=os.getenv("PAYME_TEST", "") == "1",
+        backup_keep=_int("BACKUP_KEEP", 14),
         packs=tuple(p for p in _packs(os.getenv("PACKS", "naqsh:3:15000,kristall:3:30000,yulduz:3:90000"))
                     if p.kind in prices),
     )

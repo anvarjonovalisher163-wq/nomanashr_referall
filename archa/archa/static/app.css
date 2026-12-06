@@ -255,3 +255,11 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 @keyframes firesoft { 50% { transform: translate(-50%, -52%) scale(1.08); } }
 @keyframes lamp { 50% { opacity: .55; transform: translate(-50%, -50%) scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .spark, .bgfx { animation: none; opacity: .6; } }
+
+/* To'lov: Click / Payme tugmalari */
+.pay-btn { color: #fff; font-weight: 800; margin-bottom: 10px; letter-spacing: .2px; }
+.pay-click { background: linear-gradient(180deg, #2f7cf6, #1a5fd6); box-shadow: 0 8px 22px rgba(26, 95, 214, .35); }
+.pay-payme { background: linear-gradient(180deg, #33c8c4, #12a7a3); box-shadow: 0 8px 22px rgba(18, 167, 163, .32); }
+.pay-wait { font-size: 13px; margin: 2px 0 8px; }
+.pay-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.pay-or::before, .pay-or::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, .12); }

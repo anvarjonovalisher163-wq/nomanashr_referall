@@ -18,6 +18,7 @@ from aiohttp import web
 from archa import logic
 from archa.auth import WebAppUser, validate_init_data
 from archa.admin import AdminApi
+from archa.payments import Payments
 from archa.service import Service
 
 log = logging.getLogger(__name__)
@@ -89,6 +90,7 @@ class Api:
         self.db = svc.db
         self.config = svc.config
         self._rate: dict[int, deque[float]] = defaultdict(deque)
+        self.pay = Payments(svc)
 
     def app(self) -> web.Application:
         app = web.Application(middlewares=[self._headers], client_max_size=14 * 1024 * 1024)
@@ -114,6 +116,7 @@ class Api:
         app.router.add_post("/api/admin/wish/{id:\\d+}/hide", self.admin_hide)
         app.router.add_get("/healthz", self.health)
         AdminApi(self).routes(app)
+        self.pay.routes(app)
         app.on_startup.append(self._load)
         return app
 
@@ -187,12 +190,13 @@ class Api:
                 for k in logic.PREMIUM_KINDS
             ],
             "advice": [{"kind": k, "label": v} for k, v in logic.ADVICE_KINDS.items()],
-            "card": bool(self.svc.card_number),
+            "card": self.can_pay(),          # biror to'lov usuli bor
+            "online": self.pay.methods(),    # click | payme — avtomatik
             "packs": [
                 {"id": p.id, "kind": p.kind, "title": logic.PREMIUM_TITLES[p.kind], "qty": p.qty, "uzs": p.uzs,
                  "full": p.qty * prices[p.kind].uzs}
                 for p in self.svc.packs
-            ] if self.svc.card_number else [],
+            ] if self.can_pay() else [],
             "stars": False,   # Telegram Stars o'chirilgan — to'lov faqat karta orqali
             "themes": {
                 part: [{"id": tid, "title": title, "premium": paid,
@@ -361,17 +365,25 @@ class Api:
             return ok(wish=wish_id, credits=await self.db.credits(user.id))
         return await self._premium(user, owner_id, tree["title"], kind, draft, "card")
 
+    def can_pay(self) -> bool:
+        return bool(self.svc.card_number or self.pay.methods())
+
+    async def _checkout(self, user_id: int, owner_id: int, kind: str, amount: int, title: str,
+                        draft: dict, pack_qty: int = 0) -> web.Response:
+        """Buyurtma yaratadi: Click/Payme havolalari (avtomatik) va/yoki karta (chek bilan)."""
+        if not self.can_pay():
+            return fail("card", "To'lov hozircha yoqilmagan.")
+        order_id = await self.db.create_order(user_id, owner_id, kind, "card", amount, draft, pack_qty=pack_qty)
+        card = {"number": self.svc.card_number, "holder": self.svc.card_holder} if self.svc.card_number else None
+        return ok(order=order_id, method="card", amount=amount, title=title,
+                  links=self.pay.links(order_id, amount),
+                  card={**card, "amount": amount, "title": title} if card else None)
+
     async def _premium(self, user: WebAppUser, owner_id: int, title: str, kind: str, draft: dict,
                        method: str = "card") -> web.Response:
         """Premium shar: faqat karta orqali (chek ilova ichida yuklanadi, admin tasdiqlaydi)."""
         price = self.svc.prices[kind]
-        if not self.svc.card_number:
-            return fail("card", "Karta orqali to'lov hozircha yo'q.")
-        order_id = await self.db.create_order(user.id, owner_id, kind, "card", price.uzs, draft)
-        return ok(order=order_id, method="card", card={
-            "number": self.svc.card_number, "holder": self.svc.card_holder,
-            "amount": price.uzs, "title": logic.PREMIUM_TITLES[kind],
-        })
+        return await self._checkout(user.id, owner_id, kind, price.uzs, logic.PREMIUM_TITLES[kind], draft)
 
     async def theme(self, request: web.Request) -> web.Response:
         """Fon yoki archani tanlash: bepul / sotib olingan — darhol, premium — karta orqali to'lov."""
@@ -394,13 +406,7 @@ class Api:
         if self._limited(user.id):
             return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
         price = self.svc.prices[item]
-        if not self.svc.card_number:
-            return fail("card", "Karta orqali to'lov hozircha yo'q.")
-        order_id = await self.db.create_order(user.id, user.id, item, "card", price.uzs, {})
-        return ok(order=order_id, method="card", card={
-            "number": self.svc.card_number, "holder": self.svc.card_holder, "amount": price.uzs,
-            "title": logic.PREMIUM_TITLES[item],
-        })
+        return await self._checkout(user.id, user.id, item, price.uzs, logic.PREMIUM_TITLES[item], {})
 
     async def buy_pack(self, request: web.Request) -> web.Response:
         user = await self._user(request)
@@ -408,7 +414,7 @@ class Api:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         pack_id = str((await self._body(request)).get("pack"))
         pack = next((p for p in self.svc.packs if p.id == pack_id), None)
-        if not pack or not self.svc.card_number:
+        if not pack or not self.can_pay():
             return fail("pack", "Paket topilmadi.")
         if self.svc.opened():
             return fail("closed", "Archalar ochildi — yangi tilaklar qabul qilinmaydi.")
@@ -417,10 +423,7 @@ class Api:
         if self._limited(user.id):
             return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
         title = order_title(pack.kind, pack.qty)
-        order_id = await self.db.create_order(user.id, user.id, pack.kind, "card", pack.uzs, {}, pack_qty=pack.qty)
-        return ok(order=order_id, method="card", card={
-            "number": self.svc.card_number, "holder": self.svc.card_holder, "amount": pack.uzs, "title": title,
-        })
+        return await self._checkout(user.id, user.id, pack.kind, pack.uzs, title, {}, pack_qty=pack.qty)
 
     async def order_status(self, request: web.Request) -> web.Response:
         user = await self._user(request)
@@ -485,7 +488,8 @@ class Api:
         order = await self.db.order(int(request.match_info["id"]))
         if not order or order["buyer_id"] != user.id:
             return fail("order", "Buyurtma topilmadi.", status=404)
-        await self.db.claim_order(order["id"], ("pending",), status="cancelled")
+        if not await self.db.payme_active(order["id"]):   # Payme'da to'lov boshlangan bo'lsa — bekor qilmaymiz
+            await self.db.claim_order(order["id"], ("pending",), status="cancelled")
         return ok()
 
     # ----------------------------------------------------------------- admin

@@ -671,7 +671,7 @@
       ${channels ? channelsHtml(channels) : ''}
       <div class="err" data-err></div>
       <div class="gap"></div>
-      <button class="btn ruby" data-send>🎄 Archaga osish</button>
+      <button class="btn ruby" data-send>✍️ Tilakni yuborish</button>
     </div>`);
 
     bindChannels(el, () => wishForm());
@@ -718,7 +718,7 @@
       } else {
         box.innerHTML = `<button class="nudge" data-upsell><span>${esc(nudge())}</span><i class="cta">Premium sharlarni ko'rish →</i></button>`;
         box.querySelector('[data-upsell]').onclick = () => { form.kind = 'musiqa'; haptic(); sync(); };
-        $send.textContent = '🎄 Archaga osish';
+        $send.textContent = '✍️ Tilakni yuborish';
       }
     };
 
@@ -975,7 +975,7 @@
         const [part, it] = need[0];
         const card = S.catalog.card;
         action.innerHTML = `<div class="premium-note" style="margin:4px 0 10px">✨ <b>${esc(it.title)}</b> — premium. Bir marta to'laysiz, keyin doim sizniki: xohlagan paytda almashtirasiz. Do'stlaringiz ham archangizni shu ko'rinishda ko'radi.</div>
-          ${card ? `<button class="btn gold" data-buy="card" data-item="${part}:${it.id}">💳 ${sum(it.uzs)} · karta orqali</button>` : '<p class="muted center">To\'lov hozircha yoqilmagan.</p>'}`;
+          ${card ? `<button class="btn gold" data-buy="card" data-item="${part}:${it.id}">💳 ${sum(it.uzs)} · to'lash</button>` : '<p class="muted center">To\'lov hozircha yoqilmagan.</p>'}`;
       } else {
         action.innerHTML = `<button class="btn gold" data-apply ${same ? 'disabled' : ''}>${same ? '✓ Archangizda shu turibdi' : '✅ Archaga qo\'yish'}</button>`;
       }
@@ -1009,23 +1009,66 @@
     paySheet({ ...r, theme: true });
   }
 
-  // Karta: rekvizitlar shu yerda, chek rasmi ilova ichida yuklanadi → adminlar tasdiqlaydi
+  // To'lov: Click / Payme (avtomatik, admin kutilmaydi) va/yoki karta (chek rasmi → admin tasdiqlaydi)
   function paySheet(r) {
     const c = r.card;
-    const bg = sheet(`<div class="center eyebrow">Buyurtma #${r.order} · ${esc(c.title)}</div>
-      <h2 class="h2 center" style="margin:6px 0 4px">${sum(c.amount)}</h2>
-      <p class="muted center" style="margin:0 0 14px">Quyidagi kartaga o'tkazing va chek rasmini yuklang. Tekshirilgach, ${r.theme ? "bezak archangizga qo'yiladi" : 'shar archaga osiladi'}.</p>
+    const links = r.links || {};
+    const title = r.title || (c && c.title) || '';
+    const amount = r.amount || (c && c.amount) || 0;
+    const what = r.theme ? "bezak archangizga qo'yiladi" : r.pack ? 'paketingiz faollashadi' : 'shar archaga osiladi';
+    const online = Object.keys(links).length > 0;
+    const brand = { click: ['Click', 'pay-click'], payme: ['Payme', 'pay-payme'] };
+    const cardHtml = c ? `${online ? '<div class="pay-or"><span>yoki kartaga o\'tkazma</span></div>' : ''}
       <button class="cardbox glass" data-copycard><small>Karta raqami · nusxalash uchun bosing</small><b>${esc(c.number)}</b>${c.holder ? `<span>${esc(c.holder)}</span>` : ''}</button>
-      <label class="btn gold" style="margin-top:14px" data-pick>📷 Chek rasmini yuklash<input type="file" accept="image/*" hidden data-file></label>
+      <label class="btn ${online ? 'ghost' : 'gold'}" style="margin-top:12px" data-pick>📷 Chek rasmini yuklash<input type="file" accept="image/*" hidden data-file></label>` : '';
+    const bg = sheet(`<div class="center eyebrow">Buyurtma #${r.order} · ${esc(title)}</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">${sum(amount)}</h2>
+      <p class="muted center" style="margin:0 0 14px">${online ? `To'lov o'tishi bilan ${what} — avtomatik, kutmasdan.` : `Quyidagi kartaga o'tkazing va chek rasmini yuklang. Tekshirilgach, ${what}.`}</p>
+      ${Object.entries(links).map(([m, url]) => `<button class="btn pay-btn ${brand[m][1]}" data-go="${esc(url)}">${brand[m][0]} orqali to'lash</button>`).join('')}
+      <div class="pay-wait muted center" data-wait hidden>⏳ To'lov kutilmoqda… To'lagach, shu yerga qayting.</div>
+      ${cardHtml}
       <div class="err" data-err></div>
       <button class="link" style="width:100%;color:var(--muted);font-weight:600" data-cancel>Bekor qilish</button>`);
     bg.onclick = null;   // tasodifan yopilib qolmasin
-    bg.querySelector('[data-copycard]').onclick = () => copyText(c.number.replace(/\s+/g, ''), 'Karta raqami nusxalandi ✅');
+    let poll = null;
+    const stop = () => { if (poll) clearInterval(poll); poll = null; };
+    const finish = async (paid) => {
+      stop();
+      bg.remove();
+      if (!r.pack && !r.theme) resetForm();
+      if (paid) { notify('success'); await load(); }   // yangi shar / bezak / paket darhol ko'rinadi
+      else if (S.view) friendScreen(); else if (S.myTree) myTreeScreen();
+      const done = sheet(`<div class="center" style="font-size:44px">${paid ? '🎉' : '🧾'}</div>
+        <h2 class="h2 center">${paid ? "To'lov o'tdi!" : 'Chek yuborildi!'}</h2>
+        <p class="muted center">${paid ? (r.theme ? "Yangi bezak archangizga qo'yildi." : r.pack ? "Paketingiz faollashdi — sharlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : 'Sharingiz archaga osildi 🎄')
+          : (r.theme ? "Admin tekshirgach, yangi bezak archangizga qo'yiladi va sizga xabar keladi." : r.pack ? "Admin tekshirgach, paketingiz faollashadi va sizga xabar keladi. Keyin sharlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : "Admin tekshirgach, sharingiz archaga osiladi va sizga xabar keladi.") + ' Odatda bu ko\'p vaqt olmaydi.'}</p>
+        <button class="btn gold" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
+        <button class="link" style="width:100%" data-close>Yopish</button>`);
+      done.querySelector('[data-mine]').onclick = () => { done.remove(); goMine(); };
+      done.querySelector('[data-close]').onclick = () => done.remove();
+    };
+    const check = async () => {
+      if (!document.body.contains(bg)) return stop();
+      const s = await api('GET', `/api/order/${r.order}`);
+      if (s.ok && s.status === 'paid' && poll) finish(true);
+    };
+    bg.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => {
+      haptic();
+      openLink(b.dataset.go);
+      bg.querySelector('[data-wait]').hidden = false;
+      if (!poll) poll = setInterval(check, 3000);
+    }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && poll) check(); });
+    if (c) bg.querySelector('[data-copycard]').onclick = () => copyText(c.number.replace(/\s+/g, ''), 'Karta raqami nusxalandi ✅');
     bg.querySelector('[data-cancel]').onclick = async () => {
+      stop();
+      const s = await api('GET', `/api/order/${r.order}`);
+      if (s.ok && s.status === 'paid') return finish(true);
       await api('POST', `/api/order/${r.order}/cancel`);
       bg.remove();
     };
     const pick = bg.querySelector('[data-pick]');
+    if (!pick) return;
     pick.addEventListener('click', askWriteAccess);
     bg.querySelector('[data-file]').onchange = async (e) => {
       const file = e.target.files && e.target.files[0];
@@ -1044,17 +1087,7 @@
       pick.firstChild.textContent = '📷 Chek rasmini yuklash';
       e.target.value = '';
       if (!res.ok) { err.textContent = res.message; notify('error'); return; }
-      notify('success');
-      bg.remove();
-      if (!r.pack && !r.theme) resetForm();
-      if (S.view) friendScreen(); else if (S.myTree) myTreeScreen();
-      const done = sheet(`<div class="center" style="font-size:44px">🧾</div>
-        <h2 class="h2 center">Chek yuborildi!</h2>
-        <p class="muted center">${r.theme ? "Admin tekshirgach, yangi bezak archangizga qo'yiladi va sizga xabar keladi." : r.pack ? "Admin tekshirgach, paketingiz faollashadi va sizga xabar keladi. Keyin sharlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : "Admin tekshirgach, sharingiz archaga osiladi va sizga xabar keladi."} Odatda bu ko'p vaqt olmaydi.</p>
-        <button class="btn gold" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
-        <button class="link" style="width:100%" data-close>Yopish</button>`);
-      done.querySelector('[data-mine]').onclick = () => { done.remove(); goMine(); };
-      done.querySelector('[data-close]').onclick = () => done.remove();
+      finish(false);
     };
   }
 

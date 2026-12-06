@@ -77,6 +77,20 @@ CREATE TABLE IF NOT EXISTS owned_themes (
     PRIMARY KEY (user_id, item)
 );
 
+-- Payme tranzaksiyalari (Merchant API): holat 1 yaratildi, 2 bajarildi, -1/-2 bekor
+CREATE TABLE IF NOT EXISTS payme_tx (
+    id           TEXT PRIMARY KEY,
+    order_id     INTEGER NOT NULL,
+    amount       INTEGER NOT NULL,   -- tiyin
+    state        INTEGER NOT NULL,
+    reason       INTEGER,
+    pay_time     INTEGER NOT NULL,   -- Payme yuborgan vaqt (ms)
+    create_time  INTEGER NOT NULL,
+    perform_time INTEGER NOT NULL DEFAULT 0,
+    cancel_time  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_payme_order ON payme_tx (order_id, state);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -299,6 +313,28 @@ class Database:
         await self.conn.commit()
         return cur.rowcount > 0
 
+    # ------------------------------------------------------------------ payme
+    async def payme_tx(self, tx_id: str) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM payme_tx WHERE id = ?", tx_id)
+
+    async def payme_active(self, order_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM payme_tx WHERE order_id = ? AND state IN (1, 2) LIMIT 1", order_id)
+
+    async def payme_add(self, tx_id: str, order_id: int, amount: int, pay_time: int, create_time: int) -> None:
+        await self.conn.execute(
+            "INSERT INTO payme_tx (id, order_id, amount, state, pay_time, create_time) VALUES (?, ?, ?, 1, ?, ?)",
+            (tx_id, order_id, amount, pay_time, create_time))
+        await self.conn.commit()
+
+    async def payme_set(self, tx_id: str, **fields) -> None:
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        await self.conn.execute(f"UPDATE payme_tx SET {cols} WHERE id = ?", (*fields.values(), tx_id))
+        await self.conn.commit()
+
+    async def payme_range(self, start: int, end: int) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM payme_tx WHERE create_time BETWEEN ? AND ? ORDER BY create_time",
+                               start, end)
+
     # ---------------------------------------------------------------- paketlar
     async def credits(self, user_id: int) -> dict[str, int]:
         rows = await self._all("SELECT kind, qty FROM credits WHERE user_id = ? AND qty > 0", user_id)
@@ -327,7 +363,7 @@ class Database:
             "premium": await self._scalar("SELECT COUNT(*) FROM wishes WHERE premium = 1"),
             "packs": await self._scalar("SELECT COUNT(*) FROM orders WHERE status = 'paid' AND pack_qty > 0"),
             "stars": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method = 'stars'"),
-            "uzs": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method = 'card'"),
+            "uzs": await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method != 'stars'"),
             "review": await self._scalar("SELECT COUNT(*) FROM orders WHERE status = 'review'"),
             "blocked": await self._scalar("SELECT COUNT(*) FROM users WHERE blocked = 1"),
             "users_today": await self._scalar("SELECT COUNT(*) FROM users WHERE created_at >= ?", _day_start()),

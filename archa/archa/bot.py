@@ -133,6 +133,15 @@ async def _hang_paid(svc: Service, order_id: int) -> None:
 
 
 # ---------------------------------------------------------------------- karta
+def _after(order) -> str:
+    """Chek tasdiqlangach nima bo'lishi — buyurtma turiga qarab."""
+    if logic.theme_item(order["kind"]):
+        return "yangi bezak archangizga qo'yiladi"
+    if order["pack_qty"]:
+        return "paketingiz faollashadi"
+    return "shar archaga osiladi"
+
+
 @router.message(F.photo | F.document)
 async def receipt(message: Message, bot: Bot, svc: Service) -> None:
     order = await svc.db.latest_card_order(message.from_user.id)
@@ -142,7 +151,7 @@ async def receipt(message: Message, bot: Bot, svc: Service) -> None:
     file_id = message.photo[-1].file_id if message.photo else message.document.file_id
     if not await svc.db.claim_order(order["id"], ("pending",), status="review", receipt=file_id):
         return
-    await message.answer("🧾 Chek qabul qilindi. Tekshirilgach, shar archaga osiladi va sizga xabar beramiz.")
+    await message.answer(f"🧾 Chek qabul qilindi. Tekshirilgach, {_after(order)} va sizga xabar beramiz.")
     who = html.escape(message.from_user.full_name)
     if message.from_user.username:
         who += f" (@{message.from_user.username})"
