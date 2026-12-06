@@ -167,10 +167,10 @@ class AdminApi:
             online={"click": self.web.pay.click_on, "payme": self.web.pay.payme_on,
                     "test": s.config.payme_test, "base": s.config.webapp_url},
             prices=[{"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": s.prices[k].stars, "uzs": s.prices[k].uzs}
-                    for k in logic.PREMIUM_KINDS + logic.theme_premium()],
+                    for k in sorted(logic.PREMIUM_KINDS, key=lambda k: s.prices[k].uzs) + list(logic.theme_premium())],
             balls=[{"kind": k, "title": logic.PREMIUM_TITLES[k], "uzs": s.prices[k].uzs, "about": logic.PERK_LABELS[k],
                      "perks": [logic.PERK_NAMES[x] for x in logic.PERKS[k]], "anim": logic.ANIMATIONS.get(k, "")}
-                    for k in logic.PREMIUM_KINDS],
+                    for k in sorted(logic.PREMIUM_KINDS, key=lambda k: s.prices[k].uzs)],   # arzonidan qimmatiga
             free=list(logic.FREE_KINDS),
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
                     "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],

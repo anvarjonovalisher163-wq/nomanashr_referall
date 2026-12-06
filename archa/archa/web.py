@@ -288,7 +288,7 @@ class Api:
             "premium": [
                 {"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": prices[k].stars, "uzs": prices[k].uzs,
                  "perks": list(logic.PERKS[k]), "about": logic.PERK_LABELS[k]}
-                for k in logic.PREMIUM_KINDS
+                for k in sorted(logic.PREMIUM_KINDS, key=lambda k: prices[k].uzs)   # arzonidan qimmatiga
             ],
             "advice": [{"kind": k, "label": v} for k, v in logic.ADVICE_KINDS.items()],
             "card": self.can_pay(),          # biror to'lov usuli bor

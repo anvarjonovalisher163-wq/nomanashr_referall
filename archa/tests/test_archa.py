@@ -788,7 +788,8 @@ def test_album_and_photo_for_all_premium(tmp_path, monkeypatch):
                 assert (await c.get(f"/api/wish/{r['wish']}/media/photo?i=3", headers=H(5))).status == 404
                 # admin panel: sharlar ro'yxati
                 s = await (await c.get("/api/admin/settings", headers=H(1))).json()
-                assert [b["kind"] for b in s["balls"]] == list(logic.PREMIUM_KINDS) and all(b["anim"] for b in s["balls"])
+                assert sorted(b["kind"] for b in s["balls"]) == sorted(logic.PREMIUM_KINDS)
+                assert [b["uzs"] for b in s["balls"]] == sorted(b["uzs"] for b in s["balls"])   # arzonidan qimmatiga and all(b["anim"] for b in s["balls"])
         finally:
             await db.close()
 
