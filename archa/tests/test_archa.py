@@ -195,6 +195,10 @@ async def flow(client):
     orn = next(o for o in st["myTree"]["ornaments"] if o["kind"] == "musiqa")
     assert orn["perks"] == ["audio"] and "audio" not in orn   # 1-yanvargacha yopiq
     assert (await client.get(f"/api/wish/{orn['id']}/media/audio", headers=H(6))).status == 404
+    st = await (await client.get("/api/state?preview=1", headers=H(6))).json()   # admin emas — sinov yo'q
+    assert st["preview"] is False and not st["opened"]
+    st = await (await client.get("/api/state?preview=1", headers=H(1))).json()
+    assert st["preview"] and st["opened"] and all(o["open"] for o in st["myTree"]["ornaments"])
     assert (await client.get(f"/api/wish/{orn['id']}/media/audio", headers=H(8))).status == 200
     assert (await client.get(f"/api/wish/{orn['id']}/media/audio", headers=H(1))).status == 200
     r = await (await client.post("/api/wish", json={**w, "kind": "kristall", "audio": None, "text": long_text, "pay": "card"},

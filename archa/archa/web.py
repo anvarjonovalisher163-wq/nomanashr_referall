@@ -168,12 +168,12 @@ class Api:
             "stars": not self.config.shared,
         }
 
-    async def _tree_view(self, owner_id: int, viewer_id: int) -> dict | None:
+    async def _tree_view(self, owner_id: int, viewer_id: int, preview: bool = False) -> dict | None:
         tree = await self.db.get_tree(owner_id)
         if not tree:
             return None
         is_owner = owner_id == viewer_id
-        opened = self.svc.opened()
+        opened = self.svc.opened() or preview
         items = []
         for w in await self.db.wishes(owner_id):
             if w["hidden"]:
@@ -208,7 +208,9 @@ class Api:
         user = await self._user(request, referrer)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
-        my_tree = await self._tree_view(user.id, user.id)
+        # Sinov: admin o'z archasini 1-yanvardagidek ochilgan holda ko'radi (boshqalarga ta'sir qilmaydi)
+        preview = request.query.get("preview") == "1" and self.svc.is_admin(user.id)
+        my_tree = await self._tree_view(user.id, user.id, preview)
         view = await self._tree_view(target_id, user.id) if target_id and target_id != user.id else None
         free_used = bool(view) and await self.db.free_wish_exists(target_id, user.id)
         return ok(
@@ -216,7 +218,7 @@ class Api:
                 "credits": await self.db.credits(user.id)},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.svc.open_at.isoformat(), shareText=self.svc.text("share"),
             music={"url": "/music?v=" + self.svc.music_file, "volume": self.svc.music_volume} if self.svc.music_on else None,
-            opened=self.svc.opened(), myTree=my_tree, view=view, freeUsed=free_used,
+            opened=self.svc.opened() or (preview and not view), preview=preview, myTree=my_tree, view=view, freeUsed=free_used,
             catalog=self._catalog(), bot=self.svc.bot_username,
         )
 

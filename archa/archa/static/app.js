@@ -285,7 +285,10 @@
   // ------------------------------------------------------------------ ekranlar
   async function load() {
     target = startParam();
-    const data = await api('GET', '/api/state' + (target ? '?t=' + target : ''));
+    const prm = new URLSearchParams();
+    if (target) prm.set('t', target);
+    if (sessionStorage.getItem('archa-preview') === '1') prm.set('preview', '1');
+    const data = await api('GET', '/api/state' + (prm.toString() ? '?' + prm : ''));
     if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
     S = data;
     clockSkew = new Date(S.now).getTime() - Date.now();
@@ -346,11 +349,13 @@
         <div class="stat glass"><img src="${IMG}ball-kristall.png" alt=""><div><b>${premium}</b><small>premium shar</small></div></div>
       </div>
       <div class="gap"></div>
+      ${S.preview ? `<div class="nudge" style="margin-bottom:10px">👁 <b>Sinov rejimi</b> — archa 1-yanvardagidek ochilgan. Buni faqat siz ko'ryapsiz, boshqalarda hamma narsa yopiq.
+        <button class="link" style="width:100%;margin-top:4px;color:var(--ruby);font-weight:800" data-preview="0">↩ Sinovdan chiqish</button></div>` : ''}
       ${opened ? openedListHtml(t) : `
         <button class="btn gold" data-share>📨 Do'stlarga yuborish</button>
         <div class="row" style="margin-top:8px"><button class="btn ghost small" data-copy>🔗 Havolani nusxalash</button></div>
         ${(S.catalog.packs || []).length ? `<button class="btn ghost small" style="margin-top:8px" data-packs>🎁 Shar paketlari${Object.values(S.me.credits || {}).some((n) => n > 0) ? ' · sizda ' + Object.values(S.me.credits).reduce((a, b) => a + b, 0) + ' ta' : ''}</button>` : ''}
-        ${S.me.admin ? '<button class="link" style="width:100%" data-admin>⚙️ Admin: cheklar va statistika</button>' : ''}
+        ${S.me.admin ? '<button class="link" style="width:100%" data-preview="1">👁 Sinov: 1-yanvardagidek ochib ko\'rish</button><button class="link" style="width:100%" data-admin>⚙️ Admin: cheklar va statistika</button>' : ''}
         <p class="muted center" style="font-size:13px;margin-top:14px">${t.count ? "Sharlar muzlagan 🧊 — 1-yanvar 00:00 da eriydi. Qulfcha osilgan sharning topishmog'ini yechsangiz, oldinroq o'qiysiz." : "Hali tilak yo'q. Havolani guruh va do'stlaringizga yuboring!"}</p>`}
     </div>`);
     layoutTree(el, t);
@@ -361,6 +366,11 @@
     if (copy) copy.onclick = () => copyText(t.link);
     const packsBtn = el.querySelector('[data-packs]');
     if (packsBtn) packsBtn.onclick = packsSheet;
+    el.querySelectorAll('[data-preview]').forEach((b) => (b.onclick = () => {
+      sessionStorage.setItem('archa-preview', b.dataset.preview);
+      haptic();
+      load();
+    }));
     const adm = el.querySelector('[data-admin]');
     if (adm) adm.onclick = () => { location.href = '/admin'; };
     el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
