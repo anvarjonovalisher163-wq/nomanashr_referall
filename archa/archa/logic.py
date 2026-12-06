@@ -36,7 +36,7 @@ THEMES = {
     "bg": (("ormon", "Qishki o'rmon", False), ("xona", "Iliq xona", False), ("kamin", "Kaminli zal", True),
            ("shafaq", "Shimol shafag'i", True), ("samarqand", "Samarqand kechasi", True)),
     "tree": (("klassik", "Klassik archa", False), ("tuvak", "Tuvakdagi archa", False), ("qorli", "Qorli archa", True),
-             ("oltin", "Oltin lentali", True), ("atlas", "Atlas archa", True)),
+             ("sehrli", "Sehrli archa", True), ("atlas", "Atlas archa", True)),
 }
 DEFAULT_THEME = {"bg": "ormon", "tree": "klassik"}
 THEME_PREMIUM = tuple(f"{part}:{tid}" for part, items in THEMES.items() for tid, _, paid in items if paid)

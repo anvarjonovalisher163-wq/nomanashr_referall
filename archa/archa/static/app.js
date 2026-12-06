@@ -7,7 +7,7 @@
   const IMG = '/static/img/';
   const TREE_RATIO = 1240 / 1080;
   const TH = IMG + 'themes/';
-  const THEME_V = 2;
+  const THEME_V = 3;
   const DEFAULT_THEME = { bg: 'ormon', tree: 'klassik' };
 
   let S = null;          // /api/state javobi
