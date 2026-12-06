@@ -15,6 +15,7 @@
   let target = null;     // kimning archasi ochilgan (t=...)
   let timer = null;
   let justHung = null;
+  let sceneRO = null;       // bosh sahifa sahnasi o'lchamini kuzatuvchi
   let giftMode = false;     // botda yo'q do'stga oldindan tilak yozish
   let groupCode = null;     // jamoaviy tilak havolasi (j + 12 hex)
   let giftCode = null;      // ochilgan sovg'a havolasi (g + 12 hex)   // yangi osilgan tilak (animatsiya uchun)
@@ -165,6 +166,7 @@
     if (headerScroll) { window.removeEventListener('scroll', headerScroll); headerScroll = null; }
     setHeader(BASE_COLOR);
     document.body.classList.remove('quiet', 'home-on');
+    if (sceneRO) { sceneRO.disconnect(); sceneRO = null; }
     $app.innerHTML = '';
     const el = h(html);
     $app.appendChild(el);
@@ -535,7 +537,19 @@
       tree.style.cssText = `width:${w}px;height:${w * TREE_RATIO}px;left:${(W - w) / 2}px;top:${H - w * TREE_RATIO}px`;
     };
     fit();
-    window.addEventListener('resize', fit);
+    // Telegram oynasi kattalashsa/kichraysa (expand, klaviatura) — window «resize» bo'lmasligi mumkin:
+    // sahnaning o'zini kuzatamiz, archa va sharlar birga qayta joylashadi
+    if (sceneRO) sceneRO.disconnect();
+    let lastW = 0, lastH = 0;
+    sceneRO = window.ResizeObserver ? new ResizeObserver(() => {
+      const box = scene.querySelector('.scene-tree');
+      if (!box || (box.clientWidth === lastW && box.clientHeight === lastH)) return;
+      lastW = box.clientWidth; lastH = box.clientHeight;
+      fit();
+      if (window.onresize) window.onresize();
+    }) : null;
+    if (sceneRO) sceneRO.observe(scene.querySelector('.scene-tree'));
+    else window.addEventListener('resize', fit);
     matchHeader(scene, themeOf(view).bg);
   }
 
@@ -1586,7 +1600,9 @@
       if (!music || !isFinite(music.currentTime)) return;
       try { localStorage.setItem(KEY, JSON.stringify({ t: current, p: Math.floor(music.currentTime) })); } catch (_) {}
     };
-    music = new Audio(current);
+    music = new Audio();
+    music.preload = 'none';   // qo'shiq faqat ijro boshlanganda yuklanadi — sahifa ochilishini sekinlashtirmaydi
+    music.src = current;
     music.loop = tracks.length === 1;
     music.volume = Math.min(1, (m.volume || 40) / 100);
     if (current === saved.t && saved.p > 0) {

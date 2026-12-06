@@ -1,11 +1,13 @@
 """Admin panel API (/admin sahifasi): boshqaruv, cheklar, tilaklar, e'lon, sozlamalar, adminlar, musiqa."""
 from __future__ import annotations
 
+import asyncio
 import csv
 import html
 import io
 import logging
 import re
+import shutil
 from urllib.parse import unquote
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,6 +68,7 @@ class AdminApi:
         self.web = web_
         self.svc = web_.svc
         self.db = web_.svc.db
+        self._lite_jobs: set[str] = set()
 
     def routes(self, app: web.Application) -> None:
         r = app.router
@@ -110,7 +113,41 @@ class AdminApi:
         path = self._data_dir() / name
         if not path.is_file():
             raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
+        lite = self._lite_path(path)
+        if lite.is_file():   # siqilgan nusxa: hamma telefonda tez yuklanadi, server kanalini band qilmaydi
+            path = lite
+        else:
+            self._make_lite(path)
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=2592000, immutable"})
+
+    @staticmethod
+    def _lite_path(path: Path) -> Path:
+        return path.with_name(path.stem + ".lite.mp3")
+
+    def _make_lite(self, path: Path) -> None:
+        """Fon musiqasini fonda 96 kbps MP3 ga siqadi (bir marta). Tayyor bo'lguncha asl fayl beriladi."""
+        if path.name in self._lite_jobs or not shutil.which("ffmpeg"):
+            return
+        self._lite_jobs.add(path.name)
+
+        async def job() -> None:
+            tmp = path.with_name(path.stem + ".tmp.mp3")
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    "nice", "-n", "15", "ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-vn", "-map_metadata", "-1",
+                    "-ac", "2", "-ar", "44100", "-codec:a", "libmp3lame", "-b:a", "96k", str(tmp),
+                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+                if await asyncio.wait_for(proc.wait(), 300) == 0 and tmp.is_file() and tmp.stat().st_size > 0:
+                    tmp.replace(self._lite_path(path))
+                    log.info("Musiqa siqildi: %s (%d KB -> %d KB)", path.name, path.stat().st_size // 1024,
+                             self._lite_path(path).stat().st_size // 1024)
+            except Exception:  # noqa: BLE001
+                log.warning("Musiqa siqilmadi: %s", path.name)
+            finally:
+                tmp.unlink(missing_ok=True)
+                self._lite_jobs.discard(path.name)
+
+        asyncio.get_running_loop().create_task(job())
 
     def _data_dir(self) -> Path:
         d = Path(self.svc.config.db_path).resolve().parent
@@ -537,6 +574,7 @@ class AdminApi:
             return fail("Faqat MP3, M4A yoki OGG fayl yuklang.")
         name = f"music-{int(datetime.now(timezone.utc).timestamp() * 1000)}.{ext}"
         (self._data_dir() / name).write_bytes(data)
+        self._make_lite(self._data_dir() / name)
         await self.svc.set_music(tracks=[*self.svc.music_tracks, {"f": name, "n": title}], on=True)
         return ok(url="/music?v=" + name)
 
@@ -556,5 +594,6 @@ class AdminApi:
             path = self._data_dir() / t["f"]
             if path.is_file() and path.name.startswith("music-"):
                 path.unlink()
+                self._lite_path(path).unlink(missing_ok=True)
         await self.svc.set_music(tracks=keep, on=self.svc.music_on and bool(keep))
         return ok()
