@@ -7,7 +7,7 @@
   const IMG = '/static/img/';
   const TREE_RATIO = 1240 / 1080;
   const TH = IMG + 'themes/';
-  const THEME_V = 5;
+  const THEME_V = 6;
   const DEFAULT_THEME = { bg: 'xona', tree: 'klassik' };
 
   let S = null;          // /api/state javobi
@@ -80,8 +80,30 @@
     else window.open(url, '_blank');
   }
 
+  // Telegram sarlavhasi rangi: archa sahnasi tepasi bilan bir xil — sahna «yopishtirilgan rasm»dek ajralmaydi
+  const BASE_COLOR = '#07151a';
+  let headerColor = '';
+  function setHeader(color) {
+    if (color === headerColor) return;
+    headerColor = color;
+    try { tg.setHeaderColor(color); } catch (_) {}
+  }
+  let headerScroll = null;
+  function matchHeader(tree, bgId) {
+    const top = (themeMeta.bgtop || {})[bgId];
+    if (!top) return;
+    tree.style.setProperty('--top', top);
+    const onScroll = () => setHeader(window.scrollY > tree.offsetHeight * 0.55 ? BASE_COLOR : top);
+    if (headerScroll) window.removeEventListener('scroll', headerScroll);
+    headerScroll = onScroll;
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
   function setMain(html) {
     clearInterval(timer);
+    if (headerScroll) { window.removeEventListener('scroll', headerScroll); headerScroll = null; }
+    setHeader(BASE_COLOR);
     $app.innerHTML = '';
     const el = h(html);
     $app.appendChild(el);
@@ -175,6 +197,7 @@
     if (!tree) return;
     const th = themeOf(view);
     const placed = assignSlots(view.ornaments, slotsOf(th.tree));
+    if (tree.matches('.screen > .tree:first-child')) matchHeader(tree, th.bg);
     const mask = treeMask(th.tree, () => { place(); sparkle(tree, mask, th.tree); });
     sparkle(tree, mask, th.tree);
     const place = () => {
@@ -1184,7 +1207,7 @@
     if (tg) {
       tg.ready();
       tg.expand();
-      try { tg.setHeaderColor('#07151a'); tg.setBackgroundColor('#07151a'); } catch (_) {}
+      try { tg.setHeaderColor(BASE_COLOR); tg.setBackgroundColor(BASE_COLOR); } catch (_) {}
     }
     snow();
     startMotion();
