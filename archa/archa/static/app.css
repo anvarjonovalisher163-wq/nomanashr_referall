@@ -113,7 +113,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .pick[disabled] { opacity: .3; }
 .pick .price { position: absolute; bottom: -3px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10px; font-weight: 800; color: #6b4a07; background: linear-gradient(180deg, #fbe7b0, #ebc46c); padding: 2px 6px; border-radius: 99px; }
 .premium-note { margin-top: 10px; font-size: 12.5px; line-height: 1.4; color: #6a5a3a; background: #efe5cf; border-radius: 12px; padding: 9px 11px; }
-textarea, .input { width: 100%; background: #fff; border: 1.5px solid #e9dfca; border-radius: 14px; padding: 11px 12px; font-size: 15px; line-height: 1.45; color: var(--paper-ink); outline: none; resize: none; }
+textarea, .input { width: 100%; background: #fff; border: 1.5px solid #e9dfca; border-radius: 14px; padding: 11px 12px; font-size: 15px; line-height: 1.45; color: var(--paper-ink); caret-color: #c0392b; outline: none; resize: none; }
 textarea:focus, .input:focus { border-color: #c9953a; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .chip { padding: 7px 11px; border-radius: 99px; background: #efe5cf; color: #4a3f2a; font-size: 13px; font-weight: 700; }
