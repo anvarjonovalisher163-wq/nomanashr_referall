@@ -74,7 +74,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 @media (prefers-reduced-motion: reduce) { .orn .swing { animation: none !important; } }
 .more { position: absolute; right: 9%; bottom: 13%; z-index: 3; background: rgba(7, 21, 26, .75); border: 1px solid var(--line); border-radius: 99px; padding: 5px 10px; font-size: 12px; font-weight: 800; color: var(--gold); }
 
-.hero-title { position: relative; z-index: 3; margin-bottom: -28px; }
+.hero-title { position: relative; z-index: 3; margin-bottom: 6px; }
 
 /* ---------- komponentlar ---------- */
 .glass { background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 22px; }

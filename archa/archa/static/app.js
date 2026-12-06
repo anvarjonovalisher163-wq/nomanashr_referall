@@ -371,7 +371,6 @@
     const opened = S.opened;
     const premium = t.ornaments.filter((o) => o.premium).length;
     const el = setMain(`<div class="screen">
-      <div class="center hero-title"><div class="eyebrow">${opened ? 'Yangi yil muborak!' : 'Mening archam'}</div><h1 class="h1">${esc(t.title)}</h1></div>
       ${treeHtml(t, opened)}
       ${opened ? '' : countdownHtml()}
       <div class="gap"></div>
@@ -527,13 +526,12 @@
   function friendScreen() {
     const v = S.view;
     const el = setMain(`<div class="screen">
-      <div class="center hero-title"><div class="eyebrow">Archaga tilak osing</div><h1 class="h1">${esc(v.title)}</h1></div>
       ${treeHtml(v, false)}
       ${S.opened ? '' : countdownHtml()}
       <div class="gap"></div>
       ${S.opened
         ? `<p class="muted center">Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak! 🎆</p>`
-        : `<p class="muted center" style="margin:0 0 12px">Shisha sharni tanlang, tilak yozing — ${esc(v.title)} uni 1-yanvar 00:00 da o'qiydi. Allaqachon <b style="color:var(--ink)">${v.count}</b> ta tilak osilgan.</p>
+        : `<p class="muted center" style="margin:0 0 12px"><b style="color:var(--gold);font-size:16px">🎄 ${esc(v.title)}ning archasi</b><br>Shisha sharni tanlang, tilak yozing — u 1-yanvar 00:00 da o'qiydi. Allaqachon <b style="color:var(--ink)">${v.count}</b> ta tilak osilgan.</p>
            <button class="btn ruby" data-wish>🎁 Tilak osish</button>`}
       ${v.ornaments.some((o) => o.mine) && !S.opened ? '<p class="muted center" style="font-size:12.5px;margin:10px 0 0">Yorqin porlab turgan — sizning sharingiz. Bosib, tilakni ko\'rish yoki o\'chirish mumkin.</p>' : ''}
       <button class="link" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
