@@ -467,10 +467,18 @@
     </div>` : ''}`;
   }
 
-  function shareTree(t) {
+  async function shareTree(t) {
     haptic();
     const text = S.shareText || "🎄 Archamga tilak yozib keting! 1-yanvar 00:00 da o'qiyman ✨";
-    openLink('https://t.me/share/url?url=' + encodeURIComponent(t.link) + '&text=' + encodeURIComponent(text));
+    const plain = () => openLink('https://t.me/share/url?url=' + encodeURIComponent(t.link) + '&text=' + encodeURIComponent(text));
+    // Yangi Telegram: archa rasmi + «Tilak yozish» tugmasi bilan; eski versiyada — oddiy havola
+    if (t.isMine && tg && tg.shareMessage && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
+      const r = await api('POST', '/api/share');
+      if (r.ok && r.id) {
+        try { tg.shareMessage(r.id, (sent) => { if (sent) toast('Yuborildi 🎁'); }); return; } catch (_) {}
+      }
+    }
+    plain();
   }
 
   async function copyText(text, msg) {

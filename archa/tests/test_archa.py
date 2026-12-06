@@ -525,3 +525,65 @@ def test_custom_themes(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_share_image(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "s.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                assert (await c.get("/share/5.jpg")).status == 404
+                await c.post("/api/tree", json={"title": "Ali"}, headers=H(5))
+                for uid, kind in ((6, "red"), (7, "gold")):
+                    await c.post("/api/wish", json={"owner": 5, "kind": kind, "text": "Baxtli bo'ling!"}, headers=H(uid))
+                r = await c.get("/share/5.jpg")
+                body = await r.read()
+                assert r.status == 200 and body[:3] == b"\xff\xd8\xff" and len(body) > 50_000
+                files = list((tmp_path / "share").glob("5-*.jpg"))
+                assert len(files) == 1
+                await c.post("/api/wish", json={"owner": 5, "kind": "blue", "text": "Yana bir tilak!"}, headers=H(8))
+                await c.get("/share/5.jpg")
+                files2 = list((tmp_path / "share").glob("5-*.jpg"))
+                assert len(files2) == 1 and files2 != files    # holat o'zgarsa — yangi rasm, eskisi o'chadi
+                r = await (await c.post("/api/share", headers=H(5))).json()
+                assert r["ok"] is False and r["code"] == "share"   # botsiz — oddiy havola bilan ulashiladi
+        finally:
+            await db.close()
+
+    asyncio.run(run())
+
+
+def test_opening_backup(tmp_path, monkeypatch):
+    """Ochilish payti: bir marta zaxira olinadi va egalarga xabar boradi."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "o.db"))
+    monkeypatch.setenv("OPEN_AT", "2020-01-01T00:00:00")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        await db.upsert_user(5, "Ali", None)
+        await db.create_tree(5, "Ali")
+        sent = []
+        orig = svc.send
+
+        async def spy(uid, text, markup=None):
+            sent.append(uid)
+            return await orig(uid, text, markup)
+        svc.send = spy
+        task = asyncio.create_task(svc.opener_loop())
+        await asyncio.sleep(1.5)
+        task.cancel()
+        assert await db.get_setting("opened_sent") == "1"
+        assert len(list(svc.backups_dir().glob("archa-*.db.gz"))) == 1
+        assert sent == [5]
+        await db.close()
+
+    asyncio.run(run())

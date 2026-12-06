@@ -13,7 +13,10 @@ muzlagan — keyin bot hamma egalarga «Archangiz ochildi!» xabarini yuboradi.
   naqsh (25⭐ / 6 000 so'm), kristall (50⭐ / 12 000), yulduz (150⭐ / 35 000).
 - **Shar paketlari:** masalan 3 ta kristall 30 000 so'm (bittalab 36 000). Paket bir marta to'lanadi, sharlar
   istalgan do'stlarning archalariga istalgan paytda, to'lovsiz va darhol osiladi (`PACKS` sozlamasi).
-- To'lov: **karta** — rekvizitlar ilova ichida, odam chek rasmini shu yerda yuklaydi, adminlar ilovadagi «Admin» sahifasida tasdiqlaydi (Telegram Stars faqat `BOT_MODE=own` da).
+- To'lov: **Click va Payme** — avtomatik, to'lov o'tishi bilan shar osiladi (admin kutilmaydi). Qo'shimcha ravishda **karta** — odam chek rasmini ilovada yuklaydi, admin tasdiqlaydi.
+- Zaxira: har kuni 04:00 da va 1-yanvar ochilishidan oldin baza nusxasi `data/backups/` ga va asosiy adminlarga Telegram fayli sifatida.
+- Admin panelidan yangi fon va archa yuklash (archa — shaffof PNG; shar joylari avtomatik hisoblanadi).
+- «Do'stlarga yuborish» — archa rasmi va «✍️ Tilak yozish» tugmasi bilan (yangi Telegram versiyalarida).
 - Referal: archa egasi orqali kelganlar `referrer_id` bilan yoziladi; `/stats` da eng ko'p odam olib kelganlar.
 
 ## O'rnatish (Aql chempionati boti bilan)
@@ -35,6 +38,23 @@ kanal obunasini tekshiradi. Alohida jarayon, alohida port (8090), alohida baza (
    Skript tokenni Aql botining `.env` faylidan o'zi oladi (chatga yozish shart emas), Mini App qisqa
    nomini so'raydi (karta raqami va kanal keyin ilovadagi «Admin» → «To'lov va obuna sozlamalari» da kiritiladi), `archa` systemd xizmatini va Caddy HTTPS ni sozlaydi.
 5. Yangilash: `sudo bash archa/deploy/update.sh`
+
+## Click va Payme ulash
+
+Kalitlar faqat serverdagi `.env` ga yoziladi (chatga yoki kodga emas), keyin `systemctl restart archa`:
+
+```
+CLICK_SERVICE_ID=...
+CLICK_MERCHANT_ID=...
+CLICK_SECRET_KEY=...
+PAYME_MERCHANT_ID=...
+PAYME_KEY=...          # avval sinov kaliti bilan PAYME_TEST=1, tekshirib bo'lgach — asl kalit va PAYME_TEST=0
+```
+
+Kassa kabinetlariga yoziladigan manzillar (admin panel → Sozlamalar → «Click va Payme» da ham ko'rinadi):
+
+- Click: Prepare `https://<domen>/pay/click/prepare`, Complete `https://<domen>/pay/click/complete`
+- Payme: Endpoint `https://<domen>/pay/payme`, hisob (account) maydoni — `order_id`
 
 ## Admin (`ADMIN_IDS` dagilar uchun)
 

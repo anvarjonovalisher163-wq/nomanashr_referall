@@ -116,6 +116,8 @@ class Api:
         app.router.add_post("/api/admin/wish/{id:\\d+}/hide", self.admin_hide)
         app.router.add_get("/healthz", self.health)
         app.router.add_get("/themes/{name}", self.theme_file)
+        app.router.add_get("/share/{owner:\\d+}.jpg", self.share_image)
+        app.router.add_post("/api/share", self.share_prepare)
         AdminApi(self).routes(app)
         self.pay.routes(app)
         app.on_startup.append(self._load)
@@ -142,6 +144,66 @@ class Api:
         if not FILE_RE.match(name) or not path.is_file():
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "public, max-age=2592000, immutable"})
+
+    # ------------------------------------------------------------- ulashish
+    async def _share_file(self, owner_id: int) -> Path | None:
+        """Archa rasmi (kesh: holat o'zgarmasa qayta chizilmaydi)."""
+        from archa import share
+        tree = await self.db.get_tree(owner_id)
+        if not tree:
+            return None
+        th = self._theme_of(tree)
+        kinds = [w["kind"] for w in await self.db.wishes(owner_id) if not w["hidden"]]
+        name = f"{owner_id}-{share.key(th['bg'], th['tree'], kinds)}.jpg"
+        d = Path(self.config.db_path).resolve().parent / "share"
+        d.mkdir(parents=True, exist_ok=True)
+        path = d / name
+        if path.is_file():
+            return path
+        custom = self.svc.custom
+
+        def src(part: str, tid: str) -> Path:
+            return (custom.dir() if custom.catalog_extra(part, tid) else STATIC / "img" / "themes") / f"{part}-{tid}.webp"
+        extra = custom.catalog_extra("tree", th["tree"])
+        meta = extra.get("meta") or share._builtin_meta()["trees"].get(th["tree"], {"slots": []})
+        data = await asyncio.to_thread(share.render, src("bg", th["bg"]), src("tree", th["tree"]), meta["slots"], kinds)
+        for old in d.glob(f"{owner_id}-*.jpg"):
+            old.unlink(missing_ok=True)
+        path.write_bytes(data)
+        return path
+
+    async def share_image(self, request: web.Request) -> web.StreamResponse:
+        path = await self._share_file(int(request.match_info["owner"]))
+        if not path:
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=300"})
+
+    async def share_prepare(self, request: web.Request) -> web.Response:
+        """Telegram «tayyor xabar»: archa rasmi + «Tilak yozish» tugmasi (WebApp.shareMessage uchun id)."""
+        from aiogram.types import InlineQueryResultPhoto
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if self.svc.bot is None or not self.config.webapp_url:
+            return fail("share", "Ulashish rasmi mavjud emas.")
+        path = await self._share_file(user.id)
+        if not path:
+            return fail("tree", "Avval archangizni yarating.")
+        url = f"{self.config.webapp_url}/share/{user.id}.jpg?v={path.stem.split('-')[-1]}"
+        link = self.svc.tree_link(user.id)
+        result = InlineQueryResultPhoto(
+            id=f"t{user.id}-{secrets.token_hex(3)}", photo_url=url, thumbnail_url=url,
+            caption=html.escape(self.svc.text("share")),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="✍️ Tilak yozish", url=link)]]),
+        )
+        try:
+            msg = await self.svc.bot.save_prepared_inline_message(
+                user_id=user.id, result=result, allow_user_chats=True, allow_group_chats=True,
+                allow_channel_chats=True)
+        except Exception as exc:  # noqa: BLE001 — eski usul (havola) bilan davom etadi
+            log.warning("Tayyor xabar saqlanmadi: %s", exc)
+            return fail("share", "Ulashish rasmi tayyorlanmadi.")
+        return ok(id=msg.id)
 
     async def health(self, _: web.Request) -> web.Response:
         return web.Response(text="ok")
