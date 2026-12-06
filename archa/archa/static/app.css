@@ -132,8 +132,8 @@ textarea:focus, .input:focus { border-color: #c9953a; }
 .sheet { width: 100%; max-width: 520px; background: #0f2620; border: 1px solid var(--line); border-bottom: 0; border-radius: 26px 26px 0 0; padding: 18px 18px calc(18px + var(--safe-b)); animation: up .3s cubic-bezier(.2, .9, .3, 1); max-height: 92vh; overflow: auto; }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 .sheet .ball-big { display: block; width: 84px; margin: 0 auto 8px; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .55)); }
-.wish-text { font-family: var(--serif); font-size: 19px; line-height: 1.45; margin: 10px 0 4px; }
-.advice { margin-top: 12px; padding: 11px 13px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); font-size: 14px; line-height: 1.4; }
+.wish-text { white-space: pre-line; overflow-wrap: anywhere; font-family: var(--serif); font-size: 19px; line-height: 1.45; margin: 10px 0 4px; }
+.advice { white-space: pre-line; overflow-wrap: anywhere; margin-top: 12px; padding: 11px 13px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); font-size: 14px; line-height: 1.4; }
 .advice small { display: block; color: var(--gold); font-weight: 800; font-size: 11.5px; margin-bottom: 3px; letter-spacing: .3px; }
 .dark-input { width: 100%; height: 50px; border-radius: 14px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); padding: 0 14px; font-size: 16px; color: var(--ink); outline: none; }
 .dark-input:focus { border-color: var(--gold2); }
