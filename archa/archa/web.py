@@ -247,7 +247,8 @@ class Api:
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
                 "credits": await self.db.credits(user.id)},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.svc.open_at.isoformat(), shareText=self.svc.text("share"),
-            music={"url": "/music?v=" + self.svc.music_file, "volume": self.svc.music_volume} if self.svc.music_on else None,
+            music={"tracks": ["/music?v=" + t["f"] for t in self.svc.music_tracks],
+                   "volume": self.svc.music_volume} if self.svc.music_on else None,
             opened=self.svc.opened() or (preview and not view), preview=preview, myTree=my_tree, view=view, freeUsed=free_used,
             catalog=self._catalog(), bot=self.svc.bot_username,
         )

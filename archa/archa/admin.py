@@ -6,6 +6,7 @@ import html
 import io
 import logging
 import re
+from urllib.parse import unquote
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -57,6 +58,9 @@ def _audio_ext(data: bytes) -> str | None:
     return None
 
 
+MAX_TRACKS = 6   # fon musiqasi: har ochilganda bittasi tasodifiy
+
+
 class AdminApi:
     def __init__(self, web_: Web) -> None:
         self.web = web_
@@ -94,9 +98,12 @@ class AdminApi:
     async def page(self, _: web.Request) -> web.Response:
         return web.FileResponse(STATIC / "admin" / "index.html", headers={"Cache-Control": "no-cache"})
 
-    async def music_file(self, _: web.Request) -> web.StreamResponse:
-        path = self._data_dir() / self.svc.music_file if self.svc.music_file else None
-        if not path or not path.is_file():
+    async def music_file(self, request: web.Request) -> web.StreamResponse:
+        name = request.query.get("v", "")
+        if name not in {t["f"] for t in self.svc.music_tracks}:
+            raise web.HTTPNotFound()
+        path = self._data_dir() / name
+        if not path.is_file():
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
 
@@ -159,8 +166,9 @@ class AdminApi:
             openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=not s.config.shared,
             texts=[{"key": k, "title": TEXT_INFO[k][0], "sub": TEXT_INFO[k][1], "placeholders": TEXT_INFO[k][2],
                     "text": s.text(k), "custom": k in s.texts} for k in DEFAULT_TEXTS],
-            music={"on": s.music_on, "file": bool(s.music_file), "volume": s.music_volume,
-                   "url": "/music?v=" + s.music_file if s.music_file else ""},
+            music={"on": s.music_on, "file": bool(s.music_tracks), "volume": s.music_volume, "max": MAX_TRACKS,
+                   "tracks": [{"file": t["f"], "name": t.get("n") or "Musiqa", "url": "/music?v=" + t["f"]}
+                              for t in s.music_tracks]},
             admins=len(s.admin_ids()),
         )
 
@@ -222,7 +230,7 @@ class AdminApi:
         if "music" in b:
             m = b["music"] if isinstance(b["music"], dict) else {}
             on = bool(m["on"]) if "on" in m else None
-            if on and not s.music_file:
+            if on and not s.music_tracks:
                 return fail("Avval musiqa faylini yuklang.")
             try:
                 vol = int(m["volume"]) if "volume" in m else None
@@ -393,31 +401,39 @@ class AdminApi:
     async def upload_music(self, request: web.Request) -> web.Response:
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
+        if len(self.svc.music_tracks) >= MAX_TRACKS:
+            return fail(f"Ko'pi bilan {MAX_TRACKS} ta qo'shiq. Avval bittasini o'chiring.")
         reader = await request.multipart()
         part = await reader.next()
         if not part or part.name != "file":
             return fail("Fayl topilmadi.")
+        title = re.sub(r"\.(mp3|m4a|ogg)$", "", unquote(part.filename or ""), flags=re.I).strip()[:60] or "Musiqa"
         data = await part.read(decode=False)
         if len(data) > 12 * 1024 * 1024:
             return fail("Musiqa 12 MB dan katta. Qisqaroq yoki siqilgan mp3 yuklang.")
         ext = _audio_ext(data)
         if not ext:
             return fail("Faqat MP3, M4A yoki OGG fayl yuklang.")
-        d = self._data_dir()
-        old = d / self.svc.music_file if self.svc.music_file else None
-        name = f"music-{int(datetime.now(timezone.utc).timestamp())}.{ext}"
-        (d / name).write_bytes(data)
-        if old and old.is_file() and old.name.startswith("music-"):
-            old.unlink()
-        await self.svc.set_music(file=name, on=True)
+        name = f"music-{int(datetime.now(timezone.utc).timestamp() * 1000)}.{ext}"
+        (self._data_dir() / name).write_bytes(data)
+        await self.svc.set_music(tracks=[*self.svc.music_tracks, {"f": name, "n": title}], on=True)
         return ok(url="/music?v=" + name)
 
     async def delete_music(self, request: web.Request) -> web.Response:
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
-        if self.svc.music_file:
-            path = self._data_dir() / self.svc.music_file
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        file = str((body or {}).get("file", ""))
+        keep = []
+        for t in self.svc.music_tracks:
+            if file and t["f"] != file:
+                keep.append(t)
+                continue
+            path = self._data_dir() / t["f"]
             if path.is_file() and path.name.startswith("music-"):
                 path.unlink()
-        await self.svc.set_music(file="", on=False)
+        await self.svc.set_music(tracks=keep, on=self.svc.music_on and bool(keep))
         return ok()

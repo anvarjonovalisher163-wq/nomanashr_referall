@@ -355,14 +355,19 @@
     }).join('') : '<div class="small muted" style="padding:10px 0">Majburiy kanal yo\'q — hamma darhol foydalana oladi.</div>';
     var mu = T.music;
     var music = '<div class="card white list">' + head('Fon musiqasi') +
-      row('Musiqa', toggle(mu.on, 'music-toggle'), mu.file ? (mu.on ? 'Ilova ochilganda orqada yangraydi' : "O'chirilgan") : 'Fayl yuklanmagan') +
-      (mu.file ? '<div class="lrow"><button class="round-btn" data-a="music-play" aria-label="Eshitish" style="background:var(--ink);color:#fff">' + (A.playing ? I.pause : I.play) + '</button>' +
-        '<span class="grow" style="font-weight:600">Yuklangan musiqa</span><button class="chip" data-a="music-up" style="border:0;cursor:pointer">Almashtirish</button>' +
-        delBtn('music-del', '') + '</div>' +
+      row('Musiqa', toggle(mu.on, 'music-toggle'), mu.file ? (mu.on ? (mu.tracks.length > 1 ? "Har ochilganda boshqa qo'shiq yangraydi" : "Har ochilganda boshqa joyidan boshlanadi") : "O'chirilgan") : 'Fayl yuklanmagan') +
+      mu.tracks.map(function (t) {
+        var on = A.playing === t.file;
+        return '<div class="lrow"><button class="round-btn" data-a="music-play" data-f="' + esc(t.file) + '" aria-label="Eshitish" style="background:var(--ink);color:#fff">' + (on ? I.pause : I.play) + '</button>' +
+          '<span class="grow" style="font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(t.name) + '</span>' +
+          delBtn('music-del', 'data-f="' + esc(t.file) + '"') + '</div>';
+      }).join('') +
+      (mu.tracks.length < mu.max ? addRow('music-up', mu.file ? "Yana qo'shiq qo'shish" : 'MP3 yuklash') : '') +
+      (mu.file ?
         row('Ovoz balandligi', '<div class="row" style="gap:6px"><button class="round-btn" style="width:36px;height:36px;background:var(--bg)" data-a="vol" data-d="-10" aria-label="Pasaytirish">' + I.minus + '</button>' +
           '<span class="num-light" style="min-width:52px;text-align:center;font-size:22px">' + mu.volume + '%</span>' +
           '<button class="round-btn" style="width:36px;height:36px;background:var(--bg)" data-a="vol" data-d="10" aria-label="Oshirish">' + I.plus + '</button></div>')
-        : addRow('music-up', 'MP3 yuklash')) +
+        : '') +
       '<div class="tiny muted" style="padding:8px 0 10px;line-height:1.4">Telefonlar ovozni foydalanuvchi ekranga tekkandan keyingina yoqishga ruxsat beradi. Ilovada ovozni o\'chirish tugmasi bor.</div></div>';
 
     return '<div class="screen with-nav">' + top() +
@@ -540,12 +545,16 @@
   // ---------------------------------------------------------------- musiqa
   var audio = null;
   function stopPreview() { if (audio) { audio.pause(); audio = null; } A.playing = false; }
-  function togglePreview() {
-    if (A.playing) { stopPreview(); rerender(); return; }
-    audio = new Audio(A.set.music.url);
+  function togglePreview(file) {
+    var was = A.playing;
+    stopPreview();
+    if (was === file) { rerender(); return; }
+    var t = A.set.music.tracks.filter(function (x) { return x.file === file; })[0];
+    if (!t) return;
+    audio = new Audio(t.url);
     audio.volume = A.set.music.volume / 100;
     audio.onended = function () { stopPreview(); rerender(); };
-    audio.play().then(function () { A.playing = true; rerender(); }).catch(function () { toast("Musiqani ijro etib bo'lmadi."); });
+    audio.play().then(function () { A.playing = file; rerender(); }).catch(function () { toast("Musiqani ijro etib bo'lmadi."); });
   }
   function uploadMusic() {
     pickFile('audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/ogg,.mp3,.m4a,.ogg', function (f) {
@@ -555,7 +564,7 @@
       toast('Musiqa yuklanmoqda…');
       upload('/api/admin/music', fd).then(function (r) {
         if (!r.ok) { haptic('error'); toast(r.message); return; }
-        haptic('success'); toast('Musiqa yuklandi va yoqildi'); stopPreview(); loadSettings();
+        haptic('success'); toast("Qo'shiq qo'shildi"); stopPreview(); loadSettings();
       });
     });
   }
@@ -708,10 +717,11 @@
         saveSetting({ music: { on: !T.music.on } }, T.music.on ? "Musiqa o'chirildi" : 'Musiqa yoqildi');
         break;
       case 'music-up': uploadMusic(); break;
-      case 'music-play': togglePreview(); break;
+      case 'music-play': togglePreview(el.dataset.f); break;
       case 'music-del':
-        confirmBox("Musiqa o'chirilsinmi?").then(function (y) {
-          if (y) { stopPreview(); api('/api/admin/music/delete', {}).then(function (r) { if (!r.ok) toast(r.message); loadSettings(); }); }
+        var mf = el.dataset.f;
+        confirmBox("Bu qo'shiq o'chirilsinmi?").then(function (y) {
+          if (y) { stopPreview(); api('/api/admin/music/delete', { file: mf }).then(function (r) { if (!r.ok) toast(r.message); loadSettings(); }); }
         });
         break;
       case 'vol':

@@ -1020,10 +1020,25 @@
   // ------------------------------------------------------------------ musiqa
   let music = null;
   function startMusic(m) {
-    if (!m || !m.url || music) return;
-    music = new Audio(m.url);
-    music.loop = true;
+    const tracks = (m && (m.tracks || (m.url ? [m.url] : []))) || [];
+    if (!tracks.length || music) return;
+    // Har ochilganda boshqa qo'shiq; bitta bo'lsa — har safar boshqa joyidan boshlanadi
+    const pick = (not) => { const pool = tracks.length > 1 ? tracks.filter((t) => t !== not) : tracks; return pool[Math.floor(Math.random() * pool.length)]; };
+    let current = pick();
+    music = new Audio(current);
+    music.loop = tracks.length === 1;
     music.volume = Math.min(1, (m.volume || 40) / 100);
+    if (tracks.length === 1) {
+      music.addEventListener('loadedmetadata', () => {
+        if (isFinite(music.duration) && music.duration > 20) music.currentTime = Math.random() * music.duration * 0.75;
+      }, { once: true });
+    }
+    music.addEventListener('ended', () => {
+      if (tracks.length === 1) return;
+      current = pick(current);
+      music.src = current;
+      if (localStorage.getItem('archa-muted') !== '1') music.play().catch(() => {});
+    });
     let muted = localStorage.getItem('archa-muted') === '1';
     const btn = document.createElement('button');
     btn.className = 'music-btn';

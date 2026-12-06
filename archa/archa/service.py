@@ -78,7 +78,7 @@ class Service:
         self.accepting = True
         self.texts: dict[str, str] = {}
         self.job: dict | None = None
-        self.music_file = ""        # data/ ichidagi fayl nomi
+        self.music_tracks: list[dict] = []   # [{"f": data/ ichidagi fayl, "n": asl nomi}]
         self.music_on = False
         self.music_volume = 40      # foiz
         self._job_task: asyncio.Task | None = None
@@ -102,8 +102,12 @@ class Service:
         if v := await g("admins", None):
             self.extra_admins = _int_set(v)
         self.accepting = (await g("accepting", "1")) != "0"
-        self.music_file = await g("music_file", "") or ""
-        self.music_on = (await g("music_on", "0")) == "1" and bool(self.music_file)
+        raw = await g("music_tracks", None)
+        if raw:
+            self.music_tracks = [t for t in json.loads(raw) if isinstance(t, dict) and t.get("f")]
+        elif old := await g("music_file", ""):   # eski: bitta fayl
+            self.music_tracks = [{"f": old, "n": "Musiqa"}]
+        self.music_on = (await g("music_on", "0")) == "1" and bool(self.music_tracks)
         self.music_volume = int(await g("music_volume", "40") or 40)
         if v := await g("texts", None):
             self.texts = {k: t for k, t in json.loads(v).items() if k in DEFAULT_TEXTS}
@@ -155,16 +159,16 @@ class Service:
             self.texts.pop(key, None)
         await self.db.set_setting("texts", json.dumps(self.texts, ensure_ascii=False))
 
-    async def set_music(self, file: str | None = None, on: bool | None = None, volume: int | None = None) -> None:
-        if file is not None:
-            self.music_file = file
-            await self.db.set_setting("music_file", file)
+    async def set_music(self, tracks: list[dict] | None = None, on: bool | None = None, volume: int | None = None) -> None:
+        if tracks is not None:
+            self.music_tracks = tracks
+            await self.db.set_setting("music_tracks", json.dumps(tracks, ensure_ascii=False))
         if on is not None:
             await self.db.set_setting("music_on", "1" if on else "0")
         if volume is not None:
             self.music_volume = max(5, min(100, volume))
             await self.db.set_setting("music_volume", str(self.music_volume))
-        self.music_on = (await self.db.get_setting("music_on", "0")) == "1" and bool(self.music_file)
+        self.music_on = (await self.db.get_setting("music_on", "0")) == "1" and bool(self.music_tracks)
 
     def admin_ids(self) -> list[int]:
         return sorted(self.config.admin_ids | self.extra_admins)

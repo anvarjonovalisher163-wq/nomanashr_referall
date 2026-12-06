@@ -131,9 +131,21 @@ async def flow(client):
     music.add_field("file", b"ID3" + b"\0" * 500, filename="m.mp3")
     assert (await (await client.post("/api/admin/music", data=music, headers=H(1))).json())["ok"]
     state = await (await client.get("/api/state", headers=H(3))).json()
-    assert state["music"]["url"].startswith("/music")
-    assert (await client.get(state["music"]["url"])).status == 200
-    await client.post("/api/admin/music/delete", headers=H(1))
+    music = FormData()
+    music.add_field("file", b"ID3" + b"\1" * 500, filename="Qor yog'ar.mp3")
+    assert (await (await client.post("/api/admin/music", data=music, headers=H(1))).json())["ok"]
+    state = await (await client.get("/api/state", headers=H(3))).json()
+    tracks = state["music"]["tracks"]
+    assert len(tracks) == 2 and all(t.startswith("/music") for t in tracks)
+    assert (await client.get(tracks[1])).status == 200 and (await client.get("/music?v=../t.db")).status == 404
+    st = await (await client.get("/api/admin/settings", headers=H(1))).json()
+    assert st["music"]["tracks"][1]["name"] == "Qor yog'ar"
+    await client.post("/api/admin/music/delete", json={"file": st["music"]["tracks"][0]["file"]}, headers=H(1))
+    state = await (await client.get("/api/state", headers=H(3))).json()
+    assert len(state["music"]["tracks"]) == 1
+    await client.post("/api/admin/music/delete", json={}, headers=H(1))
+    state = await (await client.get("/api/state", headers=H(3))).json()
+    assert state["music"] is None
     form = FormData()
     form.add_field("text", "**Salom** hammaga")
     form.add_field("test", "1")
