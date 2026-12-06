@@ -82,6 +82,9 @@ class Service:
         self.open_at: datetime = config.open_at
         self.extra_admins: frozenset[int] = frozenset()
         self.accepting = True
+        self.sale_pct = 0            # premium shar chegirmasi, foiz (0 — yo'q)
+        self.sale_until: datetime | None = None
+        self.sale_first = True       # faqat birinchi premium sharga
         self.texts: dict[str, str] = {}
         self.job: dict | None = None
         self.music_tracks: list[dict] = []   # [{"f": data/ ichidagi fayl, "n": asl nomi}]
@@ -111,6 +114,11 @@ class Service:
         if v := await g("admins", None):
             self.extra_admins = _int_set(v)
         self.accepting = (await g("accepting", "1")) != "0"
+        if v := await g("sale", None):
+            d = json.loads(v)
+            self.sale_pct = int(d.get("pct", 0))
+            self.sale_until = datetime.fromisoformat(d["until"]) if d.get("until") else None
+            self.sale_first = bool(d.get("first", True))
         raw = await g("music_tracks", None)
         if raw:
             self.music_tracks = [t for t in json.loads(raw) if isinstance(t, dict) and t.get("f")]
@@ -152,6 +160,28 @@ class Service:
         await self.db.set_setting("open_at", when.isoformat())
         if not self.opened():
             await self.db.set_setting("opened_sent", "0")
+
+    async def set_sale(self, pct: int, until: datetime | None, first: bool) -> None:
+        self.sale_pct, self.sale_until, self.sale_first = pct, until, first
+        await self.db.set_setting("sale", json.dumps(
+            {"pct": pct, "until": until.isoformat() if until else "", "first": first}))
+
+    def sale_on(self) -> bool:
+        return self.sale_pct > 0 and (self.sale_until is None or datetime.now(timezone.utc) < self.sale_until) \
+            and not self.opened()
+
+    async def sale_for(self, user_id: int) -> int:
+        """Shu foydalanuvchi uchun chegirma foizi (0 — yo'q)."""
+        if not self.sale_on() or self.is_admin(user_id):
+            return 0
+        if self.sale_first and await self.db.has_paid_premium(user_id):
+            return 0
+        return self.sale_pct
+
+    @staticmethod
+    def discounted(uzs: int, pct: int) -> int:
+        """Chegirmali narx, 500 so'mga yaxlitlangan."""
+        return max(1000, int(round(uzs * (100 - pct) / 100 / 500)) * 500) if pct else uzs
 
     async def set_accepting(self, on: bool) -> None:
         self.accepting = on

@@ -112,6 +112,8 @@ class Api:
         app.router.add_get("/api/state", self.state)
         app.router.add_post("/api/check-sub", self.check_sub)
         app.router.add_post("/api/tree", self.create_tree)
+        app.router.add_post("/api/tree/want", self.set_want)
+        app.router.add_post("/api/track", self.track)
         app.router.add_post("/api/wish", self.create_wish)
         app.router.add_post("/api/write-access", self.write_access)
         app.router.add_post("/api/gift", self.create_gift)
@@ -342,7 +344,12 @@ class Api:
                 )
                 await self._extras(w, item)
             items.append(item)
+        proof = None
+        if not is_owner:   # ijtimoiy isbot: nechta premium shar osilgan, oxirgisi qachon
+            n, last = await self.db.premium_proof(owner_id)
+            proof = {"premium": n, "last": last} if n else None
         return {
+            "want": tree["want"] if tree["want"] in logic.PREMIUM_KINDS else None, "proof": proof,
             "owner": owner_id, "title": tree["title"], "isMine": is_owner, "count": len(items),
             "link": self.svc.tree_link(owner_id), "ornaments": items,
             "theme": self._theme_of(tree),
@@ -464,7 +471,10 @@ class Api:
         free_used = bool(view) and await self.db.free_wish_exists(target_id, user.id)
         gift = await self._gift_info(request.query.get("g", ""), user.id) if request.query.get("g") else None
         group = await self._group_info(request.query.get("j", ""), user.id) if request.query.get("j") else None
+        sale = await self.svc.sale_for(user.id)
         return ok(
+            sale={"pct": sale, "until": self.svc.sale_until.isoformat() if self.svc.sale_until else None,
+                  "first": self.svc.sale_first} if sale else None,
             gift=gift, group=group, capsule=self.svc.capsule_range(), gifts=await self._gifts(user.id),
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
                 "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id)),
@@ -736,7 +746,37 @@ class Api:
                        method: str = "card") -> web.Response:
         """Premium shar: faqat karta orqali (chek ilova ichida yuklanadi, admin tasdiqlaydi)."""
         price = self.svc.prices[kind]
-        return await self._checkout(user.id, owner_id, kind, price.uzs, logic.PREMIUM_TITLES[kind], draft)
+        amount = self.svc.discounted(price.uzs, await self.svc.sale_for(user.id))
+        await self.db.track(user.id, "checkout", kind, self._day())
+        return await self._checkout(user.id, owner_id, kind, amount, logic.PREMIUM_TITLES[kind], draft)
+
+    @staticmethod
+    def _day() -> str:
+        return datetime.now(timezone.utc).date().isoformat()
+
+    async def track(self, request: web.Request) -> web.Response:
+        """Savdo voronkasi: forma ochildi / premium tanlandi / «qanday ko'radi» bosildi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        body = await self._body(request)
+        ev, kind = str(body.get("event", "")), str(body.get("kind", ""))
+        if ev in ("form", "pick", "preview") and (not kind or kind in logic.PREMIUM_KINDS):
+            await self.db.track(user.id, ev, kind, self._day())
+        return ok()
+
+    async def set_want(self, request: web.Request) -> web.Response:
+        """Archa egasi do'stlaridan qanday shar xohlashini belgilaydi (bo'sh — farqi yo'q)."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        kind = str((await self._body(request)).get("kind") or "")
+        if kind and kind not in logic.PREMIUM_KINDS:
+            return fail("kind", "Sharni tanlang.")
+        if not await self.db.get_tree(user.id):
+            return fail("owner", "Archa topilmadi.")
+        await self.db.set_want(user.id, kind or None)
+        return ok(want=kind or None)
 
     async def theme(self, request: web.Request) -> web.Response:
         """Fon yoki archani tanlash: bepul / sotib olingan — darhol, premium — karta orqali to'lov."""

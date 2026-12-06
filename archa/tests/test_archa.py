@@ -893,3 +893,78 @@ def test_new_premium_balls(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_sales_features(tmp_path, monkeypatch):
+    """Chegirma (faqat birinchi xaridga), istak shari, ijtimoiy isbot, voronka, kim nechta taklif qilgan."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "s.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Malika"}, headers=H(5))
+                for uid in (6, 7, 8):
+                    await c.get("/api/state?t=5", headers=H(uid))
+
+                # istak
+                assert not (await (await c.post("/api/tree/want", json={"kind": "yoq"}, headers=H(5))).json())["ok"]
+                r = await (await c.post("/api/tree/want", json={"kind": "musiqa"}, headers=H(5))).json()
+                assert r["ok"] and r["want"] == "musiqa"
+                st = await (await c.get("/api/state?t=5", headers=H(6))).json()
+                assert st["view"]["want"] == "musiqa" and st["view"]["proof"] is None and st["sale"] is None
+
+                # chegirma: admin yoqadi
+                assert (await c.post("/api/admin/settings", json={"sale": {"pct": 95}}, headers=H(1))).status in (200, 400)
+                r = await (await c.post("/api/admin/settings", json={"sale": {"pct": 40, "until": "2098-12-31T23:00", "first": True}},
+                                        headers=H(1))).json()
+                assert r["ok"]
+                st = await (await c.get("/api/state?t=5", headers=H(6))).json()
+                assert st["sale"]["pct"] == 40 and st["sale"]["first"]
+
+                await c.post("/api/track", json={"event": "form"}, headers=H(6))
+                await c.post("/api/track", json={"event": "form"}, headers=H(6))   # kuniga bir marta hisoblanadi
+                await c.post("/api/track", json={"event": "pick", "kind": "kristall"}, headers=H(6))
+                await c.post("/api/track", json={"event": "form"}, headers=H(7))
+
+                full = svc.prices["kristall"].uzs
+                body = {"owner": 5, "kind": "kristall", "text": "Baxtli bo'ling!"}
+                r = await (await c.post("/api/wish", json=body, headers=H(6))).json()
+                assert r["ok"] and r["amount"] == svc.discounted(full, 40) < full
+                assert await svc.approve_order(r["order"])
+                # ikkinchi xarid — chegirmasiz (faqat birinchisiga)
+                st = await (await c.get("/api/state?t=5", headers=H(6))).json()
+                assert st["sale"] is None
+                r2 = await (await c.post("/api/wish", json={**body, "text": "Yana bir tilak!"}, headers=H(6))).json()
+                assert r2["ok"] and r2["amount"] == full
+
+                # ijtimoiy isbot do'stlarga ko'rinadi, egasiga emas
+                st = await (await c.get("/api/state?t=5", headers=H(7))).json()
+                assert st["view"]["proof"]["premium"] == 1 and st["view"]["proof"]["last"]
+                assert (await (await c.get("/api/state", headers=H(5))).json())["myTree"].get("proof") is None
+
+                f = await (await c.get("/api/admin/funnel?days=7", headers=H(1))).json()
+                assert f["ok"] and f["steps"]["form"] == 2 and f["steps"]["pick"] == 1
+                assert f["steps"]["checkout"] == 1 and f["steps"]["paid"] == 1 and f["today"]["count"] == 1
+                assert f["top"][0]["kind"] == "kristall"
+                assert (await c.get("/api/admin/funnel", headers=H(6))).status == 403
+
+                # kim nechta odam taklif qilgan
+                u = await (await c.get("/api/admin/users?sort=inv", headers=H(1))).json()
+                assert u["total"] == 1 and u["items"][0]["id"] == 5 and u["items"][0]["invited"] == 3
+                u = await (await c.get("/api/admin/users?ref=5", headers=H(1))).json()
+                assert u["total"] == 3 and {x["id"] for x in u["items"]} == {6, 7, 8} and u["refName"] == "User5"
+
+                # chegirmani o'chirish
+                await c.post("/api/admin/settings", json={"sale": {"pct": 0}}, headers=H(1))
+                assert (await (await c.get("/api/state?t=5", headers=H(8))).json())["sale"] is None
+        finally:
+            await db.close()
+
+    asyncio.run(run())

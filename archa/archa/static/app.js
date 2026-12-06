@@ -27,6 +27,22 @@
   if (window.ArchaFX) ArchaFX.haptic = () => haptic('light');
   const notify = (kind) => { try { tg.HapticFeedback.notificationOccurred(kind); } catch (_) {} };
   const sum = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ') + " so'm";
+  // chegirma: serverdagi discounted() bilan bir xil — 500 so'mga yaxlitlanadi, kamida 1000
+  const salePct = () => (S && S.sale && (!S.sale.until || new Date(S.sale.until).getTime() > Date.now() + clockSkew) ? S.sale.pct : 0);
+  const salePrice = (uzs) => { const p = salePct(); return p ? Math.max(1000, Math.round(uzs * (100 - p) / 100 / 500) * 500) : uzs; };
+  const kSom = (n) => (n % 1000 ? (n / 1000).toFixed(1) : n / 1000) + 'K';
+  const track = (event, kind) => { api('POST', '/api/track', { event, kind: kind || '' }).catch(() => {}); };
+  function agoText(iso) {
+    const m = Math.max(1, Math.round((Date.now() + clockSkew - new Date(iso).getTime()) / 60000));
+    return m < 60 ? m + ' daqiqa oldin' : m < 1440 ? Math.round(m / 60) + ' soat oldin' : Math.round(m / 1440) + ' kun oldin';
+  }
+  function saleLeft() {
+    if (!S.sale || !S.sale.until) return '';
+    const ms = new Date(S.sale.until).getTime() - Date.now() - clockSkew;
+    if (ms <= 0) return '';
+    const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+    return (h >= 24 ? Math.floor(h / 24) + ' kun ' : '') + pad(h % 24) + ':' + pad(m) + ':' + pad(sec);
+  }
 
   function toast(text) {
     const el = document.getElementById('toast');
@@ -255,7 +271,7 @@
         const amp = (1.6 + rand(o.id, 2) * 1.6).toFixed(2);
         const dur = (3.2 + rand(o.id, 3) * 2.2).toFixed(2);
         const ice = !o.ghost && frosted(o, opened);
-        return `<button class="orn ${o.ghost ? 'ghost' : ''} ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''}" data-i="${i}" data-id="${o.id}">
+        return `<button class="orn ${o.ghost ? 'ghost' : ''} ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''} ${o.premium && !view.isMine ? 'prem' : ''}" data-i="${i}" data-id="${o.id}">
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
             <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png?v=3" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png?v=3" alt="">` : ''}
@@ -577,7 +593,7 @@
     layoutTree(el, tv);
     tickCountdown(el);
     const share = el.querySelector('[data-share]');
-    if (share) share.onclick = () => shareTree(t);
+    if (share) share.onclick = () => (!t.want && !localStorage.getItem('archa-want-asked') ? wantSheet(t, () => shareTree(t)) : shareTree(t));
     const copy = el.querySelector('[data-copy]');
     if (copy) copy.onclick = () => copyText(t.link);
     const decor = el.querySelector('[data-decor]');
@@ -608,6 +624,7 @@
     const items = [
       ['copy', 'link', 'Havolani nusxalash', "Guruh yoki chatga o'zingiz joylang"],
       ['decor', 'brush', 'Archani bezash', "Fon va archa ko'rinishi"],
+      ...(opened ? [] : [['want', 'gift', 'Qanday shar xohlayman', t.want ? ((S.catalog.premium.find((p) => p.kind === t.want) || {}).title || '') + " — do'stlar ko'radi" : "Do'stlaringizga ishora qiling"]]),
       ...(opened ? [] : [['gift', 'gift', "Botda yo'q do'stga tilak", "Havola orqali do'stingizga tilak yuboring"]]),
       ...((S.gifts || []).length ? [['gifts', 'mail', "Sovg'a tilaklarim", waiting ? waiting + ' ta kutmoqda' : 'Hammasi olingan']] : []),
       ...((S.catalog.packs || []).length ? [['packs', 'bag', 'Shar paketlari', credits ? 'Sizda ' + credits + ' ta shar bor' : "Bir nechta do'stga — arzonroq"]] : []),
@@ -620,7 +637,7 @@
     bg.firstElementChild.classList.add('warm');
     bg.querySelector('[data-close]').onclick = () => bg.remove();
     const act = {
-      copy: () => copyText(t.link), decor: themeSheet, gift: startGift, gifts: giftsSheet, packs: packsSheet,
+      copy: () => copyText(t.link), decor: themeSheet, want: () => wantSheet(t), gift: startGift, gifts: giftsSheet, packs: packsSheet,
       preview: () => { sessionStorage.setItem('archa-preview', '1'); load(); },
       admin: () => { location.href = '/admin'; },
     };
@@ -838,7 +855,10 @@
         <p class="dock-note">${S.opened ? "Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak!"
           : mine ? "Yorqin porlayotgan — sizning sharingiz. Bosib, tilakni ko'rish yoki o'chirish mumkin."
           : `Shar tanlang va tilak yozing — ${esc(v.title)} uni 1-yanvar 00:00 da o'qiydi.`}</p>
-        <div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span></div>
+        ${!S.opened && wantOf(v) ? `<button class="want-card" data-wantpick><img src="${IMG}ball-${wantOf(v).kind}.png?v=3" alt="">
+          <span><small>${esc(v.title)} xohlaydi</small><b>${esc(wantOf(v).title)}</b></span><i>${salePct() ? `<s>${kSom(wantOf(v).uzs)}</s> ` : ''}${kSom(salePrice(wantOf(v).uzs))}</i></button>` : ''}
+        <div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium shar</span>` : ''}</div>
+        ${v.proof && v.proof.last && !S.opened ? `<p class="proof-line">Oxirgi premium shar ${agoText(v.proof.last)} osildi</p>` : ''}
         <div class="dock-row">
           ${S.opened ? '' : `<button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>`}
           <button class="${S.opened ? 'btn prime' : 'dock-more'}" data-mine aria-label="Mening archam">${S.opened ? (S.myTree ? 'Mening archam' : "O'z archamni yaratish") : icon('tree')}</button>
@@ -855,13 +875,43 @@
       toast(o.mine ? 'Bu sizning sharingiz' : 'Bu tilakni faqat ' + v.title + ' o\'qiydi');
     }));
     const w = el.querySelector('[data-wish]');
-    if (w) w.onclick = async () => {
+    const go = async (kind) => {
       w.disabled = true;
       const can = await ensureWrite(v.owner);
       w.disabled = false;
+      if (kind) form.kind = kind;
       if (can) wishForm();
     };
+    if (w) w.onclick = () => go();
+    const wp = el.querySelector('[data-wantpick]');
+    if (wp && w) wp.onclick = () => { haptic(); go(wantOf(v).kind); };
     el.querySelector('[data-mine]').onclick = goMine;
+  }
+
+  function wantOf(v) {
+    return v && v.want ? (S.catalog.premium || []).find((p) => p.kind === v.want) || null : null;
+  }
+
+  // Egasi: do'stlaridan qanday shar xohlashini tanlaydi — do'stlar archada shuni ko'radi
+  const WANT_KINDS = ['musiqa', 'surat', 'video', 'yurak', 'salyut', 'pochta', 'yulduz'];
+  function wantSheet(t, after) {
+    localStorage.setItem('archa-want-asked', '1');
+    const list = WANT_KINDS.map((k) => (S.catalog.premium || []).find((p) => p.kind === k)).filter(Boolean);
+    const bg = sheet(`<div class="center eyebrow">Do'stlaringizga ko'rinadi</div>
+      <h2 class="h2 center" style="margin:4px 0 6px">Qanday shar xohlaysiz?</h2>
+      <p class="muted center" style="margin:0 0 14px">Do'stlaringiz archangizda «${esc(t.title)} shuni xohlaydi» deb ko'radi.</p>
+      <div class="want-grid">${list.map((p) => `<button class="want-opt ${t.want === p.kind ? 'sel' : ''}" data-w="${p.kind}"><img src="${IMG}ball-${p.kind}.png?v=3" alt=""><b>${esc(p.title)}</b></button>`).join('')}
+        <button class="want-opt any ${!t.want ? 'sel' : ''}" data-w=""><span>✦</span><b>Farqi yo'q</b></button></div>`);
+    bg.querySelectorAll('[data-w]').forEach((b) => (b.onclick = async () => {
+      haptic();
+      const kind = b.dataset.w;
+      const r = await api('POST', '/api/tree/want', { kind });
+      if (!r.ok) return toast(r.message || 'Xatolik');
+      t.want = r.want;
+      bg.remove();
+      toast(kind ? 'Saqlandi — do\'stlaringiz ko\'radi' : 'Saqlandi');
+      if (after) after();
+    }));
   }
 
   // Muallif: o'z tilagini ko'radi va o'chira oladi (premium — pul qaytarilmaydi)
@@ -1041,8 +1091,21 @@
   ];
   const nudge = () => NUDGES[Math.floor(Math.random() * NUDGES.length)];
 
+  // «▶ Malika qanday ko'radi» — 1-yanvarda ochilish animatsiyasi
+  function previewBtn(p) {
+    if (!window.ArchaFX) return '';
+    const who = giftMode ? "Do'stingiz" : (S.view ? S.view.title : "Do'stingiz");
+    return `<button class="preview-btn" data-fxprev>▶ ${esc(who)} qanday ko'radi</button>`;
+  }
+  function bindPreview(box, p) {
+    const b = box.querySelector('[data-fxprev]');
+    if (b) b.onclick = (e) => { e.preventDefault(); haptic(); track('preview', p.kind); try { ArchaFX.play(p.kind); } catch (_) {} };
+  }
+  let formSeen = 0, wantApplied = 0;
   function wishForm(channels) {
     const v = giftMode ? { owner: 0, title: "Do'stingiz" } : S.view;
+    if (formSeen !== (v.owner || -1)) { formSeen = v.owner || -1; track('form'); }
+    if (!giftMode && wantOf(v) && wantApplied !== v.owner && form.kind === 'red') { wantApplied = v.owner; form.kind = wantOf(v).kind; }
     const cat = S.catalog;
     const freeUsed = !giftMode && S.freeUsed;
     if (freeUsed && !cat.premium.some((p) => p.kind === form.kind)) form.kind = cat.premium[0].kind;
@@ -1054,11 +1117,12 @@
       </div>
       <h2 class="h2">${giftMode ? "Botda yo'q do'stga tilak" : 'Tilagingizni yozing'}</h2>
       <p class="muted" style="margin:4px 0 14px">${giftMode ? "Tilakni yozing — havola olasiz. Do'stingiz uni ochib archa yaratishi bilan tilak archasiga osiladi va 1-yanvar 00:00 da ochiladi." : `Faqat ${esc(v.title)} o'qiydi — 1-yanvar 00:00 da.`}</p>
+      ${salePct() && !S.me.free ? `<div class="sale-bar"><b>−${salePct()}%</b><span>${S.sale.first ? 'Birinchi premium sharga chegirma' : 'Premium sharlarga chegirma'}</span>${S.sale.until ? `<i data-saleleft>${saleLeft()}</i>` : ''}</div>` : ''}
       <div class="paper">
         <div class="lbl">Shar <span data-ballnote></span></div>
         <div class="picker">
           ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png?v=3" alt=""></button>`).join('')}
-          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png?v=3" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price">${S.me.free ? 'tekin' : (p.uzs / 1000) + 'K'}</span>`}</button>`).join('')}
+          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png?v=3" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price ${salePct() && !S.me.free ? 'sale' : ''}">${S.me.free ? 'tekin' : salePct() ? `<s>${kSom(p.uzs)}</s>${kSom(salePrice(p.uzs))}` : kSom(p.uzs)}</span>`}${wantOf(v) && wantOf(v).kind === p.kind ? '<span class="want-dot">♥</span>' : ''}</button>`).join('')}
         </div>
         <div data-premium></div>
 
@@ -1113,12 +1177,14 @@
       const pack = p && (cat.packs || []).find((x) => x.kind === p.kind);
       if (p && have) {
         form.pay = 'credit';
-        box.innerHTML = `<div class="premium-note">🎁 Paketingizda <b>${have} ta ${esc(p.title.toLowerCase())}</b> bor — to'lovsiz, darhol osiladi.</div>`;
+        box.innerHTML = `<div class="premium-note">🎁 Paketingizda <b>${have} ta ${esc(p.title.toLowerCase())}</b> bor — to'lovsiz, darhol osiladi.${previewBtn(p)}</div>`;
+        bindPreview(box, p);
         $send.textContent = `🎁 Paketdan osish (${have} ta)`;
       } else if (p) {
         form.pay = 'card';
         if (giftMode && !S.me.free) {
-          box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}.<div style="margin-top:6px;font-weight:800">Sovg'a tilakda premium shar faqat paketdan osiladi.</div></div>`;
+          box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}.${previewBtn(p)}<div style="margin-top:6px;font-weight:800">Sovg'a tilakda premium shar faqat paketdan osiladi.</div></div>`;
+          bindPreview(box, p);
           if (pack) {
             box.firstElementChild.insertAdjacentHTML('beforeend', `<button class="pack-offer" data-buypack="${pack.id}">
               <b>🎁 Paket: ${pack.qty} ta — ${sum(pack.uzs)}</b><span>${sum(pack.full - pack.uzs)} tejaysiz</span></button>`);
@@ -1128,19 +1194,23 @@
           return;
         }
         if (S.me.free) {
-          box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}.<div style="margin-top:6px;font-weight:800">👑 Admin: tekin, darhol osiladi</div></div>`;
+          box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}.${previewBtn(p)}<div style="margin-top:6px;font-weight:800">👑 Admin: tekin, darhol osiladi</div></div>`;
+          bindPreview(box, p);
           $send.textContent = '👑 Tekin osish';
           return;
         }
-        box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}. ${esc(v.title)}ga maxsus xabar ham boradi.
-          <div style="margin-top:6px;font-weight:800">${sum(p.uzs)} · karta orqali</div></div>`;
+        const price = salePrice(p.uzs);
+        box.innerHTML = `<div class="premium-note">${wantOf(v) && wantOf(v).kind === p.kind ? `<div class="want-note">♥ ${esc(v.title)} aynan shuni xohlaydi</div>` : ''}✨ <b>${esc(p.title)}</b> — ${esc(p.about)}. ${esc(v.title)}ga maxsus xabar ham boradi.
+          ${previewBtn(p)}
+          <div style="margin-top:6px;font-weight:800">${price < p.uzs ? `<s class="old">${sum(p.uzs)}</s> ` : ''}${sum(price)} · karta orqali</div></div>`;
+        bindPreview(box, p);
         if (pack) {
           box.firstElementChild.insertAdjacentHTML('beforeend', `<button class="pack-offer" data-buypack="${pack.id}">
             <b>🎁 Paket: ${pack.qty} ta — ${sum(pack.uzs)}</b>
             <span>${sum(pack.full - pack.uzs)} tejaysiz · istalgan do'stlaringiz archasiga osasiz</span></button>`);
           box.querySelector('[data-buypack]').onclick = () => buyPack(pack.id);
         }
-        $send.textContent = `💳 ${sum(p.uzs)} — to'lash`;
+        $send.innerHTML = price < p.uzs ? `💳 ${sum(price)} — to'lash<small class="save">${sum(p.uzs)} o'rniga · ${sum(p.uzs - price)} tejaysiz</small>` : `💳 ${sum(price)} — to'lash`;
       } else {
         box.innerHTML = `<button class="nudge" data-upsell><span>${esc(nudge())}</span><i class="cta">Premium sharlarni ko'rish →</i></button>`;
         box.querySelector('[data-upsell]').onclick = () => { form.kind = 'musiqa'; haptic(); sync(); };
@@ -1148,7 +1218,15 @@
       }
     };
 
-    el.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => { form.kind = b.dataset.kind; haptic(); sync(); }));
+    el.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => {
+      form.kind = b.dataset.kind; haptic(); sync();
+      if (isPremium()) track('pick', form.kind);
+    }));
+    const left = el.querySelector('[data-saleleft]');
+    if (left) {
+      const tick = () => { if (!document.body.contains(left)) return clearInterval(iv); const t = saleLeft(); if (!t) { clearInterval(iv); left.parentNode.remove(); return; } left.textContent = t; };
+      const iv = setInterval(tick, 1000);
+    }
     el.querySelectorAll('[data-adv]').forEach((b) => (b.onclick = () => { form.adviceKind = form.adviceKind === b.dataset.adv ? '' : b.dataset.adv; haptic(); sync(); }));
     el.querySelectorAll('[data-tog]').forEach((b) => (b.onclick = () => { form[b.dataset.tog] = !form[b.dataset.tog]; haptic(); sync(); }));
     $text.oninput = () => { form.text = $text.value; $len.textContent = form.text.length + '/' + limitOf(form.kind); };

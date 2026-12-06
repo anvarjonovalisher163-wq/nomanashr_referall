@@ -96,6 +96,15 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL
 );
 
+-- Savdo voronkasi: kim qaysi bosqichga yetdi (kuniga bir marta yoziladi)
+CREATE TABLE IF NOT EXISTS events (
+    user_id INTEGER NOT NULL,
+    event   TEXT NOT NULL,     -- form | pick | preview | checkout
+    kind    TEXT NOT NULL DEFAULT '',
+    day     TEXT NOT NULL,
+    UNIQUE (user_id, event, day)
+);
+
 -- Jamoaviy shar: do'stlar bitta tilakka o'z qatorini qo'shadi
 CREATE TABLE IF NOT EXISTS group_lines (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -159,7 +168,7 @@ class Database:
             if col not in wcols:
                 await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
         tcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(trees)")).fetchall()}
-        for col in ("bg", "style"):   # tanlangan fon va archa ko'rinishi (NULL — standart)
+        for col in ("bg", "style", "want"):   # fon, archa ko'rinishi, egasi xohlagan shar (NULL — standart)
             if col not in tcols:
                 await self._conn.execute(f"ALTER TABLE trees ADD COLUMN {col} TEXT")
         await self._conn.commit()
@@ -382,6 +391,43 @@ class Database:
         await self.conn.commit()
         return cur.rowcount > 0
 
+    # ------------------------------------------------------------------ savdo
+    async def track(self, user_id: int, event: str, kind: str, day: str) -> None:
+        await self.conn.execute("INSERT OR IGNORE INTO events (user_id, event, kind, day) VALUES (?, ?, ?, ?)",
+                                (user_id, event, kind, day))
+        await self.conn.commit()
+
+    async def funnel(self, since: str) -> dict:
+        out = {}
+        for ev in ("form", "pick", "preview", "checkout"):
+            out[ev] = await self._scalar("SELECT COUNT(DISTINCT user_id) FROM events WHERE event = ? AND day >= ?", ev, since) or 0
+        out["paid"] = await self._scalar(
+            "SELECT COUNT(DISTINCT buyer_id) FROM orders WHERE status = 'paid' AND pack_qty = 0 AND substr(paid_at, 1, 10) >= ?",
+            since) or 0
+        return out
+
+    async def sales(self, since: str) -> tuple[int, int, list[aiosqlite.Row]]:
+        """(so'm, soni, [(kind, n)]) — `since` (YYYY-MM-DD) dan beri to'langan buyurtmalar."""
+        uzs = await self._scalar("SELECT SUM(amount) FROM orders WHERE status = 'paid' AND method != 'stars' "
+                                 "AND substr(paid_at, 1, 10) >= ?", since) or 0
+        n = await self._scalar("SELECT COUNT(*) FROM orders WHERE status = 'paid' AND substr(paid_at, 1, 10) >= ?", since) or 0
+        top = await self._all("SELECT kind, COUNT(*) AS n FROM orders WHERE status = 'paid' AND substr(paid_at, 1, 10) >= ? "
+                              "GROUP BY kind ORDER BY n DESC LIMIT 6", since)
+        return uzs, n, top
+
+    async def has_paid_premium(self, user_id: int) -> bool:
+        return bool(await self._scalar(
+            "SELECT 1 FROM orders WHERE buyer_id = ? AND status IN ('paid', 'review') AND pack_qty = 0 LIMIT 1", user_id))
+
+    async def premium_proof(self, owner_id: int) -> tuple[int, str | None]:
+        row = await self._one("SELECT COUNT(*) AS n, MAX(created_at) AS last FROM wishes "
+                              "WHERE owner_id = ? AND premium = 1 AND hidden = 0", owner_id)
+        return (row["n"] or 0, row["last"]) if row else (0, None)
+
+    async def set_want(self, owner_id: int, kind: str | None) -> None:
+        await self.conn.execute("UPDATE trees SET want = ? WHERE owner_id = ?", (kind, owner_id))
+        await self.conn.commit()
+
     # ------------------------------------------------------------------ yangi sharlar
     async def wish_by_group(self, code: str) -> aiosqlite.Row | None:
         return await self._one("SELECT * FROM wishes WHERE group_code = ?", code)
@@ -531,26 +577,40 @@ class Database:
             "WHERE o.status = 'review' ORDER BY o.id LIMIT ?", limit)
 
     # ------------------------------------------------- foydalanuvchilar (kanal statistikasidek)
-    async def users_page(self, offset: int = 0, limit: int = 50, q: str = "") -> list[aiosqlite.Row]:
-        where, args = "", []
+    @staticmethod
+    def _users_where(q: str = "", ref: int = 0, inv: bool = False) -> tuple[str, list]:
+        conds, args = [], []
         if q:
             like = f"%{q.lstrip('@')}%"
-            where = "WHERE u.full_name LIKE ? OR u.username LIKE ? OR CAST(u.user_id AS TEXT) = ?"
-            args = [like, like, q]
+            conds.append("(u.full_name LIKE ? OR u.username LIKE ? OR CAST(u.user_id AS TEXT) = ?)")
+            args += [like, like, q]
+        if ref:
+            conds.append("u.referrer_id = ?")
+            args.append(ref)
+        if inv:
+            conds.append("EXISTS (SELECT 1 FROM users r WHERE r.referrer_id = u.user_id)")
+        return ("WHERE " + " AND ".join(conds)) if conds else "", args
+
+    async def users_page(self, offset: int = 0, limit: int = 50, q: str = "",
+                         ref: int = 0, inv: bool = False) -> list[aiosqlite.Row]:
+        """inv=True — eng ko'p odam taklif qilganlar tartibida; ref — shu odam taklif qilganlar."""
+        where, args = self._users_where(q, ref, inv)
+        order = "invited DESC, joined_n DESC, u.user_id" if inv else "u.created_at DESC, u.user_id DESC"
         return await self._all(
             "SELECT u.user_id, u.full_name, u.username, u.created_at, u.blocked, u.subscribed, u.referrer_id, "
             "r.full_name AS ref_name, t.title AS tree, "
             "(SELECT COUNT(*) FROM wishes w WHERE w.owner_id = u.user_id) AS wishes, "
-            "(SELECT COUNT(*) FROM wishes w WHERE w.author_id = u.user_id) AS hung "
+            "(SELECT COUNT(*) FROM wishes w WHERE w.author_id = u.user_id) AS hung, "
+            "(SELECT COUNT(*) FROM users i WHERE i.referrer_id = u.user_id) AS invited, "
+            "(SELECT COUNT(*) FROM users i WHERE i.referrer_id = u.user_id AND i.subscribed = 1) AS joined_n, "
+            "(SELECT COUNT(*) FROM users i JOIN trees it ON it.owner_id = i.user_id "
+            " WHERE i.referrer_id = u.user_id) AS inv_trees "
             f"FROM users u LEFT JOIN users r ON r.user_id = u.referrer_id LEFT JOIN trees t ON t.owner_id = u.user_id "
-            f"{where} ORDER BY u.created_at DESC, u.user_id DESC LIMIT ? OFFSET ?", *args, limit, offset)
+            f"{where} ORDER BY {order} LIMIT ? OFFSET ?", *args, limit, offset)
 
-    async def users_count(self, q: str = "") -> int:
-        if not q:
-            return await self._scalar("SELECT COUNT(*) FROM users")
-        like = f"%{q.lstrip('@')}%"
-        return await self._scalar("SELECT COUNT(*) FROM users WHERE full_name LIKE ? OR username LIKE ? "
-                                  "OR CAST(user_id AS TEXT) = ?", like, like, q)
+    async def users_count(self, q: str = "", ref: int = 0, inv: bool = False) -> int:
+        where, args = self._users_where(q, ref, inv)
+        return await self._scalar(f"SELECT COUNT(*) FROM users u {where}", *args)
 
     async def users_daily(self, days: int = 30) -> dict[str, int]:
         """Toshkent sanasi bo'yicha har kuni qo'shilganlar."""
@@ -575,7 +635,7 @@ class Database:
             "wishes": await self._scalar("SELECT COUNT(*) FROM wishes"),
             "orders": await self._scalar("SELECT COUNT(*) FROM orders"),
         }
-        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes", "gifts", "group_lines"):
+        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes", "gifts", "group_lines", "events"):
             await self.conn.execute(f"DELETE FROM {table}")
         # sotib olingan bezaklar o'chdi — premium fon/archa qo'yilgan archalar standartga qaytadi
         for part, col in (("bg", "bg"), ("tree", "style")):

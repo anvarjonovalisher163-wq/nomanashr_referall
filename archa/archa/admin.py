@@ -9,7 +9,7 @@ import logging
 import re
 import shutil
 from urllib.parse import unquote
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -94,6 +94,7 @@ class AdminApi:
         r.add_get("/api/admin/users", self.users)
         r.add_post("/api/admin/wipe", self.wipe)
         r.add_post("/api/admin/music", self.upload_music)
+        r.add_get("/api/admin/funnel", self.funnel)
         r.add_post("/api/admin/music/delete", self.delete_music)
         r.add_post("/api/admin/theme", self.upload_theme)
         r.add_post("/api/admin/theme/delete", self.delete_theme)
@@ -148,6 +149,20 @@ class AdminApi:
                 self._lite_jobs.discard(path.name)
 
         asyncio.get_running_loop().create_task(job())
+
+    async def funnel(self, request: web.Request) -> web.Response:
+        """Premium savdo voronkasi: oxirgi N kun (standart 7) va bugungi savdo."""
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        days = request.query.get("days", "7")
+        days = int(days) if days.isdigit() and 1 <= int(days) <= 90 else 7
+        today = datetime.now(timezone.utc).date()
+        since = (today - timedelta(days=days - 1)).isoformat()
+        steps = await self.db.funnel(since)
+        uzs, n, top = await self.db.sales(today.isoformat())
+        _, _, top_all = await self.db.sales(since)
+        return ok(days=days, steps=steps, today={"uzs": uzs, "count": n},
+                  top=[{"kind": r["kind"], "title": logic.PREMIUM_TITLES.get(r["kind"], r["kind"]), "n": r["n"]} for r in top_all])
 
     def _data_dir(self) -> Path:
         d = Path(self.svc.config.db_path).resolve().parent
@@ -223,6 +238,8 @@ class AdminApi:
                    "tracks": [{"file": t["f"], "name": t.get("n") or "Musiqa", "url": "/music?v=" + t["f"]}
                               for t in s.music_tracks]},
             admins=len(s.admin_ids()),
+            sale={"pct": s.sale_pct, "first": s.sale_first, "on": s.sale_on(),
+                  "until": s.sale_until.astimezone(s.config.tz).strftime("%Y-%m-%dT%H:%M") if s.sale_until else ""},
         )
 
     async def _bot_admin(self, ref: str) -> bool | None:
@@ -258,6 +275,23 @@ class AdminApi:
             await s.set_open_at(when)
         if "accepting" in b:
             await s.set_accepting(bool(b["accepting"]))
+        if "sale" in b:
+            d = b["sale"] if isinstance(b["sale"], dict) else {}
+            try:
+                pct = int(d.get("pct", 0))
+            except (TypeError, ValueError):
+                pct = -1
+            if not 0 <= pct <= 90:
+                return fail("Chegirma 0–90% oralig'ida bo'lsin.")
+            until = None
+            if d.get("until"):
+                try:
+                    until = datetime.fromisoformat(str(d["until"]))
+                except ValueError:
+                    return fail("Chegirma muddati noto'g'ri.")
+                if until.tzinfo is None:
+                    until = until.replace(tzinfo=s.config.tz)
+            await s.set_sale(pct, until, bool(d.get("first", True)))
         if "price" in b:
             p = b["price"] if isinstance(b["price"], dict) else {}
             kind = p.get("kind")
@@ -437,13 +471,22 @@ class AdminApi:
             offset = max(0, int(request.query.get("offset", 0)))
         except ValueError:
             offset = 0
-        rows = await self.db.users_page(offset, 50, q)
+        try:
+            ref = int(request.query.get("ref", 0) or 0)
+        except ValueError:
+            ref = 0
+        inv = request.query.get("sort") == "inv"
+        rows = await self.db.users_page(offset, 50, q, ref, inv)
         items = [{"id": r["user_id"], "name": r["full_name"] or str(r["user_id"]), "username": r["username"],
                   "joined": r["created_at"], "blocked": bool(r["blocked"]), "tree": r["tree"],
-                  "wishes": r["wishes"], "hung": r["hung"],
+                  "wishes": r["wishes"], "hung": r["hung"], "invited": r["invited"],
+                  "joinedN": r["joined_n"], "invTrees": r["inv_trees"], "refId": r["referrer_id"],
                   "ref": (r["ref_name"] or str(r["referrer_id"])) if r["referrer_id"] else None} for r in rows]
-        out = {"items": items, "total": await self.db.users_count(q), "offset": offset}
-        if not offset and not q:
+        out = {"items": items, "total": await self.db.users_count(q, ref, inv), "offset": offset}
+        if ref:
+            who = await self.db.get_user(ref)
+            out["refName"] = (who["full_name"] if who else None) or str(ref)
+        if not offset and not q and not ref and not inv:
             daily = await self.db.users_daily(30)
             today = datetime.now(self.svc.config.tz).date()
             out["daily"] = [{"d": (today - timedelta(days=i)).isoformat(),

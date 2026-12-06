@@ -128,6 +128,7 @@
       case 'admins': html = screenAdmins(); break;
       case 'users': html = screenUsers(); break;
       case 'balls': html = screenBalls(); break;
+      case 'sales': html = screenSales(); break;
       default: html = screenHome();
     }
     app.innerHTML = html;
@@ -222,11 +223,13 @@
       action('yellow', I.receipt, 'Cheklarni tekshirish', st.review ? 'To\'lov cheklari tasdiq kutmoqda' : 'Yangi chek yo\'q', 'data-a="tab" data-to="orders"', st.review ? num(st.review) : '') +
       action('mint', I.mega, "E'lon yuborish", 'Foydalanuvchilarga xabar', 'data-a="tab" data-to="send"') +
       action('peach', I.ball, 'Tilaklar', 'Ko\'rish va shikoyat bo\'lsa yashirish', 'data-a="go-wishes"') +
+      action('pink', I.receipt, 'Savdo', 'Kim qayerda to\'xtayapti, chegirma va taymer', 'data-a="go-sales"') +
       action('yellow', I.ball, 'Sharlar', 'Har birining funksiyasi va animatsiyasi', 'data-a="go-balls"') +
       action('mint', I.grid, 'Kimlar kirdi', 'Ro\'yxat, kunlik o\'sish, kim orqali kelgan', 'data-a="go-users"') +
       action('lilac', I.file, 'Foydalanuvchilar (Excel)', 'CSV fayl botga yuboriladi', 'data-a="export"') +
       '</div>' +
-      '<div class="card white" style="gap:6px"><div class="between"><span style="font-weight:600">Eng ko\'p do\'st chaqirganlar</span><span class="tiny muted">' + num(st.blocked) + ' kishi botni bloklagan</span></div>' + top10 + '</div>' +
+      '<div class="card white" style="gap:6px"><div class="between"><span style="font-weight:600">Eng ko\'p do\'st chaqirganlar</span><span class="tiny muted">' + num(st.blocked) + ' kishi botni bloklagan</span></div>' + top10 +
+      '<button class="soft-btn" data-a="go-inviters" style="margin-top:6px">Hammasini ko\'rish — kim nechta taklif qilgan</button></div>' +
       '</div>' + nav('home');
   }
 
@@ -524,7 +527,8 @@
   // =================================================== KIMLAR KIRDI (kanal statistikasidek)
   function loadUsers(more) {
     var off = more && A.users ? A.users.items.length : 0;
-    api('/api/admin/users?offset=' + off + (A.userQ ? '&q=' + encodeURIComponent(A.userQ) : '')).then(function (r) {
+    api('/api/admin/users?offset=' + off + (A.userQ ? '&q=' + encodeURIComponent(A.userQ) : '') +
+      (A.userRef ? '&ref=' + A.userRef : A.userTab === 'inv' ? '&sort=inv' : '')).then(function (r) {
       if (!r.ok) { toast(r.message); return; }
       if (more && A.users) { A.users.items = A.users.items.concat(r.items); A.users.total = r.total; }
       else { if (A.users && A.users.daily && !r.daily) { r.daily = A.users.daily; r.summary = A.users.summary; } A.users = r; }
@@ -557,6 +561,15 @@
         '<div style="display:flex;gap:3px;align-items:flex-end;height:130px">' + bars + '</div>' +
         '<div class="between tiny muted"><span>' + d0 + '</span><span>bugun ' + d1 + '</span></div></div>';
     }
+    if (A.userRef) {
+      out += '<div class="card peach" style="gap:6px"><div class="small sub">Taklif qilgan odam</div>' +
+        '<div style="font-size:22px;font-weight:600">' + esc(U.refName || '') + '</div>' +
+        '<div class="small">' + num(U.total) + ' kishini olib kelgan</div>' +
+        '<button class="soft-btn" data-a="users-unref" style="background:#fff">← Hamma foydalanuvchilar</button></div>';
+    } else {
+      out += '<div class="row" style="gap:6px"><button class="tab' + (A.userTab !== 'inv' ? ' on' : '') + '" data-a="users-tab" data-t="new">Oxirgi kirganlar</button>' +
+        '<button class="tab' + (A.userTab === 'inv' ? ' on' : '') + '" data-a="users-tab" data-t="inv">Kim nechta taklif qilgan</button></div>';
+    }
     out += '<div class="card white" style="gap:8px;padding:10px 14px"><div class="row" style="gap:8px">' +
       '<input data-uq placeholder="Ism, @username yoki ID" value="' + esc(A.userQ || '') + '" style="flex:1;border:0;background:var(--bg);border-radius:12px;padding:10px 12px;font:inherit">' +
       '<button class="chip lg" data-a="users-find" style="border:0;cursor:pointer">Qidirish</button></div></div>';
@@ -565,15 +578,68 @@
       if (u.tree) tags.push('🎄 archa · ' + num(u.wishes) + ' tilak');
       if (u.hung) tags.push('✍️ ' + num(u.hung) + ' ta tilak yozgan');
       if (u.ref) tags.push('👥 ' + esc(u.ref) + ' orqali');
+      var inv = u.invited ? '<button data-a="users-ref" data-id="' + u.id + '" style="all:unset;cursor:pointer;text-align:center;flex:0 0 auto;padding:6px 10px;border-radius:14px;background:var(--yellow)">' +
+        '<span class="num-light" style="display:block;font-size:22px;line-height:1">' + num(u.invited) + '</span><span class="tiny" style="font-weight:600">taklif</span></button>' : '';
+      if (u.invited) tags.push('📨 ' + num(u.invited) + ' kishi taklif qilgan' + (u.invTrees ? ', ' + num(u.invTrees) + ' tasi archa ochgan' : ''));
       return '<div class="lrow" style="align-items:flex-start"><span class="avatar" style="background:' + ['var(--yellow)', 'var(--peach)', 'var(--lilac)', 'var(--mint)'][u.id % 4] + '">' + esc((u.name || '?').trim().charAt(0).toUpperCase()) + '</span>' +
         '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(u.name) +
         (u.username ? ' <span class="muted" style="font-weight:500">@' + esc(u.username) + '</span>' : '') + (u.blocked ? ' <span class="chip pink">bloklagan</span>' : '') + '</span>' +
         '<span class="tiny muted" style="display:block">' + esc(when(u.joined)) + ' · ID ' + u.id + '</span>' +
-        (tags.length ? '<span class="tiny" style="display:block;margin-top:2px">' + tags.join(' · ') + '</span>' : '') + '</span></div>';
+        (tags.length ? '<span class="tiny" style="display:block;margin-top:2px">' + tags.join(' · ') + '</span>' : '') + '</span>' + inv + '</div>';
     }).join('');
-    out += '<div class="card white list"><div class="between" style="padding-top:12px"><span class="brand" style="font-size:11px;color:var(--muted)">' + (A.userQ ? 'Qidiruv natijasi' : 'Oxirgi qo\'shilganlar') + '</span><span class="tiny muted">' + num(U.total) + ' kishi</span></div>' +
+    out += '<div class="card white list"><div class="between" style="padding-top:12px"><span class="brand" style="font-size:11px;color:var(--muted)">' + (A.userQ ? 'Qidiruv natijasi' : A.userRef ? 'U taklif qilganlar' : A.userTab === 'inv' ? 'Eng ko\'p taklif qilganlar' : 'Oxirgi qo\'shilganlar') + '</span><span class="tiny muted">' + num(U.total) + ' kishi</span></div>' +
       (list || '<div class="small muted" style="padding:10px 0">Hech kim topilmadi.</div>') +
       (U.items.length < U.total ? '<button class="soft-btn" data-a="users-more" style="margin:10px 0">Yana ko\'rsatish (' + num(U.total - U.items.length) + ')</button>' : '') + '</div>';
+    return out + '</div>';
+  }
+  // =================================================== SAVDO
+  function loadFunnel() {
+    api('/api/admin/funnel?days=' + (A.fDays || 7)).then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      A.funnel = r;
+      if (S.screen === 'sales') rerender();
+    });
+  }
+  function screenSales() {
+    var F = A.funnel, T = A.set;
+    var out = '<div class="screen">' + backRow() + '<h1 class="h-light">Savdo</h1>';
+    if (!F) return out + loading() + '</div>';
+    var st = F.steps, days = F.days;
+    var conv = st.form ? Math.round(st.paid / st.form * 1000) / 10 : 0;
+    out += '<div class="row" style="gap:6px">' + [1, 7, 30].map(function (d) {
+      return '<button class="tab' + (d === days ? ' on' : '') + '" data-a="f-days" data-d="' + d + '">' + (d === 1 ? 'Bugun' : d + ' kun') + '</button>';
+    }).join('') + '</div>';
+    out += '<div class="grid2">' +
+      '<div class="card mint" style="gap:8px"><div class="small sub">Konversiya</div><div class="num-light" style="font-size:32px">' + conv + '%</div><div class="tiny sub">tilak ochgandan sotib olgangacha</div></div>' +
+      '<div class="card peach" style="gap:8px"><div class="small sub">Bugungi savdo</div><div class="num-light" style="font-size:32px">' + num(F.today.uzs) + '</div><div class="tiny sub">so\'m · ' + num(F.today.count) + ' ta buyurtma</div></div>' +
+      '</div>';
+    var steps = [['form', 'Tilak oynasini ochdi'], ['pick', 'Premium sharni tanladi'], ['preview', 'Animatsiyani ko\'rdi'], ['checkout', 'To\'lovga o\'tdi'], ['paid', 'To\'ladi']];
+    var max = Math.max(st.form, 1), prev = null;
+    var bars = steps.map(function (x) {
+      var n = st[x[0]] || 0, w = Math.max(2, Math.round(n / max * 100));
+      var drop = prev && prev > n ? '<span class="tiny" style="color:var(--ember)">−' + Math.round((prev - n) / prev * 100) + '%</span>' : '';
+      prev = x[0] === 'preview' ? prev : n;
+      return '<div style="display:flex;flex-direction:column;gap:4px;padding:6px 0"><div class="between"><span class="small" style="font-weight:600">' + x[1] + '</span>' +
+        '<span class="row" style="gap:8px">' + drop + '<span class="num-light" style="font-size:20px">' + num(n) + '</span></span></div>' +
+        '<span style="display:block;height:10px;border-radius:6px;background:var(--bg)"><span style="display:block;height:100%;width:' + w + '%;border-radius:6px;background:' + (x[0] === 'paid' ? 'var(--ink)' : '#f2c94c') + '"></span></span></div>';
+    }).join('');
+    out += '<div class="card white" style="gap:4px"><div class="between"><span style="font-weight:600">Voronka</span><span class="tiny muted">noyob odamlar</span></div>' + bars +
+      '<div class="tiny muted" style="line-height:1.4;padding-top:6px">Eng katta tushish qayerda bo\'lsa — o\'sha qadamni yaxshilash kerak. Animatsiyani ko\'rish ixtiyoriy, shuning uchun u keyingi qadamni hisoblashga ta\'sir qilmaydi.</div></div>';
+    out += '<div class="card white list">' + head('Eng ko\'p sotilgan · ' + (days === 1 ? 'bugun' : days + ' kun')) +
+      (F.top.length ? F.top.map(function (t) {
+        return '<div class="lrow"><img src="/static/img/ball-' + esc(t.kind.split(':')[0]) + '.png?v=3" alt="" onerror="this.style.visibility=\'hidden\'" style="width:34px;height:40px;object-fit:contain">' +
+          '<span class="grow" style="font-weight:600">' + esc(t.title) + '</span><span class="num-light" style="font-size:20px">' + num(t.n) + '</span></div>';
+      }).join('') : '<div class="small muted" style="padding:10px 0">Hali sotuv yo\'q.</div>') + '</div>';
+    if (T) {
+      var sl = T.sale || { pct: 0, first: true, on: false, until: '' };
+      var timeCss = 'border:0;background:var(--bg);border-radius:12px;padding:8px 10px;font-weight:600;max-width:190px';
+      out += '<div class="card white list">' + head('Chegirma') +
+        row('Holati', sl.on ? '<span class="chip mint">Yoqilgan · ' + sl.pct + '%</span>' : '<span class="chip">O\'chiq</span>', sl.on ? 'Ilovada chegirma va taymer ko\'rinmoqda' : 'Chegirma foizini kiriting va saqlang') +
+        row('Chegirma foizi', '<input data-sale="pct" inputmode="numeric" value="' + (sl.pct || '') + '" placeholder="30" style="' + timeCss + ';width:90px">', '0 — chegirmani o\'chiradi · 90% gacha') +
+        row('Tugash vaqti', '<input type="datetime-local" data-sale="until" value="' + esc(sl.until || '') + '" style="' + timeCss + '">', 'Toshkent vaqti · bo\'sh bo\'lsa — archalar ochilguncha') +
+        row('Faqat birinchi xaridga', toggle(sl.first, 'sale-first'), sl.first ? 'Oldin premium olganlarga chegirma yo\'q' : 'Hamma xaridlarga') +
+        '<button class="pill-btn" data-a="sale-save" style="margin:12px 0">Chegirmani saqlash<span class="arrow">' + I.check + '</span></button></div>';
+    }
     return out + '</div>';
   }
   function wipeSheet() {
@@ -713,8 +779,9 @@
     if (screen === 'settings') { loadSettings(); }
     if (screen === 'wishes') { A.wishes = null; loadWishes(); }
     if (screen === 'admins') { loadAdmins(); }
-    if (screen === 'users') { A.users = null; A.userQ = ''; loadUsers(); }
-    if ((screen === 'texts' || screen === 'balls') && !A.set) { loadSettings(); }
+    if (screen === 'users') { A.users = null; A.userQ = ''; A.userRef = 0; A.userTab = A.nextUserTab || 'new'; A.nextUserTab = ''; loadUsers(); }
+    if ((screen === 'texts' || screen === 'balls' || screen === 'sales') && !A.set) { loadSettings(); }
+    if (screen === 'sales') { A.funnel = null; loadFunnel(); }
     show(screen);
   }
   function back() {
@@ -811,8 +878,20 @@
       case 'go-admins': open('admins'); break;
       case 'go-users': open('users'); break;
       case 'go-balls': open('balls'); break;
+      case 'go-sales': open('sales'); break;
+      case 'f-days': A.fDays = +el.dataset.d; A.funnel = null; rerender(); loadFunnel(); break;
+      case 'sale-first': A.set.sale.first = !A.set.sale.first; rerender(); break;
+      case 'sale-save':
+        var pct = +(app.querySelector('[data-sale="pct"]').value || '0').replace(/\D/g, '');
+        saveSetting({ sale: { pct: pct, until: app.querySelector('[data-sale="until"]').value, first: A.set.sale.first } },
+          pct ? 'Chegirma ' + pct + '% yoqildi' : 'Chegirma o\'chirildi');
+        break;
       case 'fx': if (window.ArchaFX) { ArchaFX.backdrop = true; if (A.stopFx) A.stopFx(); A.stopFx = ArchaFX.play(el.dataset.k); haptic('success'); } break;
       case 'users-more': loadUsers(true); break;
+      case 'users-tab': A.userTab = el.dataset.t; A.users = null; rerender(); loadUsers(); break;
+      case 'users-ref': A.userRef = +el.dataset.id; A.userQ = ''; A.users = null; render(); window.scrollTo(0, 0); loadUsers(); break;
+      case 'users-unref': A.userRef = 0; A.users = null; rerender(); loadUsers(); break;
+      case 'go-inviters': A.nextUserTab = 'inv'; open('users'); break;
       case 'users-find':
         A.userQ = (app.querySelector('[data-uq]') || {}).value || '';
         A.users = null; rerender(); loadUsers();
