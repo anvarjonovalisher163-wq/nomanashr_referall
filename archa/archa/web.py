@@ -102,6 +102,7 @@ class Api:
         app.router.add_post("/api/pack", self.buy_pack)
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
         app.router.add_post("/api/wish/{id:\\d+}/hide", self.hide)
+        app.router.add_post("/api/wish/{id:\\d+}/delete", self.delete_own)
         app.router.add_post("/api/media", self.upload_media)
         app.router.add_get("/api/wish/{id:\\d+}/media/{what:audio|photo}", self.wish_media)
         app.router.add_get("/api/order/{id:\\d+}", self.order_status)
@@ -211,6 +212,8 @@ class Api:
                 "riddle": bool(w["riddle_q"]) and not w["unlocked_at"], "mine": w["author_id"] == viewer_id,
                 "open": visible, "perks": list(logic.PERKS.get(w["kind"], ())),
             }
+            if w["author_id"] == viewer_id and not is_owner:   # muallif o'z tilagini ko'radi va o'chira oladi
+                item["text"] = w["text"]
             if is_owner and w["riddle_q"] and not visible:
                 item["riddleQ"] = w["riddle_q"]
                 item["triesLeft"] = max(0, logic.RIDDLE_TRIES - w["riddle_tries"])
@@ -583,6 +586,23 @@ class Api:
             path = await to_mp3(path)   # avval yuklangan yozuvlar ham
             headers["Content-Type"] = AUDIO_TYPES.get(path.suffix, "audio/mpeg")
         return web.FileResponse(path, headers=headers)
+
+    async def delete_own(self, request: web.Request) -> web.Response:
+        """Muallif o'z tilagini 1-yanvargacha o'chiradi. Premium shar puli qaytarilmaydi (ilovada ogohlantiriladi)."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        wish = await self.db.wish(int(request.match_info["id"]))
+        if not wish or wish["author_id"] != user.id:
+            return fail("wish", "Tilak topilmadi.", status=404)
+        if self.svc.opened() or wish["unlocked_at"]:
+            return fail("read", "Bu tilak allaqachon o'qilgan — endi o'chirib bo'lmaydi.", status=409)
+        await self.db.delete_wish(wish["id"])
+        for what in ("audio", "photo"):
+            if wish[what]:
+                for f in self._media_dir().glob(Path(wish[what]).stem + ".*"):
+                    f.unlink(missing_ok=True)
+        return ok()
 
     async def hide(self, request: web.Request) -> web.Response:
         user = await self._user(request)

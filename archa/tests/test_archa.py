@@ -66,10 +66,12 @@ async def flow(client):
     r = await (await client.post("/api/wish", json={**body, "owner": 2}, headers=H(2))).json()
     assert r["code"] in ("self", "owner")
 
-    # do'st matnni ko'rmaydi, egasi ham ochilmaguncha ko'rmaydi
+    # begona matnni ko'rmaydi, egasi ham ochilmaguncha ko'rmaydi
     st = await (await client.get("/api/state?t=1", headers=H(2))).json()
-    assert st["view"]["count"] == 1 and "text" not in st["view"]["ornaments"][0]
+    assert st["view"]["count"] == 1 and st["view"]["ornaments"][0]["text"] == "Baxtli bo'l!"   # muallif o'zinikini ko'radi
     assert st["freeUsed"] is True
+    other = await (await client.get("/api/state?t=1", headers=H(4))).json()
+    assert "text" not in other["view"]["ornaments"][0]
     st = await (await client.get("/api/state", headers=H(1))).json()
     orn = st["myTree"]["ornaments"][0]
     assert "text" not in orn and orn["riddleQ"] == "Qayerda?" and orn["triesLeft"] == 3
@@ -207,6 +209,18 @@ async def flow(client):
     st = await (await client.get("/api/state?t=6", headers=H(8))).json()
     assert {p["kind"] for p in st["catalog"]["premium"]} == {"naqsh", "kristall", "musiqa", "surat", "salyut", "yulduz"}
     assert st["catalog"]["free"] == ["red", "gold", "blue"]
+
+    # muallif o'z tilagini o'chiradi; boshqa odam o'chira olmaydi; bepul shar qayta ochiladi
+    st = await (await client.get("/api/state?t=6", headers=H(8))).json()
+    mine = next(o for o in st["view"]["ornaments"] if o["mine"] and o["kind"] == "musiqa")
+    assert mine["text"] == body["text"]
+    assert (await client.post(f"/api/wish/{mine['id']}/delete", headers=H(9))).status == 404
+    assert (await (await client.post(f"/api/wish/{mine['id']}/delete", headers=H(8))).json())["ok"]
+    r = await (await client.post("/api/wish", json={**body, "owner": 6, "riddleQ": "", "riddleA": ""}, headers=H(8))).json()
+    free_id = r["wish"]
+    assert (await (await client.post(f"/api/wish/{free_id}/delete", headers=H(8))).json())["ok"]
+    assert (await (await client.post("/api/wish", json={**body, "owner": 6, "riddleQ": "", "riddleA": ""},
+                                     headers=H(8))).json())["ok"]
 
     # referal: archa havolasi orqali kelgan yangi foydalanuvchi
     await client.get("/api/state?t=1", headers=H(77))

@@ -503,13 +503,55 @@
         ? `<p class="muted center">Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak! 🎆</p>`
         : `<p class="muted center" style="margin:0 0 12px">Shisha sharni tanlang, tilak yozing — ${esc(v.title)} uni 1-yanvar 00:00 da o'qiydi. Allaqachon <b style="color:var(--ink)">${v.count}</b> ta tilak osilgan.</p>
            <button class="btn ruby" data-wish>🎁 Tilak osish</button>`}
+      ${v.ornaments.some((o) => o.mine) && !S.opened ? '<p class="muted center" style="font-size:12.5px;margin:10px 0 0">Yorqin porlab turgan — sizning sharingiz. Bosib, tilakni ko\'rish yoki o\'chirish mumkin.</p>' : ''}
       <button class="link" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
     </div>`);
     layoutTree(el, v);
     tickCountdown(el);
+    el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => {
+      const o = v.ornaments.find((x) => x.id === Number(b.dataset.id));
+      if (!o) return;
+      haptic();
+      if (o.mine && !S.opened) return myWishSheet(o);
+      toast(o.mine ? 'Bu sizning sharingiz 🎄' : 'Bu tilakni faqat ' + v.title + ' o\'qiydi 🤫');
+    }));
     const w = el.querySelector('[data-wish]');
     if (w) w.onclick = () => wishForm();
     el.querySelector('[data-mine]').onclick = goMine;
+  }
+
+  // Muallif: o'z tilagini ko'radi va o'chira oladi (premium — pul qaytarilmaydi)
+  function myWishSheet(o) {
+    const bg = sheet(`<img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">
+      <div class="center eyebrow">Sizning tilagingiz${o.premium ? ' · premium' : ''}</div>
+      <p class="wish-text center">${esc(o.text || '')}</p>
+      <div class="gap"></div>
+      <button class="btn ghost small" data-close>Yopish</button>
+      <button class="link" style="width:100%;color:#e87979;font-weight:700" data-del>🗑 Tilakni o'chirish</button>`);
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+    bg.querySelector('[data-del]').onclick = () => {
+      bg.remove();
+      const cf = sheet(`<div class="center" style="font-size:40px">🗑</div>
+        <h2 class="h2 center">Tilakni o'chirasizmi?</h2>
+        <p class="muted center">${o.premium
+          ? `<b style="color:#f3c76b">Diqqat:</b> bu premium shar. O'chirilsa, u uchun to'langan pul <b style="color:var(--ink)">qaytarilmaydi</b>. Shar, tilak${(o.perks || []).some((p) => p === 'audio' || p === 'photo') ? ", qo'shiq va surat" : ''} butunlay o'chadi.`
+          : "Shar archadan olinadi. Keyin bu archaga yangi bepul tilak yozishingiz mumkin."}</p>
+        <div class="err" data-err></div>
+        <button class="btn ruby" data-yes>${o.premium ? "Ha, pul qaytmasligini bilaman — o'chirish" : "Ha, o'chirish"}</button>
+        <button class="link" style="width:100%" data-no>Yo'q, qolsin</button>`);
+      cf.querySelector('[data-no]').onclick = () => cf.remove();
+      cf.querySelector('[data-yes]').onclick = async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        const r = await api('POST', `/api/wish/${o.id}/delete`);
+        btn.disabled = false;
+        if (!r.ok) { cf.querySelector('[data-err]').textContent = r.message; notify('error'); return; }
+        notify('success');
+        cf.remove();
+        await load();
+        toast("Tilak o'chirildi");
+      };
+    };
   }
 
   function goMine() {

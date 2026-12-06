@@ -230,6 +230,10 @@ class Database:
             await self.conn.execute("UPDATE wishes SET riddle_tries = riddle_tries + 1 WHERE id = ?", (wish_id,))
         await self.conn.commit()
 
+    async def delete_wish(self, wish_id: int) -> None:
+        await self.conn.execute("DELETE FROM wishes WHERE id = ?", (wish_id,))
+        await self.conn.commit()
+
     async def hide_wish(self, wish_id: int, hidden: bool = True) -> None:
         await self.conn.execute("UPDATE wishes SET hidden = ? WHERE id = ?", (int(hidden), wish_id))
         await self.conn.commit()
