@@ -1098,21 +1098,35 @@
   function startMusic(m) {
     const tracks = (m && (m.tracks || (m.url ? [m.url] : []))) || [];
     if (!tracks.length || music) return;
-    // Har ochilganda boshqa qo'shiq; bitta bo'lsa — har safar boshqa joyidan boshlanadi
-    const pick = (not) => { const pool = tracks.length > 1 ? tracks.filter((t) => t !== not) : tracks; return pool[Math.floor(Math.random() * pool.length)]; };
-    let current = pick();
+    // Qayerda to'xtagan bo'lsa — shu qo'shiqning shu joyidan davom etadi; tugasa — navbatdagi qo'shiq
+    const KEY = 'archa-music';
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { saved = {}; }
+    let current = tracks.includes(saved.t) ? saved.t : tracks[0];
+    const save = () => {
+      if (!music || !isFinite(music.currentTime)) return;
+      try { localStorage.setItem(KEY, JSON.stringify({ t: current, p: Math.floor(music.currentTime) })); } catch (_) {}
+    };
     music = new Audio(current);
     music.loop = tracks.length === 1;
     music.volume = Math.min(1, (m.volume || 40) / 100);
-    if (tracks.length === 1) {
+    if (current === saved.t && saved.p > 0) {
       music.addEventListener('loadedmetadata', () => {
-        if (isFinite(music.duration) && music.duration > 20) music.currentTime = Math.random() * music.duration * 0.75;
+        if (isFinite(music.duration) && saved.p < music.duration - 2) music.currentTime = saved.p;
       }, { once: true });
     }
+    let lastSave = 0;
+    music.addEventListener('timeupdate', () => {
+      const now = Date.now();
+      if (now - lastSave > 1500) { lastSave = now; save(); }
+    });
+    music.addEventListener('pause', save);
+    window.addEventListener('pagehide', save);
     music.addEventListener('ended', () => {
       if (tracks.length === 1) return;
-      current = pick(current);
+      current = tracks[(tracks.indexOf(current) + 1) % tracks.length];
       music.src = current;
+      save();
       if (localStorage.getItem('archa-muted') !== '1') music.play().catch(() => {});
     });
     let muted = localStorage.getItem('archa-muted') === '1';
@@ -1133,7 +1147,7 @@
     // Telefonlar ovozni faqat foydalanuvchi ekranga tekkandan keyin yoqishga ruxsat beradi
     const unlock = () => { play(); window.removeEventListener('pointerdown', unlock, true); };
     window.addEventListener('pointerdown', unlock, true);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') play(); else music.pause(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') play(); else { save(); music.pause(); } });
     play();
   }
 
