@@ -37,7 +37,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 
 /* ---------- archa ---------- */
 .tree { position: relative; width: calc(100% + 36px); margin: 4px -18px 0; aspect-ratio: 1080 / 1240; background: url(/static/img/tree.jpg) center / cover no-repeat; overflow: hidden; }
-.tree.open { background-image: url(/static/img/tree-open.jpg); }
+.tree.open { background-image: url(/static/img/tree-open.jpg?v=2); }
 .tree::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--bg) 0%, rgba(7, 21, 26, 0) 14%, rgba(7, 21, 26, 0) 80%, var(--bg) 100%); }
 .tree .glow { position: absolute; left: 50%; top: 4%; width: 26%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 120, .45), rgba(255, 214, 120, 0) 70%); animation: pulse 3.2s ease-in-out infinite; pointer-events: none; z-index: 1; }
 @keyframes pulse { 50% { opacity: .55; transform: translateX(-50%) scale(1.12); } }
