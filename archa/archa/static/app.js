@@ -434,7 +434,7 @@
       <div class="gap"></div>
       <button class="btn ghost small" data-close>Yopish</button>
       <button class="link" style="width:100%;color:var(--muted);font-weight:600" data-hide>Archadan olib tashlash</button>`);
-    if (perks.includes('fireworks')) fireworks();
+    const stopFw = perks.includes('fireworks') ? fireworks() : null;
     if (o.photo) mediaUrl(o.id, 'photo').then((u) => { const im = bg.querySelector('[data-ph]'); if (u && im) im.src = u; });
     if (o.audio) mediaUrl(o.id, 'audio').then((u) => {
       const au = bg.querySelector('[data-au]');
@@ -443,7 +443,7 @@
       if (music) music.pause();
       au.play().catch(() => {});
     });
-    const close = () => { const au = bg.querySelector('[data-au]'); if (au) au.pause(); bg.remove(); };
+    const close = () => { const au = bg.querySelector('[data-au]'); if (au) au.pause(); if (stopFw) stopFw(); bg.remove(); };
     bg.onclick = (e) => { if (e.target === bg) close(); };
     bg.querySelector('[data-close]').onclick = close;
     bg.querySelector('[data-hide]').onclick = async () => {
@@ -763,41 +763,63 @@
     } catch (_) { return null; }
   }
 
-  function fireworks(ms = 4200) {
+  // Nafis salyut: raketa ko'tariladi, oltin-iliq uchqunlar yumshoq so'nadi (vaqtga bog'langan — 60/120 Hz bir xil)
+  function fireworks() {
     const c = h('<canvas class="fireworks"></canvas>');
     document.body.appendChild(c);
     const ctx = c.getContext('2d');
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = (c.width = innerWidth * dpr), H = (c.height = innerHeight * dpr);
-    const cols = ['#ff4d6d', '#ffd166', '#4cc9f0', '#80ffdb', '#f72585', '#fff3b0'];
-    const parts = [];
-    const burst = () => {
-      const x = W * (0.15 + Math.random() * 0.7), y = H * (0.12 + Math.random() * 0.4), col = cols[Math.floor(Math.random() * cols.length)];
-      for (let i = 0; i < 70; i++) {
-        const a = Math.random() * Math.PI * 2, v = (1.5 + Math.random() * 4.5) * dpr;
-        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, col });
+    const PALETTES = [['#ffe3a3', '#fff6e0'], ['#ffd27a', '#ffb3a7'], ['#fff1c9', '#e9c46a'], ['#f6bd60', '#fff6e0']];
+    const shells = [], sparks = [];
+    const plan = [0, 0.45, 0.9, 1.5, 2.1];
+    plan.forEach((t, i) => shells.push({
+      at: t, x: W * (0.2 + ((i * 0.37) % 0.6)), y: H * 0.42, ty: H * (0.1 + (i % 3) * 0.07), vy: -H * 0.6, started: false, done: false,
+      pal: PALETTES[i % PALETTES.length],
+    }));
+    let last = performance.now(), age = 0, stopped = false;
+    const burst = (sh) => {
+      const n = 46, sp = Math.min(W, H) * 0.32;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.15, v = sp * (0.5 + Math.random() * 0.5);
+        sparks.push({ x: sh.x, y: sh.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.55 + Math.random() * 0.25,
+          col: sh.pal[i % 2], tw: Math.random() < 0.35 });
       }
       haptic('light');
     };
-    const end = performance.now() + ms;
-    let next = 0;
-    const frame = (t) => {
-      if (t > next && t < end - 900) { burst(); next = t + 380 + Math.random() * 300; }
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(0, 0, W, H);
+    const frame = (now) => {
+      if (stopped) return;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now; age += dt;
+      ctx.clearRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = parts.length - 1; i >= 0; i--) {
-        const p = parts[i];
-        p.x += p.vx; p.y += p.vy; p.vy += 0.06 * dpr; p.vx *= 0.985; p.vy *= 0.985; p.life -= 0.012;
-        if (p.life <= 0) { parts.splice(i, 1); continue; }
-        ctx.globalAlpha = p.life; ctx.fillStyle = p.col;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 2.2 * dpr, 0, 7); ctx.fill();
+      ctx.lineCap = 'round';
+      for (const sh of shells) {
+        if (sh.done || age < sh.at) continue;
+        sh.started = true;
+        sh.y += sh.vy * dt;
+        ctx.strokeStyle = 'rgba(255,230,180,.55)'; ctx.lineWidth = 1.4 * dpr;
+        ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sh.x, sh.y + 26 * dpr); ctx.stroke();
+        if (sh.y <= sh.ty) { sh.done = true; burst(sh); }
       }
-      ctx.globalAlpha = 1;
-      if (t < end || parts.length) requestAnimationFrame(frame); else c.remove();
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.vx *= Math.pow(0.18, dt); p.vy = p.vy * Math.pow(0.18, dt) + H * 0.09 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= p.decay * dt;
+        if (p.life <= 0) { sparks.splice(i, 1); continue; }
+        let al = Math.pow(p.life, 1.6) * 0.85;
+        if (p.tw && p.life < 0.5) al *= 0.4 + 0.6 * Math.abs(Math.sin(now / 45 + i));
+        ctx.globalAlpha = al; ctx.strokeStyle = p.col; ctx.lineWidth = 2 * dpr; ctx.shadowColor = p.col; ctx.shadowBlur = 6 * dpr;
+        ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.lineTo(p.x, p.y); ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      if (shells.every((s) => s.done) && !sparks.length) { c.remove(); return; }
+      requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
+    return () => { stopped = true; c.remove(); };
   }
+
 
   async function hung(wishId) {
     const wasFree = !S.catalog.premium.some((p) => p.kind === form.kind);
