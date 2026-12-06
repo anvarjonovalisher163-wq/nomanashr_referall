@@ -418,3 +418,36 @@ def test_payments(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_backup(tmp_path, monkeypatch):
+    import gzip
+    import sqlite3
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "b.db"))
+    monkeypatch.setenv("ADMIN_IDS", "1")
+    monkeypatch.setenv("BACKUP_KEEP", "2")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Ali"}, headers=H(1))
+                assert (await (await c.post("/api/admin/backup", json={}, headers=H(2))).json())["ok"] is False
+                for _ in range(3):
+                    r = await (await c.post("/api/admin/backup", json={}, headers=H(1))).json()
+                    assert r["ok"] and r["last"]
+                    await asyncio.sleep(1.05)
+                files = sorted(svc.backups_dir().glob("archa-*.db.gz"))
+                assert len(files) == 2   # BACKUP_KEEP
+                raw = tmp_path / "restored.db"
+                raw.write_bytes(gzip.decompress(files[-1].read_bytes()))
+                assert sqlite3.connect(raw).execute("SELECT title FROM trees").fetchone()[0] == "Ali"
+                st = await (await c.get("/api/admin/settings", headers=H(1))).json()
+                assert st["lastBackup"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())

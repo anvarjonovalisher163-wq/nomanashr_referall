@@ -388,6 +388,7 @@
       '<div class="card white list">' + head('Bot') +
       linkRow('go-texts', 'Bot matnlari', '', 'ulashish matni, /start xabari, 1-yanvar xabari') +
       linkRow('go-admins', 'Adminlar', T.admins + ' ta', "qo'shish va olib tashlash") +
+      linkRow('backup', 'Baza zaxirasi', T.lastBackup ? when(T.lastBackup) : "hali olinmagan", "Har kuni 04:00 da avtomatik · bosing — hozir olib, botga yuboradi") +
       '</div>' +
       '</div>' + nav('settings');
   }
@@ -644,6 +645,15 @@
       case 'go-wishes': open('wishes'); break;
       case 'go-texts': open('texts'); break;
       case 'go-admins': open('admins'); break;
+      case 'backup':
+        toast('Zaxira olinmoqda…');
+        api('/api/admin/backup', {}).then(function (r) {
+          if (!r.ok) return toast(r.message);
+          A.set.lastBackup = r.last;
+          toast('Zaxira botga yuborildi (' + Math.max(1, Math.round(r.size / 1024)) + ' KB)');
+          render();
+        });
+        break;
       case 'export':
         toast('Fayl tayyorlanmoqda…');
         api('/api/admin/export', {}).then(function (r) { toast(r.ok ? 'Fayl botga yuborildi (' + num(r.total) + ' kishi)' : r.message); });

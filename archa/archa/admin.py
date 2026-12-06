@@ -87,6 +87,7 @@ class AdminApi:
         r.add_get("/api/admin/broadcast", self.job)
         r.add_post("/api/admin/broadcast", self.broadcast)
         r.add_post("/api/admin/export", self.export)
+        r.add_post("/api/admin/backup", self.backup)
         r.add_post("/api/admin/music", self.upload_music)
         r.add_post("/api/admin/music/delete", self.delete_music)
 
@@ -166,6 +167,7 @@ class AdminApi:
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
                     "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],
             openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False,
+            lastBackup=await self.db.get_setting("last_backup", ""),
             texts=[{"key": k, "title": TEXT_INFO[k][0], "sub": TEXT_INFO[k][1], "placeholders": TEXT_INFO[k][2],
                     "text": s.text(k), "custom": k in s.texts} for k in DEFAULT_TEXTS],
             music={"on": s.music_on, "file": bool(s.music_tracks), "volume": s.music_volume, "max": MAX_TRACKS,
@@ -376,6 +378,17 @@ class AdminApi:
         return ok(job=job)
 
     # ---------------------------------------------------------------- eksport
+    async def backup(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        try:
+            path = await self.svc.backup([me.id], "(qo'lda)")
+        except Exception:  # noqa: BLE001
+            log.exception("Qo'lda zaxira olinmadi")
+            return fail("Zaxira olinmadi — server jurnaliga qarang.", 500)
+        return ok(name=path.name, size=path.stat().st_size, last=await self.db.get_setting("last_backup", ""))
+
     async def export(self, request: web.Request) -> web.Response:
         me = await self._who(request)
         if not me:

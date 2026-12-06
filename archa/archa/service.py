@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
 import html
 import json
 import logging
+import shutil
+import sqlite3
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from aiogram import Bot
 from aiogram.enums import ChatMemberStatus
@@ -370,6 +374,60 @@ class Service:
                         f"❌ Buyurtma #{order_id} bo'yicha to'lov tasdiqlanmadi. Savol bo'lsa, adminga yozing.")
         return True
 
+    # ---------------------------------------------------------------- zaxira
+    def backups_dir(self) -> Path:
+        d = Path(self.config.db_path).resolve().parent / "backups"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def _snapshot(self, target: Path) -> None:
+        """SQLite «online backup»: ilova ishlab turganda ham butun va izchil nusxa."""
+        tmp = target.with_suffix(".tmp")
+        src = sqlite3.connect(self.config.db_path)
+        dst = sqlite3.connect(tmp)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+        with open(tmp, "rb") as fin, gzip.open(target, "wb", compresslevel=6) as fout:
+            shutil.copyfileobj(fin, fout)
+        tmp.unlink(missing_ok=True)
+        keep = max(1, self.config.backup_keep)
+        for old in sorted(self.backups_dir().glob("archa-*.db.gz"))[:-keep]:
+            old.unlink(missing_ok=True)
+
+    async def backup(self, send_to: list[int] | None = None, note: str = "") -> Path:
+        """Baza nusxasi data/backups ga (siqilgan) va adminlarga Telegram fayli sifatida."""
+        stamp = datetime.now(self.config.tz).strftime("%Y%m%d-%H%M%S")
+        path = self.backups_dir() / f"archa-{stamp}.db.gz"
+        await asyncio.to_thread(self._snapshot, path)
+        await self.db.set_setting("last_backup", _now())
+        log.info("Zaxira olindi: %s (%d KB)", path.name, path.stat().st_size // 1024)
+        if send_to and self.bot is not None and path.stat().st_size < 48 * 1024 * 1024:
+            stats = await self.db.stats()
+            caption = (f"🗄 <b>Baza zaxirasi</b> {note}\n{path.name}\n"
+                       f"Foydalanuvchi: {stats['users']} · archa: {stats['trees']} · tilak: {stats['wishes']}")
+            for uid in send_to:
+                try:
+                    await self.bot.send_document(uid, BufferedInputFile(path.read_bytes(), path.name), caption=caption)
+                except TelegramAPIError as exc:
+                    log.warning("Zaxira yuborilmadi (%s): %s", uid, exc)
+        return path
+
+    async def backup_loop(self) -> None:
+        """Har kuni 04:00 (Toshkent) da zaxira — asosiy adminlarga ham yuboriladi."""
+        while True:
+            try:
+                local = datetime.now(self.config.tz)
+                last = await self.db.get_setting("last_backup", "")
+                fresh = last and datetime.now(timezone.utc) - datetime.fromisoformat(last) < timedelta(hours=20)
+                if local.hour == 4 and not fresh:
+                    await self.backup(sorted(self.config.admin_ids), "(kunlik)")
+            except Exception:  # noqa: BLE001
+                log.exception("Zaxira olinmadi")
+            await asyncio.sleep(600)
+
     # --------------------------------------------------------------- ochilish
     async def opener_loop(self) -> None:
         """1-yanvar 00:00 da barcha archa egalariga «Archangiz ochildi!» xabari (bir marta)."""
@@ -377,6 +435,10 @@ class Service:
             try:
                 if self.opened() and await self.db.get_setting("opened_sent") != "1":
                     await self.db.set_setting("opened_sent", "1")
+                    try:   # ochilishdan oldingi holat albatta saqlanib qolsin
+                        await self.backup(sorted(self.config.admin_ids), "(ochilish oldidan)")
+                    except Exception:  # noqa: BLE001
+                        log.exception("Ochilish oldidan zaxira olinmadi")
                     await self._broadcast_open()
             except Exception:  # noqa: BLE001
                 log.exception("Ochilish xabarida xato")

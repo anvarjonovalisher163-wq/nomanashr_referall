@@ -45,11 +45,13 @@ async def main() -> None:
             logging.warning("ARCHA_APP_NAME bo'sh: ulashish havolasi botning /start'iga olib boradi.")
         runner = await start_web(svc)
         opener = asyncio.create_task(svc.opener_loop())
+        backups = asyncio.create_task(svc.backup_loop())
         logging.info("Archa (umumiy bot rejimi) ishga tushdi: @%s/%s", me.username, config.app_name)
         try:
             await asyncio.Event().wait()
         finally:
             opener.cancel()
+            backups.cancel()
             await runner.cleanup()
             await db.close()
             await bot.session.close()
@@ -66,12 +68,14 @@ async def main() -> None:
         )
     runner = await start_web(svc)
     opener = asyncio.create_task(svc.opener_loop())
+    backups = asyncio.create_task(svc.backup_loop())
     logging.info("Archa boti ishga tushdi: @%s", me.username)
     try:
         await bot.delete_webhook(drop_pending_updates=False)
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         opener.cancel()
+        backups.cancel()
         await runner.cleanup()
         await db.close()
         await bot.session.close()
