@@ -291,6 +291,17 @@ def test_themes(tmp_path, monkeypatch):
                 assert next(x for x in st["catalog"]["themes"]["tree"] if x["id"] == "atlas")["uzs"] == 20000
                 adm = await (await c.get("/api/admin/settings", headers=H(1))).json()
                 assert any(p["kind"] == "tree:atlas" for p in adm["prices"])
+                # admin uchun hammasi tekin: premium shar darhol osiladi, premium bezak darhol qo'yiladi
+                await c.post("/api/tree", json={"title": "Admin"}, headers=H(1))
+                r = await (await c.post("/api/wish", json={"owner": 5, "kind": "yulduz", "text": "Tekin tilak!"},
+                                        headers=H(1))).json()
+                assert r["ok"] and r.get("wish")
+                r = await (await c.post("/api/theme", json={"item": "tree:sehrli"}, headers=H(1))).json()
+                assert r["ok"] and r["tree"]["theme"]["tree"] == "sehrli"
+                st = await (await c.get("/api/state", headers=H(1))).json()
+                assert st["me"]["free"] and "tree:sehrli" in st["me"]["themes"]
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert not st["me"]["free"]
                 # bezakdan paket yasab bo'lmaydi
                 assert not (await (await c.post("/api/admin/pack", json={"kind": "tree:atlas", "qty": 3, "uzs": 30000},
                                                 headers=H(1))).json())["ok"]

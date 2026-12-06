@@ -625,7 +625,7 @@
         <div class="lbl">Shar <span data-ballnote></span></div>
         <div class="picker">
           ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${S.freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png" alt=""></button>`).join('')}
-          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price">${(p.uzs / 1000) + 'K'}</span>`}</button>`).join('')}
+          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price">${S.me.free ? 'tekin' : (p.uzs / 1000) + 'K'}</span>`}</button>`).join('')}
         </div>
         <div data-premium></div>
 
@@ -678,6 +678,11 @@
         $send.textContent = `🎁 Paketdan osish (${have} ta)`;
       } else if (p) {
         form.pay = 'card';
+        if (S.me.free) {
+          box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}.<div style="margin-top:6px;font-weight:800">👑 Admin: tekin, darhol osiladi</div></div>`;
+          $send.textContent = '👑 Tekin osish';
+          return;
+        }
         box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}. ${esc(v.title)}ga maxsus xabar ham boradi.
           <div style="margin-top:6px;font-weight:800">${sum(p.uzs)} · karta orqali</div></div>`;
         if (pack) {
@@ -919,7 +924,7 @@
     const cur = themeOf(S.myTree);
     const pick = { ...cur };
     let tab = 'tree';
-    const has = (part, it) => !it.premium || owned.has(`${part}:${it.id}`);
+    const has = (part, it) => !it.premium || S.me.free || owned.has(`${part}:${it.id}`);
     const bg = sheet(`<div class="center eyebrow">Archani bezash</div>
       <div class="decor-preview"><img data-pv="bg" alt=""><img data-pv="tree" alt=""></div>
       <div class="decor-tabs"><button data-tab="tree">🎄 Archa</button><button data-tab="bg">🌌 Fon</button></div>
@@ -936,7 +941,7 @@
       grid.innerHTML = cat[tab].map((it) => `<button class="decor-item ${pick[tab] === it.id ? 'on' : ''} di-${tab}" data-id="${it.id}">
           ${tab === 'tree' ? `<img class="under" src="${TH}bg-${pick.bg}-s.webp?v=${THEME_V}" alt="">` : ''}
           <img src="${TH}${tab}-${it.id}-s.webp?v=${THEME_V}" alt="">
-          <span class="tag ${has(tab, it) ? (it.premium ? 'own' : 'free') : 'paid'}">${has(tab, it) ? (it.premium ? '✓ sizniki' : 'bepul') : ((it.uzs / 1000) + 'K')}</span>
+          <span class="tag ${has(tab, it) ? (it.premium ? 'own' : 'free') : 'paid'}">${has(tab, it) ? (it.premium ? (S.me.free && !owned.has(`${tab}:${it.id}`) ? '👑 tekin' : '✓ sizniki') : 'bepul') : ((it.uzs / 1000) + 'K')}</span>
           <small>${esc(it.title)}</small></button>`).join('');
       grid.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { haptic(); pick[tab] = b.dataset.id; render(); }));
       // tugmalar: tanlangan bezaklardan to'lanmagani bo'lsa — sotib olish, aks holda qo'yish

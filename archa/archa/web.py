@@ -260,7 +260,8 @@ class Api:
         free_used = bool(view) and await self.db.free_wish_exists(target_id, user.id)
         return ok(
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
-                "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id))},
+                "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id)),
+                "free": self.svc.is_admin(user.id)},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.svc.open_at.isoformat(), shareText=self.svc.text("share"),
             music={"tracks": ["/music?v=" + t["f"] for t in self.svc.music_tracks],
                    "volume": self.svc.music_volume} if self.svc.music_on else None,
@@ -350,6 +351,9 @@ class Api:
         if not premium:
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
             return ok(wish=wish_id)
+        if self.svc.is_admin(user.id):   # admin uchun hammasi tekin
+            wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
+            return ok(wish=wish_id)
         if body.get("pay") == "credit":   # paketdan: to'lovsiz, darhol osiladi
             if not await self.db.use_credit(user.id, kind):
                 return fail("credit", "Paketingizda bu turdagi shar qolmagan.")
@@ -382,6 +386,8 @@ class Api:
         if not await self.db.get_tree(user.id):
             return fail("tree", "Avval archangizni yarating.")
         part, tid, paid = theme
+        if self.svc.is_admin(user.id) and paid:   # admin uchun tekin — darhol o'ziniki
+            await self.db.own_theme(user.id, item)
         if not paid or item in await self.db.owned_themes(user.id):
             await self.db.set_theme(user.id, part, tid)
             return ok(tree=await self._tree_view(user.id, user.id))
