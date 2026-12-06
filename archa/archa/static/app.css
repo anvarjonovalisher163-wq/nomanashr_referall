@@ -38,6 +38,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 /* ---------- archa ---------- */
 .tree { position: relative; width: calc(100% + 36px); margin: 4px -18px 0; aspect-ratio: 1080 / 1240; background: #0b1d24; overflow: hidden; }
 .tree .t-bg, .tree .t-tree { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.tree .t-stage { position: absolute; inset: 0; z-index: 1; transform: scale(.91); transform-origin: 50% 98%; }
 .tree .t-tree { z-index: 1; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .45)); }
 .tree.open .t-bg { filter: brightness(1.12) saturate(1.08); }
 .tree.open .t-tree { filter: brightness(1.08) saturate(1.1) drop-shadow(0 0 22px rgba(255, 214, 140, .35)); }

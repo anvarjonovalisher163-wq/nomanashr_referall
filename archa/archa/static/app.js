@@ -183,11 +183,13 @@
     });
     return `<div class="tree ${opened ? 'open' : ''}" data-tree data-style="${th.tree}">
       <img class="t-bg" src="${TH}bg-${th.bg}.webp?v=${THEME_V}" alt="">
-      <div class="glow" style="top:${(tip * 100 - 3).toFixed(1)}%"></div>
       ${bgFx(th.bg)}
-      <img class="t-tree" src="${TH}tree-${th.tree}.webp?v=${THEME_V}" alt="">
-      <div class="sparks" data-sparks></div>
-      ${balls.join('')}
+      <div class="t-stage">
+        <div class="glow" style="top:${(tip * 100 - 7).toFixed(1)}%"></div>
+        <img class="t-tree" src="${TH}tree-${th.tree}.webp?v=${THEME_V}" alt="">
+        <div class="sparks" data-sparks></div>
+        ${balls.join('')}
+      </div>
       ${extra > 0 ? `<div class="more">+${extra} ta shar</div>` : ''}
     </div>`;
   }
