@@ -428,7 +428,7 @@
 
   function shareTree(t) {
     haptic();
-    const text = S.shareText || "🎄 Archamga tilak osib keting! 1-yanvar 00:00 da o'qiyman ✨";
+    const text = S.shareText || "🎄 Archamga tilak yozib keting! 1-yanvar 00:00 da o'qiyman ✨";
     openLink('https://t.me/share/url?url=' + encodeURIComponent(t.link) + '&text=' + encodeURIComponent(text));
   }
 
@@ -532,7 +532,7 @@
       ${S.opened
         ? `<p class="muted center">Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak! 🎆</p>`
         : `<p class="muted center" style="margin:0 0 12px"><b style="color:var(--gold);font-size:16px">🎄 ${esc(v.title)}ning archasi</b><br>Shisha sharni tanlang, tilak yozing — u 1-yanvar 00:00 da o'qiydi. Allaqachon <b style="color:var(--ink)">${v.count}</b> ta tilak osilgan.</p>
-           <button class="btn ruby" data-wish>🎁 Tilak osish</button>`}
+           <button class="btn ruby" data-wish>✍️ Tilak yozish</button>`}
       ${v.ornaments.some((o) => o.mine) && !S.opened ? '<p class="muted center" style="font-size:12.5px;margin:10px 0 0">Yorqin porlab turgan — sizning sharingiz. Bosib, tilakni ko\'rish yoki o\'chirish mumkin.</p>' : ''}
       <button class="link" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
     </div>`);

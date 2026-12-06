@@ -185,7 +185,7 @@
     if (!o) return '<div class="screen with-nav">' + top() + loading() + '</div>' + nav('home');
     var st = o.stats;
     var chip = o.opened ? '<span class="chip mint">Archalar ochildi</span>'
-      : o.accepting ? '<span class="chip yellow">● Tilaklar qabul qilinmoqda</span>' : '<span class="chip pink">Tilak osish to\'xtatilgan</span>';
+      : o.accepting ? '<span class="chip yellow">● Tilaklar qabul qilinmoqda</span>' : '<span class="chip pink">Tilak yozish to\'xtatilgan</span>';
     var hero = '<div class="card lg black" style="gap:16px">' +
       '<div class="between">' + chip + '<span class="small sub">' + esc(when(o.openAt)) + '</span></div>' +
       (o.opened
@@ -677,8 +677,8 @@
       // sozlamalar
       case 'accept-toggle':
         var on = !T.accepting;
-        confirmBox(on ? 'Tilak osish qayta yoqilsinmi?' : "Tilak osish vaqtincha to'xtatilsinmi? Do'stlar yangi tilak osa olmaydi.").then(function (y) {
-          if (y) saveSetting({ accepting: on }, on ? 'Tilak osish yoqildi' : "Tilak osish to'xtatildi");
+        confirmBox(on ? 'Tilak yozish qayta yoqilsinmi?' : "Tilak yozish vaqtincha to'xtatilsinmi? Do'stlar yangi tilak yoza olmaydi.").then(function (y) {
+          if (y) saveSetting({ accepting: on }, on ? 'Tilak yozish yoqildi' : "Tilak yozish to'xtatildi");
         });
         break;
       case 'card':

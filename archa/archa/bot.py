@@ -48,7 +48,7 @@ async def _welcome(svc: Service, user_id: int, name: str, owner_id: int | None) 
                 user_id,
                 f"🎄 <b>{html.escape(tree['title'])}</b>ning archasi sizni kutmoqda!\n\n"
                 "Unga shisha shar tanlab tilak osing. Tilaklar 1-yanvar soat 00:00 da ochiladi ✨",
-                svc.app_kb("🎁 Tilak osish", owner_id),
+                svc.app_kb("✍️ Tilak yozish", owner_id),
             )
             return
     mine = await svc.db.get_tree(user_id)

@@ -308,7 +308,7 @@ class Api:
         if self.svc.opened():
             return fail("closed", "Archalar ochildi — yangi tilaklar qabul qilinmaydi.")
         if not self.svc.accepting:
-            return fail("paused", "Tilak osish vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
+            return fail("paused", "Tilak yozish vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
         if err := await self._sub_error(user.id):
             return err
 
@@ -413,7 +413,7 @@ class Api:
         if self.svc.opened():
             return fail("closed", "Archalar ochildi — yangi tilaklar qabul qilinmaydi.")
         if not self.svc.accepting:
-            return fail("paused", "Tilak osish vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
+            return fail("paused", "Tilak yozish vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
         if self._limited(user.id):
             return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
         title = order_title(pack.kind, pack.qty)

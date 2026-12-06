@@ -32,7 +32,7 @@ class Channel:
 
 
 DEFAULT_TEXTS = {
-    "share": "🎄 Archamga tilak osib keting! 1-yanvar 00:00 da o'qiyman ✨",
+    "share": "🎄 Archamga tilak yozib keting! 1-yanvar 00:00 da o'qiyman ✨",
     "welcome": ("Salom, {name}! 🎄\n\nO'z Yangi yil archangizni yarating va havolani do'stlaringizga yuboring. "
                 "Ular archangizga tilak osadi, siz esa ularni <b>1-yanvar soat 00:00</b> da o'qiysiz."),
     "opened": "🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi — sizni <b>{count}</b> ta tilak kutmoqda.",
