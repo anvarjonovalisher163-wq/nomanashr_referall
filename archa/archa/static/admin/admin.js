@@ -130,6 +130,7 @@
     }
     app.innerHTML = html;
     loadReceipts();
+    loadWishMedia();
     if (tg && tg.BackButton) {
       if (['wishes', 'texts', 'text', 'admins'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
     }
@@ -261,6 +262,14 @@
     });
   }
 
+  function loadWishMedia() {
+    Array.prototype.forEach.call(app.querySelectorAll('[data-wmedia]'), function (el) {
+      if (el.src) return;
+      fetch('/api/wish/' + el.dataset.id + '/media/' + el.dataset.wmedia, { headers: auth() }).then(function (r) { return r.ok ? r.blob() : null; })
+        .then(function (b) { if (b) el.src = URL.createObjectURL(b); }).catch(function () { /* yo'q */ });
+    });
+  }
+
   // =================================================== TILAKLAR
   function screenWishes() {
     var W = A.wishes;
@@ -270,6 +279,8 @@
         '<p class="body-text" style="font-size:15px">' + esc(w.text) + '</p>' +
         (w.advice ? '<div class="small" style="background:var(--bg);border-radius:14px;padding:8px 12px">2027 uchun: ' + esc(w.advice) + '</div>' : '') +
         (w.riddle ? '<div class="small muted">Topishmoq: ' + esc(w.riddle) + '</div>' : '') +
+        (w.photo ? '<img data-wmedia="photo" data-id="' + w.id + '" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:14px;background:var(--bg)">' : '') +
+        (w.audio ? '<audio data-wmedia="audio" data-id="' + w.id + '" controls preload="none" style="width:100%"></audio>' : '') +
         '<div class="between"><span class="small muted" style="min-width:0">' + esc(w.author) + (w.authorUser ? ' @' + esc(w.authorUser) : '') + (w.anon ? ' (anonim)' : '') + ' → «' + esc(w.tree || '') + '»</span>' +
         '<button class="chip ' + (w.hidden ? 'mint' : 'pink') + '" data-a="wish-hide" data-id="' + w.id + '" data-h="' + (w.hidden ? 0 : 1) + '" style="border:0;cursor:pointer;gap:4px">' +
         (w.hidden ? I.eye + 'Qaytarish' : I.eyeOff + 'Yashirish') + '</button></div></div>';

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import html
 import logging
+import re
+import secrets
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
@@ -20,6 +22,26 @@ from archa.service import Service
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
 WISHES_PER_HOUR = 30
+AUDIO_MAX = 10 * 1024 * 1024
+PHOTO_MAX = 6 * 1024 * 1024
+
+
+def sniff(data: bytes, what: str) -> str | None:
+    """Fayl turini «sehrli baytlar»dan aniqlaydi (kengaytmaga ishonilmaydi)."""
+    if what == "photo":
+        for magic, ext in ((b"\xff\xd8\xff", "jpg"), (b"\x89PNG", "png")):
+            if data.startswith(magic):
+                return ext
+        return "webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else None
+    if data.startswith(b"ID3") or (len(data) > 1 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0):
+        return "mp3"
+    if data[4:8] == b"ftyp":
+        return "m4a"
+    if data.startswith(b"OggS"):
+        return "ogg"
+    if data.startswith(b"\x1a\x45\xdf\xa3"):
+        return "webm"
+    return None
 
 
 def ok(**data) -> web.Response:
@@ -53,6 +75,8 @@ class Api:
         app.router.add_post("/api/pack", self.buy_pack)
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
         app.router.add_post("/api/wish/{id:\\d+}/hide", self.hide)
+        app.router.add_post("/api/media", self.upload_media)
+        app.router.add_get("/api/wish/{id:\\d+}/media/{what:audio|photo}", self.wish_media)
         app.router.add_get("/api/order/{id:\\d+}", self.order_status)
         app.router.add_post("/api/order/{id:\\d+}/receipt", self.receipt)
         app.router.add_post("/api/order/{id:\\d+}/cancel", self.cancel_order)
@@ -130,7 +154,8 @@ class Api:
         return {
             "free": list(logic.FREE_KINDS),
             "premium": [
-                {"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": prices[k].stars, "uzs": prices[k].uzs}
+                {"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": prices[k].stars, "uzs": prices[k].uzs,
+                 "perks": list(logic.PERKS[k]), "about": logic.PERK_LABELS[k]}
                 for k in logic.PREMIUM_KINDS
             ],
             "advice": [{"kind": k, "label": v} for k, v in logic.ADVICE_KINDS.items()],
@@ -157,7 +182,7 @@ class Api:
             item = {
                 "id": w["id"], "kind": w["kind"], "premium": bool(w["premium"]),
                 "riddle": bool(w["riddle_q"]) and not w["unlocked_at"], "mine": w["author_id"] == viewer_id,
-                "open": visible,
+                "open": visible, "perks": list(logic.PERKS.get(w["kind"], ())),
             }
             if is_owner and w["riddle_q"] and not visible:
                 item["riddleQ"] = w["riddle_q"]
@@ -167,6 +192,7 @@ class Api:
                     text=w["text"], author=w["author_name"],
                     advice={"kind": w["advice_kind"], "label": logic.ADVICE_KINDS.get(w["advice_kind"] or "", ""),
                             "text": w["advice_text"]} if w["advice_text"] else None,
+                    audio=bool(w["audio"]), photo=bool(w["photo"]),
                 )
             items.append(item)
         return {
@@ -241,7 +267,7 @@ class Api:
         premium = kind in logic.PREMIUM_KINDS
         if kind not in logic.FREE_KINDS and not premium:
             return fail("kind", "Sharni tanlang.")
-        text = logic.clean_text(body.get("text"), logic.MAX_TEXT)
+        text = logic.clean_text(body.get("text"), logic.text_limit(kind))
         if len(text) < 3:
             return fail("text", "Tilakni yozing.")
         advice_kind = str(body.get("adviceKind") or "")
@@ -259,11 +285,19 @@ class Api:
         if self._limited(user.id):
             return fail("rate", "Juda ko'p tilak. Birozdan keyin urinib ko'ring.", status=429)
 
+        media = {}
+        for what in ("audio", "photo"):
+            name = str(body.get(what) or "")
+            if not name:
+                continue
+            if not logic.has_perk(kind, what) or not self._media_ok(name, user.id):
+                return fail("media", "Fayl topilmadi — qayta yuklang.")
+            media[what] = name
         draft = {
             "author_name": (user.first_name or user.full_name)[:40] if body.get("showName", True) else None,
             "kind": kind, "premium": premium, "text": text,
             "advice_kind": advice_kind if advice_text else None, "advice_text": advice_text or None,
-            "riddle_q": riddle_q or None, "riddle_a": riddle_a or None,
+            "riddle_q": riddle_q or None, "riddle_a": riddle_a or None, **media,
         }
         if not premium:
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
@@ -458,6 +492,59 @@ class Api:
         solved = logic.answer_matches(answer, wish["riddle_a"] or "")
         await self.db.riddle_attempt(wish["id"], solved)
         return ok(solved=solved, triesLeft=left if solved else left - 1)
+
+    # ------------------------------------------------------------------ media
+    def _media_dir(self) -> Path:
+        d = Path(self.config.db_path).resolve().parent / "media"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def _media_ok(self, name: str, user_id: int) -> bool:
+        return bool(re.fullmatch(rf"{user_id}-[0-9a-f]{{16}}\.(mp3|m4a|ogg|webm|jpg|png|webp)", name)) \
+            and (self._media_dir() / name).is_file()
+
+    async def upload_media(self, request: web.Request) -> web.Response:
+        """Premium shar uchun qo'shiq/ovozli tabrik yoki surat. Tilak yuborilganda nomi bilan bog'lanadi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if self._limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin urinib ko'ring.", status=429)
+        try:
+            form = await request.post()
+        except Exception:  # noqa: BLE001
+            return fail("file", "Fayl yuklanmadi.")
+        what = str(form.get("type", ""))
+        field = form.get("file")
+        if what not in ("audio", "photo") or not hasattr(field, "file"):
+            return fail("file", "Fayl yuklanmadi.")
+        data = field.file.read(AUDIO_MAX + 1)
+        ext = sniff(data, what)
+        limit = AUDIO_MAX if what == "audio" else PHOTO_MAX
+        if not ext or len(data) > limit:
+            return fail("file", "MP3/M4A qo'shiq (10 MB gacha) yuklang." if what == "audio"
+                        else "Rasm yuklang (JPG yoki PNG, 6 MB gacha).")
+        name = f"{user.id}-{secrets.token_hex(8)}.{ext}"
+        (self._media_dir() / name).write_bytes(data)
+        return ok(id=name)
+
+    async def wish_media(self, request: web.Request) -> web.StreamResponse:
+        """Faqat archa egasi (tilak ochilgach), muallif yoki admin eshitadi/ko'radi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        wish = await self.db.wish(int(request.match_info["id"]))
+        what = request.match_info["what"]
+        name = wish[what] if wish else None
+        if not name:
+            return fail("file", "Topilmadi.", status=404)
+        owner_sees = wish["owner_id"] == user.id and not wish["hidden"] and (self.svc.opened() or wish["unlocked_at"])
+        if not (owner_sees or wish["author_id"] == user.id or self.svc.is_admin(user.id)):
+            return fail("file", "Topilmadi.", status=404)
+        path = self._media_dir() / name
+        if not path.is_file():
+            return fail("file", "Topilmadi.", status=404)
+        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
 
     async def hide(self, request: web.Request) -> web.Response:
         user = await self._user(request)

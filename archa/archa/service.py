@@ -36,11 +36,18 @@ DEFAULT_TEXTS = {
     "welcome": ("Salom, {name}! 🎄\n\nO'z Yangi yil archangizni yarating va havolani do'stlaringizga yuboring. "
                 "Ular archangizga tilak osadi, siz esa ularni <b>1-yanvar soat 00:00</b> da o'qiysiz."),
     "opened": "🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi — sizni <b>{count}</b> ta tilak kutmoqda.",
+    "nudge": ("🎈 Bepul sharingiz <b>{tree}</b> archasiga osildi!\n\n"
+              "Ochig'ini aytsak, qizil shar ham yaxshi… lekin u archada <b>{count}</b> ta shar orasida turibdi 🙈\n"
+              "🎵 <b>Musiqali shar</b> — 1-yanvarda ovozingiz yangraydi\n"
+              "🎆 <b>Salyut shari</b> — ochilganda ekranda salyut\n"
+              "⭐ <b>Oltin yulduz</b> — archa tepasida, hammadan birinchi ochiladi\n\n"
+              "Do'stingiz «buni kim yubordi?!» deb hayratda qolsin 😉"),
 }
 TEXT_INFO = {
     "share": ("Ulashish matni", "Do'stlarga yuborilganda havola bilan birga boradi", []),
     "welcome": ("/start xabari", "Botga birinchi kirganda", ["name"]),
     "opened": ("1-yanvar xabari", "Archalar ochilganda har bir egaga", ["count"]),
+    "nudge": ("Premiumga undash", "Bepul shar osgan odamga (1- va 3-bepul sharidan keyin)", ["tree", "count"]),
 }
 
 
@@ -313,6 +320,10 @@ class Service:
         if draft.get("riddle_q"):
             text += "\n🔒 Bu tilak topishmoq bilan qulflangan — yechsangiz, hozir o'qiysiz."
         await self.send(owner_id, text, self.app_kb("🎄 Archamni ko'rish"))
+        if not draft.get("premium") and await self.db.free_wish_count(author_id) in (1, 3):
+            tree = await self.db.get_tree(owner_id)
+            await self.send(author_id, self.text("nudge", tree=tree["title"] if tree else "", count=count),
+                            self.app_kb("✨ Premium shar tanlash", owner_id))
         return wish_id
 
     async def approve_order(self, order_id: int) -> bool:

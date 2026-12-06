@@ -106,6 +106,10 @@ class Database:
         cols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(orders)")).fetchall()}
         if "pack_qty" not in cols:   # paket buyurtmasi: nechta shar (0 — oddiy bitta tilak)
             await self._conn.execute("ALTER TABLE orders ADD COLUMN pack_qty INTEGER NOT NULL DEFAULT 0")
+        wcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(wishes)")).fetchall()}
+        for col in ("audio", "photo"):   # premium media: data/media ichidagi fayl nomi
+            if col not in wcols:
+                await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} TEXT")
         await self._conn.commit()
 
     async def close(self) -> None:
@@ -192,11 +196,11 @@ class Database:
     async def add_wish(self, owner_id: int, author_id: int, data: dict) -> int:
         cur = await self.conn.execute(
             "INSERT INTO wishes (owner_id, author_id, author_name, kind, premium, text, advice_kind, advice_text, "
-            "riddle_q, riddle_a, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "riddle_q, riddle_a, audio, photo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 owner_id, author_id, data.get("author_name"), data["kind"], int(bool(data.get("premium"))),
                 data["text"], data.get("advice_kind"), data.get("advice_text"),
-                data.get("riddle_q"), data.get("riddle_a"), now_iso(),
+                data.get("riddle_q"), data.get("riddle_a"), data.get("audio"), data.get("photo"), now_iso(),
             ),
         )
         await self.conn.commit()
@@ -210,6 +214,9 @@ class Database:
 
     async def wish_count(self, owner_id: int) -> int:
         return await self._scalar("SELECT COUNT(*) FROM wishes WHERE owner_id = ? AND hidden = 0", owner_id)
+
+    async def free_wish_count(self, author_id: int) -> int:
+        return await self._scalar("SELECT COUNT(*) FROM wishes WHERE author_id = ? AND premium = 0", author_id)
 
     async def free_wish_exists(self, owner_id: int, author_id: int) -> bool:
         return bool(await self._scalar(

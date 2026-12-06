@@ -194,3 +194,28 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 /* Fon musiqasi tugmasi */
 .music-btn { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 40; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: rgba(10,22,20,.72); color: var(--ink); font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); cursor: pointer; }
 .music-btn.off { opacity: .55; }
+/* premium: undash, media, salyut, yaltirash */
+.nudge { display: block; width: 100%; margin-top: 10px; text-align: left; font-size: 12.5px; line-height: 1.45; color: #5a2a00; background: linear-gradient(135deg, #fff1c9, #ffd98a); border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 14px -8px rgba(160, 90, 0, .6); }
+.nudge .cta { display: block; font-style: normal; margin-top: 6px; color: var(--ruby); font-weight: 800; }
+.media-box { margin-top: 4px; }
+.media-btns { gap: 8px; }
+.media-btns > * { flex: 1; }
+.mpick { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 42px; padding: 0 10px; border-radius: 12px; background: #fff; border: 1.5px dashed #c9a85a; color: #5a4210; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+.mpick.busy { opacity: .6; pointer-events: none; }
+.media-box .mpick.rec { background: #ffe1e1; color: #b3122e; animation: recpulse 1.2s ease-in-out infinite; }
+@keyframes recpulse { 50% { box-shadow: 0 0 0 6px rgba(220, 40, 60, .18); } }
+.media-row { position: relative; display: flex; align-items: center; gap: 8px; }
+.media-row audio { flex: 1; height: 38px; }
+.media-row .x { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; background: #efe5cf; color: #6a5a3a; font-weight: 800; }
+.media-photo { width: 120px; height: 120px; object-fit: cover; border-radius: 14px; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .4); }
+.wish-photo { margin: 0 auto 12px; width: 78%; max-width: 280px; padding: 8px 8px 26px; background: #fbf6ec; border-radius: 6px; transform: rotate(-2deg); box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .6); }
+.wish-photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #e9dfcc; }
+.wish-audio { display: block; width: 100%; margin: 6px 0 4px; }
+.fireworks { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9999; pointer-events: none; }
+.orn.shine .ball::after { content: ''; position: absolute; left: 22%; top: 18%; width: 34%; aspect-ratio: 1; pointer-events: none;
+  background: radial-gradient(circle, #fff 0 8%, transparent 9%), conic-gradient(from 0deg, transparent 0 20deg, rgba(255, 255, 255, .95) 22deg 24deg, transparent 26deg 110deg, rgba(255, 255, 255, .95) 112deg 114deg, transparent 116deg 200deg, rgba(255, 255, 255, .95) 202deg 204deg, transparent 206deg 290deg, rgba(255, 255, 255, .95) 292deg 294deg, transparent 296deg);
+  -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%); mask: radial-gradient(circle, #000 30%, transparent 70%);
+  animation: glint 2.6s ease-in-out infinite; }
+.orn.shine:nth-of-type(2n) .ball::after { animation-delay: -1.3s; }
+@keyframes glint { 0%, 55%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 70% { opacity: 1; transform: scale(1) rotate(45deg); } 85% { opacity: 0; transform: scale(.5) rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .orn.shine .ball::after { animation: none; } }

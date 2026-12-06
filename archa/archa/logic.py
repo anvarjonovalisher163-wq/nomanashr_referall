@@ -4,9 +4,31 @@ from __future__ import annotations
 import re
 import unicodedata
 
-FREE_KINDS = ("red", "gold", "blue", "pink", "green", "purple", "silver")
-PREMIUM_KINDS = ("naqsh", "kristall", "yulduz")
-PREMIUM_TITLES = {"naqsh": "Naqshli shar", "kristall": "Kristall shar", "yulduz": "Oltin yulduz"}
+FREE_KINDS = ("red", "gold", "blue")
+PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "salyut", "yulduz")
+PREMIUM_TITLES = {
+    "naqsh": "Naqshli shar", "kristall": "Kristall shar", "musiqa": "Musiqali shar",
+    "surat": "Suratli shar", "salyut": "Salyut shari", "yulduz": "Oltin yulduz",
+}
+# Har bir premium sharning haqiqiy imkoniyatlari:
+#   long — uzun tilak (MAX_LONG), shine — archada yaltiraydi, audio — qo'shiq/ovozli tabrik,
+#   photo — ichida surat, fireworks — ochilganda salyut, top — archa tepasida, birinchi ochiladi
+PERKS = {
+    "naqsh": ("long",),
+    "kristall": ("long", "shine"),
+    "musiqa": ("audio",),
+    "surat": ("photo",),
+    "salyut": ("fireworks",),
+    "yulduz": ("long", "shine", "audio", "photo", "fireworks", "top"),
+}
+PERK_LABELS = {
+    "naqsh": "Uzun tilak (600 belgi) va o'zbekona naqsh",
+    "kristall": "Archada yaltirab turadi, uzun tilak",
+    "musiqa": "Qo'shiq yoki ovozli tabrik — ochilganda yangraydi",
+    "surat": "Shar ichida suratingiz turadi",
+    "salyut": "Ochilganda ekranda salyut otiladi",
+    "yulduz": "Hammasi birga: musiqa + surat + salyut, archa tepasida, birinchi ochiladi",
+}
 
 ADVICE_KINDS = {
     "kino": "🎬 Kino",
@@ -18,6 +40,7 @@ ADVICE_KINDS = {
 }
 
 MAX_TEXT = 300
+MAX_LONG = 600
 MAX_ADVICE = 120
 MAX_RIDDLE = 120
 MAX_ANSWER = 40
@@ -89,3 +112,11 @@ def _distance(a: str, b: str) -> int:
 
 def format_uzs(amount: int) -> str:
     return f"{amount:,}".replace(",", " ") + " so'm"
+
+
+def has_perk(kind: str, perk: str) -> bool:
+    return perk in PERKS.get(kind, ())
+
+
+def text_limit(kind: str) -> int:
+    return MAX_LONG if has_perk(kind, "long") else MAX_TEXT

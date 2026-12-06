@@ -170,6 +170,40 @@ async def flow(client):
     r3 = await (await client.post("/api/wish", json={**w, "kind": "yulduz", "owner": 6}, headers=H(5))).json()
     assert r3["code"] == "credit"
 
+    # premium media: musiqali shar — qo'shiq faqat musiqa/yulduz sharlariga, begona odam eshitmaydi
+    assert (await (await client.post("/api/wish", json={**body, "kind": "pink", "owner": 6}, headers=H(8))).json())["code"] == "kind"
+    bad = FormData()
+    bad.add_field("type", "audio")
+    bad.add_field("file", b"hello world", filename="x.mp3")
+    assert (await (await client.post("/api/media", data=bad, headers=H(8))).json())["code"] == "file"
+    song = FormData()
+    song.add_field("type", "audio")
+    song.add_field("file", b"ID3" + b"\0" * 300, filename="q.mp3")
+    up = await (await client.post("/api/media", data=song, headers=H(8))).json()
+    assert up["ok"] and up["id"].startswith("8-")
+    w = {**body, "owner": 6, "riddleQ": "", "riddleA": "", "audio": up["id"], "pay": "card"}
+    assert (await (await client.post("/api/wish", json={**w, "kind": "naqsh"}, headers=H(8))).json())["code"] == "media"
+    assert (await (await client.post("/api/wish", json={**w, "kind": "musiqa", "audio": up["id"]}, headers=H(9))).json())["code"] == "media"
+    long_text = "a" * 550
+    r = await (await client.post("/api/wish", json={**w, "kind": "musiqa"}, headers=H(8))).json()
+    assert r["ok"] and r["card"]["amount"] == 15000
+    form = aiohttp.FormData()
+    form.add_field("file", b"\xff\xd8\xff\xe0x", filename="c.jpg", content_type="image/jpeg")
+    await client.post(f"/api/order/{r['order']}/receipt", data=form, headers=H(8))
+    assert (await (await client.post(f"/api/admin/order/{r['order']}", json={"decision": "ok"}, headers=H(1))).json())["ok"]
+    st = await (await client.get("/api/state", headers=H(6))).json()
+    orn = next(o for o in st["myTree"]["ornaments"] if o["kind"] == "musiqa")
+    assert orn["perks"] == ["audio"] and "audio" not in orn   # 1-yanvargacha yopiq
+    assert (await client.get(f"/api/wish/{orn['id']}/media/audio", headers=H(6))).status == 404
+    assert (await client.get(f"/api/wish/{orn['id']}/media/audio", headers=H(8))).status == 200
+    assert (await client.get(f"/api/wish/{orn['id']}/media/audio", headers=H(1))).status == 200
+    r = await (await client.post("/api/wish", json={**w, "kind": "kristall", "audio": None, "text": long_text, "pay": "card"},
+                                 headers=H(8))).json()
+    assert r["ok"]
+    st = await (await client.get("/api/state?t=6", headers=H(8))).json()
+    assert {p["kind"] for p in st["catalog"]["premium"]} == {"naqsh", "kristall", "musiqa", "surat", "salyut", "yulduz"}
+    assert st["catalog"]["free"] == ["red", "gold", "blue"]
+
     # referal: archa havolasi orqali kelgan yangi foydalanuvchi
     await client.get("/api/state?t=1", headers=H(77))
 

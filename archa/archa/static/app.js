@@ -149,7 +149,7 @@
         const dur = (3.2 + rand(o.id, 3) * 2.2).toFixed(2);
         const ice = frosted(o, opened);
         tufts.push(`<img class="tuft${flip}" data-i="${i}" data-tuft="${tuft}" src="${IMG}tuft-${tuft}.png" alt="">`);
-        return `<button class="orn ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''}" data-i="${i}" data-id="${o.id}">
+        return `<button class="orn ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''}" data-i="${i}" data-id="${o.id}">
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
             <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png" alt="">` : ''}
@@ -370,13 +370,14 @@
   }
 
   function openedListHtml(t) {
-    const open = t.ornaments.filter((o) => o.open);
+    const rank = (o) => ((o.perks || []).includes('top') ? 0 : o.premium ? 1 : 2);
+    const open = t.ornaments.filter((o) => o.open).sort((a, b) => rank(a) - rank(b) || a.id - b.id);
     if (!open.length) return `<p class="muted center">Archangizga hali tilak osilmagan edi.</p>`;
     const groups = {};
     open.forEach((o) => { if (o.advice) (groups[o.advice.label] = groups[o.advice.label] || []).push(o); });
     return `<div class="section"><h3>Tilaklar · ${open.length}</h3>
       ${open.map((o) => `<button class="wish-row glass" data-wish="${o.id}"><img src="${IMG}ball-${o.kind}.png" alt="">
-        <div><b>${esc(o.author || 'Anonim')}</b><p>${esc(o.text)}</p></div></button>`).join('')}
+        <div><b>${esc(o.author || 'Anonim')}${o.audio ? ' 🎵' : ''}${o.photo ? ' 📸' : ''}${(o.perks || []).includes('fireworks') ? ' 🎆' : ''}</b><p>${esc(o.text)}</p></div></button>`).join('')}
     </div>
     ${Object.keys(groups).length ? `<div class="section"><h3>2027 uchun tavsiyalar</h3>
       ${Object.entries(groups).map(([label, list]) => `<div class="adv-group glass"><b>${esc(label)}</b>
@@ -414,14 +415,27 @@
   }
 
   function wishSheet(t, o) {
-    const bg = sheet(`<img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">
+    const perks = o.perks || [];
+    const bg = sheet(`${o.photo ? '<div class="wish-photo"><img data-ph alt=""></div>' : `<img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">`}
       <div class="center eyebrow">${esc(o.author || 'Anonim')}${o.premium ? ' · premium' : ''}</div>
       <p class="wish-text center">${esc(o.text)}</p>
+      ${o.audio ? '<audio class="wish-audio" data-au controls></audio>' : ''}
       ${o.advice ? `<div class="advice"><small>${esc(o.advice.label)}</small>${esc(o.advice.text)}</div>` : ''}
       <div class="gap"></div>
       <button class="btn ghost small" data-close>Yopish</button>
       <button class="link" style="width:100%;color:var(--muted);font-weight:600" data-hide>Archadan olib tashlash</button>`);
-    bg.querySelector('[data-close]').onclick = () => bg.remove();
+    if (perks.includes('fireworks')) fireworks();
+    if (o.photo) mediaUrl(o.id, 'photo').then((u) => { const im = bg.querySelector('[data-ph]'); if (u && im) im.src = u; });
+    if (o.audio) mediaUrl(o.id, 'audio').then((u) => {
+      const au = bg.querySelector('[data-au]');
+      if (!u || !au) return;
+      au.src = u;
+      if (music) music.pause();
+      au.play().catch(() => {});
+    });
+    const close = () => { const au = bg.querySelector('[data-au]'); if (au) au.pause(); bg.remove(); };
+    bg.onclick = (e) => { if (e.target === bg) close(); };
+    bg.querySelector('[data-close]').onclick = close;
     bg.querySelector('[data-hide]').onclick = async () => {
       const r = await api('POST', `/api/wish/${o.id}/hide`, { hidden: true });
       if (!r.ok) return toast(r.message);
@@ -497,7 +511,19 @@
   }
 
   // ------------------------------------------------------------------ tilak formasi
-  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'stars' };
+  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'stars', audio: null, photo: null };
+  const perk = (kind, p) => { const x = S.catalog.premium.find((q) => q.kind === kind); return !!x && x.perks.includes(p); };
+  const limitOf = (kind) => (perk(kind, 'long') ? 600 : 300);
+  // Bepul sharni tanlaganda — hazil aralash premiumga undash
+  const NUDGES = [
+    "Bepul shar ham chiroyli… lekin musiqali shar 1-yanvarda ovozingizni yangratadi 🎵",
+    "Qizil shar archada 40 ta shar orasida yo'qolib qolishi mumkin. Oltin yulduz esa — eng tepada ⭐",
+    "Do'stingiz «buni kim yubordi?!» deb hayron qolsin desangiz — salyut shari 🎆",
+    "Bepul shar = «Yangi yil muborak». Suratli shar = «voy, bu biz-ku!» 📸",
+    "Oddiy shar ochiladi. Premium shar — o'zini ko'rsatib ochiladi 😎",
+    "Tejamkorlik yaxshi, lekin bir yilda bir marta-ku 🙂 Kristall shar archada yaltirab turadi ✨",
+  ];
+  const nudge = () => NUDGES[Math.floor(Math.random() * NUDGES.length)];
 
   function wishForm(channels) {
     const v = S.view;
@@ -519,8 +545,10 @@
         </div>
         <div data-premium></div>
 
+        <div data-media></div>
+
         <div class="lbl">Tilak <span data-len>0/300</span></div>
-        <textarea rows="4" maxlength="300" data-text placeholder="2027-yilda senga…">${esc(form.text)}</textarea>
+        <textarea rows="4" maxlength="600" data-text placeholder="2027-yilda senga…">${esc(form.text)}</textarea>
 
         <div class="lbl">2027 uchun tavsiya <span>ixtiyoriy</span></div>
         <div class="chips">${cat.advice.map((a) => `<button class="chip" data-adv="${a.kind}">${esc(a.label)}</button>`).join('')}</div>
@@ -550,8 +578,12 @@
       el.querySelectorAll('[data-adv]').forEach((b) => b.classList.toggle('sel', b.dataset.adv === form.adviceKind));
       el.querySelectorAll('[data-tog]').forEach((b) => b.querySelector('.sw').classList.toggle('on', !!form[b.dataset.tog]));
       el.querySelector('[data-riddle]').style.display = form.riddle ? '' : 'none';
-      $len.textContent = form.text.length + '/300';
+      const lim = limitOf(form.kind);
+      if (form.text.length > lim) { form.text = form.text.slice(0, lim); $text.value = form.text; }
+      $text.maxLength = lim;
+      $len.textContent = form.text.length + '/' + lim;
       const p = cat.premium.find((x) => x.kind === form.kind);
+      mediaBox(el.querySelector('[data-media]'));
       el.querySelector('[data-ballnote]').textContent = p ? p.title : (S.freeUsed ? 'bepul shar ishlatilgan' : 'bepul');
       const box = el.querySelector('[data-premium]');
       const have = p ? ((S.me.credits || {})[p.kind] || 0) : 0;
@@ -563,7 +595,7 @@
       } else if (p) {
         if (!cat.card) form.pay = 'stars';
         if (!cat.stars) form.pay = 'card';
-        box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> archada alohida porlaydi va ${esc(v.title)}ga maxsus xabar boradi.
+        box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}. ${esc(v.title)}ga maxsus xabar ham boradi.
           ${!cat.stars ? `<div style="margin-top:6px;font-weight:800">${sum(p.uzs)} · karta orqali</div>` : ''}
           ${cat.card && cat.stars ? `<div class="chips" style="margin:9px 0 0">
             <button class="chip ${form.pay === 'stars' ? 'sel' : ''}" data-pay="stars">${p.stars} ⭐ Stars</button>
@@ -577,7 +609,8 @@
         box.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => { form.pay = b.dataset.pay; haptic(); sync(); }));
         $send.textContent = form.pay === 'card' ? `💳 ${sum(p.uzs)} — to'lash` : `⭐ ${p.stars} — to'lab osish`;
       } else {
-        box.innerHTML = '';
+        box.innerHTML = `<button class="nudge" data-upsell><span>${esc(nudge())}</span><i class="cta">Premium sharlarni ko'rish →</i></button>`;
+        box.querySelector('[data-upsell]').onclick = () => { form.kind = 'musiqa'; haptic(); sync(); };
         $send.textContent = '🎄 Archaga osish';
       }
     };
@@ -585,7 +618,7 @@
     el.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => { form.kind = b.dataset.kind; haptic(); sync(); }));
     el.querySelectorAll('[data-adv]').forEach((b) => (b.onclick = () => { form.adviceKind = form.adviceKind === b.dataset.adv ? '' : b.dataset.adv; haptic(); sync(); }));
     el.querySelectorAll('[data-tog]').forEach((b) => (b.onclick = () => { form[b.dataset.tog] = !form[b.dataset.tog]; haptic(); sync(); }));
-    $text.oninput = () => { form.text = $text.value; $len.textContent = form.text.length + '/300'; };
+    $text.oninput = () => { form.text = $text.value; $len.textContent = form.text.length + '/' + limitOf(form.kind); };
     el.querySelector('[data-advtext]').oninput = (e) => (form.adviceText = e.target.value);
     el.querySelector('[data-rq]').oninput = (e) => (form.riddleQ = e.target.value);
     el.querySelector('[data-ra]').oninput = (e) => (form.riddleA = e.target.value);
@@ -597,12 +630,16 @@
       if (form.text.trim().length < 3) { err.textContent = 'Tilakni yozing ✍️'; return; }
       if (form.adviceText.trim() && !form.adviceKind) { err.textContent = 'Tavsiya turini tanlang'; return; }
       if (form.riddle && (!form.riddleQ.trim() || !form.riddleA.trim())) { err.textContent = 'Topishmoq savoli va javobini yozing'; return; }
+      if (form.kind === 'musiqa' && !form.audio) { err.textContent = "Qo'shiq yuklang yoki ovozli tabrik yozing 🎵"; return; }
+      if (form.kind === 'surat' && !form.photo) { err.textContent = 'Surat tanlang 📸'; return; }
       $send.disabled = true;
       const r = await api('POST', '/api/wish', {
         owner: v.owner, kind: form.kind, text: form.text, showName: form.showName,
         adviceKind: form.adviceKind, adviceText: form.adviceText,
         riddleQ: form.riddle ? form.riddleQ : '', riddleA: form.riddle ? form.riddleA : '',
         pay: isPremium() ? form.pay : undefined,
+        audio: perk(form.kind, 'audio') && form.audio ? form.audio.id : undefined,
+        photo: perk(form.kind, 'photo') && form.photo ? form.photo.id : undefined,
       });
       $send.disabled = false;
       if (r.code === 'sub') return wishForm(r.channels);
@@ -617,23 +654,159 @@
   }
 
   function resetForm() {
-    Object.assign(form, { text: '', adviceKind: '', adviceText: '', riddle: false, riddleQ: '', riddleA: '' });
+    Object.assign(form, { text: '', adviceKind: '', adviceText: '', riddle: false, riddleQ: '', riddleA: '', audio: null, photo: null });
+  }
+
+  // ------------------------------------------------------------------ premium media (qo'shiq, ovoz, surat)
+  async function uploadMedia(type, blob, filename) {
+    const fd = new FormData();
+    fd.append('type', type);
+    fd.append('file', blob, filename);
+    try {
+      return await (await fetch('/api/media', { method: 'POST', headers: { Authorization: authHeader() }, body: fd })).json();
+    } catch (_) { return { ok: false, message: "Tarmoq xatosi. Qayta urinib ko'ring." }; }
+  }
+
+  let recorder = null;
+  function mediaBox(box) {
+    const wantA = perk(form.kind, 'audio'), wantP = perk(form.kind, 'photo');
+    if (!wantA && !wantP) { box.innerHTML = ''; return; }
+    const a = form.audio, ph = form.photo;
+    box.innerHTML = `<div class="media-box">
+      ${wantA ? `<div class="lbl">Qo'shiq yoki ovozli tabrik ${form.kind === 'musiqa' ? '' : '<span>ixtiyoriy</span>'}</div>
+        ${a ? `<div class="media-row"><audio controls src="${a.url}"></audio><button class="x" data-rm="audio">✕</button></div>
+              <small class="muted">${a.voice ? '🎙 Ovozli tabrik' : '🎵 ' + esc(a.name)} — 1-yanvarda ochilganda yangraydi</small>`
+            : `<div class="row media-btns">
+                <label class="mpick">🎵 Qo'shiq yuklash<input type="file" accept="audio/*,.mp3,.m4a" hidden data-afile></label>
+                <button class="mpick" data-rec>🎙 Ovoz yozish</button></div>`}` : ''}
+      ${wantP ? `<div class="lbl">Surat ${form.kind === 'surat' ? '' : '<span>ixtiyoriy</span>'}</div>
+        ${ph ? `<div class="media-row"><img class="media-photo" src="${ph.url}" alt=""><button class="x" data-rm="photo">✕</button></div>`
+             : `<label class="mpick">📷 Surat tanlash<input type="file" accept="image/*" hidden data-pfile></label>`}` : ''}
+      <div class="err" data-merr></div>
+    </div>`;
+    const merr = box.querySelector('[data-merr]');
+    const busy = (lbl, on, text) => { if (lbl) { lbl.classList.toggle('busy', on); if (text) lbl.firstChild.textContent = text; } };
+    box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { form[b.dataset.rm] = null; haptic(); mediaBox(box); }));
+    const af = box.querySelector('[data-afile]');
+    if (af) af.onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (f.size > 10 * 1024 * 1024) { merr.textContent = "Fayl katta — 10 MB gacha qo'shiq tanlang."; return; }
+      busy(af.parentElement, true, '⏳ Yuklanmoqda…');
+      const r = await uploadMedia('audio', f, f.name);
+      if (!r.ok) { busy(af.parentElement, false, "🎵 Qo'shiq yuklash"); merr.textContent = r.message; notify('error'); return; }
+      form.audio = { id: r.id, url: URL.createObjectURL(f), name: f.name.slice(0, 40) };
+      notify('success'); mediaBox(box);
+    };
+    const pf = box.querySelector('[data-pfile]');
+    if (pf) pf.onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      busy(pf.parentElement, true, '⏳ Yuklanmoqda…');
+      const small = await shrink(f);
+      const r = await uploadMedia('photo', small, 'surat.jpg');
+      if (!r.ok) { busy(pf.parentElement, false, '📷 Surat tanlash'); merr.textContent = r.message; notify('error'); return; }
+      form.photo = { id: r.id, url: URL.createObjectURL(small) };
+      notify('success'); mediaBox(box);
+    };
+    const rec = box.querySelector('[data-rec]');
+    if (rec) rec.onclick = () => recordVoice(rec, merr, box);
+  }
+
+  async function recordVoice(btn, merr, box) {
+    if (recorder) { recorder.stop(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { merr.textContent = "Bu qurilmada ovoz yozib bo'lmaydi — qo'shiq faylini yuklang."; return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (_) { merr.textContent = 'Mikrofonga ruxsat bering.'; return; }
+    const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    const chunks = [];
+    recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    let left = 60;
+    const tick = setInterval(() => { left -= 1; btn.textContent = `⏹ To'xtatish · ${left}s`; if (left <= 0 && recorder) recorder.stop(); }, 1000);
+    btn.textContent = `⏹ To'xtatish · ${left}s`;
+    btn.classList.add('rec');
+    if (music) music.pause();
+    recorder.onstop = async () => {
+      clearInterval(tick);
+      stream.getTracks().forEach((t) => t.stop());
+      recorder = null;
+      const blob = new Blob(chunks, { type: (chunks[0] && chunks[0].type) || type || 'audio/webm' });
+      if (blob.size < 2000) { mediaBox(box); return; }
+      btn.textContent = '⏳ Saqlanmoqda…';
+      const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+      const r = await uploadMedia('audio', blob, 'ovoz.' + ext);
+      if (!r.ok) { mediaBox(box); box.querySelector('[data-merr]').textContent = r.message; return; }
+      form.audio = { id: r.id, url: URL.createObjectURL(blob), voice: true };
+      notify('success'); mediaBox(box);
+    };
+    recorder.start(250);
+    haptic('medium');
+  }
+
+  // Egasi uchun: premium media (fetch + Authorization, keyin blob URL)
+  async function mediaUrl(id, what) {
+    try {
+      const r = await fetch(`/api/wish/${id}/media/${what}`, { headers: { Authorization: authHeader() } });
+      return r.ok ? URL.createObjectURL(await r.blob()) : null;
+    } catch (_) { return null; }
+  }
+
+  function fireworks(ms = 4200) {
+    const c = h('<canvas class="fireworks"></canvas>');
+    document.body.appendChild(c);
+    const ctx = c.getContext('2d');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = (c.width = innerWidth * dpr), H = (c.height = innerHeight * dpr);
+    const cols = ['#ff4d6d', '#ffd166', '#4cc9f0', '#80ffdb', '#f72585', '#fff3b0'];
+    const parts = [];
+    const burst = () => {
+      const x = W * (0.15 + Math.random() * 0.7), y = H * (0.12 + Math.random() * 0.4), col = cols[Math.floor(Math.random() * cols.length)];
+      for (let i = 0; i < 70; i++) {
+        const a = Math.random() * Math.PI * 2, v = (1.5 + Math.random() * 4.5) * dpr;
+        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, col });
+      }
+      haptic('light');
+    };
+    const end = performance.now() + ms;
+    let next = 0;
+    const frame = (t) => {
+      if (t > next && t < end - 900) { burst(); next = t + 380 + Math.random() * 300; }
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.06 * dpr; p.vx *= 0.985; p.vy *= 0.985; p.life -= 0.012;
+        if (p.life <= 0) { parts.splice(i, 1); continue; }
+        ctx.globalAlpha = p.life; ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.2 * dpr, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (t < end || parts.length) requestAnimationFrame(frame); else c.remove();
+    };
+    requestAnimationFrame(frame);
   }
 
   async function hung(wishId) {
+    const wasFree = !S.catalog.premium.some((p) => p.kind === form.kind);
     notify('success');
     resetForm();
     justHung = wishId;
     await load();
-    successSheet();
+    successSheet(null, wasFree);
   }
 
-  function successSheet(extra) {
+  function successSheet(extra, wasFree) {
     const bg = sheet(`<div class="center" style="font-size:44px;margin-top:-4px">🎄</div>
       <h2 class="h2 center">Tilagingiz osildi!</h2>
       <p class="muted center">${extra || `${esc(S.view ? S.view.title : '')} uni 1-yanvar 00:00 da o'qiydi.`} Endi o'z archangizni yarating — do'stlaringiz sizga ham tilak qoldirsin.</p>
+      ${wasFree && S.view && !S.opened ? `<button class="nudge" data-upsell><span>🎈 Bepul sharingiz osildi! Endi tasavvur qiling: 1-yanvar, ${esc(S.view.title)} archani ochadi — va <b>sizning ovozingiz</b> yangraydi, ekranda salyut otiladi 🎆</span><i class="cta">⭐ Premium shar qo'shish →</i></button>` : ''}
       <button class="btn gold" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
       <button class="link" style="width:100%" data-close>Yopish</button>`);
+    const up = bg.querySelector('[data-upsell]');
+    if (up) up.onclick = () => { bg.remove(); form.kind = 'yulduz'; wishForm(); };
     bg.querySelector('[data-mine]').onclick = () => { bg.remove(); goMine(); };
     bg.querySelector('[data-close]').onclick = () => bg.remove();
   }

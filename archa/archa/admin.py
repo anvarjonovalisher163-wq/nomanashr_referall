@@ -138,6 +138,7 @@ class AdminApi:
             "advice": w["advice_text"], "riddle": w["riddle_q"], "hidden": bool(w["hidden"]),
             "author": w["author_full"] or str(w["author_id"]), "authorUser": w["author_username"],
             "anon": not w["author_name"], "tree": w["tree_title"], "created": w["created_at"],
+            "audio": bool(w["audio"]), "photo": bool(w["photo"]),
         } for w in rows])
 
     # ------------------------------------------------------------ sozlamalar
