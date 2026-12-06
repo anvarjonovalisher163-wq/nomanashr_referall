@@ -6,10 +6,12 @@
   const $app = document.getElementById('app');
   const IMG = '/static/img/';
   const TREE_RATIO = 1240 / 1080;
-  const TUFT_W = [133, 135, 91, 105];   // tuft-N.png kengligi (px)
+  const TH = IMG + 'themes/';
+  const THEME_V = 1;
+  const DEFAULT_THEME = { bg: 'ormon', tree: 'klassik' };
 
   let S = null;          // /api/state javobi
-  let slots = [];        // archadagi joylar
+  let themeMeta = { trees: {} };   // themes.json: har bir archa uchun shar joylari va uchi
   let target = null;     // kimning archasi ochilgan (t=...)
   let timer = null;
   let justHung = null;   // yangi osilgan tilak (animatsiya uchun)
@@ -116,9 +118,11 @@
   // Muzlagan shar: rangi ko'rinadi, ustida qirov qatlami (matn baribir yopiq)
   const frosted = (o, opened) => !o.premium && !opened && !o.open && !o.mine;
 
-  // slots.json tartibi — to'ldirish tartibi: har qanday sonda sharlar archaga tekis tarqaladi.
+  // themes.json dagi joylar tartibi — to'ldirish tartibi: har qanday sonda sharlar archaga tekis tarqaladi.
   // Yulduz shar eng yuqoridagi bo'sh joyni oladi.
-  function assignSlots(ornaments) {
+  const themeOf = (view) => ({ ...DEFAULT_THEME, ...((view && view.theme) || {}) });
+  const slotsOf = (treeId) => (themeMeta.trees[treeId] || { slots: [] }).slots;
+  function assignSlots(ornaments, slots) {
     const free = slots.map((_, i) => i);
     const take = (yulduz) => {
       if (!free.length) return undefined;
@@ -139,16 +143,14 @@
   const rand = (id, k) => { const x = Math.sin(id * 9301 + k * 49297) * 233280; return x - Math.floor(x); };
 
   function treeHtml(view, opened) {
-    const placed = assignSlots(view.ornaments);
+    const th = themeOf(view);
+    const placed = assignSlots(view.ornaments, slotsOf(th.tree));
     const extra = view.ornaments.length - placed.length;
-    const tufts = [];
+    const tip = (themeMeta.trees[th.tree] || { tip: 0.06 }).tip;
     const balls = placed.map(({ o, slot }, i) => {
-        const tuft = rand(o.id, 1) < 0.5 ? 2 : 3;   // oldinga qaragan shox uchi
-        const flip = rand(o.id, 6) < 0.5 ? ' flip' : '';
         const amp = (1.6 + rand(o.id, 2) * 1.6).toFixed(2);
         const dur = (3.2 + rand(o.id, 3) * 2.2).toFixed(2);
         const ice = frosted(o, opened);
-        tufts.push(`<img class="tuft${flip}" data-i="${i}" data-tuft="${tuft}" src="${IMG}tuft-${tuft}.png" alt="">`);
         return `<button class="orn ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''}" data-i="${i}" data-id="${o.id}">
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
@@ -157,10 +159,11 @@
           </span></span>
         </button>`;
     });
-    return `<div class="tree ${opened ? 'open' : ''}" data-tree>
-      <div class="glow"></div>
+    return `<div class="tree ${opened ? 'open' : ''}" data-tree data-style="${th.tree}">
+      <img class="t-bg" src="${TH}bg-${th.bg}.webp?v=${THEME_V}" alt="">
+      <div class="glow" style="top:${(tip * 100 - 3).toFixed(1)}%"></div>
+      <img class="t-tree" src="${TH}tree-${th.tree}.webp?v=${THEME_V}" alt="">
       ${balls.join('')}
-      <div class="tufts">${tufts.join('')}</div>
       ${extra > 0 ? `<div class="more">+${extra} ta shar</div>` : ''}
     </div>`;
   }
@@ -168,7 +171,9 @@
   function layoutTree(root, view) {
     const tree = root.querySelector('[data-tree]');
     if (!tree) return;
-    const placed = assignSlots(view.ornaments);
+    const th = themeOf(view);
+    const placed = assignSlots(view.ornaments, slotsOf(th.tree));
+    const mask = treeMask(th.tree, () => place());
     const place = () => {
       const W = tree.clientWidth;
       const H = W * TREE_RATIO;
@@ -180,13 +185,9 @@
         // ip tepasi (ilmoq) archa konturi ichida bo'lsin — chekkada ip havoda osilib qolmasin
         let thread = w * (0.45 + rand(o.id, 5) * 0.3);
         const capY = slot.y * H - (star ? hgt / 2 : hgt - w / 2);
-        while (thread > w * 0.22 && maskAt(slot.x, (capY - thread) / H) < 0.75) thread -= w * 0.05;
+        while (thread > w * 0.22 && maskAt(mask, slot.x, (capY - thread) / H) < 0.75) thread -= w * 0.05;
         const top = capY - thread;   // ilmoq (shoxdagi nuqta)
         btn.style.cssText = `left:${slot.x * W - w / 2}px;top:${top}px;width:${w}px;height:${thread + hgt}px;--t:${thread}px`;
-        const tuft = tree.querySelector(`.tuft[data-i="${btn.dataset.i}"]`);
-        tuft.style.left = slot.x * W + 'px';
-        tuft.style.top = top + 'px';
-        tuft.style.width = (TUFT_W[tuft.dataset.tuft] * 0.66 / 1080) * W + 'px';   // archa ignalari bilan bir masshtab
       });
     };
     place();
@@ -258,28 +259,29 @@
     }
   }
 
-  // Archa konturi niqobi (shoxlar va iplar faqat archa ichida)
-  let maskData = null;
-  function loadMask() {
-    return new Promise((res) => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = img.width; c.height = img.height;
-        const ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        maskData = { w: c.width, h: c.height, d: ctx.getImageData(0, 0, c.width, c.height).data };
-        res();
-      };
-      img.onerror = () => res();
-      img.src = IMG + 'tree-mask.png?v=7';
-    });
+  // Archa konturi niqobi — archa rasmining o'zi (shaffof fon): iplar shox ichida boshlanadi
+  const masks = {};
+  function treeMask(id, onReady) {
+    if (masks[id]) return masks[id];
+    const m = masks[id] = { data: null };
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 270; c.height = 310;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      try { m.data = { w: c.width, h: c.height, d: ctx.getImageData(0, 0, c.width, c.height).data }; } catch (_) {}
+      if (onReady) onReady();
+    };
+    img.src = `${TH}tree-${id}.webp?v=${THEME_V}`;
+    return m;
   }
-  function maskAt(x, y) {
-    if (!maskData) return 1;
-    const px = Math.max(0, Math.min(maskData.w - 1, Math.round(x * maskData.w)));
-    const py = Math.max(0, Math.min(maskData.h - 1, Math.round(y * maskData.h)));
-    return maskData.d[(py * maskData.w + px) * 4 + 3] / 255;
+  function maskAt(m, x, y) {
+    const md = m && m.data;
+    if (!md) return 1;
+    const px = Math.max(0, Math.min(md.w - 1, Math.round(x * md.w)));
+    const py = Math.max(0, Math.min(md.h - 1, Math.round(y * md.h)));
+    return md.d[(py * md.w + px) * 4 + 3] / 255;
   }
 
   // ------------------------------------------------------------------ ekranlar
@@ -351,9 +353,9 @@
       <div class="gap"></div>
       ${S.preview ? `<div class="nudge" style="margin-bottom:10px">👁 <b>Sinov rejimi</b> — archa 1-yanvardagidek ochilgan. Buni faqat siz ko'ryapsiz, boshqalarda hamma narsa yopiq.
         <button class="link" style="width:100%;margin-top:4px;color:var(--ruby);font-weight:800" data-preview="0">↩ Sinovdan chiqish</button></div>` : ''}
-      ${opened ? openedListHtml(t) : `
+      ${opened ? `<button class="btn ghost small" style="margin-bottom:12px" data-decor>🎨 Archani bezash</button>${openedListHtml(t)}` : `
         <button class="btn gold" data-share>📨 Do'stlarga yuborish</button>
-        <div class="row" style="margin-top:8px"><button class="btn ghost small" data-copy>🔗 Havolani nusxalash</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost small" data-copy>🔗 Havolani nusxalash</button><button class="btn ghost small" data-decor>🎨 Bezash</button></div>
         ${(S.catalog.packs || []).length ? `<button class="btn ghost small" style="margin-top:8px" data-packs>🎁 Shar paketlari${Object.values(S.me.credits || {}).some((n) => n > 0) ? ' · sizda ' + Object.values(S.me.credits).reduce((a, b) => a + b, 0) + ' ta' : ''}</button>` : ''}
         ${S.me.admin ? '<button class="link" style="width:100%" data-preview="1">👁 Sinov: 1-yanvardagidek ochib ko\'rish</button><button class="link" style="width:100%" data-admin>⚙️ Admin: cheklar va statistika</button>' : ''}
         <p class="muted center" style="font-size:13px;margin-top:14px">${t.count ? "Sharlar muzlagan 🧊 — 1-yanvar 00:00 da eriydi. Qulfcha osilgan sharning topishmog'ini yechsangiz, oldinroq o'qiysiz." : "Hali tilak yo'q. Havolani guruh va do'stlaringizga yuboring!"}</p>`}
@@ -364,6 +366,7 @@
     if (share) share.onclick = () => shareTree(t);
     const copy = el.querySelector('[data-copy]');
     if (copy) copy.onclick = () => copyText(t.link);
+    el.querySelector('[data-decor]').onclick = themeSheet;
     const packsBtn = el.querySelector('[data-packs]');
     if (packsBtn) packsBtn.onclick = packsSheet;
     el.querySelectorAll('[data-preview]').forEach((b) => (b.onclick = () => {
@@ -885,7 +888,80 @@
     bg.querySelector('[data-close]').onclick = () => bg.remove();
   }
 
-  function payStars(r) {
+  // ------------------------------------------------------------------ bezash (fon va archa)
+  function themeSheet() {
+    haptic();
+    const cat = S.catalog.themes;
+    const owned = new Set(S.me.themes || []);
+    const cur = themeOf(S.myTree);
+    const pick = { ...cur };
+    let tab = 'tree';
+    const has = (part, it) => !it.premium || owned.has(`${part}:${it.id}`);
+    const bg = sheet(`<div class="center eyebrow">Archani bezash</div>
+      <div class="decor-preview"><img data-pv="bg" alt=""><img data-pv="tree" alt=""></div>
+      <div class="decor-tabs"><button data-tab="tree">🎄 Archa</button><button data-tab="bg">🌌 Fon</button></div>
+      <div class="decor-grid" data-grid></div>
+      <div class="err" data-err></div>
+      <div data-action></div>
+      <button class="link" style="width:100%" data-close>Yopish</button>`);
+    const grid = bg.querySelector('[data-grid]');
+    const action = bg.querySelector('[data-action]');
+    const render = () => {
+      bg.querySelector('[data-pv="bg"]').src = `${TH}bg-${pick.bg}-s.webp?v=${THEME_V}`;
+      bg.querySelector('[data-pv="tree"]').src = `${TH}tree-${pick.tree}-s.webp?v=${THEME_V}`;
+      bg.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+      grid.innerHTML = cat[tab].map((it) => `<button class="decor-item ${pick[tab] === it.id ? 'on' : ''} ${tab}" data-id="${it.id}">
+          ${tab === 'tree' ? `<img class="under" src="${TH}bg-${pick.bg}-s.webp?v=${THEME_V}" alt="">` : ''}
+          <img src="${TH}${tab}-${it.id}-s.webp?v=${THEME_V}" alt="">
+          <span class="tag ${has(tab, it) ? (it.premium ? 'own' : 'free') : 'paid'}">${has(tab, it) ? (it.premium ? '✓ sizniki' : 'bepul') : (S.catalog.stars ? it.stars + ' ⭐' : (it.uzs / 1000) + 'K')}</span>
+          <small>${esc(it.title)}</small></button>`).join('');
+      grid.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { haptic(); pick[tab] = b.dataset.id; render(); }));
+      // tugmalar: tanlangan bezaklardan to'lanmagani bo'lsa — sotib olish, aks holda qo'yish
+      const need = ['tree', 'bg'].map((part) => [part, cat[part].find((x) => x.id === pick[part])])
+        .filter(([part, it]) => it && !has(part, it));
+      const same = pick.bg === cur.bg && pick.tree === cur.tree;
+      if (need.length) {
+        const [part, it] = need[0];
+        const card = S.catalog.card;
+        action.innerHTML = `<div class="premium-note" style="margin:4px 0 10px">✨ <b>${esc(it.title)}</b> — premium. Bir marta to'laysiz, keyin doim sizniki: xohlagan paytda almashtirasiz. Do'stlaringiz ham archangizni shu ko'rinishda ko'radi.</div>
+          ${S.catalog.stars ? `<button class="btn gold" data-buy="stars" data-item="${part}:${it.id}">⭐ ${it.stars} Stars bilan olish</button>` : ''}
+          ${card ? `<button class="btn ${S.catalog.stars ? 'ghost small' : 'gold'}" style="margin-top:8px" data-buy="card" data-item="${part}:${it.id}">💳 ${sum(it.uzs)} · karta orqali</button>` : ''}
+          ${!S.catalog.stars && !card ? '<p class="muted center">To\'lov hozircha yoqilmagan.</p>' : ''}`;
+      } else {
+        action.innerHTML = `<button class="btn gold" data-apply ${same ? 'disabled' : ''}>${same ? '✓ Archangizda shu turibdi' : '✅ Archaga qo\'yish'}</button>`;
+      }
+      action.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => buyTheme(b.dataset.item, b.dataset.buy, bg)));
+      const ap = action.querySelector('[data-apply]');
+      if (ap) ap.onclick = async () => {
+        ap.disabled = true;
+        for (const part of ['bg', 'tree']) {
+          if (pick[part] === cur[part]) continue;
+          const r = await api('POST', '/api/theme', { item: `${part}:${pick[part]}` });
+          if (!r.ok) { bg.querySelector('[data-err]').textContent = r.message; ap.disabled = false; return; }
+          S.myTree = r.tree;
+        }
+        notify('success');
+        bg.remove();
+        myTreeScreen();
+        toast('Archangiz yangilandi 🎨');
+      };
+    };
+    bg.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(); }));
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+    render();
+  }
+
+  async function buyTheme(item, pay, sheetEl) {
+    haptic();
+    const r = await api('POST', '/api/theme', { item, pay });
+    if (!r.ok) { sheetEl.querySelector('[data-err]').textContent = r.message; notify('error'); return; }
+    if (r.tree) { S.myTree = r.tree; sheetEl.remove(); myTreeScreen(); return; }
+    sheetEl.remove();
+    if (r.method === 'stars') return payStars(r, async () => { await load(); toast('Bezak archangizga qo\'yildi 🎨'); });
+    paySheet({ ...r, theme: true });
+  }
+
+  function payStars(r, after) {
     if (!r.invoice) { toast("DEV: to'lov oynasi yo'q"); return; }
     if (!tg || !tg.openInvoice) { openLink(r.invoice); return; }
     tg.openInvoice(r.invoice, async (status) => {
@@ -896,7 +972,7 @@
           if (o.status === 'paid') break;
           await new Promise((res) => setTimeout(res, 1000));
         }
-        hung(null);
+        if (after) after(); else hung(null);
       } else if (status === 'failed') {
         toast("To'lov amalga oshmadi");
       }
@@ -908,7 +984,7 @@
     const c = r.card;
     const bg = sheet(`<div class="center eyebrow">Buyurtma #${r.order} · ${esc(c.title)}</div>
       <h2 class="h2 center" style="margin:6px 0 4px">${sum(c.amount)}</h2>
-      <p class="muted center" style="margin:0 0 14px">Quyidagi kartaga o'tkazing va chek rasmini yuklang. Tekshirilgach, shar archaga osiladi.</p>
+      <p class="muted center" style="margin:0 0 14px">Quyidagi kartaga o'tkazing va chek rasmini yuklang. Tekshirilgach, ${r.theme ? "bezak archangizga qo'yiladi" : 'shar archaga osiladi'}.</p>
       <button class="cardbox glass" data-copycard><small>Karta raqami · nusxalash uchun bosing</small><b>${esc(c.number)}</b>${c.holder ? `<span>${esc(c.holder)}</span>` : ''}</button>
       <label class="btn gold" style="margin-top:14px" data-pick>📷 Chek rasmini yuklash<input type="file" accept="image/*" hidden data-file></label>
       <div class="err" data-err></div>
@@ -940,11 +1016,11 @@
       if (!res.ok) { err.textContent = res.message; notify('error'); return; }
       notify('success');
       bg.remove();
-      if (!r.pack) resetForm();
+      if (!r.pack && !r.theme) resetForm();
       if (S.view) friendScreen(); else if (S.myTree) myTreeScreen();
       const done = sheet(`<div class="center" style="font-size:44px">🧾</div>
         <h2 class="h2 center">Chek yuborildi!</h2>
-        <p class="muted center">${r.pack ? "Admin tekshirgach, paketingiz faollashadi va sizga xabar keladi. Keyin sharlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : "Admin tekshirgach, sharingiz archaga osiladi va sizga xabar keladi."} Odatda bu ko'p vaqt olmaydi.</p>
+        <p class="muted center">${r.theme ? "Admin tekshirgach, yangi bezak archangizga qo'yiladi va sizga xabar keladi." : r.pack ? "Admin tekshirgach, paketingiz faollashadi va sizga xabar keladi. Keyin sharlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : "Admin tekshirgach, sharingiz archaga osiladi va sizga xabar keladi."} Odatda bu ko'p vaqt olmaydi.</p>
         <button class="btn gold" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
         <button class="link" style="width:100%" data-close>Yopish</button>`);
       done.querySelector('[data-mine]').onclick = () => { done.remove(); goMine(); };
@@ -1094,9 +1170,8 @@
     snow();
     startMotion();
     try {
-      slots = await (await fetch(IMG + 'slots.json?v=7')).json();
-    } catch (_) { slots = []; }
-    await loadMask();
+      themeMeta = await (await fetch(`${TH}themes.json?v=${THEME_V}`)).json();
+    } catch (_) { themeMeta = { trees: {} }; }
     load();
   }
   boot();

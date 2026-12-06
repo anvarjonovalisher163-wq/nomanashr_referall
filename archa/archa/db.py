@@ -70,6 +70,13 @@ CREATE TABLE IF NOT EXISTS credits (
     PRIMARY KEY (user_id, kind)
 );
 
+-- Sotib olingan premium bezaklar (fon / archa): "bg:kamin", "tree:atlas"
+CREATE TABLE IF NOT EXISTS owned_themes (
+    user_id INTEGER NOT NULL,
+    item    TEXT NOT NULL,
+    PRIMARY KEY (user_id, item)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -110,6 +117,10 @@ class Database:
         for col in ("audio", "photo"):   # premium media: data/media ichidagi fayl nomi
             if col not in wcols:
                 await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} TEXT")
+        tcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(trees)")).fetchall()}
+        for col in ("bg", "style"):   # tanlangan fon va archa ko'rinishi (NULL — standart)
+            if col not in tcols:
+                await self._conn.execute(f"ALTER TABLE trees ADD COLUMN {col} TEXT")
         await self._conn.commit()
 
     async def close(self) -> None:
@@ -184,6 +195,18 @@ class Database:
             "ON CONFLICT(owner_id) DO UPDATE SET title = excluded.title",
             (owner_id, title, now_iso()),
         )
+        await self.conn.commit()
+
+    async def set_theme(self, owner_id: int, part: str, theme_id: str) -> None:
+        col = "bg" if part == "bg" else "style"
+        await self.conn.execute(f"UPDATE trees SET {col} = ? WHERE owner_id = ?", (theme_id, owner_id))
+        await self.conn.commit()
+
+    async def owned_themes(self, user_id: int) -> set[str]:
+        return {r["item"] for r in await self._all("SELECT item FROM owned_themes WHERE user_id = ?", user_id)}
+
+    async def own_theme(self, user_id: int, item: str) -> None:
+        await self.conn.execute("INSERT OR IGNORE INTO owned_themes (user_id, item) VALUES (?, ?)", (user_id, item))
         await self.conn.commit()
 
     async def tree_owner_ids(self) -> list[int]:

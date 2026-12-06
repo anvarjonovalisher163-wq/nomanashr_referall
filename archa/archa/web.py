@@ -100,6 +100,7 @@ class Api:
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/wish", self.create_wish)
         app.router.add_post("/api/pack", self.buy_pack)
+        app.router.add_post("/api/theme", self.theme)
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
         app.router.add_post("/api/wish/{id:\\d+}/hide", self.hide)
         app.router.add_post("/api/wish/{id:\\d+}/delete", self.delete_own)
@@ -194,6 +195,12 @@ class Api:
                 for p in self.svc.packs
             ] if self.svc.card_number else [],
             "stars": not self.config.shared,
+            "themes": {
+                part: [{"id": tid, "title": title, "premium": paid,
+                        **({"stars": prices[f"{part}:{tid}"].stars, "uzs": prices[f"{part}:{tid}"].uzs} if paid else {})}
+                       for tid, title, paid in items]
+                for part, items in logic.THEMES.items()
+            },
         }
 
     async def _tree_view(self, owner_id: int, viewer_id: int, preview: bool = False) -> dict | None:
@@ -228,7 +235,16 @@ class Api:
         return {
             "owner": owner_id, "title": tree["title"], "isMine": is_owner, "count": len(items),
             "link": self.svc.tree_link(owner_id), "ornaments": items,
+            "theme": self._theme_of(tree),
         }
+
+    @staticmethod
+    def _theme_of(tree) -> dict:
+        out = dict(logic.DEFAULT_THEME)
+        for part, col in (("bg", "bg"), ("tree", "style")):
+            if tree[col] and logic.theme_item(f"{part}:{tree[col]}"):
+                out[part] = tree[col]
+        return out
 
     async def state(self, request: web.Request) -> web.Response:
         target = request.query.get("t", "")
@@ -245,7 +261,7 @@ class Api:
         free_used = bool(view) and await self.db.free_wish_exists(target_id, user.id)
         return ok(
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
-                "credits": await self.db.credits(user.id)},
+                "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id))},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.svc.open_at.isoformat(), shareText=self.svc.text("share"),
             music={"tracks": ["/music?v=" + t["f"] for t in self.svc.music_tracks],
                    "volume": self.svc.music_volume} if self.svc.music_on else None,
@@ -365,6 +381,47 @@ class Api:
                 payload=f"o:{order_id}",
                 currency="XTR",
                 prices=[LabeledPrice(label=name, amount=price.stars)],
+            )
+        except TelegramAPIError as exc:
+            log.warning("Invoice yaratilmadi: %s", exc)
+            await self.db.set_order(order_id, status="cancelled")
+            return fail("invoice", "To'lovni ochib bo'lmadi. Keyinroq urinib ko'ring.", status=502)
+        return ok(order=order_id, method="stars", invoice=link)
+
+    async def theme(self, request: web.Request) -> web.Response:
+        """Fon yoki archani tanlash: bepul / sotib olingan — darhol, premium — to'lov (karta yoki Stars)."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        body = await self._body(request)
+        item = str(body.get("item", ""))
+        theme = logic.theme_item(item)
+        if not theme:
+            return fail("theme", "Bezak topilmadi.")
+        if not await self.db.get_tree(user.id):
+            return fail("tree", "Avval archangizni yarating.")
+        part, tid, paid = theme
+        if not paid or item in await self.db.owned_themes(user.id):
+            await self.db.set_theme(user.id, part, tid)
+            return ok(tree=await self._tree_view(user.id, user.id))
+        if self._limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
+        price = self.svc.prices[item]
+        name = logic.PREMIUM_TITLES[item]
+        if body.get("pay") == "card" or self.config.shared:
+            if not self.svc.card_number:
+                return fail("card", "Karta orqali to'lov hozircha yo'q.")
+            order_id = await self.db.create_order(user.id, user.id, item, "card", price.uzs, {})
+            return ok(order=order_id, method="card", card={
+                "number": self.svc.card_number, "holder": self.svc.card_holder, "amount": price.uzs, "title": name,
+            })
+        order_id = await self.db.create_order(user.id, user.id, item, "stars", price.stars, {})
+        if self.svc.bot is None:
+            return ok(order=order_id, method="stars", invoice="")
+        try:
+            link = await self.svc.bot.create_invoice_link(
+                title=name, description=f"Archangiz uchun bezak: {name.lower()} — bir marta to'lanadi, doim sizniki",
+                payload=f"o:{order_id}", currency="XTR", prices=[LabeledPrice(label=name, amount=price.stars)],
             )
         except TelegramAPIError as exc:
             log.warning("Invoice yaratilmadi: %s", exc)

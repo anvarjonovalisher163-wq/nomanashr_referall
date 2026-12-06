@@ -16,7 +16,7 @@ from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboar
 
 from archa.config import Config, Pack, Price, _packs
 from archa.db import Database, now_iso as _now
-from archa.logic import PREMIUM_TITLES
+from archa.logic import PREMIUM_TITLES, theme_item
 
 log = logging.getLogger(__name__)
 
@@ -331,10 +331,24 @@ class Service:
         return wish_id
 
     async def approve_order(self, order_id: int) -> bool:
-        """Karta to'lovi tasdiqlandi: shar archaga osiladi, xaridorga xabar."""
+        """Karta to'lovi tasdiqlandi: buyurtma bajariladi, xaridorga xabar."""
         if not await self.db.claim_order(order_id, ("review", "pending"), status="paid", paid_at=_now()):
             return False
+        await self.fulfil(order_id)
+        return True
+
+    async def fulfil(self, order_id: int) -> None:
+        """To'langan buyurtmani bajaradi (karta tasdig'i yoki Stars to'lovi)."""
         order = await self.db.order(order_id)
+        if theme := theme_item(order["kind"]):   # premium fon yoki archa: endi har doim uniki
+            await self.db.own_theme(order["buyer_id"], order["kind"])
+            if await self.db.get_tree(order["buyer_id"]):
+                await self.db.set_theme(order["buyer_id"], theme[0], theme[1])
+            title = PREMIUM_TITLES.get(order["kind"], "Bezak")
+            await self.send(order["buyer_id"], f"✅ To'lov tasdiqlandi! <b>{title}</b> archangizga qo'yildi 🎨\n"
+                            "Endi u sizniki — xohlagan paytda almashtirishingiz mumkin.",
+                            self.app_kb("🎄 Archamni ko'rish"))
+            return
         if order["pack_qty"]:
             await self.db.add_credits(order["buyer_id"], order["kind"], order["pack_qty"])
             title = PREMIUM_TITLES.get(order["kind"], "premium shar")
@@ -342,12 +356,11 @@ class Service:
                             f"✅ Paketingiz faollashdi: <b>{order['pack_qty']} ta {title.lower()}</b>!\n"
                             "Ularni istalgan do'stingiz archasiga osishingiz mumkin — to'lovsiz, darhol.",
                             self.app_kb("🎄 Archani ochish"))
-            return True
+            return
         wish_id = await self.hang_wish(order["owner_id"], order["buyer_id"], json.loads(order["draft"]))
         await self.db.set_order(order_id, wish_id=wish_id)
         await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! Sharingiz archaga osildi 🎄",
                         self.app_kb("🎄 Archani ko'rish", order["owner_id"]))
-        return True
 
     async def reject_order(self, order_id: int) -> bool:
         if not await self.db.claim_order(order_id, ("review", "pending"), status="rejected"):

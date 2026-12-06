@@ -241,3 +241,60 @@ async def flow(client):
     r = await client.post(f"/api/wish/{wid}/hide", json={}, headers=H(2))
     assert r.status == 404
     assert json.loads(await r.text())["code"] == "wish"
+
+
+def test_themes(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                # archa yo'q — bezak tanlab bo'lmaydi
+                r = await (await c.post("/api/theme", json={"item": "bg:xona"}, headers=H(5))).json()
+                assert r["code"] == "tree"
+                await c.post("/api/tree", json={"title": "Vali"}, headers=H(5))
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert st["myTree"]["theme"] == {"bg": "ormon", "tree": "klassik"}
+                cat = st["catalog"]["themes"]
+                assert len(cat["bg"]) == 5 and len(cat["tree"]) == 5
+                assert sum(not x["premium"] for x in cat["bg"]) == 2 and sum(x["premium"] for x in cat["tree"]) == 3
+                # bepul — darhol
+                r = await (await c.post("/api/theme", json={"item": "tree:tuvak"}, headers=H(5))).json()
+                assert r["ok"] and r["tree"]["theme"]["tree"] == "tuvak"
+                assert (await (await c.post("/api/theme", json={"item": "tree:yoq"}, headers=H(5))).json())["code"] == "theme"
+                # premium — karta buyurtmasi, tasdiqlangach sotib olingan va qo'yilgan
+                r = await (await c.post("/api/theme", json={"item": "bg:samarqand", "pay": "card"}, headers=H(5))).json()
+                assert r["ok"] and r["method"] == "card" and r["card"]["amount"] == 12000
+                assert "Samarqand" in r["card"]["title"]
+                assert await svc.approve_order(r["order"])
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert st["myTree"]["theme"] == {"bg": "samarqand", "tree": "tuvak"}
+                assert st["me"]["themes"] == ["bg:samarqand"]
+                # do'st ham shu ko'rinishni ko'radi
+                fr = await (await c.get("/api/state?t=5", headers=H(6))).json()
+                assert fr["view"]["theme"]["bg"] == "samarqand"
+                # sotib olingani — keyin to'lovsiz qaytadan qo'yiladi
+                await c.post("/api/theme", json={"item": "bg:ormon"}, headers=H(5))
+                r = await (await c.post("/api/theme", json={"item": "bg:samarqand"}, headers=H(5))).json()
+                assert r["ok"] and r["tree"]["theme"]["bg"] == "samarqand"
+                # admin narxni o'zgartiradi
+                assert (await (await c.post("/api/admin/settings", json={"price": {"kind": "tree:atlas", "uzs": 20000}},
+                                            headers=H(1))).json())["ok"]
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert next(x for x in st["catalog"]["themes"]["tree"] if x["id"] == "atlas")["uzs"] == 20000
+                adm = await (await c.get("/api/admin/settings", headers=H(1))).json()
+                assert any(p["kind"] == "tree:atlas" for p in adm["prices"])
+                # bezakdan paket yasab bo'lmaydi
+                assert not (await (await c.post("/api/admin/pack", json={"kind": "tree:atlas", "qty": 3, "uzs": 30000},
+                                                headers=H(1))).json())["ok"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())

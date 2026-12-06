@@ -112,6 +112,10 @@ async def paid(message: Message, svc: Service) -> None:
     )
     if not claimed:
         return
+    order = await svc.db.order(order_id)
+    if logic.theme_item(order["kind"]):
+        await svc.fulfil(order_id)   # o'zi xabar yuboradi
+        return
     await _hang_paid(svc, order_id)
     await message.answer("✅ To'lov qabul qilindi! Sharingiz archaga osildi 🎄")
 

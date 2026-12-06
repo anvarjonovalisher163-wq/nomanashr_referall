@@ -160,7 +160,7 @@ class AdminApi:
         return ok(
             card=s.card_number, holder=s.card_holder, channels=channels,
             prices=[{"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": s.prices[k].stars, "uzs": s.prices[k].uzs}
-                    for k in logic.PREMIUM_KINDS],
+                    for k in logic.PREMIUM_KINDS + logic.THEME_PREMIUM],
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
                     "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],
             openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=not s.config.shared,
@@ -276,7 +276,7 @@ class AdminApi:
             qty, uzs = int(b.get("qty")), int(b.get("uzs"))
         except (TypeError, ValueError):
             return fail("Soni va narxini raqam bilan yozing.")
-        if kind not in self.svc.prices:
+        if kind not in logic.PREMIUM_KINDS:
             return fail("Shar turini tanlang.")
         if not (2 <= qty <= 50 and 500 <= uzs <= 50_000_000):
             return fail("Soni 2–50 orasida, narx 500 so'mdan katta bo'lsin.")

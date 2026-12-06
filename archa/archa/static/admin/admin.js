@@ -380,7 +380,7 @@
       linkRow('card', 'Karta raqami', T.card ? T.card.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') : 'kiritilmagan', T.card ? 'Odamlar shu kartaga pul o\'tkazadi' : 'Bo\'sh bo\'lsa premium sharlar sotilmaydi') +
       linkRow('holder', 'Karta egasi', T.holder || '—', 'To\'lov oynasida ko\'rinadi') +
       '</div>' +
-      '<div class="card white list">' + head('Premium sharlar narxi') + prices + '</div>' +
+      '<div class="card white list">' + head('Premium sharlar va bezaklar narxi') + prices + '</div>' +
       '<div class="card white list">' + head('Shar paketlari') + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
       '<div class="card white list">' + head('Majburiy kanal') + channels + addRow('ch-add', "Kanal qo'shish") + '</div>' +
       music +
@@ -462,9 +462,9 @@
     });
   }
   function packSheet() {
-    var T = A.set, kind = T.prices[0].kind;
+    var T = A.set, balls = T.prices.filter(function (p) { return p.kind.indexOf(':') < 0; }), kind = balls[0].kind;
     var bg = sheet('<div style="font-size:22px;font-weight:500">Yangi paket</div>' +
-      '<div class="row" style="flex-wrap:wrap">' + T.prices.map(function (p, i) {
+      '<div class="row" style="flex-wrap:wrap">' + balls.map(function (p, i) {
         return '<button class="tab' + (i ? '' : ' on') + '" data-kind="' + p.kind + '">' + esc(p.title) + '</button>';
       }).join('') + '</div>' +
       '<div class="label">Nechta shar</div><input data-v="qty" inputmode="numeric" value="3">' +

@@ -30,6 +30,30 @@ PERK_LABELS = {
     "yulduz": "Hammasi birga: musiqa + surat + salyut, archa tepasida, birinchi ochiladi",
 }
 
+# Archa bezaklari: fon va archa ko'rinishi. Bepullari hammaga ochiq, premiumi bir marta sotib olinadi.
+# Buyurtma turi: "bg:<id>" yoki "tree:<id>" (narxlari PREMIUM sharlar bilan bir joyda, admin o'zgartiradi).
+THEMES = {
+    "bg": (("ormon", "Qishki o'rmon", False), ("xona", "Iliq xona", False), ("kamin", "Kaminli zal", True),
+           ("shafaq", "Shimol shafag'i", True), ("samarqand", "Samarqand kechasi", True)),
+    "tree": (("klassik", "Klassik archa", False), ("tuvak", "Tuvakdagi archa", False), ("qorli", "Qorli archa", True),
+             ("oltin", "Oltin lentali", True), ("atlas", "Atlas archa", True)),
+}
+DEFAULT_THEME = {"bg": "ormon", "tree": "klassik"}
+THEME_PREMIUM = tuple(f"{part}:{tid}" for part, items in THEMES.items() for tid, _, paid in items if paid)
+for _part, _items in THEMES.items():
+    for _tid, _title, _paid in _items:
+        PREMIUM_TITLES[f"{_part}:{_tid}"] = ("Fon" if _part == "bg" else "Archa") + f": {_title}"
+
+
+def theme_item(item: str) -> tuple[str, str, bool] | None:
+    """"bg:kamin" -> ("bg", "kamin", premium) yoki None."""
+    part, _, tid = str(item).partition(":")
+    for t, _title, paid in THEMES.get(part, ()):
+        if t == tid:
+            return part, tid, paid
+    return None
+
+
 ADVICE_KINDS = {
     "kino": "🎬 Kino",
     "joy": "✈️ Borish kerak bo'lgan joy",
