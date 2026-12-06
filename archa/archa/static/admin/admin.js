@@ -484,7 +484,7 @@
     var T = A.set;
     var body = !T ? loading() : T.balls.map(function (b) {
       return '<div class="card white" style="gap:10px">' +
-        '<div class="row" style="gap:14px;align-items:center"><img src="/static/img/ball-' + b.kind + '.png" alt="" style="width:64px;height:75px;object-fit:contain;flex:0 0 auto">' +
+        '<div class="row" style="gap:14px;align-items:center"><img src="/static/img/ball-' + b.kind + '.png?v=2" alt="" style="width:64px;height:75px;object-fit:contain;flex:0 0 auto">' +
         '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;font-size:17px">' + esc(b.title) + '</span>' +
         '<span class="small muted">' + som(b.uzs) + '</span></span></div>' +
         '<div class="small" style="line-height:1.4">' + esc(b.about) + '</div>' +
@@ -492,7 +492,7 @@
         '<button class="pill-btn" data-a="fx" data-k="' + b.kind + '">▶ Animatsiyani ko\'rish<span class="arrow">' + I.arrow + '</span></button>' +
         '<div class="tiny muted">' + esc(b.anim) + '</div></div>';
     }).join('') + '<div class="card white" style="gap:8px"><span style="font-weight:600">Bepul sharlar</span>' +
-      '<div class="row" style="gap:10px">' + T.free.map(function (k) { return '<img src="/static/img/ball-' + k + '.png" alt="" style="width:44px;height:52px;object-fit:contain">'; }).join('') + '</div>' +
+      '<div class="row" style="gap:10px">' + T.free.map(function (k) { return '<img src="/static/img/ball-' + k + '.png?v=2" alt="" style="width:44px;height:52px;object-fit:contain">'; }).join('') + '</div>' +
       '<div class="tiny muted">Har kishi har archaga 1 ta, oddiy tilak (300 belgi), animatsiyasiz.</div></div>';
     return '<div class="screen">' + backRow() + '<h1 class="h-light">Sharlar</h1>' +
       '<div class="small muted" style="line-height:1.4">Hamma premium sharda: uzun tilak va surat. Ustiga har birining o\'z funksiyasi va ochilganda o\'z animatsiyasi bor. Narxlar — Sozlamalar bo\'limida.</div>' + body + '</div>';

@@ -244,7 +244,7 @@
         return `<button class="orn ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''}" data-i="${i}" data-id="${o.id}">
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
-            <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png?v=2" alt="">` : ''}
+            <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png?v=2" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png?v=2" alt="">` : ''}
             ${o.riddle && view.isMine && !o.open ? `<span class="charm"><i></i><img src="${IMG}lock.png?v=7" alt=""></span>` : ''}</span>
           </span></span>
         </button>`;
@@ -481,7 +481,7 @@
       <div class="gap"></div>
       <div class="stats">
         <div class="stat glass"><img src="${IMG}ball-red.png" alt=""><div><b>${t.count}</b><small>tilak</small></div></div>
-        <div class="stat glass"><img src="${IMG}ball-kristall.png" alt=""><div><b>${premium}</b><small>premium shar</small></div></div>
+        <div class="stat glass"><img src="${IMG}ball-kristall.png?v=2" alt=""><div><b>${premium}</b><small>premium shar</small></div></div>
       </div>
       <div class="gap"></div>
       ${S.preview ? `<div class="nudge" style="margin-bottom:10px">👁 <b>Sinov rejimi</b> — archa 1-yanvardagidek ochilgan. Buni faqat siz ko'ryapsiz, boshqalarda hamma narsa yopiq.
@@ -528,7 +528,7 @@
     const groups = {};
     open.forEach((o) => { if (o.advice) (groups[o.advice.label] = groups[o.advice.label] || []).push(o); });
     return `<div class="section"><h3>Tilaklar · ${open.length}</h3>
-      ${open.map((o) => `<button class="wish-row glass" data-wish="${o.id}"><img src="${IMG}ball-${o.kind}.png" alt="">
+      ${open.map((o) => `<button class="wish-row glass" data-wish="${o.id}"><img src="${IMG}ball-${o.kind}.png?v=2" alt="">
         <div><b>${esc(o.author || 'Anonim')}${o.audio ? ' 🎵' : ''}${o.photo ? ' 📸' : ''}${(o.perks || []).includes('fireworks') ? ' 🎆' : ''}${o.kind === 'yurak' ? ' ❤️' : ''}</b><p>${esc(o.text)}</p></div></button>`).join('')}
     </div>
     ${Object.keys(groups).length ? `<div class="section"><h3>2027 uchun tavsiyalar</h3>
@@ -578,7 +578,7 @@
     const perks = o.perks || [];
     const nph = o.photos || (o.photo ? 1 : 0);
     const card = perks.includes('card');
-    const bg = sheet(`${nph ? `<div class="album">${Array.from({ length: nph }, (_, i) => `<div class="wish-photo"><img data-ph="${i}" alt=""></div>`).join('')}</div>${nph > 1 ? `<div class="album-dots">${'<i></i>'.repeat(nph)}</div>` : ''}` : `<img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">`}
+    const bg = sheet(`${nph ? `<div class="album">${Array.from({ length: nph }, (_, i) => `<div class="wish-photo"><img data-ph="${i}" alt=""></div>`).join('')}</div>${nph > 1 ? `<div class="album-dots">${'<i></i>'.repeat(nph)}</div>` : ''}` : `<img class="ball-big" src="${IMG}ball-${o.kind}.png?v=2" alt="">`}
       <div class="center eyebrow">${esc(o.author || 'Anonim')}${o.premium ? ' · premium' : ''}</div>
       ${card ? `<div class="naqsh-card"><p class="wish-text center">${esc(o.text)}</p></div>` : `<p class="wish-text center">${esc(o.text)}</p>`}
       ${o.audio ? '<audio class="wish-audio" data-au controls></audio>' : ''}
@@ -609,7 +609,7 @@
   }
 
   function riddleSheet(t, o) {
-    const bg = sheet(`<div class="ball-big-wrap"><img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">
+    const bg = sheet(`<div class="ball-big-wrap"><img class="ball-big" src="${IMG}ball-${o.kind}.png?v=2" alt="">
         <span class="charm big"><i></i><img src="${IMG}lock.png?v=7" alt=""></span></div>
       <div class="center eyebrow">Topishmoqli shar</div>
       <p class="wish-text center">${esc(o.riddleQ)}</p>
@@ -678,7 +678,7 @@
 
   // Muallif: o'z tilagini ko'radi va o'chira oladi (premium — pul qaytarilmaydi)
   function myWishSheet(o) {
-    const bg = sheet(`<img class="ball-big" src="${IMG}ball-${o.kind}.png" alt="">
+    const bg = sheet(`<img class="ball-big" src="${IMG}ball-${o.kind}.png?v=2" alt="">
       <div class="center eyebrow">Sizning tilagingiz${o.premium ? ' · premium' : ''}</div>
       <p class="wish-text center">${esc(o.text || '')}</p>
       <div class="gap"></div>
@@ -745,7 +745,7 @@
     const list = bg.querySelector('[data-list]');
     const render = () => {
       list.innerHTML = (S.gifts || []).map((g) => `<div class="wish-row glass" style="cursor:default">
-        <img src="${IMG}ball-${g.kind}.png" alt="">
+        <img src="${IMG}ball-${g.kind}.png?v=2" alt="">
         <div style="flex:1;min-width:0"><b>${g.claimed ? '✅ ' + esc(g.to || "Do'stingiz") + ' oldi' : '⏳ Kutmoqda'}</b><p>${esc(g.text)}</p>
           ${g.claimed ? '' : `<div class="row" style="margin-top:6px"><button class="btn ghost small" data-share="${g.code}">📨 Yuborish</button><button class="btn ghost small" data-del="${g.code}">🗑 O'chirish</button></div>`}
         </div></div>`).join('') || '<p class="muted center">Hali sovg\'a tilak yo\'q.</p>';
@@ -818,8 +818,8 @@
       <div class="paper">
         <div class="lbl">Shar <span data-ballnote></span></div>
         <div class="picker">
-          ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png" alt=""></button>`).join('')}
-          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price">${S.me.free ? 'tekin' : (p.uzs / 1000) + 'K'}</span>`}</button>`).join('')}
+          ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png?v=2" alt=""></button>`).join('')}
+          ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png?v=2" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price">${S.me.free ? 'tekin' : (p.uzs / 1000) + 'K'}</span>`}</button>`).join('')}
         </div>
         <div data-premium></div>
 
@@ -1245,7 +1245,7 @@
       <p class="muted center" style="margin:0 0 14px">Paketni bir marta oling va sharlarni istalgan do'stlaringiz archalariga, istalgan paytda osing — har safar to'lovsiz.</p>
       ${owned.length ? `<div class="premium-note" style="margin:0 0 12px">🎁 Sizda bor: ${owned.map(([k, n]) => `<b>${n} ta ${esc((cat.premium.find((p) => p.kind === k) || { title: k }).title.toLowerCase())}</b>`).join(', ')}</div>` : ''}
       ${(cat.packs || []).map((p) => `<button class="pack-row glass" data-buypack="${p.id}">
-        <img src="${IMG}ball-${p.kind}.png" alt="">
+        <img src="${IMG}ball-${p.kind}.png?v=2" alt="">
         <div><b>${p.qty} ta ${esc(p.title.toLowerCase())}</b><small>${sum(p.full - p.uzs)} tejaysiz</small></div>
         <span><s>${sum(p.full)}</s>${sum(p.uzs)}</span></button>`).join('')}
       <button class="link" style="width:100%" data-close>Yopish</button>`);
