@@ -451,3 +451,77 @@ def test_backup(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_custom_themes(tmp_path, monkeypatch):
+    import io
+    from PIL import Image, ImageDraw
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "c.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    def png(tree: bool) -> bytes:
+        im = Image.new("RGBA" if tree else "RGB", (900, 1100), (0, 0, 0, 0) if tree else (90, 40, 20))
+        d = ImageDraw.Draw(im)
+        if tree:
+            d.polygon([(450, 60), (820, 950), (80, 950)], fill=(20, 110, 40, 255))
+            d.rectangle([400, 950, 500, 1060], fill=(90, 50, 20, 255))
+        buf = io.BytesIO()
+        im.save(buf, "PNG")
+        return buf.getvalue()
+
+    async def upload(c, uid, part, title, premium, data, uzs="15000"):
+        fd = FormData()
+        for k, v in (("part", part), ("title", title), ("premium", premium), ("uzs", uzs)):
+            fd.add_field(k, v)
+        fd.add_field("file", data, filename="x.png", content_type="image/png")
+        return await (await c.post("/api/admin/theme", data=fd, headers=H(uid))).json()
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                assert (await upload(c, 2, "tree", "Kumush", "1", png(True)))["ok"] is False   # admin emas
+                bad = await upload(c, 1, "tree", "Kumush", "1", png(False))
+                assert not bad["ok"] and "shaffof" in bad["message"]
+                t = await upload(c, 1, "tree", "Kumush archa", "1", png(True))
+                b = await upload(c, 1, "bg", "Qishki oyna", "0", png(False))
+                assert t["ok"] and b["ok"]
+                tid, bid = t["item"]["id"], b["item"]["id"]
+                assert (await c.get(f"/themes/tree-{tid}.webp")).status == 200
+                assert (await c.get(f"/themes/tree-{tid}-s.webp")).status == 200
+                assert (await c.get("/themes/../c.db")).status == 404
+
+                await c.post("/api/tree", json={"title": "Ali"}, headers=H(5))
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                trees = {x["id"]: x for x in st["catalog"]["themes"]["tree"]}
+                assert trees[tid]["src"] == "/themes/" and trees[tid]["uzs"] == 15000
+                assert len(trees[tid]["meta"]["slots"]) >= 8 and 0 < trees[tid]["meta"]["tip"] < 0.2
+                bgs = {x["id"]: x for x in st["catalog"]["themes"]["bg"]}
+                assert bgs[bid]["top"] == "#5a2814" and not bgs[bid]["premium"]
+
+                r = await (await c.post("/api/theme", json={"item": f"bg:{bid}"}, headers=H(5))).json()
+                assert r["ok"] and r["tree"]["theme"]["bg"] == bid          # bepul — darhol
+                r = await (await c.post("/api/theme", json={"item": f"tree:{tid}"}, headers=H(5))).json()
+                assert r["ok"] and r["order"] and r["amount"] == 15000      # premium — to'lov
+                assert await svc.approve_order(r["order"])
+                assert (await db.get_tree(5))["style"] == tid
+
+                # server qayta ishga tushsa ham saqlanib qoladi
+                svc2 = Service(None, db, config, "test_bot")
+                await svc2.load_settings()
+                assert svc2.prices[f"tree:{tid}"].uzs == 15000
+
+                assert (await (await c.post("/api/admin/theme/delete", json={"part": "tree", "id": tid}, headers=H(1))).json())["ok"]
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert st["myTree"]["theme"]["tree"] == "klassik"           # o'chirilgani standartga qaytadi
+                sets = await (await c.get("/api/admin/settings", headers=H(1))).json()
+                assert [x["id"] for x in sets["themes"]] == [bid]
+        finally:
+            await db.close()
+
+    asyncio.run(run())

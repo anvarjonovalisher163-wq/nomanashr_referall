@@ -87,9 +87,12 @@ class Service:
         self.music_on = False
         self.music_volume = 40      # foiz
         self._job_task: asyncio.Task | None = None
+        from archa.custom_themes import CustomThemes
+        self.custom = CustomThemes(self)
 
     async def load_settings(self) -> None:
         g = self.db.get_setting
+        await self.custom.load()   # yuklangan bezaklar narxlardan oldin ro'yxatga olinadi
         if (v := await g("card_number", None)) is not None:
             self.card_number = v
         if (v := await g("card_holder", None)) is not None:

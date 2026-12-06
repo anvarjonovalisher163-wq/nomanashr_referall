@@ -143,6 +143,21 @@
   // themes.json dagi joylar tartibi — to'ldirish tartibi: har qanday sonda sharlar archaga tekis tarqaladi.
   // Yulduz shar eng yuqoridagi bo'sh joyni oladi.
   const themeOf = (view) => ({ ...DEFAULT_THEME, ...((view && view.theme) || {}) });
+  // Admin yuklagan bezaklar /themes/ dan, o'rnatilganlar /static/img/themes/ dan
+  let SRC = {};
+  const thImg = (part, id, small) => `${SRC[part + ':' + id] || TH}${part}-${id}${small ? '-s' : ''}.webp?v=${THEME_V}`;
+  function mergeCustom(cat) {
+    SRC = {};
+    themeMeta.bgtop = themeMeta.bgtop || {};
+    for (const [part, items] of Object.entries((cat && cat.themes) || {})) {
+      for (const it of items) {
+        if (!it.src) continue;
+        SRC[part + ':' + it.id] = it.src;
+        if (it.meta) themeMeta.trees[it.id] = it.meta;
+        if (it.top) themeMeta.bgtop[it.id] = it.top;
+      }
+    }
+  }
   const slotsOf = (treeId) => (themeMeta.trees[treeId] || { slots: [] }).slots;
   function assignSlots(ornaments, slots) {
     const free = slots.map((_, i) => i);
@@ -182,11 +197,11 @@
         </button>`;
     });
     return `<div class="tree ${opened ? 'open' : ''}" data-tree data-style="${th.tree}">
-      <img class="t-bg" src="${TH}bg-${th.bg}.webp?v=${THEME_V}" alt="">
+      <img class="t-bg" src="${thImg('bg', th.bg)}" alt="">
       ${bgFx(th.bg)}
       <div class="t-stage">
         <div class="glow" style="top:${(tip * 100 - 7).toFixed(1)}%"></div>
-        <img class="t-tree" src="${TH}tree-${th.tree}.webp?v=${THEME_V}" alt="">
+        <img class="t-tree" src="${thImg('tree', th.tree)}" alt="">
         <div class="sparks" data-sparks></div>
         ${balls.join('')}
       </div>
@@ -327,7 +342,7 @@
       try { m.data = { w: c.width, h: c.height, d: ctx.getImageData(0, 0, c.width, c.height).data }; } catch (_) {}
       if (onReady) onReady();
     };
-    img.src = `${TH}tree-${id}.webp?v=${THEME_V}`;
+    img.src = thImg('tree', id);
     return m;
   }
   function maskAt(m, x, y) {
@@ -347,6 +362,7 @@
     const data = await api('GET', '/api/state' + (prm.toString() ? '?' + prm : ''));
     if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
     S = data;
+    mergeCustom(S.catalog);
     clockSkew = new Date(S.now).getTime() - Date.now();
     if (wantAdmin() && S.me.admin) { location.replace('/admin'); return; }
     startMusic(S.music);
@@ -958,12 +974,12 @@
     const grid = bg.querySelector('[data-grid]');
     const action = bg.querySelector('[data-action]');
     const render = () => {
-      bg.querySelector('[data-pv="bg"]').src = `${TH}bg-${pick.bg}-s.webp?v=${THEME_V}`;
-      bg.querySelector('[data-pv="tree"]').src = `${TH}tree-${pick.tree}-s.webp?v=${THEME_V}`;
+      bg.querySelector('[data-pv="bg"]').src = thImg('bg', pick.bg, 1);
+      bg.querySelector('[data-pv="tree"]').src = thImg('tree', pick.tree, 1);
       bg.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
       grid.innerHTML = cat[tab].map((it) => `<button class="decor-item ${pick[tab] === it.id ? 'on' : ''} di-${tab}" data-id="${it.id}">
-          ${tab === 'tree' ? `<img class="under" src="${TH}bg-${pick.bg}-s.webp?v=${THEME_V}" alt="">` : ''}
-          <img src="${TH}${tab}-${it.id}-s.webp?v=${THEME_V}" alt="">
+          ${tab === 'tree' ? `<img class="under" src="${thImg('bg', pick.bg, 1)}" alt="">` : ''}
+          <img src="${thImg(tab, it.id, 1)}" alt="">
           <span class="tag ${has(tab, it) ? (it.premium ? 'own' : 'free') : 'paid'}">${has(tab, it) ? (it.premium ? (S.me.free && !owned.has(`${tab}:${it.id}`) ? '👑 tekin' : '✓ sizniki') : 'bepul') : ((it.uzs / 1000) + 'K')}</span>
           <small>${esc(it.title)}</small></button>`).join('');
       grid.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { haptic(); pick[tab] = b.dataset.id; render(); }));

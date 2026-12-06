@@ -381,6 +381,7 @@
       linkRow('card', 'Karta raqami', T.card ? T.card.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') : 'kiritilmagan', T.card ? 'Odamlar shu kartaga pul o\'tkazadi' : 'Bo\'sh bo\'lsa premium sharlar sotilmaydi') +
       linkRow('holder', 'Karta egasi', T.holder || '—', 'To\'lov oynasida ko\'rinadi') +
       '</div>' +
+      themesCard(T.themes || []) +
       '<div class="card white list">' + head('Premium sharlar va bezaklar narxi') + prices + '</div>' +
       '<div class="card white list">' + head('Shar paketlari') + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
       '<div class="card white list">' + head('Majburiy kanal') + channels + addRow('ch-add', "Kanal qo'shish") + '</div>' +
@@ -391,6 +392,67 @@
       linkRow('backup', 'Baza zaxirasi', T.lastBackup ? when(T.lastBackup) : "hali olinmagan", "Har kuni 04:00 da avtomatik · bosing — hozir olib, botga yuboradi") +
       '</div>' +
       '</div>' + nav('settings');
+  }
+
+  // Admin yuklagan fon va archalar (o'rnatilgan 5+5 tasidan tashqari)
+  function themesCard(list) {
+    var rows = list.map(function (t) {
+      return '<div class="lrow"><img src="' + esc(t.thumb) + '" alt="" style="width:40px;height:46px;object-fit:cover;border-radius:10px;background:var(--bg)">' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(t.title) + '</span>' +
+        '<span class="tiny muted">' + (t.part === 'bg' ? 'Fon' : 'Archa') + ' · ' + (t.premium ? som(t.uzs) : 'bepul') + '</span></span>' +
+        delBtn('theme-del', 'data-part="' + t.part + '" data-id="' + esc(t.id) + '"') + '</div>';
+    }).join('');
+    return '<div class="card white list">' + head("Qo'shimcha fon va archalar") +
+      (rows || '<div class="small muted" style="padding:10px 0">Hozircha faqat ilovadagi 5 ta fon va 5 ta archa.</div>') +
+      addRow('theme-add', "Fon yoki archa qo'shish") + '</div>';
+  }
+  function themeSheet() {
+    var st = { part: 'tree', premium: true, file: null };
+    var bg = sheet('<div style="font-size:22px;font-weight:500">Yangi bezak</div>' +
+      '<div class="row"><button class="tab on" data-part="tree">Archa</button><button class="tab" data-part="bg">Fon</button></div>' +
+      '<div class="small muted" data-hint style="line-height:1.45"></div>' +
+      '<div class="label">Nomi</div><input data-v="title" maxlength="40" placeholder="masalan Kumush archa">' +
+      '<div class="row"><button class="tab on" data-prem="1">Premium</button><button class="tab" data-prem="0">Bepul</button></div>' +
+      '<div data-price><div class="label">Narxi (so\'m)</div><input data-v="uzs" inputmode="numeric" value="12000"></div>' +
+      '<button class="chip lg" data-pick style="border:0;cursor:pointer;gap:6px;margin-top:4px">' + I.image.replace(/20/g, '16') + '<span data-fname>Rasm tanlash</span></button>' +
+      '<img data-pv alt="" style="display:none;width:120px;height:138px;object-fit:contain;border-radius:14px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px;align-self:center">' +
+      saveBtns,
+    function (e, el, close) {
+      var t = e.target.closest('[data-part],[data-prem]');
+      if (t && t.dataset.part) { st.part = t.dataset.part; sync(); return; }
+      if (t && t.dataset.prem) { st.premium = t.dataset.prem === '1'; sync(); return; }
+      if (e.target.closest('[data-pick]')) {
+        pickFile('image/png,image/webp,image/jpeg', function (f) {
+          st.file = f;
+          el.querySelector('[data-fname]').textContent = f.name.slice(0, 28);
+          var pv = el.querySelector('[data-pv]'); pv.src = URL.createObjectURL(f); pv.style.display = 'block';
+        });
+        return;
+      }
+      if (!e.target.closest('[data-save]')) return;
+      var title = el.querySelector('[data-v="title"]').value.trim();
+      if (title.length < 2) { toast('Nomini yozing.'); return; }
+      if (!st.file) { toast('Rasm tanlang.'); return; }
+      var fd = new FormData();
+      fd.append('part', st.part); fd.append('title', title); fd.append('premium', st.premium ? '1' : '0');
+      fd.append('uzs', el.querySelector('[data-v="uzs"]').value);
+      fd.append('file', st.file, st.file.name);
+      var btn = el.querySelector('[data-save]'); btn.disabled = true; btn.firstChild.textContent = 'Ishlanmoqda…';
+      upload('/api/admin/theme', fd).then(function (r) {
+        btn.disabled = false; btn.firstChild.textContent = 'Saqlash';
+        if (!r.ok) { haptic('error'); toast(r.message); return; }
+        haptic('success'); close(); toast("Qo'shildi — ilovadagi «Bezash» oynasida ko'rinadi"); loadSettings();
+      });
+    });
+    function sync() {
+      Array.prototype.forEach.call(bg.querySelectorAll('[data-part]'), function (b) { b.classList.toggle('on', b.dataset.part === st.part); });
+      Array.prototype.forEach.call(bg.querySelectorAll('[data-prem]'), function (b) { b.classList.toggle('on', (b.dataset.prem === '1') === st.premium); });
+      bg.querySelector('[data-price]').style.display = st.premium ? '' : 'none';
+      bg.querySelector('[data-hint]').textContent = st.part === 'tree'
+        ? "Archa rasmi shaffof fonli PNG yoki WebP bo'lsin (orqa foni yo'q). Server o'zi o'lchamga keltiradi, tagiga soya qo'shadi va sharlar joyini hisoblaydi."
+        : "Istalgan tik (vertikal) rasm — 1080×1240 ga kesiladi. Xona yoki iliq interyer yaxshi ko'rinadi.";
+    }
+    sync();
   }
 
   // Click / Payme: kalitlar faqat serverdagi .env da — bu yerda holati va kassa kabinetiga yoziladigan manzillar
@@ -745,6 +807,13 @@
         saveSetting({ music: { on: !T.music.on } }, T.music.on ? "Musiqa o'chirildi" : 'Musiqa yoqildi');
         break;
       case 'music-up': uploadMusic(); break;
+      case 'theme-add': themeSheet(); break;
+      case 'theme-del':
+        var tp = el.dataset.part, tid = el.dataset.id;
+        confirmBox("O'chirilsinmi? Uni tanlaganlarning archasi standart ko'rinishga qaytadi.").then(function (y) {
+          if (y) api('/api/admin/theme/delete', { part: tp, id: tid }).then(function (r) { if (!r.ok) toast(r.message); loadSettings(); });
+        });
+        break;
       case 'music-play': togglePreview(el.dataset.f); break;
       case 'music-del':
         var mf = el.dataset.f;

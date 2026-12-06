@@ -115,6 +115,7 @@ class Api:
         app.router.add_post("/api/admin/order/{id:\\d+}", self.admin_decide)
         app.router.add_post("/api/admin/wish/{id:\\d+}/hide", self.admin_hide)
         app.router.add_get("/healthz", self.health)
+        app.router.add_get("/themes/{name}", self.theme_file)
         AdminApi(self).routes(app)
         self.pay.routes(app)
         app.on_startup.append(self._load)
@@ -133,6 +134,14 @@ class Api:
         elif request.path.startswith("/static/img/"):
             response.headers["Cache-Control"] = "public, max-age=604800"
         return response
+
+    async def theme_file(self, request: web.Request) -> web.StreamResponse:
+        from archa.custom_themes import FILE_RE
+        name = request.match_info["name"]
+        path = self.svc.custom.dir() / name
+        if not FILE_RE.match(name) or not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=2592000, immutable"})
 
     async def health(self, _: web.Request) -> web.Response:
         return web.Response(text="ok")
@@ -210,10 +219,10 @@ class Api:
             ] if self.can_pay() else [],
             "stars": False,   # Telegram Stars o'chirilgan — to'lov faqat karta orqali
             "themes": {
-                part: [{"id": tid, "title": title, "premium": paid,
+                part: [{"id": tid, "title": title, "premium": paid, **self.svc.custom.catalog_extra(part, tid),
                         **({"stars": prices[f"{part}:{tid}"].stars, "uzs": prices[f"{part}:{tid}"].uzs} if paid else {})}
                        for tid, title, paid in items]
-                for part, items in logic.THEMES.items()
+                for part, items in logic.all_themes().items()
             },
         }
 

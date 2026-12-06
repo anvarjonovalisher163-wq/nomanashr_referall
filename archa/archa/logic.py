@@ -45,10 +45,28 @@ for _part, _items in THEMES.items():
         PREMIUM_TITLES[f"{_part}:{_tid}"] = ("Fon" if _part == "bg" else "Archa") + f": {_title}"
 
 
+CUSTOM_THEMES: dict[str, tuple] = {"bg": (), "tree": ()}   # admin panelidan yuklanganlar
+
+
+def set_custom_themes(items: dict[str, list]) -> None:
+    for part in ("bg", "tree"):
+        CUSTOM_THEMES[part] = tuple(items.get(part, ()))
+        for tid, title, _paid in CUSTOM_THEMES[part]:
+            PREMIUM_TITLES[f"{part}:{tid}"] = ("Fon" if part == "bg" else "Archa") + f": {title}"
+
+
+def all_themes() -> dict[str, tuple]:
+    return {part: THEMES[part] + CUSTOM_THEMES[part] for part in THEMES}
+
+
+def theme_premium() -> tuple[str, ...]:
+    return tuple(f"{part}:{tid}" for part, items in all_themes().items() for tid, _, paid in items if paid)
+
+
 def theme_item(item: str) -> tuple[str, str, bool] | None:
     """"bg:kamin" -> ("bg", "kamin", premium) yoki None."""
     part, _, tid = str(item).partition(":")
-    for t, _title, paid in THEMES.get(part, ()):
+    for t, _title, paid in all_themes().get(part, ()):
         if t == tid:
             return part, tid, paid
     return None

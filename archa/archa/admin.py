@@ -90,6 +90,8 @@ class AdminApi:
         r.add_post("/api/admin/backup", self.backup)
         r.add_post("/api/admin/music", self.upload_music)
         r.add_post("/api/admin/music/delete", self.delete_music)
+        r.add_post("/api/admin/theme", self.upload_theme)
+        r.add_post("/api/admin/theme/delete", self.delete_theme)
 
     async def _who(self, request: web.Request):
         user = await self.web._user(request)
@@ -163,11 +165,15 @@ class AdminApi:
             online={"click": self.web.pay.click_on, "payme": self.web.pay.payme_on,
                     "test": s.config.payme_test, "base": s.config.webapp_url},
             prices=[{"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": s.prices[k].stars, "uzs": s.prices[k].uzs}
-                    for k in logic.PREMIUM_KINDS + logic.THEME_PREMIUM],
+                    for k in logic.PREMIUM_KINDS + logic.theme_premium()],
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
                     "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],
             openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False,
             lastBackup=await self.db.get_setting("last_backup", ""),
+            themes=[{"part": p, "id": x["id"], "title": x["title"], "premium": x["premium"],
+                     "uzs": s.prices[f"{p}:{x['id']}"].uzs if x["premium"] else 0,
+                     "thumb": f"/themes/{p}-{x['id']}-s.webp"}
+                    for p, items in s.custom.items.items() for x in items],
             texts=[{"key": k, "title": TEXT_INFO[k][0], "sub": TEXT_INFO[k][1], "placeholders": TEXT_INFO[k][2],
                     "text": s.text(k), "custom": k in s.texts} for k in DEFAULT_TEXTS],
             music={"on": s.music_on, "file": bool(s.music_tracks), "volume": s.music_volume, "max": MAX_TRACKS,
@@ -413,6 +419,45 @@ class AdminApi:
         return ok(total=len(rows))
 
     # ----------------------------------------------------------------- musiqa
+    async def upload_theme(self, request: web.Request) -> web.Response:
+        """Yangi fon yoki archa: rasm serverda qayta ishlanadi (o'lcham, soya, shar joylari)."""
+        from archa.custom_themes import ThemeError
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        fields: dict[str, str] = {}
+        data = b""
+        try:
+            reader = await request.multipart()
+            while (part := await reader.next()) is not None:
+                if part.name == "file":
+                    data = await part.read(decode=False)
+                elif part.name:
+                    fields[part.name] = (await part.text())[:100]
+        except Exception:  # noqa: BLE001
+            return fail("Fayl yuklanmadi — qayta urinib ko'ring.")
+        if not data:
+            return fail("Rasm tanlang.")
+        if len(data) > 15 * 1024 * 1024:
+            return fail("Rasm 15 MB dan katta.")
+        try:
+            uzs = int(re.sub(r"\D", "", fields.get("uzs", "")) or 0)
+            item = await self.svc.custom.add(fields.get("part", ""), fields.get("title", ""),
+                                             fields.get("premium") == "1", uzs, data)
+        except ThemeError as exc:
+            return fail(str(exc))
+        return ok(item={"id": item["id"], "title": item["title"]})
+
+    async def delete_theme(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        if not await self.svc.custom.remove(str(body.get("part", "")), str(body.get("id", ""))):
+            return fail("Bezak topilmadi.")
+        return ok()
+
     async def upload_music(self, request: web.Request) -> web.Response:
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
