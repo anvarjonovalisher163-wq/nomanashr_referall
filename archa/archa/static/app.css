@@ -50,8 +50,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .orn .thread { display: block; width: 1.2px; height: var(--t); margin: 0 auto; background: linear-gradient(180deg, rgba(120, 90, 40, .2), #d8b56a 40%, #f3dca0); box-shadow: 0 0 2px rgba(0, 0, 0, .5); }
 .orn .ball { position: relative; display: block; margin-top: -1px; }
 .orn .ball img { display: block; width: 100%; height: auto; pointer-events: none; filter: drop-shadow(2px 5px 4px rgba(0, 0, 0, .55)); }
-.orn .ball.ice > img:first-child { filter: saturate(.7) brightness(1.05) drop-shadow(2px 5px 4px rgba(0, 0, 0, .55)); }
-.orn .ball .frost { position: absolute; left: 0; top: 0; opacity: .62; filter: none; mix-blend-mode: screen; }
+.orn .ball.ice > img:first-child { filter: drop-shadow(2px 5px 4px rgba(0, 0, 0, .55)); }
+.orn .ball .frost { position: absolute; left: 0; top: 0; opacity: .95; filter: none; }
 .orn.mine .ball > img:first-child { filter: drop-shadow(0 0 8px rgba(255, 220, 140, .85)) drop-shadow(2px 5px 4px rgba(0, 0, 0, .5)); }
 /* Topishmoqli shar: tagida kichkina oltin qulfcha osilib turadi */
 .charm { position: absolute; left: 50%; top: 96%; width: 46%; margin-left: -23%; transform-origin: 50% 0; animation: charm 2.6s ease-in-out infinite; pointer-events: none; z-index: 1; }

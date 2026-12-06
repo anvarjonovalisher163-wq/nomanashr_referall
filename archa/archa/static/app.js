@@ -154,7 +154,7 @@
         return `<button class="orn ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''}" data-i="${i}" data-id="${o.id}">
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
-            <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png" alt="">` : ''}
+            <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png?v=2" alt="">` : ''}
             ${o.riddle && view.isMine && !o.open ? `<span class="charm"><i></i><img src="${IMG}lock.png?v=7" alt=""></span>` : ''}</span>
           </span></span>
         </button>`;
