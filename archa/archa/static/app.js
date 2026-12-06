@@ -14,7 +14,9 @@
   let themeMeta = { trees: {} };   // themes.json: har bir archa uchun shar joylari va uchi
   let target = null;     // kimning archasi ochilgan (t=...)
   let timer = null;
-  let justHung = null;   // yangi osilgan tilak (animatsiya uchun)
+  let justHung = null;
+  let giftMode = false;     // botda yo'q do'stga oldindan tilak yozish
+  let giftCode = null;      // ochilgan sovg'a havolasi (g + 12 hex)   // yangi osilgan tilak (animatsiya uchun)
 
   // ------------------------------------------------------------------ yordamchilar
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,6 +59,13 @@
     const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
     if (sp && /^t\d+$/.test(sp)) return sp.slice(1);
     return null;
+  }
+
+  function giftParam() {
+    const fromQuery = qs.get('g');
+    if (fromQuery && /^g[0-9a-f]{12}$/.test(fromQuery)) return fromQuery;
+    const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    return sp && /^g[0-9a-f]{12}$/.test(sp) ? sp : null;
   }
 
   function wantAdmin() {
@@ -398,9 +407,12 @@
 
   // ------------------------------------------------------------------ ekranlar
   async function load() {
+    giftMode = false;
     target = startParam();
     const prm = new URLSearchParams();
     if (target) prm.set('t', target);
+    if (giftCode === null) giftCode = giftParam() || '';
+    if (giftCode) prm.set('g', giftCode);
     if (sessionStorage.getItem('archa-preview') === '1') prm.set('preview', '1');
     const data = await api('GET', '/api/state' + (prm.toString() ? '?' + prm : ''));
     if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
@@ -409,6 +421,12 @@
     clockSkew = new Date(S.now).getTime() - Date.now();
     if (wantAdmin() && S.me.admin) { location.replace('/admin'); return; }
     startMusic(S.music);
+    if (S.gift && S.gift.status !== 'ok') {
+      giftCode = '';
+      toast(S.gift.status === 'own' ? "Bu o'zingiz yozgan sovg'a — havolani do'stingizga yuboring 🎁"
+        : S.gift.status === 'taken' ? "Bu sovg'a tilak allaqachon olingan" : "Sovg'a topilmadi — muallif uni o'chirgan bo'lishi mumkin");
+    }
+    if (S.gift && S.gift.status === 'ok' && S.myTree) return claimGift();
     if (S.view) return friendScreen();
     if (target && String(S.me.id) !== target) toast("Bu archa topilmadi — o'zingiznikini oching");
     if (!S.myTree) return createScreen();
@@ -426,6 +444,7 @@
     const name = S.me.name || '';
     const el = setMain(`<div class="screen">
       <div class="center hero-title"><div class="eyebrow">Yangi yil · 2027</div><h1 class="h1">Archangizni<br>bezating</h1></div>
+      ${S.gift && S.gift.status === 'ok' ? `<div class="nudge" style="margin-bottom:10px">🎁 <b>${esc(S.gift.from || 'Do\'stingiz')}</b> sizga tilak yozdi! Archangizni yarating — tilak darhol osiladi va 1-yanvar 00:00 da ochiladi.</div>` : ''}
       ${treeHtml({ ornaments: [], isMine: true }, false)}
       <div class="glass" style="padding:16px;margin-top:-8px">
         <p class="muted" style="margin:0 0 12px">Do'stlaringiz archangizga shisha sharlarda tilak osadi. Tilaklar <b style="color:var(--ink)">1-yanvar 00:00</b> da ochiladi — unga qadar hech kim o'qiy olmaydi.</p>
@@ -446,6 +465,7 @@
       notify('success');
       S.myTree = r.tree;
       askWriteAccess();
+      if (S.gift && S.gift.status === 'ok') return claimGift();
       myTreeScreen(true);
     };
   }
@@ -468,6 +488,8 @@
       ${opened ? `<button class="btn ghost small" style="margin-bottom:12px" data-decor>🎨 Archani bezash</button>${openedListHtml(t)}` : `
         <button class="btn gold" data-share>📨 Do'stlarga yuborish</button>
         <div class="row" style="margin-top:8px"><button class="btn ghost small" data-copy>🔗 Havolani nusxalash</button><button class="btn ghost small" data-decor>🎨 Bezash</button></div>
+        <button class="btn ghost small" style="margin-top:8px" data-gift>🎁 Botda yo'q do'stga tilak yozish</button>
+        ${(S.gifts || []).length ? `<button class="link" style="width:100%" data-gifts>Sovg'a tilaklarim · ${S.gifts.filter((g) => !g.claimed).length} ta kutmoqda</button>` : ''}
         ${(S.catalog.packs || []).length ? `<button class="btn ghost small" style="margin-top:8px" data-packs>🎁 Shar paketlari${Object.values(S.me.credits || {}).some((n) => n > 0) ? ' · sizda ' + Object.values(S.me.credits).reduce((a, b) => a + b, 0) + ' ta' : ''}</button>` : ''}
         ${S.me.admin ? '<button class="link" style="width:100%" data-preview="1">👁 Sinov: 1-yanvardagidek ochib ko\'rish</button><button class="link" style="width:100%" data-admin>⚙️ Admin: cheklar va statistika</button>' : ''}
         <p class="muted center" style="font-size:13px;margin-top:14px">${t.count ? "Sharlar muzlagan 🧊 — 1-yanvar 00:00 da eriydi. Qulfcha osilgan sharning topishmog'ini yechsangiz, oldinroq o'qiysiz." : "Hali tilak yo'q. Havolani guruh va do'stlaringizga yuboring!"}</p>`}
@@ -479,6 +501,10 @@
     const copy = el.querySelector('[data-copy]');
     if (copy) copy.onclick = () => copyText(t.link);
     el.querySelector('[data-decor]').onclick = themeSheet;
+    const giftBtn = el.querySelector('[data-gift]');
+    if (giftBtn) giftBtn.onclick = startGift;
+    const giftsBtn = el.querySelector('[data-gifts]');
+    if (giftsBtn) giftsBtn.onclick = giftsSheet;
     const packsBtn = el.querySelector('[data-packs]');
     if (packsBtn) packsBtn.onclick = packsSheet;
     el.querySelectorAll('[data-preview]').forEach((b) => (b.onclick = () => {
@@ -681,6 +707,74 @@
     };
   }
 
+  // ------------------------------------------------------------------ sovg'a tilak (botda yo'q do'stga)
+  async function startGift() {
+    haptic();
+    if (!(await ensureWrite(0))) return;
+    giftMode = true;
+    if (!S.catalog.free.includes(form.kind) && !S.me.free && !((S.me.credits || {})[form.kind])) form.kind = S.catalog.free[0];
+    wishForm();
+  }
+
+  function giftShare(link) {
+    const text = "🎁 Senga Yangi yil tilagi yozdim! Ochish uchun archangni yarat — 1-yanvar 00:00 da o'qiysan 🎄";
+    openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
+  }
+
+  function giftReadySheet(link) {
+    const bg = sheet(`<div class="center" style="font-size:44px">🎁</div>
+      <h2 class="h2 center">Sovg'a tilak tayyor!</h2>
+      <p class="muted center">Havolani do'stingizga yuboring. U ochib archa yaratishi bilan tilagingiz osiladi — sizga xabar keladi.</p>
+      <button class="btn gold" data-send>📨 Do'stga yuborish</button>
+      <button class="btn ghost small" style="margin-top:8px" data-copy>🔗 Havolani nusxalash</button>
+      <button class="link" style="width:100%" data-close>Yopish</button>`);
+    bg.querySelector('[data-send]').onclick = () => giftShare(link);
+    bg.querySelector('[data-copy]').onclick = () => copyText(link);
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+  }
+
+  function giftsSheet() {
+    haptic();
+    const bg = sheet(`<div class="center eyebrow">Sovg'a tilaklarim</div>
+      <p class="muted center" style="margin:6px 0 12px">Do'stingiz havolani ochib archa yaratguncha tilakni o'chirishingiz mumkin.</p>
+      <div data-list></div>
+      <button class="link" style="width:100%" data-close>Yopish</button>`);
+    const list = bg.querySelector('[data-list]');
+    const render = () => {
+      list.innerHTML = (S.gifts || []).map((g) => `<div class="wish-row glass" style="cursor:default">
+        <img src="${IMG}ball-${g.kind}.png" alt="">
+        <div style="flex:1;min-width:0"><b>${g.claimed ? '✅ ' + esc(g.to || "Do'stingiz") + ' oldi' : '⏳ Kutmoqda'}</b><p>${esc(g.text)}</p>
+          ${g.claimed ? '' : `<div class="row" style="margin-top:6px"><button class="btn ghost small" data-share="${g.code}">📨 Yuborish</button><button class="btn ghost small" data-del="${g.code}">🗑 O'chirish</button></div>`}
+        </div></div>`).join('') || '<p class="muted center">Hali sovg\'a tilak yo\'q.</p>';
+      list.querySelectorAll('[data-share]').forEach((b) => (b.onclick = () => giftShare(S.gifts.find((g) => g.code === b.dataset.share).link)));
+      list.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
+        b.disabled = true;
+        const r = await api('POST', '/api/gift/delete', { code: b.dataset.del });
+        if (!r.ok) { b.disabled = false; return toast(r.message); }
+        S.gifts = r.gifts;
+        if (r.credits) S.me.credits = r.credits;
+        toast("Sovg'a tilak o'chirildi");
+        render();
+      }));
+    };
+    render();
+    bg.querySelector('[data-close]').onclick = () => { bg.remove(); if (S.myTree) myTreeScreen(); };
+  }
+
+  async function claimGift() {
+    const code = giftCode;
+    giftCode = '';
+    const r = await api('POST', '/api/gift/claim', { code });
+    S.gift = null;
+    await load();
+    if (!r.ok) return toast(r.message);
+    notify('success');
+    sheet(`<div class="center" style="font-size:44px">🎁</div>
+      <h2 class="h2 center">Sizga tilak osildi!</h2>
+      <p class="muted center"><b>${esc(r.from)}</b> yozgan tilak archangizda — u 1-yanvar 00:00 da ochiladi. Endi havolani boshqa do'stlaringizga ham yuboring!</p>
+      <button class="btn gold" data-close>🎄 Archamni ko'rish</button>`).querySelector('[data-close]').onclick = (e) => e.currentTarget.closest('.sheet-bg').remove();
+  }
+
   function goMine() {
     target = null;
     history.replaceState(null, '', location.pathname + (qs.get('dev') ? '?dev=' + qs.get('dev') + '&name=' + encodeURIComponent(qs.get('name') || '') : ''));
@@ -705,21 +799,22 @@
   const nudge = () => NUDGES[Math.floor(Math.random() * NUDGES.length)];
 
   function wishForm(channels) {
-    const v = S.view;
+    const v = giftMode ? { owner: 0, title: "Do'stingiz" } : S.view;
     const cat = S.catalog;
-    if (S.freeUsed && !cat.premium.some((p) => p.kind === form.kind)) form.kind = cat.premium[0].kind;
+    const freeUsed = !giftMode && S.freeUsed;
+    if (freeUsed && !cat.premium.some((p) => p.kind === form.kind)) form.kind = cat.premium[0].kind;
     const isPremium = () => cat.premium.some((p) => p.kind === form.kind);
     const el = setMain(`<div class="screen">
       <div class="row" style="align-items:center;flex:0 0 auto;margin-bottom:12px">
         <button class="link" style="flex:0 0 auto;white-space:nowrap;padding:6px 0;text-align:left" data-back>← Orqaga</button>
-        <div style="flex:1;text-align:right" class="eyebrow">${esc(v.title)} archasi</div>
+        <div style="flex:1;text-align:right" class="eyebrow">${giftMode ? "🎁 Sovg'a tilak" : esc(v.title) + ' archasi'}</div>
       </div>
-      <h2 class="h2">Tilagingizni yozing</h2>
-      <p class="muted" style="margin:4px 0 14px">Faqat ${esc(v.title)} o'qiydi — 1-yanvar 00:00 da.</p>
+      <h2 class="h2">${giftMode ? "Botda yo'q do'stga tilak" : 'Tilagingizni yozing'}</h2>
+      <p class="muted" style="margin:4px 0 14px">${giftMode ? "Tilakni yozing — havola olasiz. Do'stingiz uni ochib archa yaratishi bilan tilak archasiga osiladi va 1-yanvar 00:00 da ochiladi." : `Faqat ${esc(v.title)} o'qiydi — 1-yanvar 00:00 da.`}</p>
       <div class="paper">
         <div class="lbl">Shar <span data-ballnote></span></div>
         <div class="picker">
-          ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${S.freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png" alt=""></button>`).join('')}
+          ${cat.free.map((k) => `<button class="pick" data-kind="${k}" ${freeUsed ? 'disabled' : ''}><img src="${IMG}ball-${k}.png" alt=""></button>`).join('')}
           ${cat.premium.map((p) => `<button class="pick" data-kind="${p.kind}"><img src="${IMG}ball-${p.kind}.png" alt="">${(S.me.credits || {})[p.kind] ? `<span class="price own">×${S.me.credits[p.kind]}</span>` : `<span class="price">${S.me.free ? 'tekin' : (p.uzs / 1000) + 'K'}</span>`}</button>`).join('')}
         </div>
         <div data-premium></div>
@@ -748,7 +843,7 @@
     document.body.classList.add('quiet');   // musiqa tugmasi forma ustiga chiqmasin
 
     bindChannels(el, () => wishForm());
-    el.querySelector('[data-back]').onclick = friendScreen;
+    el.querySelector('[data-back]').onclick = giftMode ? () => { giftMode = false; load(); } : friendScreen;
     const $text = el.querySelector('[data-text]');
     const $len = el.querySelector('[data-len]');
     const $send = el.querySelector('[data-send]');
@@ -764,7 +859,7 @@
       $len.textContent = form.text.length + '/' + lim;
       const p = cat.premium.find((x) => x.kind === form.kind);
       mediaBox(el.querySelector('[data-media]'));
-      el.querySelector('[data-ballnote]').textContent = p ? p.title : (S.freeUsed ? 'bepul shar ishlatilgan' : 'bepul');
+      el.querySelector('[data-ballnote]').textContent = p ? p.title : (freeUsed ? 'bepul shar ishlatilgan' : 'bepul');
       const box = el.querySelector('[data-premium]');
       const have = p ? ((S.me.credits || {})[p.kind] || 0) : 0;
       const pack = p && (cat.packs || []).find((x) => x.kind === p.kind);
@@ -774,6 +869,16 @@
         $send.textContent = `🎁 Paketdan osish (${have} ta)`;
       } else if (p) {
         form.pay = 'card';
+        if (giftMode && !S.me.free) {
+          box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}.<div style="margin-top:6px;font-weight:800">Sovg'a tilakda premium shar faqat paketdan osiladi.</div></div>`;
+          if (pack) {
+            box.firstElementChild.insertAdjacentHTML('beforeend', `<button class="pack-offer" data-buypack="${pack.id}">
+              <b>🎁 Paket: ${pack.qty} ta — ${sum(pack.uzs)}</b><span>${sum(pack.full - pack.uzs)} tejaysiz</span></button>`);
+            box.querySelector('[data-buypack]').onclick = () => buyPack(pack.id);
+          }
+          $send.textContent = '🎁 Avval paket oling';
+          return;
+        }
         if (S.me.free) {
           box.innerHTML = `<div class="premium-note">✨ <b>${esc(p.title)}</b> — ${esc(p.about)}.<div style="margin-top:6px;font-weight:800">👑 Admin: tekin, darhol osiladi</div></div>`;
           $send.textContent = '👑 Tekin osish';
@@ -812,8 +917,9 @@
       if (form.riddle && (!form.riddleQ.trim() || !form.riddleA.trim())) { err.textContent = 'Topishmoq savoli va javobini yozing'; return; }
       if (form.kind === 'musiqa' && !form.audio) { err.textContent = "Qo'shiq yuklang yoki ovozli tabrik yozing 🎵"; return; }
       if (form.kind === 'surat' && !form.photo) { err.textContent = 'Surat tanlang 📸'; return; }
+      if (giftMode && isPremium() && !S.me.free && !((S.me.credits || {})[form.kind])) { err.textContent = "Bepul shar tanlang yoki paket oling"; return; }
       $send.disabled = true;
-      const r = await api('POST', '/api/wish', {
+      const r = await api('POST', giftMode ? '/api/gift' : '/api/wish', {
         owner: v.owner, kind: form.kind, text: form.text, showName: form.showName,
         adviceKind: form.adviceKind, adviceText: form.adviceText,
         riddleQ: form.riddle ? form.riddleQ : '', riddleA: form.riddle ? form.riddleA : '',
@@ -824,6 +930,15 @@
       $send.disabled = false;
       if (r.code === 'sub') return wishForm(r.channels);
       if (r.code === 'start') return startSheet(v.owner, r.link);
+      if (giftMode && r.ok) {
+        notify('success');
+        resetForm();
+        giftMode = false;
+        S.gifts = r.gifts;
+        if (r.credits) S.me.credits = r.credits;
+        if (S.myTree) myTreeScreen(); else createScreen();
+        return giftReadySheet(r.link);
+      }
       if (r.code === 'free_used') { S.freeUsed = true; form.kind = cat.premium[0].kind; toast(r.message); return wishForm(); }
       if (!r.ok) { err.textContent = r.message; notify('error'); return; }
       if (r.code === 'credit') { S.me.credits = {}; toast(r.message); return wishForm(); }

@@ -17,6 +17,8 @@ muzlagan — keyin bot hamma egalarga «Archangiz ochildi!» xabarini yuboradi.
 - Zaxira: har kuni 04:00 da va 1-yanvar ochilishidan oldin baza nusxasi `data/backups/` ga va asosiy adminlarga Telegram fayli sifatida.
 - Admin panelidan yangi fon va archa yuklash (archa — shaffof PNG; shar joylari avtomatik hisoblanadi).
 - «Do'stlarga yuborish» — archa rasmi va «✍️ Tilak yozish» tugmasi bilan (yangi Telegram versiyalarida).
+- **Sovg'a tilak** — botda hali yo'q do'stga oldindan tilak yoziladi va havola beriladi; do'st havolani ochib archa yaratishi bilan tilak osiladi, muallifga xabar boradi. Ochilmaguncha muallif o'chira oladi (paket shari qaytadi). Premium shar faqat paketdan, ochilmagan sovg'alar — ko'pi bilan 10 ta.
+- Tilak yozishdan oldin bot foydalanuvchiga xabar yoza olishi shart (ilovada ruxsat yoki botda /start).
 - Referal: archa egasi orqali kelganlar `referrer_id` bilan yoziladi; `/stats` da eng ko'p odam olib kelganlar.
 
 ## O'rnatish (Aql chempionati boti bilan)

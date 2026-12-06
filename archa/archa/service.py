@@ -194,15 +194,22 @@ class Service:
             return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp=t{owner_id}"
         return f"https://t.me/{self.bot_username}?start=t{owner_id}"
 
-    def app_url(self, owner_id: int | None = None) -> str:
+    def gift_link(self, code: str) -> str:
+        if self.config.app_name:
+            return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp={code}"
+        return f"https://t.me/{self.bot_username}?start={code}"
+
+    def app_url(self, owner_id: int | None = None, gift: str | None = None) -> str:
         base = self.config.webapp_url + "/"
+        if gift:
+            return base + f"?g={gift}"
         return base + (f"?t={owner_id}" if owner_id else "")
 
-    def app_kb(self, text: str, owner_id: int | None = None) -> InlineKeyboardMarkup | None:
+    def app_kb(self, text: str, owner_id: int | None = None, gift: str | None = None) -> InlineKeyboardMarkup | None:
         if not self.config.webapp_url:
             return None
         return InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text=text, web_app=WebAppInfo(url=self.app_url(owner_id)))
+            InlineKeyboardButton(text=text, web_app=WebAppInfo(url=self.app_url(owner_id, gift)))
         ]])
 
     async def can_write(self, user_id: int) -> bool:
@@ -356,6 +363,23 @@ class Service:
             await self.send(author_id, self.text("nudge", tree=tree["title"] if tree else "", count=count),
                             self.app_kb("✨ Premium shar tanlash", owner_id))
         return wish_id
+
+    async def claim_gift(self, code: str, owner_id: int) -> dict | None:
+        """Sovg'a tilakni yangi archaga osadi. -> {"from": ism} yoki None (olingan / o'ziniki / yo'q)."""
+        gift = await self.db.gift(code)
+        if not gift or not await self.db.get_tree(owner_id) or not await self.db.claim_gift(code, owner_id):
+            return None
+        draft = json.loads(gift["draft"])
+        wish_id = await self.hang_wish(owner_id, gift["author_id"], draft)
+        await self.db.set_gift_wish(code, wish_id)
+        tree = await self.db.get_tree(owner_id)
+        await self.send(
+            gift["author_id"],
+            f"🎁 <b>{html.escape(tree['title'])}</b> archa yaratdi — siz oldindan yozgan tilak uning archasiga osildi!\n"
+            "U 1-yanvar 00:00 da ochiladi ✨",
+            self.app_kb("🎄 Archani ko'rish", owner_id),
+        )
+        return {"from": draft.get("author_name") or "Anonim do'stingiz", "wish": wish_id}
 
     async def approve_order(self, order_id: int) -> bool:
         """Karta to'lovi tasdiqlandi: buyurtma bajariladi, xaridorga xabar."""

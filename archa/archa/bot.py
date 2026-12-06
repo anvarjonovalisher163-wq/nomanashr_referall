@@ -69,6 +69,11 @@ async def start(message: Message, command: CommandObject, svc: Service) -> None:
             reply_markup=_sub_kb(missing, owner_id),
         )
         return
+    gift = (command.args or "").strip()
+    if len(gift) == 13 and gift.startswith("g"):   # botda yo'q do'stga oldindan yozilgan tilak
+        await svc.send(user.id, "🎁 Sizga tilak yozishdi! Uni olish uchun archangizni yarating — tilak darhol osiladi "
+                                "va 1-yanvar 00:00 da ochiladi ✨", svc.app_kb("🎁 Tilakni olish", gift=gift))
+        return
     await _welcome(svc, user.id, user.first_name or user.full_name, owner_id)
 
 

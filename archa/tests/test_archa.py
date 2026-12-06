@@ -678,3 +678,59 @@ def test_write_access_before_wish(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_gift_wish_for_new_friend(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+    monkeypatch.setenv("ARCHA_APP_NAME", "archa")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                body = {"kind": "red", "text": "Baxtli bo'l, do'stim!"}
+                r = await (await c.post("/api/gift", json=body, headers=H(5))).json()
+                assert r["ok"] and r["link"].startswith("https://t.me/test_bot/archa?startapp=g") and len(r["gifts"]) == 1
+                code = r["code"]
+                # premium — faqat paket yoki admin
+                r = await (await c.post("/api/gift", json={**body, "kind": "kristall"}, headers=H(5))).json()
+                assert r["code"] == "gift_premium"
+                await db.add_credits(5, "kristall", 1)
+                r = await (await c.post("/api/gift", json={**body, "kind": "kristall"}, headers=H(5))).json()
+                assert r["ok"] and r["credits"].get("kristall", 0) == 0
+                r = await (await c.post("/api/gift/delete", json={"code": r["code"]}, headers=H(5))).json()
+                assert r["ok"] and r["credits"]["kristall"] == 1 and len(r["gifts"]) == 1   # shar qaytdi
+
+                # do'st havolani ochadi: hali archasi yo'q
+                st = await (await c.get(f"/api/state?g={code}", headers=H(6))).json()
+                assert st["gift"]["status"] == "ok" and st["gift"]["from"] == "User5" and not st["myTree"]
+                assert (await (await c.post("/api/gift/claim", json={"code": code}, headers=H(6))).json())["code"] == "gift_tree"
+                assert (await (await c.post("/api/gift/claim", json={"code": code}, headers=H(5))).json())["code"] == "gift_own"
+                await c.post("/api/tree", json={"title": "Vali"}, headers=H(6))
+                r = await (await c.post("/api/gift/claim", json={"code": code}, headers=H(6))).json()
+                assert r["ok"] and r["from"] == "User5"
+                st = await (await c.get("/api/state", headers=H(6))).json()
+                assert st["myTree"]["count"] == 1
+                # ikkinchi marta / boshqa odam ololmaydi, o'chirib bo'lmaydi
+                await c.post("/api/tree", json={"title": "G'ani"}, headers=H(7))
+                assert (await (await c.post("/api/gift/claim", json={"code": code}, headers=H(7))).json())["code"] == "gift_taken"
+                assert not (await (await c.post("/api/gift/delete", json={"code": code}, headers=H(5))).json())["ok"]
+                st = await (await c.get(f"/api/state?g={code}", headers=H(7))).json()
+                assert st["gift"]["status"] == "taken"
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert st["gifts"][0]["claimed"] and st["gifts"][0]["to"] == "Vali"
+                # limit
+                for i in range(9):
+                    assert (await (await c.post("/api/gift", json={**body, "text": f"Tilak {i}!"}, headers=H(8))).json())["ok"]
+                r = await (await c.post("/api/gift", json={**body}, headers=H(8))).json()
+                assert r["ok"]
+                assert (await (await c.post("/api/gift", json={**body}, headers=H(8))).json())["code"] == "gift_limit"
+        finally:
+            await db.close()
+
+    asyncio.run(run())

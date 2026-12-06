@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import json
 import logging
 import re
 import secrets
@@ -84,6 +85,10 @@ def order_title(kind: str, pack_qty: int = 0) -> str:
     return f"Paket: {pack_qty} × {title.lower()}" if pack_qty else title
 
 
+GIFT_RE = re.compile(r"g[0-9a-f]{12}")
+MAX_PENDING_GIFTS = 10
+
+
 class Api:
     def __init__(self, svc: Service) -> None:
         self.svc = svc
@@ -101,6 +106,9 @@ class Api:
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/wish", self.create_wish)
         app.router.add_post("/api/write-access", self.write_access)
+        app.router.add_post("/api/gift", self.create_gift)
+        app.router.add_post("/api/gift/claim", self.claim_gift)
+        app.router.add_post("/api/gift/delete", self.delete_gift)
         app.router.add_post("/api/pack", self.buy_pack)
         app.router.add_post("/api/theme", self.theme)
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
@@ -345,7 +353,9 @@ class Api:
         my_tree = await self._tree_view(user.id, user.id, preview)
         view = await self._tree_view(target_id, user.id) if target_id and target_id != user.id else None
         free_used = bool(view) and await self.db.free_wish_exists(target_id, user.id)
+        gift = await self._gift_info(request.query.get("g", ""), user.id) if request.query.get("g") else None
         return ok(
+            gift=gift, gifts=await self._gifts(user.id),
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
                 "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id)),
                 "free": self.svc.is_admin(user.id)},
@@ -408,6 +418,42 @@ class Api:
                 )
         return ok()
 
+    def _draft(self, user: WebAppUser, body: dict) -> tuple[dict | None, web.Response | None]:
+        """Tilak formasini tekshiradi -> (draft, None) yoki (None, xato javobi)."""
+        kind = str(body.get("kind", ""))
+        premium = kind in logic.PREMIUM_KINDS
+        if kind not in logic.FREE_KINDS and not premium:
+            return None, fail("kind", "Sharni tanlang.")
+        text = logic.clean_text(body.get("text"), logic.text_limit(kind))
+        if len(text) < 3:
+            return None, fail("text", "Tilakni yozing.")
+        advice_kind = str(body.get("adviceKind") or "")
+        advice_text = logic.clean_text(body.get("adviceText"), logic.MAX_ADVICE)
+        if advice_text and advice_kind not in logic.ADVICE_KINDS:
+            return None, fail("advice", "Tavsiya turini tanlang.")
+        riddle_q = logic.clean_text(body.get("riddleQ"), logic.MAX_RIDDLE)
+        riddle_a = logic.normalize_answer(logic.clean_text(body.get("riddleA"), logic.MAX_ANSWER))
+        if bool(riddle_q) != bool(riddle_a):
+            return None, fail("riddle", "Topishmoq uchun savol va javobni yozing.")
+        if any(logic.has_bad_words(x) for x in (text, advice_text, riddle_q)):
+            return None, fail("bad", "Matnda nojo'ya so'z bor. Iltimos, tilakni samimiy yozing 🙂")
+
+        media = {}
+        for what in ("audio", "photo"):
+            name = str(body.get(what) or "")
+            if not name:
+                continue
+            if not logic.has_perk(kind, what) or not self._media_ok(name, user.id):
+                return None, fail("media", "Fayl topilmadi — qayta yuklang.")
+            media[what] = name
+        draft = {
+            "author_name": (user.first_name or user.full_name)[:40] if body.get("showName", True) else None,
+            "kind": kind, "premium": premium, "text": text,
+            "advice_kind": advice_kind if advice_text else None, "advice_text": advice_text or None,
+            "riddle_q": riddle_q or None, "riddle_a": riddle_a or None, **media,
+        }
+        return draft, None
+
     async def create_wish(self, request: web.Request) -> web.Response:
         user = await self._user(request)
         if not user:
@@ -431,42 +477,14 @@ class Api:
         if not await self.svc.can_write(user.id):
             return self._start_error()
 
-        kind = str(body.get("kind", ""))
-        premium = kind in logic.PREMIUM_KINDS
-        if kind not in logic.FREE_KINDS and not premium:
-            return fail("kind", "Sharni tanlang.")
-        text = logic.clean_text(body.get("text"), logic.text_limit(kind))
-        if len(text) < 3:
-            return fail("text", "Tilakni yozing.")
-        advice_kind = str(body.get("adviceKind") or "")
-        advice_text = logic.clean_text(body.get("adviceText"), logic.MAX_ADVICE)
-        if advice_text and advice_kind not in logic.ADVICE_KINDS:
-            return fail("advice", "Tavsiya turini tanlang.")
-        riddle_q = logic.clean_text(body.get("riddleQ"), logic.MAX_RIDDLE)
-        riddle_a = logic.normalize_answer(logic.clean_text(body.get("riddleA"), logic.MAX_ANSWER))
-        if bool(riddle_q) != bool(riddle_a):
-            return fail("riddle", "Topishmoq uchun savol va javobni yozing.")
-        if any(logic.has_bad_words(x) for x in (text, advice_text, riddle_q)):
-            return fail("bad", "Matnda nojo'ya so'z bor. Iltimos, tilakni samimiy yozing 🙂")
+        draft, err = self._draft(user, body)
+        if err:
+            return err
+        kind, premium = draft["kind"], draft["premium"]
         if not premium and await self.db.free_wish_exists(owner_id, user.id):
             return fail("free_used", "Bu archaga bepul sharingizni osgansiz. Yana tilak uchun premium shar tanlang.")
         if self._limited(user.id):
             return fail("rate", "Juda ko'p tilak. Birozdan keyin urinib ko'ring.", status=429)
-
-        media = {}
-        for what in ("audio", "photo"):
-            name = str(body.get(what) or "")
-            if not name:
-                continue
-            if not logic.has_perk(kind, what) or not self._media_ok(name, user.id):
-                return fail("media", "Fayl topilmadi — qayta yuklang.")
-            media[what] = name
-        draft = {
-            "author_name": (user.first_name or user.full_name)[:40] if body.get("showName", True) else None,
-            "kind": kind, "premium": premium, "text": text,
-            "advice_kind": advice_kind if advice_text else None, "advice_text": advice_text or None,
-            "riddle_q": riddle_q or None, "riddle_a": riddle_a or None, **media,
-        }
         if not premium:
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
             return ok(wish=wish_id)
@@ -479,6 +497,94 @@ class Api:
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
             return ok(wish=wish_id, credits=await self.db.credits(user.id))
         return await self._premium(user, owner_id, tree["title"], kind, draft, "card")
+
+    # ------------------------------------------------------------------ gift
+    async def _gifts(self, user_id: int) -> list[dict]:
+        out = []
+        for g in await self.db.gifts_of(user_id):
+            d = json.loads(g["draft"])
+            out.append({"code": g["code"], "kind": d["kind"], "text": d["text"][:60], "link": self.svc.gift_link(g["code"]),
+                        "claimed": bool(g["claimed_by"]), "to": g["owner_title"], "owner": g["claimed_by"]})
+        return out
+
+    async def create_gift(self, request: web.Request) -> web.Response:
+        """Botda hali yo'q do'stga tilak: havola beriladi, do'st archa yaratganda tilak osiladi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if self.svc.opened():
+            return fail("closed", "Archalar ochildi — yangi tilaklar qabul qilinmaydi.")
+        if not self.svc.accepting:
+            return fail("paused", "Tilak yozish vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
+        if err := await self._sub_error(user.id):
+            return err
+        if not await self.svc.can_write(user.id):
+            return self._start_error()
+        body = await self._body(request)
+        draft, err = self._draft(user, body)
+        if err:
+            return err
+        if await self.db.pending_gifts(user.id) >= MAX_PENDING_GIFTS:
+            return fail("gift_limit", f"Ochilmagan sovg'alaringiz ko'p ({MAX_PENDING_GIFTS} ta). "
+                                      "Do'stlaringiz havolani ochishini kuting yoki keraksizini o'chiring.")
+        if self._limited(user.id):
+            return fail("rate", "Juda ko'p tilak. Birozdan keyin urinib ko'ring.", status=429)
+        paid_with = None
+        if draft["premium"]:
+            if self.svc.is_admin(user.id):
+                paid_with = "admin"
+            elif await self.db.use_credit(user.id, draft["kind"]):
+                paid_with = "credit"
+            else:
+                return fail("gift_premium", "Sovg'a tilakda premium shar faqat paketdan osiladi. "
+                                            "Bepul shar tanlang yoki shar paketini oling.")
+        code = "g" + secrets.token_hex(6)
+        await self.db.add_gift(code, user.id, draft, paid_with)
+        return ok(code=code, link=self.svc.gift_link(code), credits=await self.db.credits(user.id),
+                  gifts=await self._gifts(user.id))
+
+    async def claim_gift(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        code = str((await self._body(request)).get("code") or "")
+        if not GIFT_RE.fullmatch(code):
+            return fail("gift", "Sovg'a topilmadi.")
+        gift = await self.db.gift(code)
+        if not gift:
+            return fail("gift", "Sovg'a topilmadi — muallif uni o'chirgan bo'lishi mumkin.")
+        if gift["author_id"] == user.id:
+            return fail("gift_own", "Bu o'zingiz yozgan sovg'a — havolani do'stingizga yuboring 🎁")
+        if gift["claimed_by"]:
+            return fail("gift_taken", "Bu sovg'a allaqachon olingan.")
+        if not await self.db.get_tree(user.id):
+            return fail("gift_tree", "Avval archangizni yarating.")
+        res = await self.svc.claim_gift(code, user.id)
+        if not res:
+            return fail("gift_taken", "Bu sovg'a allaqachon olingan.")
+        return ok(**res)
+
+    async def delete_gift(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        code = str((await self._body(request)).get("code") or "")
+        row = await self.db.delete_gift(code, user.id)
+        if not row:
+            return fail("gift", "Sovg'a topilmadi yoki do'stingiz uni allaqachon olgan.")
+        if row["paid_with"] == "credit":   # paketdan olingan shar qaytariladi
+            await self.db.add_credits(user.id, json.loads(row["draft"])["kind"], 1)
+        return ok(gifts=await self._gifts(user.id), credits=await self.db.credits(user.id))
+
+    async def _gift_info(self, code: str, user_id: int) -> dict | None:
+        if not GIFT_RE.fullmatch(code):
+            return None
+        g = await self.db.gift(code)
+        if not g:
+            return {"code": code, "status": "missing"}
+        d = json.loads(g["draft"])
+        status = "own" if g["author_id"] == user_id else "taken" if g["claimed_by"] else "ok"
+        return {"code": code, "status": status, "from": d.get("author_name") or "", "kind": d["kind"]}
 
     def can_pay(self) -> bool:
         return bool(self.svc.card_number or self.pay.methods())

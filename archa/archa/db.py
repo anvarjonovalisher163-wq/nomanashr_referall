@@ -95,6 +95,19 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+-- Botda hali yo'q do'stga oldindan yozilgan tilak: do'st havolani ochib archa yaratganda osiladi
+CREATE TABLE IF NOT EXISTS gifts (
+    code       TEXT PRIMARY KEY,
+    author_id  INTEGER NOT NULL,
+    draft      TEXT NOT NULL,          -- JSON: tilak (add_wish bilan bir xil)
+    paid_with  TEXT,                   -- credit | admin | NULL (bepul)
+    created_at TEXT NOT NULL,
+    claimed_by INTEGER,
+    claimed_at TEXT,
+    wish_id    INTEGER
+);
+CREATE INDEX IF NOT EXISTS gifts_author ON gifts(author_id);
 """
 
 
@@ -353,6 +366,45 @@ class Database:
         await self.conn.commit()
         return cur.rowcount > 0
 
+    # ------------------------------------------------------------------ gifts
+    async def add_gift(self, code: str, author_id: int, draft: dict, paid_with: str | None) -> None:
+        await self.conn.execute(
+            "INSERT INTO gifts (code, author_id, draft, paid_with, created_at) VALUES (?, ?, ?, ?, ?)",
+            (code, author_id, json.dumps(draft, ensure_ascii=False), paid_with, now_iso()))
+        await self.conn.commit()
+
+    async def gift(self, code: str) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM gifts WHERE code = ?", code)
+
+    async def gifts_of(self, author_id: int) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT g.*, t.title AS owner_title FROM gifts g LEFT JOIN trees t ON t.owner_id = g.claimed_by "
+            "WHERE g.author_id = ? ORDER BY g.created_at DESC LIMIT 50", author_id)
+
+    async def pending_gifts(self, author_id: int) -> int:
+        return await self._scalar(
+            "SELECT COUNT(*) FROM gifts WHERE author_id = ? AND claimed_by IS NULL", author_id)
+
+    async def claim_gift(self, code: str, owner_id: int) -> bool:
+        """Atomar: bitta sovg'ani faqat bir kishi oladi, muallif o'zi ololmaydi."""
+        cur = await self.conn.execute(
+            "UPDATE gifts SET claimed_by = ?, claimed_at = ? WHERE code = ? AND claimed_by IS NULL AND author_id != ?",
+            (owner_id, now_iso(), code, owner_id))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def set_gift_wish(self, code: str, wish_id: int) -> None:
+        await self.conn.execute("UPDATE gifts SET wish_id = ? WHERE code = ?", (wish_id, code))
+        await self.conn.commit()
+
+    async def delete_gift(self, code: str, author_id: int) -> aiosqlite.Row | None:
+        row = await self._one(
+            "SELECT * FROM gifts WHERE code = ? AND author_id = ? AND claimed_by IS NULL", code, author_id)
+        if row:
+            await self.conn.execute("DELETE FROM gifts WHERE code = ? AND claimed_by IS NULL", (code,))
+            await self.conn.commit()
+        return row
+
     # ------------------------------------------------------------------ stats
     async def stats(self) -> dict[str, int]:
         return {
@@ -466,7 +518,7 @@ class Database:
             "wishes": await self._scalar("SELECT COUNT(*) FROM wishes"),
             "orders": await self._scalar("SELECT COUNT(*) FROM orders"),
         }
-        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes"):
+        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes", "gifts"):
             await self.conn.execute(f"DELETE FROM {table}")
         # sotib olingan bezaklar o'chdi — premium fon/archa qo'yilgan archalar standartga qaytadi
         for part, col in (("bg", "bg"), ("tree", "style")):
