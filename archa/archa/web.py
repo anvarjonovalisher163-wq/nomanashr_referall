@@ -100,6 +100,7 @@ class Api:
         app.router.add_post("/api/check-sub", self.check_sub)
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/wish", self.create_wish)
+        app.router.add_post("/api/write-access", self.write_access)
         app.router.add_post("/api/pack", self.buy_pack)
         app.router.add_post("/api/theme", self.theme)
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
@@ -377,6 +378,36 @@ class Api:
         return ok(tree=await self._tree_view(user.id, user.id))
 
     # ------------------------------------------------------------------ wish
+    def _start_error(self) -> web.Response:
+        return fail("start", "Tilak yozish uchun botga xabar yuborishga ruxsat bering.", status=403,
+                    link=f"https://t.me/{self.svc.bot_username}" if self.svc.bot_username else "")
+
+    async def write_access(self, request: web.Request) -> web.Response:
+        """Tilak yozishdan oldin: bot foydalanuvchiga yoza oladimi. Ilovada yangi ruxsat berilgan bo'lsa
+        (fresh) — bot chatida archa havolasi bilan birinchi xabar yuboriladi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        body = await self._body(request)
+        known = user.id in self.svc.writable
+        if not await self.svc.can_write(user.id):
+            return self._start_error()
+        if body.get("fresh") and not known:
+            try:
+                owner_id = int(body.get("owner"))
+            except (TypeError, ValueError):
+                owner_id = 0
+            tree = await self.db.get_tree(owner_id) if owner_id and owner_id != user.id else None
+            if tree:
+                await self.svc.send(
+                    user.id,
+                    f"🎄 <b>{html.escape(tree['title'])}</b>ning archasiga tilak yozyapsiz!\n\n"
+                    "Tilaklar 1-yanvar soat 00:00 da ochiladi — o'zingiz ham archa yaratib, "
+                    "do'stlaringizdan tilak yig'ing ✨",
+                    self.svc.app_kb("✍️ Tilak yozish", owner_id),
+                )
+        return ok()
+
     async def create_wish(self, request: web.Request) -> web.Response:
         user = await self._user(request)
         if not user:
@@ -397,6 +428,8 @@ class Api:
             return fail("paused", "Tilak yozish vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
         if err := await self._sub_error(user.id):
             return err
+        if not await self.svc.can_write(user.id):
+            return self._start_error()
 
         kind = str(body.get("kind", ""))
         premium = kind in logic.PREMIUM_KINDS

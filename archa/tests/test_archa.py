@@ -632,3 +632,49 @@ def test_users_stats_and_wipe(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_write_access_before_wish(tmp_path, monkeypatch):
+    from aiogram.exceptions import TelegramBadRequest
+    from aiogram.methods import SendChatAction
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("WEBAPP_URL", "https://archa.test")
+
+    class FakeBot:
+        def __init__(self):
+            self.allowed, self.sent = set(), []
+
+        async def send_chat_action(self, chat_id, action):
+            if chat_id not in self.allowed:
+                raise TelegramBadRequest(SendChatAction(chat_id=chat_id, action=action), "Bad Request: chat not found")
+
+        async def send_message(self, chat_id, text, reply_markup=None):
+            self.sent.append((chat_id, text))
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        bot = FakeBot()
+        bot.allowed.add(5)
+        svc = Service(bot, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                assert (await (await c.post("/api/tree", json={"title": "Ali"}, headers=H(5))).json())["ok"]
+                body = {"owner": 5, "kind": "red", "text": "Baxtli bo'ling!"}
+                r = await (await c.post("/api/wish", json=body, headers=H(6))).json()
+                assert r["code"] == "start" and r["link"] == "https://t.me/test_bot"
+                assert (await (await c.post("/api/write-access", json={"owner": 5}, headers=H(6))).json())["code"] == "start"
+                bot.allowed.add(6)   # ilovada «Ruxsat berish» yoki botda /start
+                r = await (await c.post("/api/write-access", json={"owner": 5, "fresh": True}, headers=H(6))).json()
+                assert r["ok"] and bot.sent and bot.sent[0][0] == 6 and "Ali" in bot.sent[0][1]
+                assert (await (await c.post("/api/write-access", json={"owner": 5, "fresh": True}, headers=H(6))).json())["ok"]
+                assert len(bot.sent) == 1   # salom xabari bir marta
+                r = await (await c.post("/api/wish", json=body, headers=H(6))).json()
+                assert r["ok"] and r["wish"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())

@@ -71,6 +71,7 @@ class Service:
         self.bot_username = bot_username
         self._sub_cache: dict[int, float] = {}
         self.seen: dict[int, tuple] = {}   # bazaga yozilgan foydalanuvchilar (ism, username) — web keshi
+        self.writable: set[int] = set()    # bot shaxsiy xabar yubora oladiganlar (tekshirilgan)
         self._channels: list[Channel] | None = None
         # Admin panelidan o'zgaradigan sozlamalar (.env dagilar boshlang'ich qiymat)
         self.card_number = config.card_number
@@ -204,6 +205,22 @@ class Service:
             InlineKeyboardButton(text=text, web_app=WebAppInfo(url=self.app_url(owner_id)))
         ]])
 
+    async def can_write(self, user_id: int) -> bool:
+        """Bot bu foydalanuvchiga yoza oladimi (botga /start bosgan yoki ilovada ruxsat bergan)."""
+        if self.bot is None or user_id in self.writable:
+            return True
+        try:
+            await self.bot.send_chat_action(user_id, "typing")
+        except TelegramForbiddenError:
+            return False
+        except TelegramAPIError as exc:   # "chat not found" — hali hech qachon yozishmagan
+            if "chat not found" in str(exc).lower():
+                return False
+            log.warning("Yozish ruxsatini tekshirib bo'lmadi (%s): %s", user_id, exc)
+            return True                   # Telegram nosozligida foydalanuvchini to'xtatmaymiz
+        self.writable.add(user_id)
+        return True
+
     async def send(self, user_id: int, text: str, markup: InlineKeyboardMarkup | None = None) -> bool:
         return await self.deliver(user_id, text, markup) == "ok"
 
@@ -225,6 +242,7 @@ class Service:
                 await asyncio.sleep(exc.retry_after + 0.5)
             except TelegramForbiddenError:
                 await self.db.set_blocked(user_id)
+                self.writable.discard(user_id)
                 self.seen.pop(user_id, None)   # qaytib kirsa — «bloklagan» belgisi olinadi
                 return "blocked"
             except TelegramAPIError as exc:

@@ -74,6 +74,48 @@
     } catch (_) {}
   }
 
+  // Tilak yozishdan oldin: bot foydalanuvchiga xabar yoza olishi shart (ruxsat yoki /start)
+  async function ensureWrite(owner) {
+    const r = await api('POST', '/api/write-access', { owner });
+    if (r.ok || r.code !== 'start') return true;
+    const granted = await new Promise((res) => {
+      try {
+        if (tg && tg.requestWriteAccess && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9')) {
+          return tg.requestWriteAccess((ok) => res(!!ok));
+        }
+      } catch (_) {}
+      res(false);
+    });
+    if (granted) {
+      const r2 = await api('POST', '/api/write-access', { owner, fresh: true });
+      if (r2.ok) return true;
+    }
+    startSheet(owner, r.link);
+    return false;
+  }
+
+  function startSheet(owner, link) {
+    const bg = sheet(`<div class="center" style="font-size:44px">🤖</div>
+      <h3 class="center" style="margin:6px 0 8px">Botga ruxsat bering</h3>
+      <p class="muted center" style="margin:0 0 16px">Tilak yozish uchun bot sizga xabar yubora olishi kerak — archa ochilganda va tilagingiz haqida shu yerdan xabar beramiz.</p>
+      <button class="btn ruby" data-allow>✅ Ruxsat berish</button>
+      ${link ? '<button class="btn ghost" data-bot style="margin-top:8px">🤖 Botni ochib, Start bosish</button>' : ''}
+      <button class="link" data-again style="margin-top:6px">Start bosdim — davom etish</button>`);
+    const go = async () => {
+      const r = await api('POST', '/api/write-access', { owner, fresh: true });
+      if (r.ok) { bg.remove(); wishForm(); } else toast('Hali ruxsat yo\'q — «Ruxsat berish» yoki botda Start bosing');
+    };
+    bg.querySelector('[data-allow]').onclick = () => {
+      try {
+        if (tg && tg.requestWriteAccess && tg.isVersionAtLeast('6.9')) return tg.requestWriteAccess((ok) => (ok ? go() : null));
+      } catch (_) {}
+      if (link) openLink(link);
+    };
+    const b = bg.querySelector('[data-bot]');
+    if (b) b.onclick = () => openLink(link);
+    bg.querySelector('[data-again]').onclick = go;
+  }
+
   function openLink(url) {
     if (tg && /^https:\/\/t\.me\//.test(url)) tg.openTelegramLink(url);
     else if (tg) tg.openLink(url);
@@ -595,7 +637,12 @@
       toast(o.mine ? 'Bu sizning sharingiz 🎄' : 'Bu tilakni faqat ' + v.title + ' o\'qiydi 🤫');
     }));
     const w = el.querySelector('[data-wish]');
-    if (w) w.onclick = () => wishForm();
+    if (w) w.onclick = async () => {
+      w.disabled = true;
+      const can = await ensureWrite(v.owner);
+      w.disabled = false;
+      if (can) wishForm();
+    };
     el.querySelector('[data-mine]').onclick = goMine;
   }
 
@@ -774,6 +821,7 @@
       });
       $send.disabled = false;
       if (r.code === 'sub') return wishForm(r.channels);
+      if (r.code === 'start') return startSheet(v.owner, r.link);
       if (r.code === 'free_used') { S.freeUsed = true; form.kind = cat.premium[0].kind; toast(r.message); return wishForm(); }
       if (!r.ok) { err.textContent = r.message; notify('error'); return; }
       if (r.code === 'credit') { S.me.credits = {}; toast(r.message); return wishForm(); }
