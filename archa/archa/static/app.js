@@ -37,14 +37,16 @@
   }
 
   async function api(method, path, body) {
-    const res = await fetch(path, {
-      method,
-      headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    let data = {};
-    try { data = await res.json(); } catch (_) { data = { ok: false, code: 'net', message: 'Tarmoq xatosi' }; }
-    return data;
+    try {
+      const res = await fetch(path, {
+        method,
+        headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return await res.json();
+    } catch (_) {
+      return { ok: false, code: 'net', message: "Internet bilan aloqa yo'q. Qayta urinib ko'ring." };
+    }
   }
 
   function startParam() {
@@ -316,9 +318,10 @@
     </div>`);
     bindChannels(el, () => createScreen());
     el.querySelector('[data-create]').onclick = async (e) => {
-      e.currentTarget.disabled = true;
+      const btn = e.currentTarget;
+      btn.disabled = true;
       const r = await api('POST', '/api/tree', { title: el.querySelector('[data-title]').value });
-      e.currentTarget.disabled = false;
+      btn.disabled = false;
       if (r.code === 'sub') return createScreen(r.channels);
       if (!r.ok) { el.querySelector('[data-err]').textContent = r.message; return; }
       notify('success');
@@ -441,9 +444,10 @@
     setTimeout(() => input.focus(), 250);
     bg.querySelector('[data-try]').onclick = async (e) => {
       if (!input.value.trim()) return;
-      e.currentTarget.disabled = true;
+      const btn = e.currentTarget;
+      btn.disabled = true;
       const r = await api('POST', `/api/wish/${o.id}/riddle`, { answer: input.value });
-      e.currentTarget.disabled = false;
+      btn.disabled = false;
       if (!r.ok) { bg.querySelector('[data-err]').textContent = r.message; return; }
       if (r.solved) {
         notify('success');
