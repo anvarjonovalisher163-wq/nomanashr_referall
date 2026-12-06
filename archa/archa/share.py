@@ -29,8 +29,8 @@ def _image(path: str) -> Image.Image:
 
 
 def key(bg: str, tree: str, kinds: list[str]) -> str:
-    # v2 — sharlar rasmi yangilandi (eski ulashish rasmlari qayta chiziladi)
-    return hashlib.sha1(f"v2|{bg}|{tree}|{','.join(kinds)}".encode()).hexdigest()[:12]
+    # v3 — sharlar rasmi yangilandi (eski ulashish rasmlari qayta chiziladi)
+    return hashlib.sha1(f"v3|{bg}|{tree}|{','.join(kinds)}".encode()).hexdigest()[:12]
 
 
 def render(bg_path: Path, tree_path: Path, slots: list[dict], kinds: list[str]) -> bytes:
