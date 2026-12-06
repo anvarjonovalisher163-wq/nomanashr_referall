@@ -196,6 +196,9 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 /* Fon musiqasi tugmasi */
 .music-btn { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 40; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: rgba(10,22,20,.72); color: var(--ink); font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); cursor: pointer; }
 .music-btn.off { opacity: .55; }
+/* oyna, tilak formasi yoki klaviatura ochiq bo'lsa — musiqa tugmasi matn va tugmalarni yopmasin */
+body.quiet .music-btn, body:has(.sheet-bg) .music-btn, body:has(input:focus, textarea:focus) .music-btn { opacity: 0; pointer-events: none; }
+.music-btn { transition: opacity .2s; }
 /* premium: undash, media, salyut, yaltirash */
 .nudge { display: block; width: 100%; margin-top: 10px; text-align: left; font-size: 12.5px; line-height: 1.45; color: #5a2a00; background: linear-gradient(135deg, #fff1c9, #ffd98a); border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 14px -8px rgba(160, 90, 0, .6); }
 .nudge .cta { display: block; font-style: normal; margin-top: 6px; color: var(--ruby); font-weight: 800; }

@@ -146,6 +146,7 @@
     clearInterval(timer);
     if (headerScroll) { window.removeEventListener('scroll', headerScroll); headerScroll = null; }
     setHeader(BASE_COLOR);
+    document.body.classList.remove('quiet');
     $app.innerHTML = '';
     const el = h(html);
     $app.appendChild(el);
@@ -744,6 +745,7 @@
       <div class="gap"></div>
       <button class="btn ruby" data-send>✍️ Tilakni yuborish</button>
     </div>`);
+    document.body.classList.add('quiet');   // musiqa tugmasi forma ustiga chiqmasin
 
     bindChannels(el, () => wishForm());
     el.querySelector('[data-back]').onclick = friendScreen;
@@ -1002,7 +1004,7 @@
     const bg = sheet(`<div class="center" style="font-size:44px;margin-top:-4px">🎄</div>
       <h2 class="h2 center">Tilagingiz osildi!</h2>
       <p class="muted center">${extra || `${esc(S.view ? S.view.title : '')} uni 1-yanvar 00:00 da o'qiydi.`} Endi o'z archangizni yarating — do'stlaringiz sizga ham tilak qoldirsin.</p>
-      ${wasFree && S.view && !S.opened ? `<button class="nudge" data-upsell><span>🎈 Bepul sharingiz osildi! Endi tasavvur qiling: 1-yanvar, ${esc(S.view.title)} archani ochadi — va <b>sizning ovozingiz</b> yangraydi, ekranda salyut otiladi 🎆</span><i class="cta">⭐ Premium shar qo'shish →</i></button>` : ''}
+      ${wasFree && !S.me.free && S.view && !S.opened ? `<button class="nudge" data-upsell><span>🎈 Bepul sharingiz osildi! Endi tasavvur qiling: 1-yanvar, ${esc(S.view.title)} archani ochadi — va <b>sizning ovozingiz</b> yangraydi, ekranda salyut otiladi 🎆</span><i class="cta">⭐ Premium shar qo'shish →</i></button>` : ''}
       <button class="btn gold" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
       <button class="link" style="width:100%" data-close>Yopish</button>`);
     const up = bg.querySelector('[data-upsell]');
