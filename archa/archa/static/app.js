@@ -164,7 +164,7 @@
     clearInterval(timer);
     if (headerScroll) { window.removeEventListener('scroll', headerScroll); headerScroll = null; }
     setHeader(BASE_COLOR);
-    document.body.classList.remove('quiet');
+    document.body.classList.remove('quiet', 'home-on');
     $app.innerHTML = '';
     const el = h(html);
     $app.appendChild(el);
@@ -240,16 +240,20 @@
   // Har bir shar: archa shoxiga ip bilan osilgan (shox — haqiqiy 3D render), ip tepasidan tebranadi.
   const rand = (id, k) => { const x = Math.sin(id * 9301 + k * 49297) * 233280; return x - Math.floor(x); };
 
+  // Bo'sh archa: sharlar o'rnida xira «kutayotgan» sharlar — bosilsa, havola yuboriladi
+  const GHOSTS = ['red', 'gold', 'blue', 'kristall', 'naqsh', 'yurak', 'qor'];
+  const ornList = (view) => (view.ghosts ? GHOSTS.map((k, i) => ({ id: -1 - i, kind: k, ghost: true })) : view.ornaments);
+
   function treeHtml(view, opened) {
     const th = themeOf(view);
-    const placed = assignSlots(view.ornaments, slotsOf(th.tree));
-    const extra = view.ornaments.length - placed.length;
+    const placed = assignSlots(ornList(view), slotsOf(th.tree));
+    const extra = view.ghosts ? 0 : view.ornaments.length - placed.length;
     const tip = (themeMeta.trees[th.tree] || { tip: 0.06 }).tip;
     const balls = placed.map(({ o, slot }, i) => {
         const amp = (1.6 + rand(o.id, 2) * 1.6).toFixed(2);
         const dur = (3.2 + rand(o.id, 3) * 2.2).toFixed(2);
-        const ice = frosted(o, opened);
-        return `<button class="orn ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''}" data-i="${i}" data-id="${o.id}">
+        const ice = !o.ghost && frosted(o, opened);
+        return `<button class="orn ${o.ghost ? 'ghost' : ''} ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''}" data-i="${i}" data-id="${o.id}">
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
             <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png?v=3" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png?v=3" alt="">` : ''}
@@ -274,7 +278,7 @@
     const tree = root.querySelector('[data-tree]');
     if (!tree) return;
     const th = themeOf(view);
-    const placed = assignSlots(view.ornaments, slotsOf(th.tree));
+    const placed = assignSlots(ornList(view), slotsOf(th.tree));
     if (tree.matches('.screen > .tree:first-child')) matchHeader(tree, th.bg);
     const mask = treeMask(th.tree, () => { place(); sparkle(tree, mask, th.tree); });
     sparkle(tree, mask, th.tree);
@@ -486,37 +490,84 @@
     };
   }
 
+  // Chiziqli ikonkalar (emoji o'rniga) — bosh sahifa va menyu uchun
+  const ICON = {
+    send: '<path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4z"/>',
+    more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+    link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+    brush: '<path d="M14 4l6 6-9 9H5v-6z"/><path d="m12 6 6 6"/>',
+    gift: '<rect x="3" y="8" width="18" height="13" rx="1.5"/><path d="M3 12h18M12 8v13"/><path d="M12 8c-2-4-6-4-6-1.5S10 8 12 8c2 0 6 1 6-1.5S14 4 12 8z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>',
+    chev: '<path d="m9 6 6 6-6 6"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
+    tree: '<path d="M12 3 6 11h3l-4 6h14l-4-6h3z"/><path d="M12 17v4"/>',
+  };
+  const icon = (k) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+
+  // Archa sahnasi (to'liq ekran): tepada ism va taymer, o'rtada archa, pastda panel
+  function sceneHtml(view, opened, kicker, dock) {
+    const c = countdownParts();
+    return `<section class="scene" data-scene>
+        <img class="scene-bg" src="${thImg('bg', themeOf(view).bg)}" alt="">
+        <header class="scene-top">
+          <div class="kicker">${kicker}</div>
+          <h1 class="scene-title">${esc(view.title)}</h1>
+          ${opened ? '<div class="kicker gold">Tilaklar ochildi · Yangi yil muborak</div>'
+            : `<div class="clock" data-count>${[['d', 'kun'], ['h', 'soat'], ['m', 'daqiqa'], ['s', 'soniya']].map(([k, l], i) =>
+                `${i ? '<i>:</i>' : ''}<span><b data-k="${k}">${pad(c[k])}</b><small>${l}</small></span>`).join('')}</div>`}
+          ${S.preview && view.isMine ? '<button class="preview-tag" data-preview="0">Sinov rejimi — chiqish</button>' : ''}
+        </header>
+        <div class="scene-tree">${treeHtml(view, opened)}</div>
+        <footer class="dock">${dock}</footer>
+      </section>`;
+  }
+  function sceneFit(el, view) {
+    document.body.classList.add('home-on');
+    const scene = el.querySelector('[data-scene]');
+    const fit = () => {   // archa: tepadagi sarlavha va pastdagi panel orasidagi joyga to'liq sig'adi
+      const box = scene.querySelector('.scene-tree'), tree = box.querySelector('.tree');
+      const W = box.clientWidth, H = box.clientHeight;
+      const w = Math.min(W * 1.06, H / TREE_RATIO);
+      tree.style.cssText = `width:${w}px;height:${w * TREE_RATIO}px;left:${(W - w) / 2}px;top:${H - w * TREE_RATIO}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    matchHeader(scene, themeOf(view).bg);
+  }
+
   function myTreeScreen(fresh) {
     const t = S.myTree;
     const opened = S.opened;
     const premium = t.ornaments.filter((o) => o.premium).length;
-    const el = setMain(`<div class="screen">
-      ${treeHtml(t, opened)}
-      ${opened ? '' : countdownHtml()}
-      <div class="gap"></div>
-      <div class="stats">
-        <div class="stat glass"><img src="${IMG}ball-red.png?v=3" alt=""><div><b>${t.count}</b><small>tilak</small></div></div>
-        <div class="stat glass"><img src="${IMG}ball-kristall.png?v=3" alt=""><div><b>${premium}</b><small>premium shar</small></div></div>
-      </div>
-      <div class="gap"></div>
-      ${S.preview ? `<div class="nudge" style="margin-bottom:10px">👁 <b>Sinov rejimi</b> — archa 1-yanvardagidek ochilgan. Buni faqat siz ko'ryapsiz, boshqalarda hamma narsa yopiq.
-        <button class="link" style="width:100%;margin-top:4px;color:var(--ruby);font-weight:800" data-preview="0">↩ Sinovdan chiqish</button></div>` : ''}
-      ${opened ? `<button class="btn ghost small" style="margin-bottom:12px" data-decor>🎨 Archani bezash</button>${openedListHtml(t)}` : `
-        <button class="btn gold" data-share>📨 Do'stlarga yuborish</button>
-        <div class="row" style="margin-top:8px"><button class="btn ghost small" data-copy>🔗 Havolani nusxalash</button><button class="btn ghost small" data-decor>🎨 Bezash</button></div>
-        <button class="btn ghost small" style="margin-top:8px" data-gift>🎁 Botda yo'q do'stga tilak yozish</button>
-        ${(S.gifts || []).length ? `<button class="link" style="width:100%" data-gifts>Sovg'a tilaklarim · ${S.gifts.filter((g) => !g.claimed).length} ta kutmoqda</button>` : ''}
-        ${(S.catalog.packs || []).length ? `<button class="btn ghost small" style="margin-top:8px" data-packs>🎁 Shar paketlari${Object.values(S.me.credits || {}).some((n) => n > 0) ? ' · sizda ' + Object.values(S.me.credits).reduce((a, b) => a + b, 0) + ' ta' : ''}</button>` : ''}
-        ${S.me.admin ? '<button class="link" style="width:100%" data-preview="1">👁 Sinov: 1-yanvardagidek ochib ko\'rish</button><button class="link" style="width:100%" data-admin>⚙️ Admin: cheklar va statistika</button>' : ''}
-        <p class="muted center" style="font-size:13px;margin-top:14px">${t.count ? "Sharlar muzlagan 🧊 — 1-yanvar 00:00 da eriydi. Qulfcha osilgan sharning topishmog'ini yechsangiz, oldinroq o'qiysiz." : "Hali tilak yo'q. Havolani guruh va do'stlaringizga yuboring!"}</p>`}
+    const waiting = (S.gifts || []).filter((g) => !g.claimed).length;
+    const tv = { ...t, ghosts: !t.count && !opened };
+    const el = setMain(`<div class="screen home">
+      ${sceneHtml(tv, opened, 'Yangi yil archasi', `
+          ${!t.count && !opened ? `<p class="dock-note">Archangiz tayyor. Havolani yuboring — do'stlaringiz tilak osadi.</p>`
+            : `<div class="dock-stats"><span><b>${t.count}</b>tilak</span><span><b>${premium}</b>premium</span>${waiting ? `<span><b>${waiting}</b>sovg'a kutmoqda</span>` : ''}</div>`}
+          <div class="dock-row">
+            ${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
+            <button class="dock-more" data-more aria-label="Yana">${icon('more')}</button>
+          </div>`)}
+      ${opened ? `<div class="after" data-list>${openedListHtml(t)}</div>` : ''}
     </div>`);
-    layoutTree(el, t);
+    sceneFit(el, tv);
+    const read = el.querySelector('[data-read]');
+    if (read) read.onclick = () => el.querySelector('[data-list]').scrollIntoView({ behavior: 'smooth' });
+    el.querySelector('[data-more]').onclick = () => homeMenu(t, opened);
+    el.querySelectorAll('.orn.ghost').forEach((b) => (b.onclick = () => { haptic(); shareTree(t); }));
+    layoutTree(el, tv);
     tickCountdown(el);
     const share = el.querySelector('[data-share]');
     if (share) share.onclick = () => shareTree(t);
     const copy = el.querySelector('[data-copy]');
     if (copy) copy.onclick = () => copyText(t.link);
-    el.querySelector('[data-decor]').onclick = themeSheet;
+    const decor = el.querySelector('[data-decor]');
+    if (decor) decor.onclick = themeSheet;
     const giftBtn = el.querySelector('[data-gift]');
     if (giftBtn) giftBtn.onclick = startGift;
     const giftsBtn = el.querySelector('[data-gifts]');
@@ -530,10 +581,36 @@
     }));
     const adm = el.querySelector('[data-admin]');
     if (adm) adm.onclick = () => { location.href = '/admin'; };
-    el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
+    el.querySelectorAll('.orn:not(.ghost)').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
     el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.wish))));
     if (fresh) setTimeout(() => toast('Archa tayyor! Endi havolani yuboring 🎁'), 300);
     justHung = null;
+  }
+
+  function homeMenu(t, opened) {
+    haptic();
+    const waiting = (S.gifts || []).filter((g) => !g.claimed).length;
+    const credits = Object.values(S.me.credits || {}).reduce((a, b) => a + b, 0);
+    const items = [
+      ['copy', 'link', 'Havolani nusxalash', "Guruh yoki chatga o'zingiz joylang"],
+      ['decor', 'brush', 'Archani bezash', "Fon va archa ko'rinishi"],
+      ...(opened ? [] : [['gift', 'gift', "Botda yo'q do'stga tilak", "Havola orqali do'stingizga tilak yuboring"]]),
+      ...((S.gifts || []).length ? [['gifts', 'mail', "Sovg'a tilaklarim", waiting ? waiting + ' ta kutmoqda' : 'Hammasi olingan']] : []),
+      ...((S.catalog.packs || []).length ? [['packs', 'bag', 'Shar paketlari', credits ? 'Sizda ' + credits + ' ta shar bor' : "Bir nechta do'stga — arzonroq"]] : []),
+      ...(S.me.admin && !S.preview ? [['preview', 'eye', "Sinov: ochib ko'rish", "1-yanvardagidek — faqat sizga ko'rinadi"]] : []),
+      ...(S.me.admin ? [['admin', 'gear', 'Admin panel', 'Cheklar, statistika, sozlamalar']] : []),
+    ];
+    const bg = sheet(`<div class="menu">${items.map(([k, ic, title, sub]) =>
+      `<button class="menu-item" data-m="${k}"><span class="mi">${icon(ic)}</span><span class="mt"><b>${title}</b><small>${esc(sub)}</small></span>${icon('chev')}</button>`).join('')}</div>
+      <button class="menu-close" data-close>Yopish</button>`);
+    bg.firstElementChild.classList.add('warm');
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+    const act = {
+      copy: () => copyText(t.link), decor: themeSheet, gift: startGift, gifts: giftsSheet, packs: packsSheet,
+      preview: () => { sessionStorage.setItem('archa-preview', '1'); load(); },
+      admin: () => { location.href = '/admin'; },
+    };
+    bg.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { bg.remove(); act[b.dataset.m](); }));
   }
 
   function openedListHtml(t) {
@@ -741,17 +818,19 @@
   // ------------------------------------------------------------------ do'st archasi
   function friendScreen() {
     const v = S.view;
-    const el = setMain(`<div class="screen">
-      ${treeHtml(v, false)}
-      ${S.opened ? '' : countdownHtml()}
-      <div class="gap"></div>
-      ${S.opened
-        ? `<p class="muted center">Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak! 🎆</p>`
-        : `<p class="muted center" style="margin:0 0 12px"><b style="color:var(--gold);font-size:16px">🎄 ${esc(v.title)}ning archasi</b><br>Shisha sharni tanlang, tilak yozing — u 1-yanvar 00:00 da o'qiydi. Allaqachon <b style="color:var(--ink)">${v.count}</b> ta tilak osilgan.</p>
-           <button class="btn ruby" data-wish>✍️ Tilak yozish</button>`}
-      ${v.ornaments.some((o) => o.mine) && !S.opened ? '<p class="muted center" style="font-size:12.5px;margin:10px 0 0">Yorqin porlab turgan — sizning sharingiz. Bosib, tilakni ko\'rish yoki o\'chirish mumkin.</p>' : ''}
-      <button class="link" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
+    const mine = v.ornaments.some((o) => o.mine);
+    const el = setMain(`<div class="screen home">
+      ${sceneHtml(v, S.opened, "Do'stingiz archasi", `
+        <p class="dock-note">${S.opened ? "Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak!"
+          : mine ? "Yorqin porlayotgan — sizning sharingiz. Bosib, tilakni ko'rish yoki o'chirish mumkin."
+          : `Shar tanlang va tilak yozing — ${esc(v.title)} uni 1-yanvar 00:00 da o'qiydi.`}</p>
+        <div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span></div>
+        <div class="dock-row">
+          ${S.opened ? '' : `<button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>`}
+          <button class="${S.opened ? 'btn prime' : 'dock-more'}" data-mine aria-label="Mening archam">${S.opened ? (S.myTree ? 'Mening archam' : "O'z archamni yaratish") : icon('tree')}</button>
+        </div>`)}
     </div>`);
+    sceneFit(el, v);
     layoutTree(el, v);
     tickCountdown(el);
     el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => {
@@ -759,7 +838,7 @@
       if (!o) return;
       haptic();
       if (o.mine && !S.opened) return myWishSheet(o);
-      toast(o.mine ? 'Bu sizning sharingiz 🎄' : 'Bu tilakni faqat ' + v.title + ' o\'qiydi 🤫');
+      toast(o.mine ? 'Bu sizning sharingiz' : 'Bu tilakni faqat ' + v.title + ' o\'qiydi');
     }));
     const w = el.querySelector('[data-wish]');
     if (w) w.onclick = async () => {
