@@ -5,6 +5,7 @@ Faqat adminlar (ADMIN_IDS yoki bazadagi adminlar). Bot sozlamalari, matnlar va a
 from __future__ import annotations
 
 import asyncio
+import json
 import csv
 import hashlib
 import html
@@ -99,6 +100,8 @@ class AdminAPI:
         r.add_get("/api/admin/broadcast", self.broadcast_status)
         r.add_post("/api/admin/broadcast", self.broadcast)
         r.add_post("/api/admin/broadcast/stop", self.broadcast_stop)
+        r.add_get("/api/admin/ad-draft", self.ad_draft)
+        r.add_post("/api/admin/ad-draft/delete", self.ad_draft_delete)
         BotSettingsAPI(self).routes(app)
 
     # ------------------------------------------------------------------ himoya
@@ -425,12 +428,19 @@ class AdminAPI:
         segment = data.get("segment")
         if segment not in SEGMENTS:
             return _fail("Kimga yuborishni tanlang.")
-        text = _format(str(data.get("text", "")))
-        image = self._media_path(str(data.get("image") or ""))
-        if not text and not image:
-            return _fail("Xabar matnini yozing.")
-        if len(text) > (1000 if image else 3800):
-            return _fail("Xabar juda uzun." + (" Rasm bilan 1000 belgigacha." if image else ""))
+        draft = None
+        text, image = "", None
+        if data.get("source") == "bot":
+            draft = self._draft()
+            if not draft:
+                return _fail("Avval botga /elon deb yozib, e'lon xabarini yuboring.")
+        else:
+            text = _format(str(data.get("text", "")))
+            image = self._media_path(str(data.get("image") or ""))
+            if not text and not image:
+                return _fail("Xabar matnini yozing.")
+            if len(text) > (1000 if image else 3800):
+                return _fail("Xabar juda uzun." + (" Rasm bilan 1000 belgigacha." if image else ""))
         rows = None
         if str(data.get("buttons") or "").strip():
             try:
@@ -444,8 +454,30 @@ class AdminAPI:
         self.job = {"segment": self._label(segment), "total": len(ids), "sent": 0, "failed": 0, "blocked": 0,
                     "skipped": 0, "done": False, "test": test, "started": datetime.now().isoformat()}
         recheck = segment == "unsub" and not test
-        self._spawn(self._run(ids, text, image, rows, recheck))
+        self._spawn(self._run(ids, text, image, rows, recheck, draft))
         return _ok(job=self._job_view())
+
+    def _draft(self) -> dict | None:
+        """Admin botga /elon bilan yozgan xabar (copy_message bilan aynan nusxalanadi)."""
+        try:
+            d = json.loads(self.db.get("ad_draft") or "null")
+        except ValueError:
+            return None
+        return d if isinstance(d, dict) and d.get("chat_id") and d.get("message_id") else None
+
+    async def ad_draft(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        d = self._draft()
+        return _ok(draft={"kind": d.get("kind", "text"), "preview": d.get("preview", "")} if d else None)
+
+    async def ad_draft_delete(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        await self.db.set("ad_draft", "")
+        return _ok()
 
     async def broadcast_stop(self, request: web.Request) -> web.Response:
         """Yuborilayotgan e'lonni to'xtatish: navbatdagi odamdan oldin to'xtaydi, yuborilganlar qoladi."""
@@ -458,7 +490,8 @@ class AdminAPI:
         self.job["stopping"] = True
         return _ok(job=self._job_view())
 
-    async def _run(self, ids: list[int], text: str, image: Path | None, rows, recheck: bool) -> None:
+    async def _run(self, ids: list[int], text: str, image: Path | None, rows, recheck: bool,
+                   draft: dict | None = None) -> None:
         result, job = BroadcastResult(total=len(ids)), self.job
         file_id: list[str] = []
         fixed: InlineKeyboardMarkup | None = None
@@ -467,7 +500,9 @@ class AdminAPI:
 
         async def send(uid: int):
             markup = fixed if fixed or not rows else build_markup(rows, self.w.bot_username, uid)
-            if image:
+            if draft:   # botga yozilgan xabar — shrift, emoji, media bilan aynan nusxa
+                await self.bot.copy_message(uid, draft["chat_id"], draft["message_id"], reply_markup=markup)
+            elif image:
                 photo = file_id[0] if file_id else FSInputFile(image)
                 msg = await self.bot.send_photo(uid, photo, caption=text or None, reply_markup=markup)
                 if not file_id and msg.photo:

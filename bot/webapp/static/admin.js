@@ -15,7 +15,7 @@
     ct: null,      // /api/admin/contest
     ch: null,      // kanallar
     aud: null,     // auditoriyalar
-    msg: { segment: 'all', text: '', image: '', buttons: '' },
+    msg: { segment: 'all', text: '', image: '', buttons: '', source: 'bot' },
     job: null,
     bot: null,     // bot sozlamalari
     texts: null,
@@ -414,17 +414,36 @@
       (A.aud ? '<div class="grid2">' + aud + '</div>' : loading()) +
       (approx ? '<div class="tiny muted" style="padding:0 6px">«Obuna bo\'lmaganlar»ning obunasi yuborishdan oldin qayta tekshiriladi — obuna bo\'lganlarga bormaydi.</div>' : '') +
       '<div class="label">Xabar</div>' +
-      '<textarea data-m="text" rows="6" maxlength="3800" placeholder="Konkursimizda ishtirok eting…" style="' + fieldCss + '">' + esc(m.text) + '</textarea>' +
-      '<div class="tiny muted" style="padding:0 6px">**qalin** va _qiya_ yozish mumkin.</div>' +
-      (m.image ? '<div style="position:relative"><img class="puzzle-img" src="' + esc(m.image) + '" alt="">' +
-        '<button class="round-btn" data-a="msg-img-del" aria-label="Rasmni olib tashlash" style="position:absolute;right:10px;top:10px;width:36px;height:36px">' + I.cross + '</button></div>'
-        : '<button class="chip lg" data-a="msg-img" style="border:0;cursor:pointer;gap:6px;align-self:flex-start">' + I.image.replace(/20/g, '16') + 'Rasm qo\'shish</button>') +
+      '<div class="row" style="gap:6px"><button class="tab' + (m.source === 'bot' ? ' on' : '') + '" data-a="src" data-s="bot">Botga yozilgan xabar</button>' +
+      '<button class="tab' + (m.source !== 'bot' ? ' on' : '') + '" data-a="src" data-s="panel">Shu yerda yozish</button></div>' +
+      (m.source === 'bot' ? draftCard() : panelEditor(m)) +
       '<details' + (m.buttons ? ' open' : '') + ' style="background:#fff;border-radius:20px;padding:12px 14px"><summary style="font-weight:600;cursor:pointer">Tugmalar (ixtiyoriy)</summary>' +
       '<textarea data-m="buttons" rows="3" placeholder="Taklif qilish - ref" style="' + fieldCss + ';background:var(--bg);margin:10px 0 8px">' + esc(m.buttons) + '</textarea>' + BUTTONS_HELP + '</details>' +
       (count ? '<div class="card lilac" style="padding:12px 16px"><div class="small sub">' + (approx ? '~' : '') + num(count) + ' kishiga taxminan ' + Math.max(1, Math.ceil(count / 25 / 60)) + ' daqiqada yetib boradi</div></div>' : '') +
       '<button class="pill-btn tall" data-a="send"' + (busy || !count ? ' disabled' : '') + '>' + (approx ? '~' : '') + num(count) + ' kishiga yuborish<span class="arrow">' + I.arrow + '</span></button>' +
       '<button class="soft-btn" data-a="send-test"' + (busy ? ' disabled' : '') + '>Avval o\'zimga sinab ko\'rish</button>' +
       '</div>' + nav('send');
+  }
+  var KIND = { text: 'Matn', photo: 'Rasm', video: 'Video', animation: 'GIF', document: 'Fayl', audio: 'Audio', voice: 'Ovozli xabar', video_note: 'Dumaloq video', sticker: 'Stiker', poll: 'So\'rovnoma' };
+  function draftCard() {
+    var d = A.draft;
+    var how = '<div class="small" style="line-height:1.55">1. Botga <b>/elon</b> deb yozing.<br>2. E\'lonni oddiy xabar qilib yuboring — qalin, qiya, havola, spoiler, emoji, rasm yoki video bilan.<br>' +
+      '3. Shu yerga qayting: xabar <b>aynan siz yozgandek</b> boradi.</div>';
+    if (d === undefined) return '<div class="card white">' + loading() + '</div>';
+    if (!d) return '<div class="card yellow" style="gap:10px"><span style="font-weight:600">Hali e\'lon yozilmagan</span>' + how +
+      '<button class="soft-btn" data-a="draft-reload" style="background:#fff">Yozib bo\'ldim — yangilash</button></div>';
+    return '<div class="card white" style="gap:10px"><div class="between"><span class="chip mint">' + esc(KIND[d.kind] || d.kind) + ' · tayyor</span>' +
+      '<button class="chip" data-a="draft-del" style="border:0;cursor:pointer;color:#B3261E">O\'chirish</button></div>' +
+      (d.preview ? '<div class="small" style="white-space:pre-wrap;line-height:1.45;max-height:180px;overflow:hidden">' + esc(d.preview) + (d.preview.length >= 300 ? '…' : '') + '</div>' : '') +
+      '<div class="tiny muted" style="line-height:1.5">Bu faqat qisqa ko\'rinish. Haqiqiy ko\'rinishini «O\'zimga sinab ko\'rish» bilan tekshiring. Boshqa e\'lon uchun botga yana <b>/elon</b> deb yozing.</div>' +
+      '<button class="soft-btn" data-a="draft-reload">Yangilash</button></div>';
+  }
+  function panelEditor(m) {
+    return '<textarea data-m="text" rows="6" maxlength="3800" placeholder="Konkursimizda ishtirok eting…" style="' + fieldCss + '">' + esc(m.text) + '</textarea>' +
+      '<div class="tiny muted" style="padding:0 6px">**qalin** va _qiya_ yozish mumkin.</div>' +
+      (m.image ? '<div style="position:relative"><img class="puzzle-img" src="' + esc(m.image) + '" alt="">' +
+        '<button class="round-btn" data-a="msg-img-del" aria-label="Rasmni olib tashlash" style="position:absolute;right:10px;top:10px;width:36px;height:36px">' + I.cross + '</button></div>'
+        : '<button class="chip lg" data-a="msg-img" style="border:0;cursor:pointer;gap:6px;align-self:flex-start">' + I.image.replace(/20/g, '16') + 'Rasm qo\'shish</button>');
   }
 
   // ======================================================= SOZLAMALAR
@@ -594,6 +613,14 @@
     });
   }
 
+  function loadDraft() {
+    api('/api/admin/ad-draft').then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      A.draft = r.draft;
+      if (S.screen === 'send') rerender();
+    });
+  }
+
   function pollJob() {
     clearTimeout(A.jobTimer);
     api('/api/admin/broadcast').then(function (r) {
@@ -608,7 +635,7 @@
   function open(screen) {
     if (screen === 'home') { A.ov = null; load('/api/admin/overview', 'ov'); load('/api/admin/activity', 'act'); }
     if (screen === 'contest') { load('/api/admin/contest', 'ct'); }
-    if (screen === 'send') { load('/api/admin/audiences', 'aud'); pollJob(); }
+    if (screen === 'send') { load('/api/admin/audiences', 'aud'); pollJob(); loadDraft(); }
     if (screen === 'settings') { load('/api/admin/channels', 'ch'); load('/api/admin/bot', 'bot'); }
     if (screen === 'texts') { load('/api/admin/texts', 'texts'); }
     if (screen === 'admins') { load('/api/admin/bot', 'bot'); }
@@ -654,12 +681,14 @@
     var m = A.msg;
     var box = document.querySelector('[data-m="text"]');
     if (box) m.text = box.value;
-    if (!m.text.trim() && !m.image) { toast('Xabar matnini yozing.'); return; }
+    var fromBot = m.source === 'bot';
+    if (fromBot && !A.draft) { toast("Avval botga /elon deb yozib, e'lonni yuboring."); return; }
+    if (!fromBot && !m.text.trim() && !m.image) { toast('Xabar matnini yozing.'); return; }
     var go = function () {
-      api('/api/admin/broadcast', { segment: m.segment, text: m.text, image: m.image, buttons: m.buttons, test: !!test }).then(function (r) {
+      api('/api/admin/broadcast', { segment: m.segment, source: fromBot ? 'bot' : 'panel', text: m.text, image: m.image, buttons: m.buttons, test: !!test }).then(function (r) {
         if (!r.ok) { toast(r.message); return; }
         A.job = r.job;
-        if (!test) { m.text = ''; m.image = ''; m.buttons = ''; }
+        if (!test && !fromBot) { m.text = ''; m.image = ''; m.buttons = ''; }
         haptic('success');
         rerender();
         pollJob();
@@ -786,6 +815,13 @@
       case 'msg-img-del': A.msg.image = ''; rerender(); break;
       case 'send': sendBroadcast(false); break;
       case 'send-test': sendBroadcast(true); break;
+      case 'src': A.msg.source = el.dataset.s; if (A.msg.source === 'bot') loadDraft(); rerender(); break;
+      case 'draft-reload': A.draft = undefined; rerender(); loadDraft(); break;
+      case 'draft-del':
+        confirmBox("Saqlangan e'lon o'chirilsinmi?").then(function (ok) {
+          if (ok) api('/api/admin/ad-draft/delete', {}).then(function () { A.draft = null; rerender(); });
+        });
+        break;
       case 'send-stop':
         confirmBox("E'lon yuborish to'xtatilsinmi? Yuborilganlar qoladi, qolganlarga bormaydi.").then(function (ok) {
           if (!ok) return;
@@ -943,6 +979,6 @@
     if (!r.ok) { fatal(r.message); return; }
     if (!r.is_admin) { fatal('Bu panel faqat bot adminlari uchun.'); return; }
     A.me = r;
-    open(location.hash === '#contest' ? 'contest' : 'home');
+    open(location.hash === '#contest' ? 'contest' : location.hash === '#admin-send' ? 'send' : 'home');
   });
 })();
