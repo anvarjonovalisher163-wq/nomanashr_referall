@@ -975,3 +975,52 @@ def test_sales_features(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_admin_grants(tmp_path, monkeypatch):
+    """Admin bloggerga premium shar sovg'a qiladi: paketga qo'shiladi, to'lovsiz osiladi, qaytarib olinadi."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "g.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Malika"}, headers=H(5))
+                await c.get("/api/state?t=5", headers=H(9))
+                await db.conn.execute("UPDATE users SET username = 'blogerjon' WHERE user_id = 9")
+                await db.conn.commit()
+
+                assert (await c.get("/api/admin/grants", headers=H(9))).status == 403
+                bad = await (await c.post("/api/admin/grant", json={"user": "@yoq", "items": {"yulduz": 1}}, headers=H(1))).json()
+                assert not bad["ok"]
+                bad = await (await c.post("/api/admin/grant", json={"user": "9", "items": {"red": 2}}, headers=H(1))).json()
+                assert not bad["ok"]
+                r = await (await c.post("/api/admin/grant", json={"user": "https://t.me/Blogerjon",
+                                                                   "items": {"yulduz": 2, "salyut": 1, "red": 5},
+                                                                   "note": "Instagram video"}, headers=H(1))).json()
+                assert r["ok"] and r["total"] == 3
+                assert await db.credits(9) == {"yulduz": 2, "salyut": 1}
+
+                # bloger to'lovsiz osadi
+                w = await (await c.post("/api/wish", json={"owner": 5, "kind": "yulduz", "text": "Baxtli bo'ling!",
+                                                            "pay": "credit"}, headers=H(9))).json()
+                assert w["ok"] and w["credits"] == {"yulduz": 1, "salyut": 1}
+
+                g = await (await c.get("/api/admin/grants", headers=H(1))).json()
+                item = g["items"][0]
+                assert item["note"] == "Instagram video" and item["used"] == 1 and item["left"] == 2
+                assert len(g["kinds"]) >= 14
+
+                rv = await (await c.post(f"/api/admin/grant/{item['id']}/revoke", json={}, headers=H(1))).json()
+                assert rv["ok"] and rv["taken"] == 2 and await db.credits(9) == {}
+                again = await (await c.post(f"/api/admin/grant/{item['id']}/revoke", json={}, headers=H(1))).json()
+                assert not again["ok"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())

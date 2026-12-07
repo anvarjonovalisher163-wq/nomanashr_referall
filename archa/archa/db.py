@@ -70,6 +70,17 @@ CREATE TABLE IF NOT EXISTS credits (
     PRIMARY KEY (user_id, kind)
 );
 
+-- Admin sovg'a qilgan premium sharlar (bloggerlar va h.k.): credits ga qo'shiladi, bu yerda tarixi
+CREATE TABLE IF NOT EXISTS grants (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL,
+    items      TEXT NOT NULL,          -- JSON: {"yulduz": 2, "salyut": 1}
+    note       TEXT NOT NULL DEFAULT '',
+    by_id      INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    revoked    INTEGER NOT NULL DEFAULT 0   -- qaytarib olingan sharlar soni (-1: olinadigani qolmagan)
+);
+
 -- Sotib olingan premium bezaklar (fon / archa): "bg:kamin", "tree:atlas"
 CREATE TABLE IF NOT EXISTS owned_themes (
     user_id INTEGER NOT NULL,
@@ -226,6 +237,13 @@ class Database:
 
     async def get_user(self, user_id: int) -> aiosqlite.Row | None:
         return await self._one("SELECT * FROM users WHERE user_id = ?", user_id)
+
+    async def find_user(self, q: str) -> aiosqlite.Row | None:
+        """Telegram ID, @username yoki t.me/username bo'yicha."""
+        q = q.strip().rsplit("/", 1)[-1].lstrip("@")
+        if q.isdigit():
+            return await self.get_user(int(q))
+        return await self._one("SELECT * FROM users WHERE username = ? COLLATE NOCASE", q) if q else None
 
     async def set_subscribed(self, user_id: int, value: bool) -> None:
         await self.conn.execute("UPDATE users SET subscribed = ? WHERE user_id = ?", (int(value), user_id))
@@ -390,6 +408,44 @@ class Database:
             "UPDATE credits SET qty = qty - 1 WHERE user_id = ? AND kind = ? AND qty > 0", (user_id, kind))
         await self.conn.commit()
         return cur.rowcount > 0
+
+    async def take_credits(self, user_id: int, kind: str, qty: int) -> int:
+        """Ishlatilmagan sharlardan ko'pi bilan qty tasini oladi; nechtasi olinganini qaytaradi."""
+        have = await self._scalar("SELECT qty FROM credits WHERE user_id = ? AND kind = ?", user_id, kind) or 0
+        n = min(have, qty)
+        if n:
+            await self.conn.execute("UPDATE credits SET qty = qty - ? WHERE user_id = ? AND kind = ?", (n, user_id, kind))
+            await self.conn.commit()
+        return n
+
+    # --------------------------------------------------------- admin sovg'alari
+    async def add_grant(self, user_id: int, items: dict[str, int], note: str, by_id: int) -> int:
+        for kind, qty in items.items():
+            await self.conn.execute(
+                "INSERT INTO credits (user_id, kind, qty) VALUES (?, ?, ?) "
+                "ON CONFLICT(user_id, kind) DO UPDATE SET qty = qty + excluded.qty", (user_id, kind, qty))
+        cur = await self.conn.execute(
+            "INSERT INTO grants (user_id, items, note, by_id, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, json.dumps(items), note, by_id, now_iso()))
+        await self.conn.commit()
+        return cur.lastrowid
+
+    async def grants(self, limit: int = 100) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT g.*, u.full_name, u.username, a.full_name AS by_name FROM grants g "
+            "LEFT JOIN users u ON u.user_id = g.user_id LEFT JOIN users a ON a.user_id = g.by_id "
+            "ORDER BY g.id DESC LIMIT ?", limit)
+
+    async def grant(self, grant_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM grants WHERE id = ?", grant_id)
+
+    async def mark_revoked(self, grant_id: int, n: int) -> None:
+        await self.conn.execute("UPDATE grants SET revoked = ? WHERE id = ?", (n or -1, grant_id))
+        await self.conn.commit()
+
+    async def gifted_used(self, user_id: int) -> int:
+        """Shu odam umrida osgan premium sharlar soni (sovg'a sharlari ishlatilganini ko'rish uchun)."""
+        return await self._scalar("SELECT COUNT(*) FROM wishes WHERE author_id = ? AND premium = 1", user_id) or 0
 
     # ------------------------------------------------------------------ savdo
     async def track(self, user_id: int, event: str, kind: str, day: str) -> None:
@@ -638,7 +694,7 @@ class Database:
             "wishes": await self._scalar("SELECT COUNT(*) FROM wishes"),
             "orders": await self._scalar("SELECT COUNT(*) FROM orders"),
         }
-        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes", "gifts", "group_lines", "events"):
+        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes", "gifts", "group_lines", "events", "grants"):
             await self.conn.execute(f"DELETE FROM {table}")
         # sotib olingan bezaklar o'chdi — premium fon/archa qo'yilgan archalar standartga qaytadi
         for part, col in (("bg", "bg"), ("tree", "style")):

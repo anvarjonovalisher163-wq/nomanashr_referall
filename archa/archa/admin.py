@@ -5,6 +5,7 @@ import asyncio
 import csv
 import html
 import io
+import json
 import logging
 import re
 import shutil
@@ -93,6 +94,9 @@ class AdminApi:
         r.add_post("/api/admin/backup", self.backup)
         r.add_get("/api/admin/users", self.users)
         r.add_post("/api/admin/wipe", self.wipe)
+        r.add_get("/api/admin/grants", self.grants)
+        r.add_post("/api/admin/grant", self.add_grant)
+        r.add_post("/api/admin/grant/{id:\\d+}/revoke", self.revoke_grant)
         r.add_post("/api/admin/music", self.upload_music)
         r.add_get("/api/admin/funnel", self.funnel)
         r.add_post("/api/admin/music/delete", self.delete_music)
@@ -493,6 +497,69 @@ class AdminApi:
                              "n": daily.get((today - timedelta(days=i)).isoformat(), 0)} for i in range(29, -1, -1)]
             out["summary"] = await self.db.users_summary()
         return ok(**out)
+
+    # -------------------------------------------------- premium sovg'a (bloggerlar)
+    async def grants(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        rows = await self.db.grants()
+        left: dict[int, dict] = {}
+        used: dict[int, int] = {}
+        for r in rows:
+            if r["user_id"] not in left:
+                left[r["user_id"]] = await self.db.credits(r["user_id"])
+                used[r["user_id"]] = await self.db.gifted_used(r["user_id"])
+        items = [{"id": r["id"], "userId": r["user_id"], "name": r["full_name"] or str(r["user_id"]),
+                  "username": r["username"], "items": json.loads(r["items"]), "note": r["note"],
+                  "by": r["by_name"] or str(r["by_id"]), "created": r["created_at"], "revoked": r["revoked"],
+                  "left": sum(left[r["user_id"]].values()), "used": used[r["user_id"]]} for r in rows]
+        kinds = [{"kind": k, "title": logic.PREMIUM_TITLES[k]} for k in logic.PREMIUM_KINDS]
+        return ok(items=items, kinds=kinds)
+
+    async def add_grant(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            return fail("Noto'g'ri so'rov.")
+        who = await self.db.find_user(str(body.get("user", "")))
+        if not who:
+            return fail("Bunday foydalanuvchi topilmadi. U avval botga /start bosgan bo'lishi kerak.")
+        items: dict[str, int] = {}
+        for kind, qty in (body.get("items") or {}).items():
+            try:
+                qty = int(qty)
+            except (TypeError, ValueError):
+                continue
+            if kind in logic.PREMIUM_KINDS and 0 < qty <= 50:
+                items[kind] = qty
+        if not items:
+            return fail("Kamida bitta shar tanlang.")
+        note = str(body.get("note", "")).strip()[:200]
+        await self.db.add_grant(who["user_id"], items, note, me.id)
+        sent = False
+        if body.get("notify", True):
+            lines = "\n".join(f"• <b>{n} ta {logic.PREMIUM_TITLES[k].lower()}</b>" for k, n in items.items())
+            name = html.escape((who["full_name"] or "").split(" ")[0] or "Do'stim")
+            sent = await self.svc.send(who["user_id"], self.svc.text("grant", name=name, list=lines),
+                                       self.svc.app_kb("🎄 Archani ochish"))
+        return ok(sent=sent, name=who["full_name"] or str(who["user_id"]), total=sum(items.values()))
+
+    async def revoke_grant(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        g = await self.db.grant(int(request.match_info["id"]))
+        if not g:
+            return fail("Topilmadi.", 404)
+        if g["revoked"]:
+            return fail("Bu sovg'a allaqachon qaytarib olingan.")
+        taken = 0
+        for kind, qty in json.loads(g["items"]).items():
+            taken += await self.db.take_credits(g["user_id"], kind, qty)
+        await self.db.mark_revoked(g["id"], taken)
+        return ok(taken=taken)
 
     async def wipe(self, request: web.Request) -> web.Response:
         """Tabriklar va daromadni tozalash — faqat asosiy adminlar, oldin zaxira olinadi."""

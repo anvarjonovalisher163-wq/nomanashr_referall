@@ -46,11 +46,15 @@ DEFAULT_TEXTS = {
               "🎆 <b>Salyut shari</b> — ochilganda ekranda salyut\n"
               "⭐ <b>Oltin yulduz</b> — archa tepasida, hammadan birinchi ochiladi\n\n"
               "Do'stingiz «buni kim yubordi?!» deb hayratda qolsin 😉"),
+    "grant": ("🎁 {name}, sizga sovg'a!\n\nSizga premium sharlar sovg'a qilindi:\n{list}\n\n"
+              "Ularni istalgan do'stingiz archasiga to'lovsiz osishingiz mumkin. "
+              "Shar tanlaganda <b>×</b> belgisi turgan sharlar — sizniki."),
 }
 TEXT_INFO = {
     "share": ("Ulashish matni", "Do'stlarga yuborilganda havola bilan birga boradi", []),
     "welcome": ("/start xabari", "Botga birinchi kirganda", ["name"]),
     "opened": ("1-yanvar xabari", "Archalar ochilganda har bir egaga", ["count"]),
+    "grant": ("Sovg'a xabari", "Admin premium shar sovg'a qilganda (bloggerlar)", ["name", "list"]),
     "nudge": ("Premiumga undash", "Bepul shar osgan odamga (1- va 3-bepul sharidan keyin)", ["tree", "count"]),
 }
 

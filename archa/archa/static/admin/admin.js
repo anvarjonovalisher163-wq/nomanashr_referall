@@ -36,6 +36,7 @@
     gear: svg('<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>', 20),
     tree: svg('<path d="M12 2 6 10h3l-4 6h5v4h4v-4h5l-4-6h3z"></path>'),
     ball: svg('<circle cx="12" cy="14" r="7"></circle><path d="M10 7V5h4v2M12 3v2"></path>'),
+    gift: svg('<rect x="3" y="8" width="18" height="4" rx="1"></rect><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"></path>'),
     users: svg('<circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 8v6M14 11h6"></path>'),
     file: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9 15l3 3 3-3"></path>'),
     image: svg('<rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="2"></circle><path d="m21 16-5-5-9 9"></path>', 20, 1.8),
@@ -129,13 +130,14 @@
       case 'users': html = screenUsers(); break;
       case 'balls': html = screenBalls(); break;
       case 'sales': html = screenSales(); break;
+      case 'gifts': html = screenGifts(); break;
       default: html = screenHome();
     }
     app.innerHTML = html;
     loadReceipts();
     loadWishMedia();
     if (tg && tg.BackButton) {
-      if (['wishes', 'texts', 'text', 'admins', 'users'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
+      if (['wishes', 'texts', 'text', 'admins', 'users', 'gifts'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
     }
   }
   function loading() { return '<div class="loader" style="min-height:50vh"><span></span></div>'; }
@@ -225,6 +227,7 @@
       action('peach', I.ball, 'Tilaklar', 'Ko\'rish va shikoyat bo\'lsa yashirish', 'data-a="go-wishes"') +
       action('pink', I.receipt, 'Savdo', 'Kim qayerda to\'xtayapti, chegirma va taymer', 'data-a="go-sales"') +
       action('yellow', I.ball, 'Sharlar', 'Har birining funksiyasi va animatsiyasi', 'data-a="go-balls"') +
+      action('peach', I.gift, 'Premium sovg\'a', 'Bloggerlarga shar berish — ular video qiladi', 'data-a="go-gifts"') +
       action('mint', I.grid, 'Kimlar kirdi', 'Ro\'yxat, kunlik o\'sish, kim orqali kelgan', 'data-a="go-users"') +
       action('lilac', I.file, 'Foydalanuvchilar (Excel)', 'CSV fayl botga yuboriladi', 'data-a="export"') +
       '</div>' +
@@ -584,12 +587,114 @@
       return '<div class="lrow" style="align-items:flex-start"><span class="avatar" style="background:' + ['var(--yellow)', 'var(--peach)', 'var(--lilac)', 'var(--mint)'][u.id % 4] + '">' + esc((u.name || '?').trim().charAt(0).toUpperCase()) + '</span>' +
         '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(u.name) +
         (u.username ? ' <span class="muted" style="font-weight:500">@' + esc(u.username) + '</span>' : '') + (u.blocked ? ' <span class="chip pink">bloklagan</span>' : '') + '</span>' +
-        '<span class="tiny muted" style="display:block">' + esc(when(u.joined)) + ' · ID ' + u.id + '</span>' +
+        '<span class="tiny muted" style="display:block">' + esc(when(u.joined)) + ' · ID ' + u.id +
+        ' · <button data-a="gift-user" data-id="' + u.id + '" data-name="' + esc(u.name) + '" style="all:unset;cursor:pointer;color:var(--ink);font-weight:600">🎁 sovg\'a</button></span>' +
         (tags.length ? '<span class="tiny" style="display:block;margin-top:2px">' + tags.join(' · ') + '</span>' : '') + '</span>' + inv + '</div>';
     }).join('');
     out += '<div class="card white list"><div class="between" style="padding-top:12px"><span class="brand" style="font-size:11px;color:var(--muted)">' + (A.userQ ? 'Qidiruv natijasi' : A.userRef ? 'U taklif qilganlar' : A.userTab === 'inv' ? 'Eng ko\'p taklif qilganlar' : 'Oxirgi qo\'shilganlar') + '</span><span class="tiny muted">' + num(U.total) + ' kishi</span></div>' +
       (list || '<div class="small muted" style="padding:10px 0">Hech kim topilmadi.</div>') +
       (U.items.length < U.total ? '<button class="soft-btn" data-a="users-more" style="margin:10px 0">Yana ko\'rsatish (' + num(U.total - U.items.length) + ')</button>' : '') + '</div>';
+    return out + '</div>';
+  }
+  // =================================================== PREMIUM SOVG'A
+  function giftState() { return { user: '', pick: null, items: {}, note: '', notify: true, found: null }; }
+  function loadGrants() {
+    api('/api/admin/grants').then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      A.grants = r;
+      if (S.screen === 'gifts') rerender();
+    });
+  }
+  function giftFind() {
+    var q = (A.gift.user || '').trim();
+    if (!q) return toast('Ism, @username yoki ID yozing');
+    api('/api/admin/users?q=' + encodeURIComponent(q)).then(function (r) {
+      if (!r.ok) return toast(r.message);
+      A.gift.found = r.items.slice(0, 6);
+      rerender();
+    });
+  }
+  function giftCount() { var n = 0; Object.keys(A.gift.items).forEach(function (k) { n += A.gift.items[k]; }); return n; }
+  function giftSend(btn) {
+    var g = A.gift;
+    if (!g.pick && !g.user.trim()) return toast('Kimga sovg\'a qilishni tanlang');
+    if (!giftCount()) return toast('Kamida bitta shar tanlang');
+    btn.disabled = true;
+    api('/api/admin/grant', { user: g.pick ? String(g.pick.id) : g.user, items: g.items, note: g.note, notify: g.notify }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) return toast(r.message);
+      haptic('success');
+      toast('🎁 ' + r.name + ': ' + r.total + ' ta shar berildi' + (g.notify ? (r.sent ? ', xabar yuborildi' : ' (xabar bormadi — botni bloklagan)') : ''));
+      A.gift = giftState();
+      loadGrants();
+    });
+  }
+  function giftRevoke(id) {
+    confirmBox('Ishlatilmagan sharlar qaytarib olinsinmi? Osib bo\'lingan sharlar archada qoladi.').then(function (yes) {
+      if (!yes) return;
+      api('/api/admin/grant/' + id + '/revoke', {}).then(function (r) {
+        if (!r.ok) return toast(r.message);
+        toast(r.taken ? r.taken + ' ta shar qaytarib olindi' : 'Hammasi ishlatilgan — qaytaradigan shar qolmagan');
+        loadGrants();
+      });
+    });
+  }
+  function screenGifts() {
+    var G = A.grants;
+    if (!A.gift) A.gift = giftState();
+    var g = A.gift;
+    var out = '<div class="screen">' + backRow() + '<h1 class="h-light">Premium sovg\'a</h1>' +
+      '<div class="small muted" style="padding:0 4px;margin-top:-6px;line-height:1.5">Bloggerga sharlar bering — u ularni istalgan do\'stining archasiga to\'lovsiz osadi va video qiladi.</div>';
+    if (!G) return out + loading() + '</div>';
+    // 1. kimga
+    var who = g.pick
+      ? '<div class="lrow" style="padding:4px 0"><span class="avatar" style="background:var(--yellow)">' + esc((g.pick.name || '?').charAt(0).toUpperCase()) + '</span>' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(g.pick.name) + (g.pick.username ? ' <span class="muted" style="font-weight:500">@' + esc(g.pick.username) + '</span>' : '') + '</span>' +
+        '<span class="tiny muted">ID ' + g.pick.id + '</span></span>' + delBtn('g-unpick', '') + '</div>'
+      : '<div class="row" style="gap:8px"><input data-g="user" placeholder="@username, ism yoki Telegram ID" value="' + esc(g.user) + '" style="flex:1;border:0;background:var(--bg);border-radius:12px;padding:12px;font:inherit">' +
+        '<button class="chip lg" data-a="g-find" style="border:0;cursor:pointer">Topish</button></div>' +
+        (g.found ? (g.found.length ? g.found.map(function (u) {
+          return '<button class="lrow tapable" data-a="g-pick" data-id="' + u.id + '" data-name="' + esc(u.name) + '" data-u="' + esc(u.username || '') + '" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left">' +
+            '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(u.name) + (u.username ? ' <span class="muted" style="font-weight:500">@' + esc(u.username) + '</span>' : '') + '</span>' +
+            '<span class="tiny muted">ID ' + u.id + (u.tree ? ' · 🎄 archasi bor' : '') + '</span></span><span class="chip yellow">Tanlash</span></button>';
+        }).join('') : '<div class="small muted">Topilmadi. U avval botga /start bosgan bo\'lishi kerak.</div>') : '');
+    out += '<div class="card white" style="gap:10px"><div class="brand" style="font-size:11px;color:var(--muted)">1 · Kimga</div>' + who + '</div>';
+    // 2. sharlar
+    var tiles = G.kinds.map(function (k) {
+      var n = g.items[k.kind] || 0;
+      return '<div style="background:' + (n ? '#FFF6D6' : 'var(--bg)') + ';border:2px solid ' + (n ? 'var(--yellow)' : 'transparent') + ';border-radius:18px;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:4px">' +
+        '<img src="/static/img/ball-' + k.kind + '.png?v=3" alt="" style="width:46px;height:54px;object-fit:contain">' +
+        '<span class="tiny" style="font-weight:600;text-align:center;line-height:1.2;min-height:2.4em">' + esc(k.title) + '</span>' +
+        '<span class="row" style="gap:6px;justify-content:center">' +
+        '<button data-a="g-step" data-k="' + k.kind + '" data-d="-1" style="width:28px;height:28px;border-radius:999px;border:0;background:#fff;font-size:18px;cursor:pointer">−</button>' +
+        '<b style="min-width:16px;text-align:center">' + n + '</b>' +
+        '<button data-a="g-step" data-k="' + k.kind + '" data-d="1" style="width:28px;height:28px;border-radius:999px;border:0;background:var(--ink);color:#fff;font-size:18px;cursor:pointer">+</button></span></div>';
+    }).join('');
+    out += '<div class="card white" style="gap:10px"><div class="between"><span class="brand" style="font-size:11px;color:var(--muted)">2 · Qaysi sharlar</span>' +
+      '<span class="row" style="gap:6px"><button class="chip" data-a="g-all" style="border:0;cursor:pointer">Hammasidan 1 tadan</button>' +
+      (giftCount() ? '<button class="chip pink" data-a="g-clear" style="border:0;cursor:pointer">Tozalash</button>' : '') + '</span></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + tiles + '</div></div>';
+    // 3. izoh va yuborish
+    out += '<div class="card white" style="gap:10px"><div class="brand" style="font-size:11px;color:var(--muted)">3 · Izoh (o\'zingiz uchun)</div>' +
+      '<input data-g="note" placeholder="Masalan: Instagram @blogger, video 20-dekabrgacha" value="' + esc(g.note) + '" style="border:0;background:var(--bg);border-radius:12px;padding:12px;font:inherit">' +
+      row('Botga xabar yuborish', toggle(g.notify, 'g-notify'), 'Sovg\'a haqida — matnini «Bot matnlari»da o\'zgartirasiz') + '</div>' +
+      '<button class="pill-btn" data-a="g-send">🎁 Sovg\'a qilish' + (giftCount() ? ' · ' + giftCount() + ' ta shar' : '') + '<span class="arrow">' + I.check + '</span></button>';
+    // tarix
+    var titles = {};
+    G.kinds.forEach(function (k) { titles[k.kind] = k.title.toLowerCase(); });
+    var hist = G.items.map(function (h) {
+      var what = Object.keys(h.items).map(function (k) { return h.items[k] + ' × ' + esc(titles[k] || k); }).join(', ');
+      return '<div class="lrow" style="align-items:flex-start"><span class="avatar" style="background:var(--peach)">🎁</span>' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(h.name) + (h.username ? ' <span class="muted" style="font-weight:500">@' + esc(h.username) + '</span>' : '') + '</span>' +
+        '<span class="small" style="display:block">' + what + '</span>' +
+        (h.note ? '<span class="tiny" style="display:block;margin-top:2px">📝 ' + esc(h.note) + '</span>' : '') +
+        '<span class="tiny muted" style="display:block;margin-top:2px">' + esc(when(h.created)) + ' · ' + esc(h.by) + '</span>' +
+        '<span class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><span class="chip mint">osgan: ' + h.used + '</span><span class="chip bg">qolgan: ' + h.left + '</span>' +
+        (h.revoked ? '<span class="chip pink">qaytarib olingan' + (h.revoked > 0 ? ' · ' + h.revoked : '') + '</span>'
+          : '<button class="chip" data-a="g-revoke" data-id="' + h.id + '" style="border:0;cursor:pointer">Qaytarib olish</button>') + '</span></span></div>';
+    }).join('');
+    out += '<div class="card white list"><div class="between" style="padding-top:12px"><span class="brand" style="font-size:11px;color:var(--muted)">Berilgan sovg\'alar</span><span class="tiny muted">' + G.items.length + ' ta</span></div>' +
+      (hist || '<div class="small muted" style="padding:10px 0">Hali sovg\'a berilmagan.</div>') + '</div>';
     return out + '</div>';
   }
   // =================================================== SAVDO
@@ -782,6 +887,7 @@
     if (screen === 'users') { A.users = null; A.userQ = ''; A.userRef = 0; A.userTab = A.nextUserTab || 'new'; A.nextUserTab = ''; loadUsers(); }
     if ((screen === 'texts' || screen === 'balls' || screen === 'sales') && !A.set) { loadSettings(); }
     if (screen === 'sales') { A.funnel = null; loadFunnel(); }
+    if (screen === 'gifts') { A.grants = null; loadGrants(); }
     show(screen);
   }
   function back() {
@@ -856,7 +962,12 @@
     var t = e.target;
     if (t.dataset.s === 'openAt' && t.value) saveSetting({ openAt: t.value }, 'Ochilish vaqti saqlandi');
   });
+  app.addEventListener('input', function (e) {
+    var k = e.target.dataset && e.target.dataset.g;
+    if (k && A.gift) A.gift[k] = e.target.value;
+  });
   app.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.dataset.g === 'user') { e.preventDefault(); giftFind(); return; }
     if (e.key === 'Enter' && e.target.id === 'wish-q') { e.preventDefault(); A.wishes = null; rerender(); loadWishes(); }
   });
   app.addEventListener('focusin', function (e) { if (/INPUT|TEXTAREA/.test(e.target.tagName)) document.body.classList.add('typing'); });
@@ -879,6 +990,21 @@
       case 'go-users': open('users'); break;
       case 'go-balls': open('balls'); break;
       case 'go-sales': open('sales'); break;
+      case 'go-gifts': A.gift = null; open('gifts'); break;
+      case 'gift-user': A.gift = giftState(); A.gift.user = String(el.dataset.id); A.gift.pick = { id: +el.dataset.id, name: el.dataset.name }; open('gifts'); break;
+      case 'g-find': giftFind(); break;
+      case 'g-pick':
+        A.gift.user = String(el.dataset.id); A.gift.pick = { id: +el.dataset.id, name: el.dataset.name, username: el.dataset.u || '' }; A.gift.found = null; rerender(); break;
+      case 'g-unpick': A.gift.user = ''; A.gift.pick = null; rerender(); break;
+      case 'g-step':
+        var gk = el.dataset.k, gn = (A.gift.items[gk] || 0) + (+el.dataset.d);
+        if (gn > 0) A.gift.items[gk] = Math.min(gn, 50); else delete A.gift.items[gk];
+        rerender(); break;
+      case 'g-all': A.grants.kinds.forEach(function (k) { A.gift.items[k.kind] = Math.max(1, A.gift.items[k.kind] || 0); }); rerender(); break;
+      case 'g-clear': A.gift.items = {}; rerender(); break;
+      case 'g-notify': A.gift.notify = !A.gift.notify; rerender(); break;
+      case 'g-send': giftSend(el); break;
+      case 'g-revoke': giftRevoke(+el.dataset.id); break;
       case 'f-days': A.fDays = +el.dataset.d; A.funnel = null; rerender(); loadFunnel(); break;
       case 'sale-first': A.set.sale.first = !A.set.sale.first; rerender(); break;
       case 'sale-save':
