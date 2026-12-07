@@ -348,7 +348,9 @@ class Api:
         if not is_owner:   # ijtimoiy isbot: nechta premium shar osilgan, oxirgisi qachon
             n, last = await self.db.premium_proof(owner_id)
             proof = {"premium": n, "last": last} if n else None
+        reviewing = [] if is_owner else [logic.PREMIUM_TITLES.get(k, k) for k in await self.db.reviewing(viewer_id, owner_id)]
         return {
+            "reviewing": reviewing,
             "want": tree["want"] if tree["want"] in logic.PREMIUM_KINDS else None, "proof": proof,
             "owner": owner_id, "title": tree["title"], "isMine": is_owner, "count": len(items),
             "link": self.svc.tree_link(owner_id), "ornaments": items,
@@ -873,6 +875,9 @@ class Api:
         if not await self.db.claim_order(order["id"], ("pending",), status="review", receipt=str(path)):
             return fail("state", "Chek allaqachon yuborilgan.", status=409)
         await self._notify_admins(order, user, data)
+        await self.svc.send(user.id, "🧾 <b>Chekingiz qabul qilindi!</b>\n\n"
+                            "To'lov tez orada tasdiqlanadi — odatda bir necha daqiqa, ba'zan biroz ko'proq. "
+                            "Tasdiqlangach shu yerga xabar keladi. Ilovani yopib qo'yishingiz mumkin 🙂")
         return ok(status="review")
 
     async def _notify_admins(self, order, user: WebAppUser, photo: bytes) -> None:

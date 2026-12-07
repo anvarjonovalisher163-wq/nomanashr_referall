@@ -471,6 +471,12 @@ class Database:
                               "GROUP BY kind ORDER BY n DESC LIMIT 6", since)
         return uzs, n, top
 
+    async def reviewing(self, buyer_id: int, owner_id: int) -> list[str]:
+        """Chek yuborilgan, admin hali tasdiqlamagan sharlar (shu archaga)."""
+        rows = await self._all("SELECT kind FROM orders WHERE buyer_id = ? AND owner_id = ? AND status = 'review' "
+                               "AND pack_qty = 0 ORDER BY id", buyer_id, owner_id)
+        return [r["kind"] for r in rows]
+
     async def has_paid_premium(self, user_id: int) -> bool:
         return bool(await self._scalar(
             "SELECT 1 FROM orders WHERE buyer_id = ? AND status IN ('paid', 'review') AND pack_qty = 0 LIMIT 1", user_id))

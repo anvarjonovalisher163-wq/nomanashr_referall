@@ -858,6 +858,7 @@
           : `Shar tanlang va tilak yozing — ${esc(v.title)} uni 1-yanvar 00:00 da o'qiydi.`}</p>
         ${!S.opened && wantOf(v) ? `<button class="want-card" data-wantpick><img src="${IMG}ball-${wantOf(v).kind}.png?v=3" alt="">
           <span><small>${esc(v.title)} xohlaydi</small><b>${esc(wantOf(v).title)}</b></span><i>${salePct() ? `<s>${kSom(wantOf(v).uzs)}</s> ` : ''}${kSom(salePrice(wantOf(v).uzs))}</i></button>` : ''}
+        ${(v.reviewing || []).length && !S.opened ? `<div class="review-note"><i></i><span><b>${v.reviewing.length > 1 ? v.reviewing.length + ' ta sharingiz' : esc(v.reviewing[0])}</b> to'lovi tekshirilmoqda — tez orada archaga osiladi</span></div>` : ''}
         <div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium shar</span>` : ''}</div>
         ${v.proof && v.proof.last && !S.opened ? `<p class="proof-line">Oxirgi premium shar ${agoText(v.proof.last)} osildi</p>` : ''}
         <div class="dock-row">
@@ -1545,12 +1546,20 @@
       stop();
       bg.remove();
       if (!r.pack && !r.theme) resetForm();
-      if (paid) { notify('success'); await load(); }   // yangi shar / bezak / paket darhol ko'rinadi
-      else if (S.view) friendScreen(); else if (S.myTree) myTreeScreen();
-      const done = sheet(`<div class="center" style="font-size:44px">${paid ? '🎉' : '🧾'}</div>
-        <h2 class="h2 center">${paid ? "To'lov o'tdi!" : 'Chek yuborildi!'}</h2>
-        <p class="muted center">${paid ? (r.theme ? "Yangi bezak archangizga qo'yildi." : r.pack ? "Paketingiz faollashdi — sharlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : 'Sharingiz archaga osildi 🎄')
-          : (r.theme ? "Admin tekshirgach, yangi bezak archangizga qo'yiladi va sizga xabar keladi." : r.pack ? "Admin tekshirgach, paketingiz faollashadi va sizga xabar keladi. Keyin sharlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : "Admin tekshirgach, sharingiz archaga osiladi va sizga xabar keladi.") + ' Odatda bu ko\'p vaqt olmaydi.'}</p>
+      if (paid) notify('success');
+      await load();   // yangi shar / bezak / paket yoki «tekshirilmoqda» belgisi darhol ko'rinadi
+      const last = r.theme ? "Bezak archangizga qo'yiladi" : r.pack ? 'Paketingiz faollashadi' : 'Shar archaga osiladi';
+      const done = sheet(`${paid ? `<div class="center" style="font-size:44px">🎉</div>
+        <h2 class="h2 center">To'lov o'tdi!</h2>
+        <p class="muted center">${r.theme ? "Yangi bezak archangizga qo'yildi." : r.pack ? "Paketingiz faollashdi — sharlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : 'Sharingiz archaga osildi 🎄'}</p>`
+        : `<div class="center" style="font-size:44px">⏳</div>
+        <h2 class="h2 center">To'lov tez orada tasdiqlanadi</h2>
+        <div class="pay-steps">
+          <div class="done"><i>✓</i><span>Chek yuborildi</span></div>
+          <div class="now"><i></i><span>Admin to'lovni tekshiryapti</span></div>
+          <div><i>🎄</i><span>${last}</span></div>
+        </div>
+        <p class="muted center">Odatda bir necha daqiqa, ba'zan biroz ko'proq. Tasdiqlangach botga xabar keladi — ilovani yopib qo'yishingiz mumkin.</p>`}
         <button class="btn gold" data-mine>${S.myTree ? '🎄 Mening archam' : "🎄 O'z archamni yaratish"}</button>
         <button class="link" style="width:100%" data-close>Yopish</button>`);
       done.querySelector('[data-mine]').onclick = () => { done.remove(); goMine(); };
