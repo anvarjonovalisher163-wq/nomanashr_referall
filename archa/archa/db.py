@@ -509,6 +509,9 @@ class Database:
         return row
 
     # ------------------------------------------------------------------ stats
+    async def total_wishes(self) -> int:
+        return await self._scalar("SELECT COUNT(*) FROM wishes") or 0
+
     async def stats(self) -> dict[str, int]:
         return {
             "users": await self._scalar("SELECT COUNT(*) FROM users"),

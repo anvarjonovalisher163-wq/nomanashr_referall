@@ -961,6 +961,13 @@ def test_sales_features(tmp_path, monkeypatch):
                 u = await (await c.get("/api/admin/users?ref=5", headers=H(1))).json()
                 assert u["total"] == 3 and {x["id"] for x in u["items"]} == {6, 7, 8} and u["refName"] == "User5"
 
+                # jami tilaklar: kam bo'lsa ko'rsatilmaydi
+                Api.total_cache["at"] = 0.0   # kesh muddati o'tgandek
+                monkeypatch.setattr(Api, "total_min", 1)
+                assert (await (await c.get("/api/state", headers=H(5))).json())["total"] == await db.total_wishes() >= 1
+                monkeypatch.setattr(Api, "total_min", 500)
+                assert (await (await c.get("/api/state", headers=H(5))).json())["total"] is None
+
                 # chegirmani o'chirish
                 await c.post("/api/admin/settings", json={"sale": {"pct": 0}}, headers=H(1))
                 assert (await (await c.get("/api/state?t=5", headers=H(8))).json())["sale"] is None

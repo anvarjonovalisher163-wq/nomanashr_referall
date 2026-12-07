@@ -472,7 +472,9 @@ class Api:
         gift = await self._gift_info(request.query.get("g", ""), user.id) if request.query.get("g") else None
         group = await self._group_info(request.query.get("j", ""), user.id) if request.query.get("j") else None
         sale = await self.svc.sale_for(user.id)
+        total = await self._total_wishes()
         return ok(
+            total=total if total >= self.total_min else None,
             sale={"pct": sale, "until": self.svc.sale_until.isoformat() if self.svc.sale_until else None,
                   "first": self.svc.sale_first} if sale else None,
             gift=gift, group=group, capsule=self.svc.capsule_range(), gifts=await self._gifts(user.id),
@@ -749,6 +751,16 @@ class Api:
         amount = self.svc.discounted(price.uzs, await self.svc.sale_for(user.id))
         await self.db.track(user.id, "checkout", kind, self._day())
         return await self._checkout(user.id, owner_id, kind, amount, logic.PREMIUM_TITLES[kind], draft)
+
+    total_min = 500          # shundan kam bo'lsa «jami tilaklar» ko'rsatilmaydi (kichik son teskari ta'sir qiladi)
+    total_cache = {"at": 0.0, "n": 0}
+
+    async def _total_wishes(self) -> int:
+        """Ilovadagi jami tilaklar — har so'rovda sanamaslik uchun 30 soniya keshlanadi."""
+        c = self.total_cache
+        if not c["at"] or time.monotonic() - c["at"] > 30:
+            c.update(n=await self.db.total_wishes(), at=time.monotonic())
+        return c["n"]
 
     @staticmethod
     def _day() -> str:

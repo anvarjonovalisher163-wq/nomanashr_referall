@@ -388,3 +388,8 @@ body.home-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 .want-opt.any span { width: 40px; height: 47px; display: grid; place-items: center; font-size: 22px; color: #b08a3c; }
 .want-opt.sel { border-color: #c8443a; background: #fbe9df; }
 .btn:has(> small.save) { flex-direction: column; gap: 0; line-height: 1.2; }
+.total-pill { display: inline-flex; align-items: center; gap: 8px; align-self: center; width: auto; white-space: nowrap; margin-top: 12px; padding: 7px 14px; border-radius: 99px; background: rgba(20, 12, 6, .38); border: 1px solid rgba(255, 220, 160, .22); color: #fbf3e4; font-size: 12.5px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.total-pill b { font-size: 14px; color: #ffe39a; font-variant-numeric: tabular-nums; }
+.total-pill i { width: 7px; height: 7px; border-radius: 50%; background: #7be08f; animation: totalPulse 2.4s ease-in-out infinite; }
+@keyframes totalPulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .total-pill i { animation: none; } }

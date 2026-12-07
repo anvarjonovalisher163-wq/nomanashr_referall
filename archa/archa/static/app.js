@@ -537,6 +537,7 @@
           ${opened ? '<div class="kicker gold">Tilaklar ochildi · Yangi yil muborak</div>'
             : `<div class="clock" data-count>${[['d', 'kun'], ['h', 'soat'], ['m', 'daqiqa'], ['s', 'soniya']].map(([k, l], i) =>
                 `${i ? '<i>:</i>' : ''}<span><b data-k="${k}">${pad(c[k])}</b><small>${l}</small></span>`).join('')}</div>`}
+          ${S.total ? `<div class="total-pill"><i></i>Hammasi bo'lib <b>${Number(S.total).toLocaleString('ru-RU').replace(/,/g, ' ')}</b> ta tilak ${opened ? 'ochildi' : 'yozildi'}</div>` : ''}
           ${S.preview && view.isMine ? '<button class="preview-tag" data-preview="0">Sinov rejimi — chiqish</button>' : ''}
         </header>
         <div class="scene-tree">${treeHtml(view, opened)}</div>
