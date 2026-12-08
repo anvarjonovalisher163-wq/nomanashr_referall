@@ -103,6 +103,7 @@ class AdminApi:
         r.add_get("/api/admin/news", self.news)
         r.add_post("/api/admin/news/{id:\\d+}/send", self.news_send)
         r.add_post("/api/admin/news/{id:\\d+}/edit", self.news_edit)
+        r.add_post("/api/admin/news/askadmin", self.news_askadmin)
         r.add_get("/api/admin/users", self.users)
         r.add_post("/api/admin/wipe", self.wipe)
         r.add_get("/api/admin/grants", self.grants)
@@ -687,6 +688,14 @@ class AdminApi:
                           "button": p["button"], "edited": p["edited"],
                           "img": f"/static/img/posts/post-{p['id']}.jpg", "sent": sent.get(str(p["id"]))}
                          for p in await self.svc.news_items()])
+
+    async def news_askadmin(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        if not await self.svc.ask_news_admin(me.id):
+            return fail(f"Bot sizga yozolmadi — avval @{self.svc.bot_username} ga /start bosing.")
+        return ok(bot=self.svc.bot_username)
 
     async def news_edit(self, request: web.Request) -> web.Response:
         if not await self._who(request):

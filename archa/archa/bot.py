@@ -86,6 +86,10 @@ async def start(message: Message, command: CommandObject, svc: Service) -> None:
 async def chat_shared(message: Message, svc: Service) -> None:
     """Kanal/guruh tanlandi — archa posti joylanadi."""
     shared = message.chat_shared
+    if shared.request_id == svc.NEWS_REQ:   # yangiliklar kanali: bot endi u yerda admin
+        await message.answer(f"✅ <b>{html.escape(shared.title or 'Kanal')}</b> — endi postlarni joylay olaman. "
+                             "Admin paneldagi «Kanal postlari»ga qayting.", reply_markup=ReplyKeyboardRemove())
+        return
     if shared.request_id not in (svc.CH_REQ, svc.GR_REQ):
         return
     owner = message.from_user.id

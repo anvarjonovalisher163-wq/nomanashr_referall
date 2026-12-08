@@ -683,7 +683,7 @@ class Service:
         return InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text="🎁 Tilak yozish", url=self.tree_link(owner_id))]])
 
-    CH_REQ, GR_REQ = 701, 702   # request_chat id: kanal / guruh
+    CH_REQ, GR_REQ, NEWS_REQ = 701, 702, 703   # request_chat id: kanal / guruh / yangiliklar kanali (admin)
 
     async def ask_channel(self, user_id: int) -> None:
         """Bot chatiga Telegram'ning o'z «kanal/guruh tanlash» tugmalari: bot o'zini post huquqi bilan qo'shadi."""
@@ -713,6 +713,33 @@ class Service:
             await self.bot.send_message(user_id, text, reply_markup=kb)
         except TelegramAPIError as exc:
             log.warning("Kanal tanlash tugmasi yuborilmadi (%s): %s", user_id, exc)
+
+    async def ask_news_admin(self, user_id: int) -> bool:
+        """Adminga «Kanalni tanlash» tugmasi: tanlaganda Telegram botni kanalga post huquqi bilan o'zi qo'shadi."""
+        from aiogram.types import (ChatAdministratorRights, KeyboardButton, KeyboardButtonRequestChat,
+                                   ReplyKeyboardMarkup)
+        names = ChatAdministratorRights.model_fields
+        rights = ChatAdministratorRights(**{k: k == "can_post_messages" for k in names
+                                            if k not in ("can_manage_topics", "can_manage_direct_messages",
+                                                         "can_manage_tags")})
+        kb = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True, keyboard=[
+            [KeyboardButton(text="📢 Kanalni tanlash", request_chat=KeyboardButtonRequestChat(
+                request_id=self.NEWS_REQ, chat_is_channel=True, request_title=True,
+                user_administrator_rights=rights, bot_administrator_rights=rights))]])
+        ch = f"@{self.news_channel}" if self.news_channel else "yangiliklar kanalingiz"
+        text = (f"📢 <b>Meni {ch} ga admin qiling</b>\n\n"
+                "Pastdagi «Kanalni tanlash» tugmasini bosing, kanalni tanlang va Telegram so'raganda "
+                "«Ruxsat berish»ni bosing. Faqat post joylash huquqi beriladi.\n\n"
+                "So'ng admin paneldagi «Kanal postlari»ga qayting.")
+        if self.bot is None:
+            log.info("[dev] ask_news_admin -> %s", user_id)
+            return True
+        try:
+            await self.bot.send_message(user_id, text, reply_markup=kb)
+            return True
+        except TelegramAPIError as exc:
+            log.warning("Admin so'rovi yuborilmadi (%s): %s", user_id, exc)
+            return False
 
     async def post_tree(self, owner_id: int, chat_id: int, photo: bytes | None) -> str:
         """Archani kanal/guruhga joylaydi: ok | notree | forbidden | fail."""

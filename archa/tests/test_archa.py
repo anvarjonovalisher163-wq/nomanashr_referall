@@ -979,6 +979,8 @@ def test_sales_features(tmp_path, monkeypatch):
                 n = await (await c.get("/api/admin/news", headers=H(1))).json()
                 assert len(n["items"]) == 10 and not any(x["sent"] for x in n["items"]) and n["auto"] is False
                 assert (await c.get("/api/admin/news", headers=H(6))).status == 403
+                assert (await (await c.post("/api/admin/news/askadmin", headers=H(1))).json())["ok"] is True
+                assert (await c.post("/api/admin/news/askadmin", headers=H(6))).status == 403
                 assert (await (await c.post("/api/admin/news/3/send", headers=H(1))).json())["ok"] is True
                 n = await (await c.get("/api/admin/news", headers=H(1))).json()
                 assert [x["id"] for x in n["items"] if x["sent"]] == [3]
