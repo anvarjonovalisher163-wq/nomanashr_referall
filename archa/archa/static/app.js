@@ -1458,6 +1458,7 @@
     const cur = themeOf(S.myTree);
     const pick = { ...cur };
     let tab = 'tree';
+    let sel = 'all';
     const has = (part, it) => !it.premium || S.me.free || owned.has(`${part}:${it.id}`);
     const bg = sheet(`<div class="center eyebrow">Archani bezash</div>
       <div class="decor-preview"><img data-pv="bg" alt=""><img data-pv="tree" alt=""></div>
@@ -1485,12 +1486,45 @@
       if (need.length) {
         const [part, it] = need[0];
         const card = S.catalog.card;
-        action.innerHTML = `<div class="premium-note" style="margin:4px 0 10px">✨ <b>${esc(it.title)}</b> — premium. Bir marta to'laysiz, keyin doim sizniki: xohlagan paytda almashtirasiz. Do'stlaringiz ham archangizni shu ko'rinishda ko'radi.</div>
-          ${card ? `<button class="btn gold" data-buy="card" data-item="${part}:${it.id}">💳 ${sum(it.uzs)} · to'lash</button>` : '<p class="muted center">To\'lov hozircha yoqilmagan.</p>'}`;
+        const tb = S.catalog.themeBundles || {};
+        const left = (p) => cat[p].filter((x) => x.premium && !owned.has(`${p}:${x.id}`));
+        const price = (list, which) => Math.max(1000, Math.floor(list.reduce((a, x) => a + x.uzs, 0) * (100 - tb[which]) / 100000 + 0.5) * 1000);
+        const fullOf = (list) => list.reduce((a, x) => a + x.uzs, 0);
+        const opts = [{ id: 'one', title: esc(it.title), sub: 'Faqat shu bezak', uzs: it.uzs, full: 0 }];
+        const lp = left(part), la = [...left('tree'), ...left('bg')];
+        if (tb[part] != null && lp.length > 1) opts.push({ id: part, title: part === 'tree' ? 'Barcha archalar' : 'Barcha fonlar', sub: lp.length + ' ta ' + (part === 'tree' ? 'archa' : 'fon'), uzs: price(lp, part), full: fullOf(lp) });
+        if (tb.all != null && la.length > lp.length) opts.push({ id: 'all', title: 'Hammasi birga', sub: left('tree').length + ' ta archa + ' + left('bg').length + ' ta fon', uzs: price(la, 'all'), full: fullOf(la) });
+        if (!opts.some((o) => o.id === sel)) sel = opts[opts.length - 1].id;
+        const pctOf = (o) => (o.full > o.uzs ? Math.round((1 - o.uzs / o.full) * 100) : 0);
+        const n = (v) => sum(v).replace(/\s*so'm$/, '');
+        action.innerHTML = `<div class="premium-note" style="margin:4px 0 12px">✨ <b>${esc(it.title)}</b> — premium. Bir marta to'laysiz, keyin doim sizniki: xohlagan paytda almashtirasiz.</div>
+          ${opts.length > 1 ? opts.map((o) => `<button class="pk${o.id === sel ? ' on' : ''}" data-opt="${o.id}">
+            ${o.id === 'all' ? '<span class="pk-badge">Eng foydali</span>' : ''}<span class="pk-rad"></span>
+            <span class="pk-t"><b>${o.title}</b><small>${esc(o.sub)}</small></span>
+            <span class="pk-p">${o.full > o.uzs ? `<s>${n(o.full)}</s>` : ''}${n(o.uzs)}<small>so'm</small>${pctOf(o) ? `<em>−${pctOf(o)}%</em>` : ''}</span></button>`).join('') : ''}
+          ${card ? `<button class="btn gold" data-buy="card">💳 To'lash · ${sum((opts.find((o) => o.id === sel) || opts[0]).uzs)}</button>` : '<p class="muted center">To\'lov hozircha yoqilmagan.</p>'}`;
+        action.querySelectorAll('[data-opt]').forEach((b) => (b.onclick = () => { haptic(); sel = b.dataset.opt; render(); }));
+        const buy = action.querySelector('[data-buy]');
+        if (buy) buy.onclick = () => {
+          const apply = need.map(([p, x]) => `${p}:${x.id}`);
+          if (sel === 'one') buyTheme(`${part}:${it.id}`, 'card', bg);
+          else buyTheme('all:' + sel, 'card', bg, apply);
+        };
       } else {
-        action.innerHTML = `<button class="btn gold" data-apply ${same ? 'disabled' : ''}>${same ? '✓ Archangizda shu turibdi' : '✅ Archaga qo\'yish'}</button>`;
+        const tb = S.catalog.themeBundles || {};
+        const rest = ['tree', 'bg'].flatMap((p) => cat[p].filter((x) => x.premium && !owned.has(`${p}:${x.id}`)).map((x) => [p, x]));
+        const promo = S.catalog.card && !S.me.free && tb.all != null && rest.length > 1;
+        const rf = rest.reduce((a, [, x]) => a + x.uzs, 0);
+        const promoPct = rf ? Math.round((1 - Math.max(1000, Math.floor(rf * (100 - tb.all) / 100000 + 0.5) * 1000) / rf) * 100) : 0;
+        action.innerHTML = `${promo ? `<button class="decor-promo" data-promo>⭐ <span><b>Hammasi birga</b><small>${rest.length} ta premium bezak bitta to'lovda</small></span><em>−${promoPct}%</em></button>` : ''}
+          <button class="btn gold" data-apply ${same ? 'disabled' : ''}>${same ? '✓ Archangizda shu turibdi' : '✅ Archaga qo\'yish'}</button>`;
+        const pr = action.querySelector('[data-promo]');
+        if (pr) pr.onclick = () => {
+          haptic();
+          const [p, x] = rest.find(([q]) => q === tab) || rest[0];
+          tab = p; pick[p] = x.id; sel = 'all'; render();
+        };
       }
-      action.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => buyTheme(b.dataset.item, b.dataset.buy, bg)));
       const ap = action.querySelector('[data-apply]');
       if (ap) ap.onclick = async () => {
         ap.disabled = true;
@@ -1511,9 +1545,9 @@
     render();
   }
 
-  async function buyTheme(item, pay, sheetEl) {
+  async function buyTheme(item, pay, sheetEl, apply) {
     haptic();
-    const r = await api('POST', '/api/theme', { item, pay });
+    const r = await api('POST', '/api/theme', { item, pay, apply });
     if (!r.ok) { sheetEl.querySelector('[data-err]').textContent = r.message; notify('error'); return; }
     if (r.tree) { S.myTree = r.tree; sheetEl.remove(); myTreeScreen(); return; }
     sheetEl.remove();

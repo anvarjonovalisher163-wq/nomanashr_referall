@@ -234,6 +234,7 @@ class AdminApi:
             free=list(logic.FREE_KINDS),
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
                     "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],
+            themePct=s.theme_bundle_pct(),
             bundles=[{**b, "full": s.bundle_full(b["items"]),
                       "list": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
                      for b in s.get_bundles()],
@@ -276,6 +277,15 @@ class AdminApi:
             card = " ".join(digits[i:i + 4] for i in range(0, len(digits), 4))
             holder = " ".join(str(b.get("holder", s.card_holder)).split())[:64]
             await s.set_card(card, holder)
+        if "themePct" in b:
+            d = b["themePct"] if isinstance(b["themePct"], dict) else {}
+            try:
+                pct = {k: int(d[k]) for k in ("tree", "bg", "all") if k in d}
+            except (TypeError, ValueError):
+                return fail("Chegirmani raqam bilan yozing.")
+            if any(not 0 <= v <= 90 for v in pct.values()):
+                return fail("Chegirma 0–90% oralig'ida bo'lsin.")
+            await s.set_theme_pct({**s.theme_pct, **pct})
         if "cardType" in b:
             await s.set_card_type(str(b["cardType"]))
         if "openAt" in b:

@@ -283,3 +283,19 @@ def clean_bundle_items(items) -> dict[str, int]:
         if k in PREMIUM_KINDS and 1 <= q <= 50:
             out[k] = q
     return out
+
+
+# ----------------------------------------------------------- bezak to'plamlari
+THEME_BUNDLES = {"tree": "Barcha archalar", "bg": "Barcha fonlar", "all": "Hammasi birga"}
+THEME_BUNDLE_PCT = {"tree": 30, "bg": 30, "all": 45}   # standart chegirma, foiz
+
+
+def theme_bundle_items(which: str, owned) -> list[str]:
+    """To'plamga kiradigan, odamda hali yo'q premium bezaklar."""
+    parts = ("tree", "bg") if which == "all" else (which,)
+    have = set(owned)
+    return [x for x in theme_premium() if x.split(":", 1)[0] in parts and x not in have]
+
+
+def bundle_price(full: int, pct: int) -> int:
+    return max(1000, int(full * (100 - pct) / 100000 + 0.5) * 1000) if full else 0

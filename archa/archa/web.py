@@ -88,7 +88,7 @@ def fail(code: str, message: str, status: int = 400, **data) -> web.Response:
 
 
 def order_title(kind: str, pack_qty: int = 0, draft: str | None = None) -> str:
-    if kind == "bundle":   # aralash to'plam — nomi buyurtma ichida
+    if kind in ("bundle", "tbundle"):   # to'plam — nomi buyurtma ichida
         try:
             return json.loads(draft or "{}").get("title") or "To'plam"
         except ValueError:
@@ -311,6 +311,7 @@ class Api:
                  "items": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
                 for b in self.svc.get_bundles()
             ] if self.can_pay() else [],
+            "themeBundles": self.svc.theme_bundle_pct() if self.can_pay() else {},
             "stars": False,   # Telegram Stars o'chirilgan — to'lov faqat karta orqali
             "themes": {
                 part: [{"id": tid, "title": title, "premium": paid, **self.svc.custom.catalog_extra(part, tid),
@@ -823,6 +824,8 @@ class Api:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         body = await self._body(request)
         item = str(body.get("item", ""))
+        if item.startswith("all:"):
+            return await self._theme_bundle(user, item[4:], body.get("apply"))
         theme = logic.theme_item(item)
         if not theme:
             return fail("theme", "Bezak topilmadi.")
@@ -838,6 +841,24 @@ class Api:
             return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
         price = self.svc.prices[item]
         return await self._checkout(user.id, user.id, item, price.uzs, logic.PREMIUM_TITLES[item], {})
+
+    async def _theme_bundle(self, user: WebAppUser, which: str, apply) -> web.Response:
+        """Bezak to'plami: barcha archalar / fonlar / hammasi — faqat odamda yo'qlari, chegirma bilan."""
+        if which not in logic.THEME_BUNDLES or not self.can_pay():
+            return fail("theme", "To'plam topilmadi.")
+        if not await self.db.get_tree(user.id):
+            return fail("tree", "Avval archangizni yarating.")
+        items = logic.theme_bundle_items(which, await self.db.owned_themes(user.id))
+        if not items:
+            return fail("owned", "Bu bezaklarning hammasi allaqachon sizniki.")
+        if self._limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
+        full = sum(self.svc.prices[x].uzs for x in items)
+        amount = logic.bundle_price(full, self.svc.theme_bundle_pct()[which])
+        apply = [x for x in (apply if isinstance(apply, list) else [])[:2] if x in items]
+        title = logic.THEME_BUNDLES[which]
+        draft = {"themes": items, "apply": apply, "title": title}
+        return await self._checkout(user.id, user.id, "tbundle", amount, title, draft, pack_qty=len(items))
 
     async def buy_pack(self, request: web.Request) -> web.Response:
         user = await self._user(request)

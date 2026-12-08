@@ -111,6 +111,7 @@ class Service:
         self.card_holder = config.card_holder
         self.card_type = "auto"      # auto | uzcard | humo — to'lov oynasidagi logo
         self.bundles: list[dict] | None = None   # aralash to'plamlar (None — standart)
+        self.theme_pct: dict[str, int] = {}      # bezak to'plamlari chegirmasi (bo'sh — standart)
         self.channel_refs: tuple[str, ...] = config.channels
         self.prices: dict[str, Price] = dict(config.prices)
         self.packs: tuple[Pack, ...] = config.packs
@@ -140,6 +141,8 @@ class Service:
         self.card_type = await g("card_type", "auto") or "auto"
         if v := await g("bundles", None):
             self.bundles = self._clean_bundles(json.loads(v))
+        if v := await g("theme_pct", None):
+            self.theme_pct = {k: int(x) for k, x in json.loads(v).items() if k in ("tree", "bg", "all")}
         if (v := await g("channels", None)) is not None:
             self.channel_refs = _split_channels(v)
         if v := await g("prices", None):
@@ -223,6 +226,14 @@ class Service:
                 out.append({"id": bid, "title": title, "items": items,
                             "uzs": max(1000, round(self.bundle_full(items) * k / 1000) * 1000)})
         return out
+
+    def theme_bundle_pct(self) -> dict[str, int]:
+        from archa.logic import THEME_BUNDLE_PCT
+        return {**THEME_BUNDLE_PCT, **self.theme_pct}
+
+    async def set_theme_pct(self, pct: dict[str, int]) -> None:
+        self.theme_pct = pct
+        await self.db.set_setting("theme_pct", json.dumps(pct))
 
     async def set_bundles(self, raw) -> list[dict]:
         self.bundles = self._clean_bundles(raw)
@@ -535,6 +546,20 @@ class Service:
     async def fulfil(self, order_id: int) -> None:
         """To'langan buyurtmani bajaradi (karta tasdig'i yoki Stars to'lovi)."""
         order = await self.db.order(order_id)
+        if order["kind"] == "tbundle":   # bezak to'plami: hammasi uniki, tanlagani darhol qo'yiladi
+            d = json.loads(order["draft"] or "{}")
+            for item in d.get("themes") or []:
+                if theme_item(item):
+                    await self.db.own_theme(order["buyer_id"], item)
+            if await self.db.get_tree(order["buyer_id"]):
+                for item in d.get("apply") or []:
+                    if t := theme_item(item):
+                        await self.db.set_theme(order["buyer_id"], t[0], t[1])
+            name = html.escape(d.get("title") or "Bezaklar", quote=False)
+            await self.send(order["buyer_id"], f"✅ To'lov tasdiqlandi! <b>{name}</b> endi sizniki 🎨\n"
+                            "Archani bezash bo'limida xohlaganingizni tanlab qo'yishingiz mumkin.",
+                            self.app_kb("🎄 Archamni ko'rish"))
+            return
         if order["kind"] == "bundle":   # aralash to'plam: har bir shar turi hisobga tushadi
             d = json.loads(order["draft"] or "{}")
             items = {k: int(q) for k, q in (d.get("items") or {}).items() if k in PREMIUM_TITLES}
@@ -579,7 +604,7 @@ class Service:
         order = await self.db.order(order_id)
         title = PREMIUM_TITLES.get(order["kind"], "Premium shar")
         ball = f"{order['pack_qty']} ta {title.lower()} paketi" if order["pack_qty"] else title
-        if order["kind"] == "bundle":
+        if order["kind"] in ("bundle", "tbundle"):
             ball = html.escape(json.loads(order["draft"] or "{}").get("title") or "To'plam", quote=False)
         tree_row = None if order["pack_qty"] or theme_item(order["kind"]) else await self.db.get_tree(order["owner_id"])
         tree = html.escape(tree_row["title"]) if tree_row else "Do'stingiz"

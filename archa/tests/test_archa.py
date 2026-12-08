@@ -1202,3 +1202,52 @@ def test_card_brand_and_bundles(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_theme_bundles(tmp_path, monkeypatch):
+    """Bezak to'plami: odamda yo'q premium bezaklar chegirma bilan, tasdiqlangach hammasi uniki."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "tb.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        sent = []
+
+        async def fake_send(uid, text, markup=None):
+            sent.append(text)
+            return True
+        svc.send = fake_send
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Vali"}, headers=H(5))
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert st["catalog"]["themeBundles"] == {"tree": 30, "bg": 30, "all": 45}
+                prem = [f"{p}:{x['id']}" for p in ("tree", "bg") for x in st["catalog"]["themes"][p] if x["premium"]]
+                full = sum(svc.prices[x].uzs for x in prem)
+                # bittasini oldin sotib olgan — to'plam narxi qolganlaridan
+                r = await (await c.post("/api/theme", json={"item": prem[0]}, headers=H(5))).json()
+                assert await svc.approve_order(r["order"])
+                r = await (await c.post("/api/theme", json={"item": "all:all", "apply": [prem[1]]}, headers=H(5))).json()
+                rest = full - svc.prices[prem[0]].uzs
+                assert r["ok"] and r["amount"] == int(rest * 0.55 / 1000 + 0.5) * 1000
+                assert await svc.approve_order(r["order"])
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert set(st["me"]["themes"]) == set(prem)
+                assert prem[1].split(":")[1] in st["myTree"]["theme"].values()
+                assert "Hammasi birga" in sent[-1]
+                r = await (await c.post("/api/theme", json={"item": "all:tree"}, headers=H(5))).json()
+                assert r["code"] == "owned"
+                # admin chegirmani o'zgartiradi
+                assert (await (await c.post("/api/admin/settings", json={"themePct": {"all": 50}}, headers=H(1))).json())["ok"]
+                assert not (await (await c.post("/api/admin/settings", json={"themePct": {"all": 95}}, headers=H(1))).json())["ok"]
+                st = await (await c.get("/api/state", headers=H(6))).json()
+                assert st["catalog"]["themeBundles"]["all"] == 50
+        finally:
+            await db.close()
+
+    asyncio.run(run())

@@ -401,7 +401,8 @@
       linkRow('support', 'Yordam uchun username', T.support ? '@' + T.support : "yo'q", 'Rad etilgan chek xabarida «Adminga yozish» tugmasi') +
       '</div>' +
       themesCard(T.themes || []) +
-      '<div class="card white list">' + head('Premium sharlar va bezaklar narxi') + prices + '</div>' +
+      '<div class="card white list">' + head('Premium sharlar va bezaklar narxi') + prices +
+        (T.themePct ? linkRow('theme-pct', "Bezak to'plamlari chegirmasi", T.themePct.tree + '% · ' + T.themePct.bg + '% · ' + T.themePct.all + '%', 'Barcha archalar · barcha fonlar · hammasi birga') : '') + '</div>' +
       '<div class="card white list">' + head('Shar paketlari') + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
       '<div class="card white list">' + head("Aralash to'plamlar") + (bundles || '<div class="small muted" style="padding:10px 0">To\'plam yo\'q.</div>') + addRow('bundle-add', "To'plam qo'shish") + '</div>' +
       '<div class="card white list">' + head('Majburiy kanal') + channels + addRow('ch-add', "Kanal qo'shish") + '</div>' +
@@ -867,6 +868,18 @@
       haptic('success'); if (note) toast(note); loadSettings(); return true;
     });
   }
+  function themePctSheet() {
+    var P = A.set.themePct, rows = [['tree', 'Barcha archalar'], ['bg', 'Barcha fonlar'], ['all', 'Hammasi birga (archa + fon)']];
+    sheet('<div style="font-size:22px;font-weight:500">Bezak to\'plamlari</div>' +
+      '<div class="small muted">Odamda hali yo\'q premium bezaklar narxidan shuncha foiz chegirma. Yangi yuklangan bezaklar ham o\'zi qo\'shiladi.</div>' +
+      rows.map(function (r) { return '<div class="label">' + r[1] + ' — chegirma, %</div><input data-p="' + r[0] + '" inputmode="numeric" value="' + P[r[0]] + '">'; }).join('') + saveBtns,
+    function (e, el, close) {
+      if (!e.target.closest('[data-save]')) return;
+      var d = {};
+      rows.forEach(function (r) { d[r[0]] = +el.querySelector('[data-p="' + r[0] + '"]').value.replace(/\D/g, ''); });
+      saveSetting({ themePct: d }, 'Saqlandi').then(function (ok) { if (ok) close(); });
+    });
+  }
   function cardTypeSheet() {
     var T = A.set, cur = T.cardType || 'auto';
     var opts = [['auto', 'Avto', 'Raqamdan aniqlanadi'], ['uzcard', 'Uzcard', ''], ['humo', 'Humo', '']];
@@ -1220,6 +1233,7 @@
       case 'price': priceSheet(T.prices.filter(function (p) { return p.kind === el.dataset.k; })[0]); break;
       case 'pack-add': packSheet(); break;
       case 'card-type': cardTypeSheet(); break;
+      case 'theme-pct': themePctSheet(); break;
       case 'bundle-add': bundleSheet(-1); break;
       case 'bundle-edit': bundleSheet(+el.dataset.i); break;
       case 'bundle-del':
