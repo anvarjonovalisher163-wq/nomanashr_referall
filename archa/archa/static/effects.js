@@ -567,6 +567,84 @@
     };
   }
 
+
+  // ------------------------------------------------------------ kaptar: ikki kaptar ikki chetdan uchib kelib uchrashadi
+  function dovePath(ctx, flap) {
+    // tana
+    ctx.beginPath(); ctx.ellipse(0, 0, 22, 11, -0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(20, -9, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-18, -2); ctx.lineTo(-38, -10); ctx.lineTo(-36, 6); ctx.closePath(); ctx.fill();
+    // qanot (yuqoriga-pastga qoqiladi)
+    ctx.save(); ctx.translate(-2, -6); ctx.rotate(-0.4 - flap * 0.9);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-6, -30, -30, -44); ctx.quadraticCurveTo(-16, -22, -22, -10); ctx.quadraticCurveTo(-10, -6, 0, 0); ctx.fill();
+    ctx.restore();
+  }
+  function doveLayer({ ctx, W, H, dpr }) {
+    const cy = H * 0.24, S = Math.min(W, H) / 300;
+    const sparks = [];
+    let met = false;
+    return (dt, age) => {
+      const t = Math.min(1, age / 1.9), e = 1 - Math.pow(1 - t, 3);
+      const k = fadeOut(age, 4.8, 1.2);
+      if (!met && t >= 1) {
+        met = true;
+        for (let i = 0; i < 50; i++) {
+          const a = (i / 50) * Math.PI * 2, v = Math.min(W, H) * rnd(0.15, 0.4);
+          sparks.push({ x: W / 2, y: cy - 30 * S * dpr, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, col: i % 2 ? '#ffffff' : '#ff8fa3' });
+        }
+        if (FX.haptic) FX.haptic();
+      }
+      const flap = met ? 0.5 + Math.sin(age * 4) * 0.2 : (Math.sin(age * 16) + 1) / 2;
+      const gap = 40 * S * dpr;
+      const bob = Math.sin(age * 3) * 5 * dpr;
+      const draw = (side) => {
+        const x = W / 2 + side * ((1 - e) * W * 0.55 + gap);
+        const y = cy - (1 - e) * H * 0.1 + bob + Math.sin(age * 8 + side) * (1 - e) * 10 * dpr;
+        ctx.save(); ctx.globalAlpha = k; ctx.translate(x, y); ctx.scale(-side * 1.6 * S * dpr, 1.6 * S * dpr);
+        ctx.fillStyle = '#ffffff'; ctx.shadowColor = 'rgba(255,220,235,.9)'; ctx.shadowBlur = 16;
+        dovePath(ctx, flap);
+        ctx.fillStyle = '#e8a33d'; ctx.shadowBlur = 0; ctx.beginPath(); ctx.moveTo(27, -10); ctx.lineTo(34, -8); ctx.lineTo(27, -6); ctx.fill();
+        ctx.fillStyle = '#2b2b2b'; ctx.beginPath(); ctx.arc(22, -11, 1.4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      };
+      draw(-1); draw(1);
+      if (met) {
+        const p = Math.min(1, (age - 1.9) / 0.6), sc = (S * dpr * 1.8) * (0.4 + p * 0.6 + Math.sin(age * 6) * 0.04);
+        ctx.save(); ctx.globalAlpha = k * p; ctx.translate(W / 2, cy - 52 * S * dpr); ctx.scale(sc, sc);
+        heartPath(ctx); ctx.fillStyle = '#ff2e57'; ctx.shadowColor = '#ff8fa3'; ctx.shadowBlur = 20; ctx.fill(); ctx.restore();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.vx *= Math.pow(0.2, dt); p.vy = p.vy * Math.pow(0.2, dt) + H * 0.04 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= 0.6 * dt;
+        if (p.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx.globalAlpha = p.life * k; ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2 * dpr, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      return age < 6.2;
+    };
+  }
+  function featherLayer({ ctx, W, H, dpr }) {
+    const fs = [];
+    for (let i = 0; i < 26; i++) fs.push({ x: rnd(0, W), y: -rnd(20, H * 0.9), s: rnd(0.7, 1.4) * dpr, v: rnd(0.07, 0.13) * H, ph: rnd(0, 6.3), r: rnd(-0.6, 0.6) });
+    return (dt, age) => {
+      if (age < 1.6) return true;
+      const k = fadeOut(age, 5.2, 1.2);
+      for (const f of fs) {
+        f.y += f.v * dt; f.ph += dt * 2.2;
+        const x = f.x + Math.sin(f.ph) * 24 * dpr;
+        ctx.save(); ctx.globalAlpha = k * 0.95; ctx.translate(x, f.y); ctx.rotate(f.r + Math.sin(f.ph) * 0.5); ctx.scale(f.s, f.s);
+        ctx.fillStyle = '#ffffff'; ctx.shadowColor = 'rgba(255,255,255,.8)'; ctx.shadowBlur = 6;
+        ctx.beginPath(); ctx.moveTo(0, -14); ctx.quadraticCurveTo(7, -4, 2, 12); ctx.lineTo(-2, 12); ctx.quadraticCurveTo(-7, -4, 0, -14); ctx.fill();
+        ctx.strokeStyle = 'rgba(170,180,200,.9)'; ctx.lineWidth = 0.8; ctx.shadowBlur = 0; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 16); ctx.stroke();
+        ctx.restore();
+      }
+      return age < 6.6;
+    };
+  }
+
   const MULTI = [['#ffe3a3', '#fff6e0'], ['#ff8fa3', '#8ecae6'], ['#b8f2e6', '#f6bd60'], ['#cdb4db', '#ffffff']];
   const PINK = [['#ff8fa3', '#ffd6e0'], ['#ff4d6d', '#ffe3a3']];
   const GOLD = [['#ffe3a3', '#fff6e0'], ['#ffd27a', '#ffb347'], ['#fff1c9', '#e9c46a']];
@@ -591,6 +669,7 @@
     medalyon: () => run([goldLayer, riseLayer], 6.4),
     uzuk: () => run([kristallLayer, fireworksLayer(GOLD, 1)], 6.4),
     ikkimiz: () => run([twoHeartsLayer, riseLayer], 6.4),
+    kaptar: () => run([doveLayer, featherLayer], 6.8),
   };
 
   const FX = {

@@ -603,9 +603,9 @@ body.home-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 
 /* ---------------- romantik bezaklar (atirgul, maktub, medalyon, uzuk, ikkimiz) ---------------- */
 /* archadan tashqarida (tanlov, ro'yxat, oyna) — dumaloq sharlar qutisiga sig'adi */
-img[src*="ball-atirgul"], img[src*="ball-maktub"], img[src*="ball-medalyon"], img[src*="ball-uzuk"], img[src*="ball-ikkimiz"] { aspect-ratio: 150 / 175; object-fit: contain; }
+img[src*="ball-atirgul"], img[src*="ball-maktub"], img[src*="ball-medalyon"], img[src*="ball-uzuk"], img[src*="ball-ikkimiz"], img[src*="ball-kaptar"] { aspect-ratio: 150 / 175; object-fit: contain; }
 img.ball-big[src*="ball-atirgul"], img.ball-big[src*="ball-maktub"], img.ball-big[src*="ball-medalyon"],
-img.ball-big[src*="ball-uzuk"], img.ball-big[src*="ball-ikkimiz"] { aspect-ratio: 1 / 2; width: 64px; }
+img.ball-big[src*="ball-uzuk"], img.ball-big[src*="ball-ikkimiz"], img.ball-big[src*="ball-kaptar"] { aspect-ratio: 1 / 2; width: 64px; }
 .orn.rom .ball img { aspect-ratio: auto; filter: drop-shadow(0 0 5px rgba(255, 200, 150, .6)) drop-shadow(2px 5px 4px rgba(0, 0, 0, .55)); }
 .orn.rom .ball > i { position: absolute; pointer-events: none; font-style: normal; }
 .orn.rom .r-shine { inset: 0; -webkit-mask: var(--m) center / 100% 100% no-repeat; mask: var(--m) center / 100% 100% no-repeat;
@@ -632,7 +632,7 @@ img.ball-big[src*="ball-uzuk"], img.ball-big[src*="ball-ikkimiz"] { aspect-ratio
 @keyframes rFlash { 0%, 70%, 100% { opacity: 0; } 80% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .orn.rom .ball, .orn.rom .ball > img:first-child, .orn.rom .ball > i { animation: none !important; }
-  .orn.rom .r-st, .orn.rom .r-pet, .orn.rom .r-hrt, .orn.rom .r-flash { display: none; }
+  .orn.rom .r-st, .orn.rom .r-pet, .orn.rom .r-hrt, .orn.rom .r-flash, .orn.rom .r-fth { display: none; }
 }
 
 /* romantik oyna: tarix, savol, javob */
@@ -738,3 +738,24 @@ body.tabs-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 .c-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: rgba(255, 240, 215, .75); }
 .c-row b { color: #fbf3e4; }
 .c-row .btn { width: auto; padding: 0 18px; }
+
+/* ---------------- Ikki kaptar ---------------- */
+.orn.k-kaptar .ball { animation: rFly 3.4s ease-in-out infinite; }
+@keyframes rFly { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-4px) rotate(1.5deg); } }
+.orn.rom .r-fth { top: 18%; width: 14%; aspect-ratio: 1 / 2.4; border-radius: 50% 50% 50% 50% / 80% 80% 20% 20%; opacity: 0;
+  background: linear-gradient(90deg, #e9eef5 0 46%, #b9c4d2 48% 52%, #fff 54%); filter: drop-shadow(0 0 3px rgba(255, 255, 255, .8)); animation: rFth 4s ease-in-out infinite; }
+@keyframes rFth { 0% { opacity: 0; transform: translate(0, 0) rotate(-30deg); } 15% { opacity: 1; } 50% { transform: translate(40%, 140%) rotate(25deg); } 100% { opacity: 0; transform: translate(-20%, 300%) rotate(-20deg); } }
+.orn.rom .r-hrt.r-mid { left: 44%; top: 40%; animation-duration: 2.6s; }
+.pair-wrap { position: relative; margin: 0 auto 6px; max-width: 330px; text-align: center; }
+.pair-dove { display: block; width: 92px; margin: -6px auto -26px; position: relative; z-index: 2; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); animation: rFly 3.4s ease-in-out infinite; }
+.pair { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.pair-ph { flex: 0 0 43%; padding: 6px 6px 22px; background: #fbf6ec; border-radius: 6px; position: relative; box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .6);
+  transform: rotate(calc(-4deg + var(--d) * 8deg)); animation: pairIn .9s cubic-bezier(.2, .9, .3, 1.2) both; animation-delay: calc(.2s + var(--d) * .15s); }
+.pair-ph:first-child { --from: -60px; } .pair-ph:last-child { --from: 60px; }
+@keyframes pairIn { from { opacity: 0; transform: translateX(var(--from, 0)) rotate(0); } }
+.pair-ph img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: #e9dfcc; border-radius: 2px; }
+.pair-ph span { position: absolute; left: 0; right: 0; bottom: 3px; font: italic 600 13px/1 Fraunces, serif; color: #8a5a44; }
+.pair-hrt { font-style: normal; color: #ff5c7a; font-size: 20px; text-shadow: 0 0 10px #ff8fa3; z-index: 1; margin: 0 -10px; animation: rBeat 1.8s ease-in-out infinite; }
+.pair-cap { margin-top: 10px; font: italic 500 15px Fraunces, serif; color: #f3dcae; letter-spacing: .04em; }
+.wn-dove { width: 300px; height: 200px; display: grid; place-items: center; }
+.wn-dove img { height: 190px; filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .5)) drop-shadow(0 0 18px rgba(255, 220, 230, .35)); animation: rFly 3.4s ease-in-out infinite; }

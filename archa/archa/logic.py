@@ -8,15 +8,15 @@ from datetime import datetime, timedelta
 FREE_KINDS = ("red", "gold", "blue")
 PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz",
                  "sirli", "jamoa", "kapsula", "qor", "pochta", "bashorat", "video",
-                 "atirgul", "maktub", "medalyon", "uzuk", "ikkimiz")
-ROMANTIC_KINDS = ("atirgul", "maktub", "medalyon", "uzuk", "ikkimiz")   # juftliklar uchun bezaklar
+                 "atirgul", "maktub", "medalyon", "uzuk", "ikkimiz", "kaptar")
+ROMANTIC_KINDS = ("atirgul", "maktub", "medalyon", "uzuk", "ikkimiz", "kaptar")   # juftliklar uchun bezaklar
 PREMIUM_TITLES = {
     "naqsh": "Naqshli o'yinchoq", "kristall": "Kristall o'yinchoq", "musiqa": "Musiqali o'yinchoq",
     "surat": "Suratli o'yinchoq", "yurak": "Yurakli o'yinchoq", "salyut": "Salyut o'yinchog'i", "yulduz": "Oltin yulduz",
     "sirli": "Sirli o'yinchoq", "jamoa": "Jamoaviy o'yinchoq", "kapsula": "Vaqt kapsulasi", "qor": "Qorli o'yinchoq",
     "pochta": "Pochta o'yinchog'i", "bashorat": "Bashorat o'yinchog'i", "video": "Video o'yinchoq",
     "atirgul": "Shisha atirgul", "maktub": "Sevgi maktubi", "medalyon": "Bizning tarix",
-    "uzuk": "Savol uzugi", "ikkimiz": "Ikkimiz",
+    "uzuk": "Savol uzugi", "ikkimiz": "Ikkimiz", "kaptar": "Ikki kaptar",
 }
 # Har bir premium o'yinchoqning imkoniyatlari. Hammasida: uzun tilak (long) va surat (photo).
 # Ustiga: card — naqshli otkritka ramkasi, shine — archada yaltiraydi, audio — qo'shiq/ovozli tabrik,
@@ -49,6 +49,8 @@ PERKS = {
     "medalyon": ("long", "timeline"),
     "uzuk": BASE_PERKS + ("question",),
     "ikkimiz": BASE_PERKS + ("duo",),
+    # pair — 2 ta surat («sen va men»): ochilganda kaptar qanotlari ichida yonma-yon
+    "kaptar": BASE_PERKS + ("pair",),
 }
 PERK_LABELS = {
     "naqsh": "Tilak o'zbekona naqshli otkritka bo'lib ochiladi, naqsh gullari yoyiladi",
@@ -70,8 +72,16 @@ PERK_LABELS = {
     "medalyon": "5 tagacha surat sana va izoh bilan — ochilganda ikkingizning tarixingiz bo'lib chiqadi",
     "uzuk": "Savol va 2 ta javob yozasiz — do'stingiz bittasini tanlaydi, javobini darhol bilasiz",
     "ikkimiz": "Ikki kishi bitta tilak yozadi — havolani juftingizga yuboring, u o'z qatorini qo'shadi",
+    "kaptar": "Sevishganlar uchun: uzun tilak va 2 ta surat — «sen va men» kaptar qanotlari ichida ochiladi",
 }
 MAX_PHOTOS = 3
+
+
+def max_photos(kind: str) -> int:
+    """Nechta surat qo'shish mumkin: album — 3, pair — 2, qolganlari — 1."""
+    return MAX_PHOTOS if has_perk(kind, "album") else 2 if has_perk(kind, "pair") else 1
+
+
 MAX_TIMELINE = 5      # medalyon: suratlar soni
 MAX_CAPTION = 80
 MAX_ASK = 120         # uzuk: savol
@@ -85,7 +95,7 @@ PERK_NAMES = {
     "group": "Jamoaviy tilak (10 kishigacha)", "capsule": "O'zi tanlagan kunda ochiladi", "shake": "Silkitib ochiladi",
     "mail": "Botga xat bo'lib keladi", "fortune": "Hazil bashorat", "video": "Video tabrik (1 daqiqa)",
     "petals": "Gulbarglar yog'iladi", "reply": "Bir marta javob yozish", "timeline": "5 ta surat: sana va izoh",
-    "question": "Savol va 2 javob", "duo": "Ikki kishilik tilak",
+    "question": "Savol va 2 javob", "duo": "Ikki kishilik tilak", "pair": "2 ta surat: sen va men",
 }
 ANIMATIONS = {
     "naqsh": "O'zbekona naqsh gullari aylanib yoyiladi", "kristall": "Kristall uchqunlar va nur chizig'i",
@@ -99,6 +109,7 @@ ANIMATIONS = {
     "atirgul": "Atirgul gulbarglari aylanib yog'iladi", "maktub": "Muhr sinadi, yuraklar ko'tariladi",
     "medalyon": "Oltin zarralar, suratlar birin-ketin chiqadi", "uzuk": "Olmos chaqnab, oltin uchqunlar sochiladi",
     "ikkimiz": "Ikki yurak bir-biriga yaqinlashib birlashadi",
+    "kaptar": "Ikki kaptar ikki chetdan uchib kelib uchrashadi, oq patlar yog'iladi",
 }
 MAX_GROUP = 10
 MAX_GROUP_LINE = 200

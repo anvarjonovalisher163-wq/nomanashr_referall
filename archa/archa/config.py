@@ -105,6 +105,7 @@ def load_config() -> Config:
         "medalyon": Price(_int("PRICE_MEDALYON_STARS", 100), _int("PRICE_MEDALYON_UZS", 25000)),
         "uzuk": Price(_int("PRICE_UZUK_STARS", 120), _int("PRICE_UZUK_UZS", 30000)),
         "ikkimiz": Price(_int("PRICE_IKKIMIZ_STARS", 80), _int("PRICE_IKKIMIZ_UZS", 20000)),
+        "kaptar": Price(_int("PRICE_KAPTAR_STARS", 100), _int("PRICE_KAPTAR_UZS", 25000)),
     }
     for item in ("bg:kamin", "bg:kutubxona", "bg:mehmonxona", "tree:nurli", "tree:sehrli", "tree:atlas"):
         prices[item] = Price(50, 12000)

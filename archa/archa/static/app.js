@@ -219,12 +219,12 @@
   // Muzlagan o'yinchoq: rangi ko'rinadi, ustida qirov qatlami (matn baribir yopiq)
   const frosted = (o, opened) => !o.premium && !opened && !o.open && !o.mine;
   // Romantik bezaklar: uzunchoq (180x360), archada o'z animatsiyasi bilan qimirlaydi
-  const ROM = ['atirgul', 'maktub', 'medalyon', 'uzuk', 'ikkimiz'];
+  const ROM = ['atirgul', 'maktub', 'medalyon', 'uzuk', 'ikkimiz', 'kaptar'];
   const isRom = (k) => ROM.includes(k);
   function romFx(o) {
     const st = [[30, 30], [62, 55], [40, 78]].map(([x, y], i) => `<i class="r-st" style="left:${x + rand(o.id, 10 + i) * 10 - 5}%;top:${y}%;animation-delay:${(i * 0.6 + rand(o.id, 9)).toFixed(2)}s"></i>`).join('');
     const three = (cls, txt) => [0, 1, 2].map((i) => `<i class="${cls}" style="left:${28 + i * 22}%;animation-delay:${(i * 1.1 + rand(o.id, 11) * 0.5).toFixed(2)}s">${txt}</i>`).join('');
-    const kind = o.kind === 'atirgul' ? three('r-pet', '') : o.kind === 'maktub' || o.kind === 'ikkimiz' ? three('r-hrt', '♥') : o.kind === 'uzuk' ? '<i class="r-flash"></i>' : '';
+    const kind = o.kind === 'atirgul' ? three('r-pet', '') : o.kind === 'maktub' || o.kind === 'ikkimiz' ? three('r-hrt', '♥') : o.kind === 'kaptar' ? three('r-fth', '') + '<i class="r-hrt r-mid">♥</i>' : o.kind === 'uzuk' ? '<i class="r-flash"></i>' : '';
     return `<i class="r-shine" style="--m:url(${IMG}ball-${o.kind}.png?v=3)"></i>${st}${kind}`;
   }
 
@@ -851,9 +851,9 @@
   }
 
   // ------------------------------------------------------------ yangiliklar (bir marta, sahifalab)
-  const NEW_KEY = 'archa-new-v2';
+  const NEW_KEY = 'archa-new-v3';
   const NEW_KINDS = ['news', 'ref', 'regions', 'letter', 'packs', 'decor'];
-  const NEWS_HINT = 'Juftliklar uchun bezaklar';   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
+  const NEWS_HINT = 'Yangi: Ikki kaptar';   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
   const newsUnseen = () => !localStorage.getItem(NEW_KEY);
   // Pastki paneldagi «Yangiliklar» tugmasi (tilaklar soni yonida): yangilanishdan keyin 14 kun turadi, ko'rilmagan bo'lsa nuqta yonadi
   const newsPill = () => (newsUnseen() || isNew('news')
@@ -881,9 +881,15 @@
     const cat = S.catalog || {}, slides = [];
     const pay = cat.card && !S.me.free;
     const rom = (cat.premium || []).filter((p) => isRom(p.kind));
+    const dove = rom.find((p) => p.kind === 'kaptar');
+    if (dove) {
+      slides.push({ vis: `<div class="wn-dove"><img src="${IMG}ball-kaptar.png?v=3" alt=""></div>`,
+        title: 'Yangi: «Ikki kaptar»', text: "Sevishganlar uchun. Uzun tilak va <b>ikki surat — «sen va men»</b>. Ochilganda ikki kaptar ikki chetdan uchib kelib uchrashadi.",
+        price: S.me.free || !pay ? null : ['Ikki kaptar', dove.uzs, 0], btn: "Ko'rib chiqish", go: romSheet });
+    }
     if (rom.length) {
       slides.push({ vis: `<div class="wn-fan">${rom.map((p, i) => `<img src="${IMG}ball-${p.kind}.png?v=3" style="--i:${i - (rom.length - 1) / 2}" alt="">`).join('')}</div>`,
-        title: 'Juftliklar uchun bezaklar', text: "Atirgul, sevgi maktubi, medalyon, uzuk va «Ikkimiz». <b>Archada yaltirab, qimirlab turadi</b> — sevganingizga eng chiroyli tilak.",
+        title: 'Juftliklar uchun bezaklar', text: "Atirgul, sevgi maktubi, medalyon, uzuk, «Ikkimiz» va «Ikki kaptar». <b>Archada yaltirab, qimirlab turadi</b> — sevganingizga eng chiroyli tilak.",
         btn: "Ko'rib chiqish", go: romSheet });
     }
     const bundles = (cat.bundles || []).filter((b) => b.full > b.uzs).sort((a, b) => a.uzs - b.uzs);
@@ -931,7 +937,7 @@
     let i = 0;
     const bg = h(`<div class="wn"><div class="wn-top"><span data-n></span><button data-skip>O'tkazib yuborish</button></div>
       <div class="wn-track" data-track>${slides.map((x) => `<section><div class="wn-vis">${x.vis}</div><h2>${x.title}</h2><p>${x.text}</p>
-        ${x.price ? `<div class="wn-price"><small>${x.price[0]}</small><b>${money(x.price[1])}</b><s>${money(x.price[2])}</s></div>` : ''}</section>`).join('')}</div>
+        ${x.price ? `<div class="wn-price"><small>${x.price[0]}</small><b>${money(x.price[1])}</b>${x.price[2] ? `<s>${money(x.price[2])}</s>` : ''}</div>` : ''}</section>`).join('')}</div>
       <div class="wn-dots">${slides.map(() => '<i></i>').join('')}</div>
       <button class="btn gold" data-go></button><button class="wn-next" data-next></button></div>`);
     document.body.appendChild(bg);
@@ -1225,7 +1231,9 @@
     const card = perks.includes('card');
     const duoName = o.kind === 'ikkimiz' && o.group && o.group.length ? ' & ' + esc(o.group[0].name) : '';
     const fmtD = (d) => { const [y, m, dd] = (d || '').split('-').map(Number); return y ? `${dd}-${MONTHS[m - 1]}, ${y}` : ''; };
-    const bg = sheet(`${nph && !story ? `<div class="album">${Array.from({ length: nph }, (_, i) => `<div class="wish-photo"><img data-ph="${i}" alt=""></div>`).join('')}</div>${nph > 1 ? `<div class="album-dots">${'<i></i>'.repeat(nph)}</div>` : ''}` : `<img class="ball-big" src="${IMG}ball-${o.kind}.png?v=3" alt="">`}
+    const pair = o.kind === 'kaptar' && nph;
+    const bg = sheet(`${pair ? `<div class="pair-wrap"><img class="pair-dove" src="${IMG}ball-kaptar.png?v=3" alt=""><div class="pair">${Array.from({ length: Math.min(nph, 2) }, (_, i) => `<div class="pair-ph" style="--d:${i}"><img data-ph="${i}" alt=""><span>${i ? 'men' : 'sen'}</span></div>`).join('<i class="pair-hrt">♥</i>')}</div><div class="pair-cap">sen va men</div></div>`
+      : nph && !story ? `<div class="album">${Array.from({ length: nph }, (_, i) => `<div class="wish-photo"><img data-ph="${i}" alt=""></div>`).join('')}</div>${nph > 1 ? `<div class="album-dots">${'<i></i>'.repeat(nph)}</div>` : ''}` : `<img class="ball-big" src="${IMG}ball-${o.kind}.png?v=3" alt="">`}
       <div class="center eyebrow" data-author>${o.isReply ? '💌 Javob maktubi · ' : ''}${o.mystery && !o.mystery.done ? "🕵️ Sirli do'st" : esc(o.author || 'Anonim')}${duoName}${o.premium && !o.isReply ? ' · premium' : ''}</div>
       ${mysteryHtml(o)}
       ${card ? `<div class="naqsh-card"><p class="wish-text center">${esc(o.text)}</p></div>` : o.kind === 'maktub' ? `<div class="letter-paper"><p class="wish-text">${esc(o.text)}</p></div>` : `<p class="wish-text center">${esc(o.text)}</p>`}
@@ -1580,7 +1588,7 @@
 
   // ------------------------------------------------------------------ tilak formasi
   const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'card', audio: null, photos: [], video: null, openOn: '', timeline: [], askQ: '', askA: ['', ''] };
-  const maxPhotos = (kind) => (perk(kind, 'album') ? 3 : perk(kind, 'photo') ? 1 : 0);
+  const maxPhotos = (kind) => (perk(kind, 'album') ? 3 : perk(kind, 'pair') ? 2 : perk(kind, 'photo') ? 1 : 0);
   const perk = (kind, p) => { const x = S.catalog.premium.find((q) => q.kind === kind); return !!x && x.perks.includes(p); };
   const limitOf = (kind) => (perk(kind, 'long') ? 600 : 300);
   // Bepul o'yinchoqni tanlaganda — hazil aralash premiumga undash

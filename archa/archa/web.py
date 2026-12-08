@@ -709,7 +709,7 @@ class Api:
             photos = [body.get("photo")] if body.get("photo") else []
         photos = [str(x) for x in photos if x]
         if photos:
-            most = logic.MAX_PHOTOS if logic.has_perk(kind, "album") else 1
+            most = logic.max_photos(kind)
             if not logic.has_perk(kind, "photo") or len(photos) > most or len(set(photos)) != len(photos) \
                     or not all(self._media_ok(x, user.id) for x in photos):
                 return None, fail("media", "Fayl topilmadi — qayta yuklang.")
