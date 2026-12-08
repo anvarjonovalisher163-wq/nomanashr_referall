@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import aiosqlite
 
@@ -171,6 +171,8 @@ class Database:
         cols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(orders)")).fetchall()}
         if "pack_qty" not in cols:   # paket buyurtmasi: nechta shar (0 — oddiy bitta tilak)
             await self._conn.execute("ALTER TABLE orders ADD COLUMN pack_qty INTEGER NOT NULL DEFAULT 0")
+        if "reject_reason" not in cols:   # rad etilganda admin tanlagan sabab (notreceipt — chek o'rniga boshqa rasm)
+            await self._conn.execute("ALTER TABLE orders ADD COLUMN reject_reason TEXT")
         wcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(wishes)")).fetchall()}
         for col in ("audio", "photo", "video", "open_on", "group_code"):   # media fayl nomi, kapsula sanasi, jamoa kodi
             if col not in wcols:
@@ -357,6 +359,12 @@ class Database:
         cols = ", ".join(f"{k} = ?" for k in fields)
         await self.conn.execute(f"UPDATE orders SET {cols} WHERE id = ?", (*fields.values(), order_id))
         await self.conn.commit()
+
+    async def fake_receipts(self, buyer_id: int, hours: int = 24) -> int:
+        """Oxirgi N soatda «Bu chek emas» deb rad etilgan buyurtmalar soni."""
+        since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat(timespec="seconds")
+        return await self._scalar("SELECT COUNT(*) FROM orders WHERE buyer_id = ? AND reject_reason = 'notreceipt' "
+                                  "AND created_at >= ?", buyer_id, since) or 0
 
     async def claim_order(self, order_id: int, from_status: tuple[str, ...], **fields) -> bool:
         """Holat hali `from_status` da bo'lsa yangilaydi (ikki marta tasdiqlashdan himoya)."""

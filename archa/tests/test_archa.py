@@ -1106,3 +1106,99 @@ def test_subscription_gate(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_not_a_receipt(tmp_path, monkeypatch):
+    """«Bu chek emas»: yumshoq xabar; 2 martadan keyin kartaga to'lov bir kunga yopiladi."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "nr.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        sent = []
+
+        async def fake_send(uid, text, markup=None):
+            sent.append(text)
+            return True
+        svc.send = fake_send
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Malika"}, headers=H(5))
+                body = {"owner": 5, "kind": "kristall", "text": "Baxtli bo'ling!"}
+                for _ in range(2):
+                    r = await (await c.post("/api/wish", json=body, headers=H(6))).json()
+                    assert r["ok"] and r["card"]
+                    await c.post(f"/api/admin/order/{r['order']}", json={"decision": "no", "reason": "notreceipt"}, headers=H(1))
+                    assert "bu chek emas" in sent[-1] and "Malika" in sent[-1]
+                r = await (await c.post("/api/wish", json=body, headers=H(6))).json()
+                assert not r["ok"] and r["code"] == "card"
+                # boshqa odamga ta'sir qilmaydi
+                assert (await (await c.post("/api/wish", json=body, headers=H(7))).json())["card"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())
+
+
+def test_card_brand_and_bundles(tmp_path, monkeypatch):
+    """Karta turi (Uzcard/Humo) va aralash to'plam: sotib olinadi, tasdiqlangach har bir shar hisobga tushadi."""
+    from archa.logic import card_brand
+    assert card_brand("8600 1234 5678 9012") == "uzcard"
+    assert card_brand("5614 6821 1591 4998") == "uzcard"
+    assert card_brand("9860 1234 5678 9012") == "humo"
+    assert card_brand("4111 1111 1111 1111") == ""
+    assert card_brand("4111 1111 1111 1111", "humo") == "humo"
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "b.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "9860 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        sent = []
+
+        async def fake_send(uid, text, markup=None):
+            sent.append(text)
+            return True
+        svc.send = fake_send
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                st = await (await c.get("/api/state", headers=H(6))).json()
+                bundles = st["catalog"]["bundles"]
+                assert [b["id"] for b in bundles] == ["dost", "katta"]
+                dost = bundles[0]
+                assert dost["qty"] == 5 and dost["uzs"] < dost["full"]
+                r = await (await c.post("/api/pack", json={"pack": "b-dost"}, headers=H(6))).json()
+                assert r["ok"] and r["card"]["brand"] == "humo" and r["amount"] == dost["uzs"]
+                adm = await (await c.get("/api/admin", headers=H(1))).json()
+                assert adm["ok"]
+                assert await svc.approve_order(r["order"])
+                st = await (await c.get("/api/state", headers=H(6))).json()
+                assert st["me"]["credits"] == {"naqsh": 2, "kristall": 2, "musiqa": 1}
+                assert "Do'stlar to'plami" in sent[-1]
+
+                # admin: karta turini qo'lda tanlash va to'plamlarni saqlash
+                await c.post("/api/admin/settings", json={"cardType": "uzcard"}, headers=H(1))
+                s = await (await c.get("/api/admin/settings", headers=H(1))).json()
+                assert s["cardType"] == "uzcard" and s["cardBrand"] == "uzcard"
+                bad = await (await c.post("/api/admin/bundles", json={"bundles": [{"id": "x", "title": "", "items": {}, "uzs": 0}]}, headers=H(1))).json()
+                assert not bad["ok"]
+                good = await (await c.post("/api/admin/bundles", json={"bundles": [
+                    {"id": "mini", "title": "Mini", "items": {"yurak": 2}, "uzs": 9000}]}, headers=H(1))).json()
+                assert good["ok"]
+                st = await (await c.get("/api/state", headers=H(6))).json()
+                assert [b["id"] for b in st["catalog"]["bundles"]] == ["mini"]
+                assert not (await (await c.post("/api/pack", json={"pack": "b-dost"}, headers=H(6))).json())["ok"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())

@@ -84,6 +84,7 @@ class AdminApi:
         r.add_post("/api/admin/channel/delete", self.del_channel)
         r.add_post("/api/admin/pack", self.add_pack)
         r.add_post("/api/admin/pack/delete", self.del_pack)
+        r.add_post("/api/admin/bundles", self.save_bundles)
         r.add_get("/api/admin/admins", self.admins)
         r.add_post("/api/admin/admins", self.add_admin)
         r.add_post("/api/admin/admins/{id:\\d+}/delete", self.del_admin)
@@ -187,10 +188,12 @@ class AdminApi:
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
 
+        from archa.web import order_title
+
         def row(o) -> dict:
             return {"id": o["id"], "kind": o["kind"], "pack": o["pack_qty"], "amount": o["amount"],
                     "method": o["method"], "status": o["status"],
-                    "title": logic.PREMIUM_TITLES.get(o["kind"], o["kind"]),
+                    "title": order_title(o["kind"], o["pack_qty"], o["draft"]), "bundle": o["kind"] == "bundle",
                     "buyer": o["buyer_name"] or str(o["buyer_id"]), "username": o["buyer_username"],
                     "tree": o["tree_title"], "created": o["created_at"], "receipt": bool(o["receipt"])}
         return ok(review=[row(o) for o in await self.db.orders_for_review()],
@@ -219,7 +222,8 @@ class AdminApi:
             channels.append({"ref": ch.ref, "title": ch.title, "url": ch.url, "admin": await self._bot_admin(ch.ref)})
         local = s.open_at.astimezone(s.config.tz)
         return ok(
-            card=s.card_number, holder=s.card_holder, channels=channels,
+            card=s.card_number, holder=s.card_holder, cardType=s.card_type, cardBrand=s.card_brand(),
+            channels=channels,
             online={"click": self.web.pay.click_on, "payme": self.web.pay.payme_on,
                     "test": s.config.payme_test, "base": s.config.webapp_url},
             prices=[{"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": s.prices[k].stars, "uzs": s.prices[k].uzs}
@@ -230,6 +234,9 @@ class AdminApi:
             free=list(logic.FREE_KINDS),
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
                     "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],
+            bundles=[{**b, "full": s.bundle_full(b["items"]),
+                      "list": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
+                     for b in s.get_bundles()],
             openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support,
             lastBackup=await self.db.get_setting("last_backup", ""),
             themes=[{"part": p, "id": x["id"], "title": x["title"], "premium": x["premium"],
@@ -269,6 +276,8 @@ class AdminApi:
             card = " ".join(digits[i:i + 4] for i in range(0, len(digits), 4))
             holder = " ".join(str(b.get("holder", s.card_holder)).split())[:64]
             await s.set_card(card, holder)
+        if "cardType" in b:
+            await s.set_card_type(str(b["cardType"]))
         if "openAt" in b:
             try:
                 when = datetime.fromisoformat(str(b["openAt"]))
@@ -380,6 +389,19 @@ class AdminApi:
         packs = tuple(sorted(packs + (Pack(f"{kind}{qty}", kind, qty, uzs),),
                              key=lambda p: (logic.PREMIUM_KINDS.index(p.kind), p.qty)))
         await self.svc.set_packs(packs)
+        return ok()
+
+    async def save_bundles(self, request: web.Request) -> web.Response:
+        """Aralash to'plamlar ro'yxatini butunlay saqlaydi: [{id, title, items:{tur: soni}, uzs}]."""
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        raw = (await self.web._body(request)).get("bundles")
+        if not isinstance(raw, list) or len(raw) > 8:
+            return fail("To'plamlar ro'yxati noto'g'ri.")
+        clean = self.svc._clean_bundles(raw)
+        if len(clean) != len(raw):
+            return fail("Har bir to'plamda nom, kamida 1 ta shar va 500 so'mdan katta narx bo'lsin.")
+        await self.svc.set_bundles(clean)
         return ok()
 
     async def del_pack(self, request: web.Request) -> web.Response:

@@ -87,7 +87,12 @@ def fail(code: str, message: str, status: int = 400, **data) -> web.Response:
     return web.json_response({"ok": False, "code": code, "message": message, **data}, status=status)
 
 
-def order_title(kind: str, pack_qty: int = 0) -> str:
+def order_title(kind: str, pack_qty: int = 0, draft: str | None = None) -> str:
+    if kind == "bundle":   # aralash to'plam — nomi buyurtma ichida
+        try:
+            return json.loads(draft or "{}").get("title") or "To'plam"
+        except ValueError:
+            return "To'plam"
     title = logic.PREMIUM_TITLES.get(kind, kind)
     return f"Paket: {pack_qty} × {title.lower()}" if pack_qty else title
 
@@ -299,6 +304,12 @@ class Api:
                 {"id": p.id, "kind": p.kind, "title": logic.PREMIUM_TITLES[p.kind], "qty": p.qty, "uzs": p.uzs,
                  "full": p.qty * prices[p.kind].uzs}
                 for p in self.svc.packs
+            ] if self.can_pay() else [],
+            "bundles": [
+                {"id": b["id"], "title": b["title"], "uzs": b["uzs"], "full": self.svc.bundle_full(b["items"]),
+                 "qty": sum(b["items"].values()),
+                 "items": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
+                for b in self.svc.get_bundles()
             ] if self.can_pay() else [],
             "stars": False,   # Telegram Stars o'chirilgan — to'lov faqat karta orqali
             "themes": {
@@ -747,8 +758,14 @@ class Api:
         """Buyurtma yaratadi: Click/Payme havolalari (avtomatik) va/yoki karta (chek bilan)."""
         if not self.can_pay():
             return fail("card", "To'lov hozircha yoqilmagan.")
+        # Ikki marta chek o'rniga boshqa rasm yuborgan odamga kartaga to'lov bir kunga yopiladi (Click/Payme qoladi)
+        card_ok = bool(self.svc.card_number) and await self.db.fake_receipts(user_id) < 2
+        if not card_ok and not self.pay.methods():
+            return fail("card", "Kartaga to'lov sizga vaqtincha yopiq: chek o'rniga boshqa rasm yuborilgan. "
+                                "24 soatdan keyin qayta urinib ko'ring.")
         order_id = await self.db.create_order(user_id, owner_id, kind, "card", amount, draft, pack_qty=pack_qty)
-        card = {"number": self.svc.card_number, "holder": self.svc.card_holder} if self.svc.card_number else None
+        card = {"number": self.svc.card_number, "holder": self.svc.card_holder,
+                "brand": self.svc.card_brand()} if card_ok else None
         return ok(order=order_id, method="card", amount=amount, title=title,
                   links=self.pay.links(order_id, amount),
                   card={**card, "amount": amount, "title": title} if card else None)
@@ -828,7 +845,8 @@ class Api:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         pack_id = str((await self._body(request)).get("pack"))
         pack = next((p for p in self.svc.packs if p.id == pack_id), None)
-        if not pack or not self.can_pay():
+        bundle = next((b for b in self.svc.get_bundles() if "b-" + b["id"] == pack_id), None)
+        if not (pack or bundle) or not self.can_pay():
             return fail("pack", "Paket topilmadi.")
         if self.svc.opened():
             return fail("closed", "Archalar ochildi — yangi tilaklar qabul qilinmaydi.")
@@ -836,6 +854,10 @@ class Api:
             return fail("paused", "Tilak yozish vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
         if self._limited(user.id):
             return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
+        if bundle:
+            draft = {"bundle": bundle["id"], "title": bundle["title"], "items": bundle["items"]}
+            return await self._checkout(user.id, user.id, "bundle", bundle["uzs"], bundle["title"], draft,
+                                        pack_qty=sum(bundle["items"].values()))
         title = order_title(pack.kind, pack.qty)
         return await self._checkout(user.id, user.id, pack.kind, pack.uzs, title, {}, pack_qty=pack.qty)
 
@@ -863,6 +885,9 @@ class Api:
             return fail("order", "Buyurtma topilmadi.", status=404)
         if order["status"] != "pending":
             return fail("state", "Chek allaqachon yuborilgan.", status=409)
+        if await self.db.fake_receipts(user.id) >= 2:
+            return fail("blocked", "Kartaga to'lov sizga vaqtincha yopiq: chek o'rniga boshqa rasm yuborilgan. "
+                                   "24 soatdan keyin qayta urinib ko'ring.")
         data = b""
         try:
             reader = await request.multipart()
@@ -889,7 +914,7 @@ class Api:
 
     async def _notify_admins(self, order, user: WebAppUser, photo: bytes) -> None:
         who = html.escape(user.full_name) + (f" (@{user.username})" if user.username else "")
-        caption = (f"💳 <b>Buyurtma #{order['id']}</b> — {order_title(order['kind'], order['pack_qty'])}\n"
+        caption = (f"💳 <b>Buyurtma #{order['id']}</b> — {order_title(order['kind'], order['pack_qty'], order['draft'])}\n"
                    f"{who} · <code>{user.id}</code>\nSumma: <b>{logic.format_uzs(order['amount'])}</b>")
         kb = None
         if self.config.webapp_url:
@@ -918,7 +943,7 @@ class Api:
         if not await self._admin(request):
             return fail("forbidden", "Faqat adminlar uchun.", status=403)
         orders = [{
-            "id": o["id"], "kind": o["kind"], "title": order_title(o["kind"], o["pack_qty"]), "pack": o["pack_qty"],
+            "id": o["id"], "kind": o["kind"], "title": order_title(o["kind"], o["pack_qty"], o["draft"]), "pack": o["pack_qty"],
             "amount": o["amount"], "buyer": o["buyer_name"] or str(o["buyer_id"]), "buyerId": o["buyer_id"],
             "username": o["buyer_username"], "tree": o["tree_title"], "created": o["created_at"],
         } for o in await self.db.orders_for_review()]

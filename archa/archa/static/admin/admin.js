@@ -238,7 +238,7 @@
 
   // =================================================== CHEKLAR
   function orderCard(o, review) {
-    var what = o.pack ? '<b>' + o.pack + ' × ' + esc(o.title.toLowerCase()) + '</b> paketi' : '<b>' + esc(o.title) + '</b> → «' + esc(o.tree || '') + '» archasi';
+    var what = o.bundle ? '<b>' + esc(o.title) + '</b> (' + o.pack + ' ta shar)' : o.pack ? '<b>' + o.pack + ' × ' + esc(o.title.toLowerCase()) + '</b> paketi' : '<b>' + esc(o.title) + '</b> → «' + esc(o.tree || '') + '» archasi';
     var status = { paid: '<span class="chip mint">Tasdiqlangan</span>', rejected: '<span class="chip pink">Rad etilgan</span>' }[o.status] || '';
     return '<div class="card white" style="gap:12px">' +
       '<div class="between"><span class="chip bg">#' + o.id + ' · ' + esc(when(o.created)) + '</span>' +
@@ -356,6 +356,12 @@
       return '<div class="lrow"><span class="ico lg peach">' + I.ball + '</span><span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + p.qty + ' × ' + esc(p.title.toLowerCase()) + '</span>' +
         '<span class="tiny muted">' + som(p.uzs) + (save > 0 ? ' · ' + som(save) + ' tejaladi' : '') + '</span></span>' + delBtn('pack-del', 'data-id="' + esc(p.id) + '"') + '</div>';
     }).join('');
+    var bundles = (T.bundles || []).map(function (b, i) {
+      var save = b.full - b.uzs;
+      return '<div class="lrow"><span class="ico lg lilac">' + I.gift + '</span><button class="grow" data-a="bundle-edit" data-i="' + i + '" style="min-width:0;background:none;border:0;text-align:left;padding:0;cursor:pointer"><span style="display:block;font-weight:600">' + esc(b.title) + '</span>' +
+        '<span class="tiny muted">' + b.list.map(function (x) { return x.qty + ' ' + esc(x.title.toLowerCase()); }).join(', ') + '</span>' +
+        '<span class="tiny" style="display:block;font-weight:700">' + som(b.uzs) + (save > 0 ? ' · ' + som(save) + ' tejaladi' : '') + '</span></button>' + delBtn('bundle-del', 'data-i="' + i + '"') + '</div>';
+    }).join('');
     var channels = T.channels.length ? T.channels.map(function (c) {
       return '<div class="lrow"><span class="ico lg mint">' + I.speaker + '</span>' +
         '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.title) + '</span>' +
@@ -390,11 +396,14 @@
       '<div class="card white list">' + head("To'lov kartasi (chek bilan)") +
       linkRow('card', 'Karta raqami', T.card ? T.card.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') : 'kiritilmagan', T.card ? 'Odamlar shu kartaga pul o\'tkazadi' : 'Bo\'sh bo\'lsa premium sharlar sotilmaydi') +
       linkRow('holder', 'Karta egasi', T.holder || '—', 'To\'lov oynasida ko\'rinadi') +
+      linkRow('card-type', 'Karta turi', { uzcard: 'Uzcard', humo: 'Humo' }[T.cardBrand] || "noma'lum",
+        T.cardType === 'auto' ? 'Avto: raqamdan aniqlanadi · logo to\'lov oynasida' : 'Qo\'lda tanlangan') +
       linkRow('support', 'Yordam uchun username', T.support ? '@' + T.support : "yo'q", 'Rad etilgan chek xabarida «Adminga yozish» tugmasi') +
       '</div>' +
       themesCard(T.themes || []) +
       '<div class="card white list">' + head('Premium sharlar va bezaklar narxi') + prices + '</div>' +
       '<div class="card white list">' + head('Shar paketlari') + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
+      '<div class="card white list">' + head("Aralash to'plamlar") + (bundles || '<div class="small muted" style="padding:10px 0">To\'plam yo\'q.</div>') + addRow('bundle-add', "To'plam qo'shish") + '</div>' +
       '<div class="card white list">' + head('Majburiy kanal') + channels + addRow('ch-add', "Kanal qo'shish") + '</div>' +
       music +
       '<div class="card white list">' + head('Bot') +
@@ -798,6 +807,7 @@
   }
   var saveBtns = '<button class="pill-btn" data-save>Saqlash<span class="arrow">' + I.check + '</span></button><button class="soft-btn" data-cancel>Bekor qilish</button>';
   var REJECTS = [['money', '💸', 'Pul tushmadi', 'Chek bor, lekin kartaga kelmagan'],
+    ['notreceipt', '📸', 'Bu chek emas', "Chek o'rniga boshqa rasm · 2 martadan keyin kartaga to'lov 1 kunga yopiladi"],
     ['unclear', '🧾', "Chek o'qilmaydi", "Xira, summa yoki vaqt ko'rinmaydi"],
     ['amount', '🪙', 'Summa kam', "Narxdan kamroq o'tkazilgan"],
     ['reused', '🔁', 'Eski yoki boshqa chek', "Avval ishlatilgan / boshqa to'lov"],
@@ -849,6 +859,75 @@
       if (st) body.stars = +st.value.replace(/\D/g, '');
       saveSetting({ price: body }, 'Narx saqlandi').then(function (ok) { if (ok) close(); });
     });
+  }
+  function saveBundles(list, note) {
+    var body = list.map(function (b) { return { id: b.id, title: b.title, items: b.items, uzs: b.uzs }; });
+    return api('/api/admin/bundles', { bundles: body }).then(function (r) {
+      if (!r.ok) { haptic('error'); toast(r.message); return false; }
+      haptic('success'); if (note) toast(note); loadSettings(); return true;
+    });
+  }
+  function cardTypeSheet() {
+    var T = A.set, cur = T.cardType || 'auto';
+    var opts = [['auto', 'Avto', 'Raqamdan aniqlanadi'], ['uzcard', 'Uzcard', ''], ['humo', 'Humo', '']];
+    sheet('<div style="font-size:22px;font-weight:500">Karta turi</div>' +
+      '<div class="small muted">To\'lov oynasida kartaning rangi va logosi shunga qarab chiqadi</div>' +
+      opts.map(function (o) {
+        var logo = o[0] === 'auto' ? '' : '<img src="/static/img/card-' + o[0] + '-c.png?v=1" alt="" style="height:24px">';
+        return '<button class="lrow tapable" data-ct="' + o[0] + '" style="width:100%;background:' + (cur === o[0] ? 'var(--bg)' : 'none') + ';border:0;border-radius:14px;text-align:left;padding:12px">' +
+          '<span class="ico lg ' + (cur === o[0] ? 'yellow' : 'bg') + '">' + (cur === o[0] ? I.check : '') + '</span>' +
+          '<span class="grow"><span style="display:block;font-weight:600">' + o[1] + '</span>' + (o[2] ? '<span class="tiny muted">' + o[2] + '</span>' : '') + '</span>' + logo + '</button>';
+      }).join('') + '<button class="soft-btn" data-cancel>Yopish</button>',
+    function (e, el, close) {
+      var b = e.target.closest('[data-ct]');
+      if (b) saveSetting({ cardType: b.dataset.ct }, 'Saqlandi').then(function (r) { if (r) close(); });
+    });
+  }
+  function bundleSheet(idx) {
+    var T = A.set, list = (T.bundles || []).slice();
+    var b = idx >= 0 ? list[idx] : { id: 't' + Date.now().toString(36).slice(-6), title: '', items: {}, uzs: 0 };
+    var items = Object.assign({}, b.items);
+    var balls = T.prices.filter(function (p) { return p.kind.indexOf(':') < 0; });
+    var bg = sheet('<div style="font-size:22px;font-weight:500">' + (idx >= 0 ? "To'plamni tahrirlash" : "Yangi to'plam") + '</div>' +
+      '<div class="label">Nomi</div><input data-v="title" maxlength="40" placeholder="masalan Do\'stlar to\'plami" value="' + esc(b.title) + '">' +
+      '<div class="label">Sharlar</div><div data-items style="max-height:38vh;overflow:auto"></div>' +
+      '<div class="label">To\'plam narxi (so\'m)</div><input data-v="uzs" inputmode="numeric" placeholder="masalan 39000" value="' + (b.uzs || '') + '">' +
+      '<div class="small muted" data-hint></div>' + saveBtns,
+    function (e, el, close) {
+      var st = e.target.closest('[data-k]');
+      if (st) {
+        var k = st.dataset.k, q = (items[k] || 0) + (+st.dataset.d);
+        if (q <= 0) delete items[k]; else items[k] = Math.min(50, q);
+        paint();
+        return;
+      }
+      if (!e.target.closest('[data-save]')) return;
+      var nb = { id: b.id, title: el.querySelector('[data-v="title"]').value.trim(), items: items,
+        uzs: +el.querySelector('[data-v="uzs"]').value.replace(/\D/g, '') };
+      if (!nb.title) return toast('Nomini yozing');
+      if (!Object.keys(items).length) return toast('Kamida 1 ta shar tanlang');
+      if (idx >= 0) list[idx] = nb; else list.push(nb);
+      saveBundles(list, "To'plam saqlandi").then(function (ok) { if (ok) close(); });
+    });
+    function paint() {
+      bg.querySelector('[data-items]').innerHTML = balls.map(function (p) {
+        var q = items[p.kind] || 0;
+        return '<div class="lrow"><img src="/static/img/ball-' + p.kind + '.png?v=3" alt="" style="width:32px;height:32px;object-fit:contain">' +
+          '<span class="grow" style="font-weight:600;' + (q ? '' : 'opacity:.55') + '">' + esc(p.title) + '<span class="tiny muted" style="display:block;font-weight:500">' + som(p.uzs) + '</span></span>' +
+          '<button class="round-btn" data-k="' + p.kind + '" data-d="-1" style="width:34px;height:34px;background:var(--bg)">' + I.minus + '</button>' +
+          '<span style="min-width:26px;text-align:center;font-weight:700">' + q + '</span>' +
+          '<button class="round-btn" data-k="' + p.kind + '" data-d="1" style="width:34px;height:34px;background:var(--bg)">' + I.plus + '</button></div>';
+      }).join('');
+      hint();
+    }
+    function hint() {
+      var full = 0, n = 0;
+      balls.forEach(function (p) { var q = items[p.kind] || 0; full += p.uzs * q; n += q; });
+      var u = +bg.querySelector('[data-v="uzs"]').value.replace(/\D/g, '') || 0;
+      bg.querySelector('[data-hint]').textContent = n ? n + ' ta shar · bittalab: ' + som(full) + (u && full > u ? ' · chegirma ' + Math.round((1 - u / full) * 100) + '%' : '') : '';
+    }
+    bg.addEventListener('input', hint);
+    paint();
   }
   function packSheet() {
     var T = A.set, balls = T.prices.filter(function (p) { return p.kind.indexOf(':') < 0; }), kind = balls[0].kind;
@@ -1140,6 +1219,16 @@
         break;
       case 'price': priceSheet(T.prices.filter(function (p) { return p.kind === el.dataset.k; })[0]); break;
       case 'pack-add': packSheet(); break;
+      case 'card-type': cardTypeSheet(); break;
+      case 'bundle-add': bundleSheet(-1); break;
+      case 'bundle-edit': bundleSheet(+el.dataset.i); break;
+      case 'bundle-del':
+        confirmBox("To'plam o'chirilsinmi? Sotib olinganlari saqlanib qoladi.").then(function (y) {
+          if (!y) return;
+          var list = T.bundles.filter(function (_, i) { return i !== +el.dataset.i; });
+          saveBundles(list, "To'plam o'chirildi");
+        });
+        break;
       case 'pack-del':
         confirmBox("Paket o'chirilsinmi? Sotib olinganlari saqlanib qoladi.").then(function (y) {
           if (y) api('/api/admin/pack/delete', { id: el.dataset.id }).then(function (r) { if (!r.ok) toast(r.message); loadSettings(); });

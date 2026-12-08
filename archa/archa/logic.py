@@ -245,3 +245,41 @@ def fortune(wish_id: int) -> str:
 
 def text_limit(kind: str) -> int:
     return MAX_LONG if has_perk(kind, "long") else MAX_TEXT
+
+
+# ---------------------------------------------------------------- karta turi
+CARD_BRANDS = ("uzcard", "humo")
+
+
+def card_brand(number: str, forced: str = "auto") -> str:
+    """Karta turi: admin tanlagan bo'lsa o'sha, aks holda raqam boshidan (8600/5614 — Uzcard, 9860 — Humo)."""
+    if forced in CARD_BRANDS:
+        return forced
+    digits = "".join(ch for ch in (number or "") if ch.isdigit())
+    if digits.startswith("9860"):
+        return "humo"
+    if digits.startswith(("8600", "5614")):
+        return "uzcard"
+    return ""
+
+
+# ---------------------------------------------------------- aralash to'plamlar
+DEFAULT_BUNDLES = (
+    ("dost", "Do'stlar to'plami", {"naqsh": 2, "kristall": 2, "musiqa": 1}, 0.67),
+    ("katta", "Katta to'plam", {k: 1 for k in ("naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz")}, 0.62),
+)
+
+
+def clean_bundle_items(items) -> dict[str, int]:
+    """{tur: soni} — faqat premium sharlar, har biri 1–50."""
+    out: dict[str, int] = {}
+    if not isinstance(items, dict):
+        return out
+    for k, q in items.items():
+        try:
+            q = int(q)
+        except (TypeError, ValueError):
+            continue
+        if k in PREMIUM_KINDS and 1 <= q <= 50:
+            out[k] = q
+    return out

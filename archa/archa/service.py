@@ -6,6 +6,7 @@ import gzip
 import html
 import json
 import logging
+import re
 import shutil
 import sqlite3
 import time
@@ -51,6 +52,10 @@ DEFAULT_TEXTS = {
                      "kartaga ketgandir — bank ilovangizni bir tekshirib ko'ring.\n\n"
                      "{tree} archasida sharingiz uchun joy hali <b>bo'sh turibdi</b> ✨ 1-yanvar 00:00 da "
                      "«buni kim yubordi?!» deb hayratda qolishi uchun yana bir urinish kifoya 😉"),
+    "reject_notreceipt": ("📸 <b>Chiroyli surat, lekin bu chek emas</b> 🙂\n\n"
+                          "{ball} uchun to'lov chekini kutgan edik — bank ilovasidagi o'tkazma skrinshotini. "
+                          "{tree} archasida sharingiz uchun joy hali bo'sh turibdi ✨\n\n"
+                          "Kartaga o'tkazib, <b>chekni</b> yuboring — admin tasdiqlashi bilan shar osiladi."),
     "reject_unclear": ("🧐 <b>Chek biroz xira chiqibdi…</b>\n\n"
                        "Summa va vaqt ko'rinmagani uchun to'lovni tasdiqlay olmadik. Chekning aniq skrinshotini "
                        "qayta yuboring — {ball} {tree} archasida porlashga tayyor turibdi 🌟"),
@@ -72,6 +77,8 @@ TEXT_INFO = {
     "welcome": ("/start xabari", "Botga birinchi kirganda", ["name"]),
     "opened": ("1-yanvar xabari", "Archalar ochilganda har bir egaga", ["count"]),
     "reject_money": ("Rad: pul tushmadi", "Admin «Pul tushmadi» deb rad etganda", ["ball", "tree", "amount"]),
+    "reject_notreceipt": ("Rad: bu chek emas", "Admin «Bu chek emas» deb rad etganda (chek o'rniga boshqa rasm)",
+                          ["ball", "tree", "amount"]),
     "reject_unclear": ("Rad: chek o'qilmaydi", "Admin «Chek o'qilmaydi» deb rad etganda", ["ball", "tree", "amount"]),
     "reject_amount": ("Rad: summa kam", "Admin «Summa kam» deb rad etganda", ["ball", "tree", "amount"]),
     "reject_reused": ("Rad: eski chek", "Admin «Eski yoki boshqa chek» deb rad etganda", ["ball", "tree", "amount"]),
@@ -102,6 +109,8 @@ class Service:
         # Admin panelidan o'zgaradigan sozlamalar (.env dagilar boshlang'ich qiymat)
         self.card_number = config.card_number
         self.card_holder = config.card_holder
+        self.card_type = "auto"      # auto | uzcard | humo — to'lov oynasidagi logo
+        self.bundles: list[dict] | None = None   # aralash to'plamlar (None — standart)
         self.channel_refs: tuple[str, ...] = config.channels
         self.prices: dict[str, Price] = dict(config.prices)
         self.packs: tuple[Pack, ...] = config.packs
@@ -128,6 +137,9 @@ class Service:
             self.card_number = v
         if (v := await g("card_holder", None)) is not None:
             self.card_holder = v
+        self.card_type = await g("card_type", "auto") or "auto"
+        if v := await g("bundles", None):
+            self.bundles = self._clean_bundles(json.loads(v))
         if (v := await g("channels", None)) is not None:
             self.channel_refs = _split_channels(v)
         if v := await g("prices", None):
@@ -168,6 +180,54 @@ class Service:
         self.card_number, self.card_holder = number, holder
         await self.db.set_setting("card_number", number)
         await self.db.set_setting("card_holder", holder)
+
+    async def set_card_type(self, value: str) -> None:
+        self.card_type = value if value in ("uzcard", "humo") else "auto"
+        await self.db.set_setting("card_type", self.card_type)
+
+    def card_brand(self) -> str:
+        from archa.logic import card_brand
+        return card_brand(self.card_number, self.card_type)
+
+    # ------------------------------------------------------ aralash to'plamlar
+    @staticmethod
+    def _clean_bundles(raw) -> list[dict]:
+        from archa.logic import clean_bundle_items
+        out = []
+        for b in raw if isinstance(raw, list) else []:
+            if not isinstance(b, dict):
+                continue
+            items = clean_bundle_items(b.get("items"))
+            title = " ".join(str(b.get("title", "")).split())[:40]
+            bid = re.sub(r"[^a-z0-9]", "", str(b.get("id", "")).lower())[:16]
+            try:
+                uzs = int(b.get("uzs", 0))
+            except (TypeError, ValueError):
+                uzs = 0
+            if items and title and bid and 500 <= uzs <= 50_000_000 and bid not in {x["id"] for x in out}:
+                out.append({"id": bid, "title": title, "items": items, "uzs": uzs})
+        return out
+
+    def bundle_full(self, items: dict[str, int]) -> int:
+        return sum(self.prices[k].uzs * q for k, q in items.items() if k in self.prices)
+
+    def get_bundles(self) -> list[dict]:
+        """Admin saqlagan to'plamlar yoki standart ikkitasi (narx joriy narxlardan chegirma bilan)."""
+        if self.bundles is not None:
+            return self.bundles
+        from archa.logic import DEFAULT_BUNDLES
+        out = []
+        for bid, title, items, k in DEFAULT_BUNDLES:
+            items = {x: q for x, q in items.items() if x in self.prices}
+            if items:
+                out.append({"id": bid, "title": title, "items": items,
+                            "uzs": max(1000, round(self.bundle_full(items) * k / 1000) * 1000)})
+        return out
+
+    async def set_bundles(self, raw) -> list[dict]:
+        self.bundles = self._clean_bundles(raw)
+        await self.db.set_setting("bundles", json.dumps(self.bundles, ensure_ascii=False))
+        return self.bundles
 
     async def set_channels(self, refs: tuple[str, ...]) -> None:
         self.channel_refs = refs
@@ -475,6 +535,18 @@ class Service:
     async def fulfil(self, order_id: int) -> None:
         """To'langan buyurtmani bajaradi (karta tasdig'i yoki Stars to'lovi)."""
         order = await self.db.order(order_id)
+        if order["kind"] == "bundle":   # aralash to'plam: har bir shar turi hisobga tushadi
+            d = json.loads(order["draft"] or "{}")
+            items = {k: int(q) for k, q in (d.get("items") or {}).items() if k in PREMIUM_TITLES}
+            for k, q in items.items():
+                await self.db.add_credits(order["buyer_id"], k, q)
+            name = html.escape(d.get("title") or "To'plam", quote=False)
+            lst = ", ".join(f"{q} ta {PREMIUM_TITLES[k].lower()}" for k, q in items.items())
+            await self.send(order["buyer_id"],
+                            f"✅ <b>{name}</b> faollashdi: {lst}!\n"
+                            "Ularni istalgan do'stingiz archasiga osishingiz mumkin — to'lovsiz, darhol.",
+                            self.app_kb("🎄 Archani ochish"))
+            return
         if theme := theme_item(order["kind"]):   # premium fon yoki archa: endi har doim uniki
             await self.db.own_theme(order["buyer_id"], order["kind"])
             if await self.db.get_tree(order["buyer_id"]):
@@ -497,16 +569,18 @@ class Service:
         await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! Sharingiz archaga osildi 🎄",
                         self.app_kb("🎄 Archani ko'rish", order["owner_id"]))
 
-    REJECT_REASONS = ("money", "unclear", "amount", "reused", "other")
+    REJECT_REASONS = ("money", "notreceipt", "unclear", "amount", "reused", "other")
 
     async def reject_order(self, order_id: int, reason: str = "money", note: str = "") -> bool:
-        if not await self.db.claim_order(order_id, ("review", "pending"), status="rejected"):
-            return False
-        order = await self.db.order(order_id)
         if reason not in self.REJECT_REASONS or (reason == "other" and not note.strip()):
             reason = "money"
+        if not await self.db.claim_order(order_id, ("review", "pending"), status="rejected", reject_reason=reason):
+            return False
+        order = await self.db.order(order_id)
         title = PREMIUM_TITLES.get(order["kind"], "Premium shar")
         ball = f"{order['pack_qty']} ta {title.lower()} paketi" if order["pack_qty"] else title
+        if order["kind"] == "bundle":
+            ball = html.escape(json.loads(order["draft"] or "{}").get("title") or "To'plam", quote=False)
         tree_row = None if order["pack_qty"] or theme_item(order["kind"]) else await self.db.get_tree(order["owner_id"])
         tree = html.escape(tree_row["title"]) if tree_row else "Do'stingiz"
         amount = format_uzs(order["amount"]) if order["method"] != "stars" else f"{order['amount']} ⭐"

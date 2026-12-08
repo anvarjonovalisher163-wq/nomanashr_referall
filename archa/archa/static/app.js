@@ -629,7 +629,7 @@
       ...(opened ? [] : [['want', 'gift', 'Qanday shar xohlayman', t.want ? ((S.catalog.premium.find((p) => p.kind === t.want) || {}).title || '') + " — do'stlar ko'radi" : "Do'stlaringizga ishora qiling"]]),
       ...(opened ? [] : [['gift', 'gift', "Botda yo'q do'stga tilak", "Havola orqali do'stingizga tilak yuboring"]]),
       ...((S.gifts || []).length ? [['gifts', 'mail', "Sovg'a tilaklarim", waiting ? waiting + ' ta kutmoqda' : 'Hammasi olingan']] : []),
-      ...((S.catalog.packs || []).length ? [['packs', 'bag', 'Shar paketlari', credits ? 'Sizda ' + credits + ' ta shar bor' : "Bir nechta do'stga — arzonroq"]] : []),
+      ...((S.catalog.packs || []).length || (S.catalog.bundles || []).length ? [['packs', 'bag', 'Shar paketlari', credits ? 'Sizda ' + credits + ' ta shar bor' : "Bir nechta do'stga — arzonroq"]] : []),
       ...(S.me.admin && !S.preview ? [['preview', 'eye', "Sinov: ochib ko'rish", "1-yanvardagidek — faqat sizga ko'rinadi"]] : []),
       ...(S.me.admin ? [['admin', 'gear', 'Admin panel', 'Cheklar, statistika, sozlamalar']] : []),
     ];
@@ -1529,12 +1529,33 @@
     const what = r.theme ? "bezak archangizga qo'yiladi" : r.pack ? 'paketingiz faollashadi' : 'shar archaga osiladi';
     const online = Object.keys(links).length > 0;
     const brand = { click: ['Click', 'pay-click'], payme: ['Payme', 'pay-payme'] };
+    const cb = c && c.brand;
+    const CPY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+    const steps = (n) => `<div class="pay-steps2"><span class="${n > 1 ? 'done' : 'on'}"><i>${n > 1 ? '✓' : '1'}</i>O'tkazish</span><em></em><span class="${n > 1 ? 'on' : ''}"><i>2</i>Chek</span></div>`;
     const cardHtml = c ? `${online ? '<div class="pay-or"><span>yoki kartaga o\'tkazma</span></div>' : ''}
-      <button class="cardbox glass" data-copycard><small>Karta raqami · nusxalash uchun bosing</small><b>${esc(c.number)}</b>${c.holder ? `<span>${esc(c.holder)}</span>` : ''}</button>
-      <label class="btn ${online ? 'ghost' : 'gold'}" style="margin-top:12px" data-pick>📷 Chek rasmini yuklash<input type="file" accept="image/*" hidden data-file></label>` : '';
+      <div data-step="1">${steps(1)}
+        <button class="bank ${cb || ''}" data-copycard>
+          <span class="bank-chip"><i></i><b></b></span>
+          ${cb ? `<img class="bank-logo ${cb}" src="${IMG}card-${cb}.png?v=1" alt="${cb === 'humo' ? 'Humo' : 'Uzcard'}">` : ''}
+          <span class="bank-num">${esc(c.number)}<span class="bank-cpy">${CPY}</span></span>
+          ${c.holder ? `<span class="bank-hold"><small>Karta egasi</small>${esc(c.holder)}</span>` : ''}
+        </button>
+        <div class="amt-box"><div><small>O'tkaziladigan summa</small><b>${sum(amount)}</b></div><button class="amt-cpy" data-copyamt>${CPY}Nusxa</button></div>
+        <div class="pay-warn"><i>!</i><span>Payme, Click yoki bank ilovasida <b>karta raqamiga</b> o'tkazing, telefon raqamiga emas. Summani aniq yozing.</span></div>
+        <button class="btn ${online ? 'ghost' : 'gold'}" style="margin-top:12px" data-sent>✓ O'tkazdim</button>
+      </div>
+      <div data-step="2" hidden>${steps(2)}
+        <div class="bank-mini ${cb || ''}">${cb ? `<img src="${IMG}card-${cb}.png?v=1" alt="">` : '💳'}<span><small>${esc(c.holder || 'Karta')}</small>•••• ${esc(c.number.replace(/\D/g, '').slice(-4))}</span><b>${sum(amount)}</b></div>
+        <div class="receipt-hint">
+          <div class="receipt-sample"><b>✓ To'lov bajarildi</b><i></i><span>${sum(amount)}</span><i></i><i class="s"></i><i class="s"></i></div>
+          <div><b>Faqat to'lov chekini yuklang</b><small>Bank ilovasidagi o'tkazma skrinshoti: summa, sana va karta ko'rinsin. Boshqa rasm yuborilsa, buyurtma bekor qilinadi.</small></div>
+        </div>
+        <label class="btn gold" style="margin-top:12px" data-pick>📷 Chekni yuklash<input type="file" accept="image/*" hidden data-file></label>
+        <button class="link" style="width:100%;margin-top:4px" data-back>← Karta raqamini qayta ko'rish</button>
+      </div>` : '';
     const bg = sheet(`<div class="center eyebrow">Buyurtma #${r.order} · ${esc(title)}</div>
-      <h2 class="h2 center" style="margin:6px 0 4px">${sum(amount)}</h2>
-      <p class="muted center" style="margin:0 0 14px">${online ? `To'lov o'tishi bilan ${what} — avtomatik, kutmasdan.` : `Quyidagi kartaga o'tkazing va chek rasmini yuklang. Tekshirilgach, ${what}.`}</p>
+      ${c && !online ? '<div style="height:10px"></div>' : `<h2 class="h2 center" style="margin:6px 0 4px">${sum(amount)}</h2>
+      <p class="muted center" style="margin:0 0 14px">${online ? `To'lov o'tishi bilan ${what} — avtomatik, kutmasdan.` : `Tekshirilgach, ${what}.`}</p>`}
       ${Object.entries(links).map(([m, url]) => `<button class="btn pay-btn ${brand[m][1]}" data-go="${esc(url)}">${brand[m][0]} orqali to'lash</button>`).join('')}
       <div class="pay-wait muted center" data-wait hidden>⏳ To'lov kutilmoqda… To'lagach, shu yerga qayting.</div>
       ${cardHtml}
@@ -1578,7 +1599,13 @@
       if (!poll) poll = setInterval(check, 3000);
     }));
     document.addEventListener('visibilitychange', () => { if (!document.hidden && poll) check(); });
-    if (c) bg.querySelector('[data-copycard]').onclick = () => copyText(c.number.replace(/\s+/g, ''), 'Karta raqami nusxalandi ✅');
+    if (c) {
+      bg.querySelector('[data-copycard]').onclick = () => copyText(c.number.replace(/\s+/g, ''), 'Karta raqami nusxalandi ✅');
+      bg.querySelector('[data-copyamt]').onclick = () => copyText(String(amount), 'Summa nusxalandi ✅');
+      const step = (n) => { haptic(); bg.querySelectorAll('[data-step]').forEach((x) => (x.hidden = x.dataset.step !== String(n))); };
+      bg.querySelector('[data-sent]').onclick = () => step(2);
+      bg.querySelector('[data-back]').onclick = () => step(1);
+    }
     bg.querySelector('[data-cancel]').onclick = async () => {
       stop();
       const s = await api('GET', `/api/order/${r.order}`);
@@ -1603,7 +1630,7 @@
         res = await (await fetch(`/api/order/${r.order}/receipt`, { method: 'POST', headers: { Authorization: authHeader() }, body: fd })).json();
       } catch (_) { res = { ok: false, message: 'Tarmoq xatosi. Qayta urinib ko\'ring.' }; }
       pick.classList.remove('busy');
-      pick.firstChild.textContent = '📷 Chek rasmini yuklash';
+      pick.firstChild.textContent = '📷 Chekni yuklash';
       e.target.value = '';
       if (!res.ok) { err.textContent = res.message; notify('error'); return; }
       finish(false);
@@ -1622,17 +1649,43 @@
     const cat = S.catalog;
     const cr = S.me.credits || {};
     const owned = Object.entries(cr).filter(([, n]) => n > 0);
-    const bg = sheet(`<div class="center eyebrow">Shar paketlari</div>
-      <h2 class="h2 center" style="margin:6px 0 4px">Ko'proq do'st — kamroq to'lov</h2>
-      <p class="muted center" style="margin:0 0 14px">Paketni bir marta oling va sharlarni istalgan do'stlaringiz archalariga, istalgan paytda osing — har safar to'lovsiz.</p>
-      ${owned.length ? `<div class="premium-note" style="margin:0 0 12px">🎁 Sizda bor: ${owned.map(([k, n]) => `<b>${n} ta ${esc((cat.premium.find((p) => p.kind === k) || { title: k }).title.toLowerCase())}</b>`).join(', ')}</div>` : ''}
-      ${(cat.packs || []).map((p) => `<button class="pack-row glass" data-buypack="${p.id}">
-        <img src="${IMG}ball-${p.kind}.png?v=3" alt="">
-        <div><b>${p.qty} ta ${esc(p.title.toLowerCase())}</b><small>${sum(p.full - p.uzs)} tejaysiz</small></div>
-        <span><s>${sum(p.full)}</s>${sum(p.uzs)}</span></button>`).join('')}
+    const titleOf = (k) => (cat.premium.find((p) => p.kind === k) || { title: k }).title;
+    const priceOf = (k) => (cat.premium.find((p) => p.kind === k) || { uzs: 0 }).uzs;
+    const n = (v) => sum(v).replace(/\s*so'm$/, '');
+    // Bitta turdagi paketlar va aralash to'plamlar bitta ro'yxatda
+    const rows = [
+      ...(cat.bundles || []).map((b) => ({ id: 'b-' + b.id, title: b.title, uzs: b.uzs, full: b.full,
+        sub: b.items.every((x) => x.qty === 1) && b.items.length > 3 ? b.qty + ' xil shar, har biridan 1 tadan'
+          : b.items.map((x) => x.qty + ' ' + x.title.toLowerCase().replace(/ shar(i)?$/, '')).join(', '),
+        balls: b.items.slice().sort((x, y) => priceOf(y.kind) - priceOf(x.kind)).map((x) => x.kind) })),
+      ...(cat.packs || []).map((p) => ({ id: p.id, title: p.qty + ' ta ' + p.title.toLowerCase(), uzs: p.uzs, full: p.full,
+        sub: 'Bitta turdagi paket', balls: [p.kind, p.kind, p.kind] })),
+    ];
+    if (!rows.length) return toast("Hozircha paket yo'q");
+    const pct = (r) => (r.full > r.uzs ? Math.round((1 - r.uzs / r.full) * 100) : 0);
+    const best = rows.reduce((m, r) => (pct(r) > pct(m) ? r : m), rows[0]);
+    let sel = best.id;
+    const balls = (ks) => `<span class="pk-balls">${ks.slice(0, 3).map((k, i) => `<img src="${IMG}ball-${k}.png?v=3" alt="" style="left:${i * 12}px;top:${i % 2 ? 0 : 7}px">`).join('')}</span>`;
+    const bg = sheet(`<div class="center eyebrow">Shar to'plamlari</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">Ko'proq do'st, kam to'lov</h2>
+      <p class="muted center" style="margin:0 0 16px">Bir marta oling, istalgan do'stingiz archasiga osing: har safar to'lovsiz.</p>
+      ${owned.length ? `<div class="premium-note" style="margin:0 0 14px">🎁 Sizda bor: ${owned.map(([k, n]) => `<b>${n} ta ${esc(titleOf(k).toLowerCase())}</b>`).join(', ')}</div>` : ''}
+      ${rows.map((r) => `<button class="pk${r.id === sel ? ' on' : ''}" data-pk="${esc(r.id)}">
+        ${r === best && pct(r) ? '<span class="pk-badge">Eng foydali</span>' : ''}
+        <span class="pk-rad"></span>${balls(r.balls)}
+        <span class="pk-t"><b>${esc(r.title)}</b><small>${esc(r.sub)}</small></span>
+        <span class="pk-p">${r.full > r.uzs ? `<s>${n(r.full)}</s>` : ''}${n(r.uzs)}<small>so'm</small>${pct(r) ? `<em>−${pct(r)}%</em>` : ''}</span></button>`).join('')}
+      <button class="btn gold" style="margin-top:6px" data-buy></button>
+      <p class="muted center" style="margin:10px 0 0;font-size:12px">Sharlar hisobingizda turadi, muddati yo'q</p>
       <button class="link" style="width:100%" data-close>Yopish</button>`);
-    bg.querySelectorAll('[data-buypack]').forEach((b) => (b.onclick = () => buyPack(b.dataset.buypack)));
+    const paint = () => {
+      bg.querySelectorAll('[data-pk]').forEach((x) => x.classList.toggle('on', x.dataset.pk === sel));
+      bg.querySelector('[data-buy]').textContent = "💳 To'lash · " + sum(rows.find((r) => r.id === sel).uzs);
+    };
+    bg.querySelectorAll('[data-pk]').forEach((x) => (x.onclick = () => { haptic(); sel = x.dataset.pk; paint(); }));
+    bg.querySelector('[data-buy]').onclick = () => buyPack(sel);
     bg.querySelector('[data-close]').onclick = () => bg.remove();
+    paint();
   }
 
   // Katta foto → ~1600px JPEG (tezroq yuklanadi)
