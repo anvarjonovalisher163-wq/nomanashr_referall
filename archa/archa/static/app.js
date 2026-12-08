@@ -1281,10 +1281,9 @@
   }
 
   // Egasi: do'stlaridan qanday shar xohlashini tanlaydi — do'stlar archada shuni ko'radi
-  const WANT_KINDS = ['musiqa', 'surat', 'video', 'yurak', 'salyut', 'pochta', 'yulduz'];
   function wantSheet(t, after) {
     localStorage.setItem('archa-want-asked', '1');
-    const list = WANT_KINDS.map((k) => (S.catalog.premium || []).find((p) => p.kind === k)).filter(Boolean);
+    const list = S.catalog.premium || [];   // hamma premium sharlar, arzonidan qimmatiga
     const bg = sheet(`<div class="center eyebrow">Do'stlaringizga ko'rinadi</div>
       <h2 class="h2 center" style="margin:4px 0 6px">Qanday shar xohlaysiz?</h2>
       <p class="muted center" style="margin:0 0 14px">Do'stlaringiz archangizda «${esc(t.title)} shuni xohlaydi» deb ko'radi.</p>
