@@ -30,6 +30,16 @@ _NOT_MEMBER = {ChatMemberStatus.LEFT, ChatMemberStatus.KICKED}
 _SUB_TTL = 90  # soniya
 
 
+def _blocked_why(error: str) -> str:
+    """Telegram «Forbidden» xatosidan log sarlavhasi: blokladi / akkaunt o'chgan / '' (bloklamagan)."""
+    low = error.lower()
+    if "blocked" in low:
+        return "⛔ <b>Blokladi:</b>"
+    if "deactivated" in low:
+        return "🗑 <b>Akkaunti o'chirilgan:</b>"
+    return ""
+
+
 @dataclass
 class Channel:
     ref: str
@@ -126,6 +136,7 @@ class Service:
         self.log_chat = 0          # log kanal: kim kirdi (kim orqali), archa, tilak, to'lov, blok (0 — o'chiq)
         self.log_title = ""
         self._logq: list[str] = []
+        self._sweeping = False
         self.support = "alisheranvar"   # «Adminga yozish» tugmasi: Telegram username (bo'sh — tugma yo'q)
         self.sale_pct = 0            # premium o'yinchoq chegirmasi, foiz (0 — yo'q)
         self.sale_until: datetime | None = None
@@ -491,9 +502,9 @@ class Service:
             return True
         try:
             await self.bot.send_chat_action(user_id, "typing")
-        except TelegramForbiddenError:
-            if await self.db.get_user(user_id):   # botni bloklagan
-                await self.mark_blocked(user_id)
+        except TelegramForbiddenError as exc:
+            if await self.db.get_user(user_id) and _blocked_why(str(exc)):   # botni bloklagan
+                await self.mark_blocked(user_id, str(exc))
             return False
         except TelegramAPIError as exc:   # "chat not found" — hali hech qachon yozishmagan
             if "chat not found" in str(exc).lower():
@@ -522,8 +533,8 @@ class Service:
                 return "ok"
             except TelegramRetryAfter as exc:
                 await asyncio.sleep(exc.retry_after + 0.5)
-            except TelegramForbiddenError:
-                await self.mark_blocked(user_id)
+            except TelegramForbiddenError as exc:
+                await self.mark_blocked(user_id, str(exc))
                 self.writable.discard(user_id)
                 self.seen.pop(user_id, None)   # qaytib kirsa — «bloklagan» belgisi olinadi
                 return "blocked"
@@ -763,9 +774,52 @@ class Service:
         n = await self.db.user_count()
         await self.log(f"🆕 <b>Yangi</b> ({via}{f' · {n}-chi' if n else ''}): {await self.who(user_id, user)}{src}")
 
-    async def mark_blocked(self, user_id: int) -> None:
-        if await self.db.set_blocked(user_id):
-            await self.log(f"⛔ <b>Blokladi:</b> {await self.who(user_id)}")
+    async def mark_blocked(self, user_id: int, error: str = "bot was blocked by the user") -> None:
+        why = _blocked_why(error)
+        if await self.db.set_blocked(user_id) and why:
+            await self.log(f"{why} {await self.who(user_id)}")
+
+    async def sweep_blocks(self) -> int:
+        """Kim botni bloklaganini Archa o'zi tekshiradi (xabar yubormasdan, «typing» holati bilan).
+        Umumiy bot rejimida Telegram blok haqida faqat token egasiga (Aql botiga) aytadi — shuning uchun
+        har kecha bir marta o'zimiz so'raymiz. -> topilgan bloklar soni."""
+        if self.bot is None:
+            return 0
+        found = 0
+        for uid in await self.db.segment_ids("all"):
+            try:
+                await self.bot.send_chat_action(uid, "typing")
+            except TelegramRetryAfter as exc:
+                await asyncio.sleep(exc.retry_after + 1)
+            except TelegramForbiddenError as exc:
+                if _blocked_why(str(exc)):
+                    await self.mark_blocked(uid, str(exc))
+                    self.writable.discard(uid)
+                    self.seen.pop(uid, None)
+                    found += 1
+            except TelegramAPIError:
+                pass
+            await asyncio.sleep(0.25)   # Aql boti bilan umumiy limitga xalaqit bermaslik uchun sekin
+        await self.db.set_setting("last_sweep", datetime.now(self.config.tz).date().isoformat())
+        if found or self.log_chat:
+            await self.log(f"🔎 Tungi tekshiruv: {found} ta yangi bloklagan topildi.")
+        return found
+
+    async def _sweep_tick(self) -> None:
+        """Har kecha 03:00 (Toshkent) da bir marta — log kanal ulangan bo'lsa."""
+        local = datetime.now(self.config.tz)
+        if (self.log_chat and local.hour == 3 and not self._sweeping
+                and await self.db.get_setting("last_sweep", "") != local.date().isoformat()):
+            self._sweeping = True
+
+            async def go():
+                try:
+                    await self.sweep_blocks()
+                except Exception:  # noqa: BLE001
+                    log.exception("Blok tekshiruvi xatosi")
+                finally:
+                    self._sweeping = False
+            asyncio.create_task(go())
 
     async def log_loop(self) -> None:
         """Navbatdagi log qatorlarini bitta xabarga yig'ib yuboradi (Telegram limitiga tushmaslik uchun)."""
@@ -1097,6 +1151,10 @@ class Service:
                     await self.backup(sorted(self.config.admin_ids), "(kunlik)")
             except Exception:  # noqa: BLE001
                 log.exception("Zaxira olinmadi")
+            try:
+                await self._sweep_tick()
+            except Exception:  # noqa: BLE001
+                log.exception("Blok tekshiruvi xatosi")
             try:
                 await self.news_auto_tick()
             except Exception:  # noqa: BLE001

@@ -622,6 +622,22 @@ def test_log_channel(tmp_path, monkeypatch):
         await asyncio.sleep(4.5)
         task.cancel()
         assert svc._logq == []
+        # tungi tekshiruv: xabar yubormasdan, kim bloklaganini Archa o'zi aniqlaydi
+        from aiogram.exceptions import TelegramForbiddenError
+        from archa.service import _blocked_why
+        assert _blocked_why("Forbidden: bot was blocked by the user") and not _blocked_why("bot can't initiate conversation")
+        await db.upsert_user(7, "Olim", None)
+
+        class FakeBot:
+            async def send_chat_action(self, uid, action):
+                if uid == 7:
+                    raise TelegramForbiddenError(method=None, message="Forbidden: bot was blocked by the user")
+                if uid == 5:
+                    raise TelegramForbiddenError(method=None, message="Forbidden: bot can't initiate conversation with a user")
+        svc.bot = FakeBot()
+        assert await svc.sweep_blocks() == 1
+        assert (await db.get_user(7))["blocked"] == 1 and (await db.get_user(5))["blocked"] == 0
+        svc.bot = None
         assert await svc.set_log_channel("") is None and svc.log_chat == 0
         await db.close()
 
