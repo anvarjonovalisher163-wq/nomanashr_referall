@@ -865,7 +865,11 @@
           '<button class="chip ' + (x.sent ? 'bg' : 'yellow') + '" data-send="' + x.id + '" style="border:0;cursor:pointer;font:inherit;font-weight:700">' + (x.sent ? 'Yana' : 'Joylash') + '</button></div>';
       };
       sheet('<div style="font-size:22px;font-weight:500">Kanal postlari</div>' +
-        '<div class="small muted" style="margin-top:-6px">' + (r.channel ? '@' + esc(r.channel) : 'Kanal kiritilmagan') + ' · ' + done + '/' + r.items.length + ' joylangan. Bot kanalda admin bo\'lishi kerak.</div>' +
+        '<div class="small muted" style="margin-top:-6px">' + (r.channel ? '@' + esc(r.channel) : 'Kanal kiritilmagan') + ' · ' + done + '/' + r.items.length + ' joylangan</div>' +
+        (r.botAdmin === true ? '<div style="background:#e3f5e6;border-radius:16px;padding:12px 14px;font-size:14px">✅ <b>@' + esc(r.bot) + '</b> kanalda admin — postlar joylanadi</div>'
+          : '<div style="background:#fff3d6;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.45">⚠️ ' + (r.botAdmin === false ? 'Bot hali kanalda admin emas.' : 'Botni kanalga admin qiling.') +
+            '<br>Kanal → Sozlamalar → Administratorlar → Admin qo\'shish → <b>@' + esc(r.bot) + '</b> ni qidiring → faqat <b>«Xabar joylash»</b> huquqini yoqing → Saqlash.' +
+            '<button data-copybot style="display:block;margin-top:8px;border:0;background:#fff;border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer">@' + esc(r.bot) + ' — nusxalash</button></div>') +
         '<button data-auto style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border-radius:16px;padding:12px 14px;border:0;font:inherit;cursor:pointer">' +
           '<span class="grow"><b style="display:block">Har kuni avtomatik</b><span class="tiny muted">' + (r.auto ? 'Yoqilgan: har kuni ' + r.hour + ':00 da navbatdagi post' : "O'chiq — faqat qo'lda") + '</span></span>' +
           '<span class="chip ' + (r.auto ? 'yellow' : 'bg') + '">' + (r.auto ? 'yoqilgan' : "o'chiq") + '</span></button>' +
@@ -873,7 +877,10 @@
         '<div>' + r.items.map(row).join('') + '</div><button class="soft-btn" data-cancel>Yopish</button>',
       function (e, bg, close) {
         var v = e.target.closest('[data-view]'), s = e.target.closest('[data-send]');
-        if (e.target.closest('[data-auto]')) {
+        if (e.target.closest('[data-copybot]')) {
+          var t = '@' + r.bot;
+          (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Nusxalandi: ' + t); }, function () { toast(t); });
+        } else if (e.target.closest('[data-auto]')) {
           saveSetting({ newsAuto: !r.auto }, r.auto ? "Avtomatik joylash o'chirildi" : 'Har kuni avtomatik joylanadi').then(function (ok) { if (ok) { close(); newsSheet(); } });
         } else if (e.target.closest('[data-hour]')) {
           close();

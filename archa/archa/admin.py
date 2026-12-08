@@ -277,6 +277,20 @@ class AdminApi:
         except TelegramAPIError:
             return False
 
+    async def _can_post(self, channel: str) -> bool | None:
+        """Bot kanalda «Xabar joylash» huquqi bilan admin mi (None — tekshirib bo'lmadi / dev)."""
+        bot = self.svc.bot
+        if bot is None or not channel:
+            return None
+        try:
+            me = await bot.get_me()
+            m = await bot.get_chat_member("@" + channel, me.id)
+        except TelegramAPIError:
+            return False
+        if m.status == ChatMemberStatus.CREATOR:
+            return True
+        return m.status == ChatMemberStatus.ADMINISTRATOR and bool(getattr(m, "can_post_messages", True))
+
     async def save_settings(self, request: web.Request) -> web.Response:
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
@@ -667,7 +681,8 @@ class AdminApi:
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
         sent = await self.svc.news_sent()
-        return ok(channel=self.svc.news_channel, auto=self.svc.news_auto, hour=self.svc.news_hour,
+        return ok(bot=self.svc.bot_username, botAdmin=await self._can_post(self.svc.news_channel),
+                  channel=self.svc.news_channel, auto=self.svc.news_auto, hour=self.svc.news_hour,
                   items=[{"id": p["id"], "title": p["title"], "text": p["text"], "raw": _unrich(p["text"]),
                           "button": p["button"], "edited": p["edited"],
                           "img": f"/static/img/posts/post-{p['id']}.jpg", "sent": sent.get(str(p["id"]))}
