@@ -407,6 +407,7 @@
         linkRow('ref-goal', "Do'st chaqirish", T.refGoal ? T.refGoal + " do'st = 1 premium o'yinchoq" : "o'chiq", "Havolasi orqali kelib archa ochgan do'stlar hisoblanadi") +
         linkRow('regions', 'Viloyatlar bellashuvi', T.regionsOn ? 'yoqilgan' : "o'chiq",
           T.regionsOn ? (Object.values(T.regionPeople || {}).reduce(function (a, b) { return a + b; }, 0)) + ' kishi viloyat tanlagan · g\'olib 1-yanvarda e\'lon qilinadi' : "Reyting ilovada ko'rinmaydi") +
+        linkRow('total', 'Jami tilaklar soni', T.totalOn ? 'yoqilgan' : "o'chiq", T.totalOn ? "Archa tepasida «Hammasi bo'lib N ta tilak yozildi» (500 dan oshganda)" : 'Ilovada ko\'rinmaydi') +
         linkRow('letters', "O'zimga maktub", (T.letters || 0) + ' ta xat', 'Bot kelasi yangi yil arafasida egasiga yuboradi') + '</div>' +
       '<div class="card white list">' + head("O'yinchoq paketlari") + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
       '<div class="card white list">' + head("Aralash to'plamlar") + (bundles || '<div class="small muted" style="padding:10px 0">To\'plam yo\'q.</div>') + addRow('bundle-add', "To'plam qo'shish") + '</div>' +
@@ -1250,6 +1251,7 @@
       case 'theme-pct': themePctSheet(); break;
       case 'ref-goal': refGoalSheet(); break;
       case 'regions': saveSetting({ regionsOn: !A.set.regionsOn }, A.set.regionsOn ? "Bellashuv o'chirildi" : 'Bellashuv yoqildi'); break;
+      case 'total': saveSetting({ totalOn: !A.set.totalOn }, A.set.totalOn ? "Tilaklar soni yashirildi" : "Tilaklar soni ko'rsatiladi"); break;
       case 'letters': toast("Xatlarni hech kim o'qimaydi — faqat egasiga yuboriladi"); break;
       case 'bundle-add': bundleSheet(-1); break;
       case 'bundle-edit': bundleSheet(+el.dataset.i); break;

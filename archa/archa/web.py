@@ -606,7 +606,7 @@ class Api:
         sale = await self.svc.sale_for(user.id)
         total = await self._total_wishes()
         return ok(
-            total=total if total >= self.total_min else None,
+            total=total if self.svc.total_on and total >= self.total_min else None,
             sale={"pct": sale, "until": self.svc.sale_until.isoformat() if self.svc.sale_until else None,
                   "first": self.svc.sale_first} if sale else None,
             gift=gift, group=group, capsule=self.svc.capsule_range(), gifts=await self._gifts(user.id),

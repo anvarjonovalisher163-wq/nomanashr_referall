@@ -131,6 +131,7 @@ class Service:
         self._job_task: asyncio.Task | None = None
         self.ref_goal = logic.REF_GOAL     # do'st chaqirish: shuncha do'st — 1 premium o'yinchoq (0 — o'chiq)
         self.regions_on = True              # viloyatlar bellashuvi
+        self.total_on = True                # archa tepasida «jami N ta tilak yozildi»
         self._board: tuple[float, list[dict]] | None = None   # reyting keshi (vaqt, qatorlar)
         self.share_file = None   # web.Api._share_file — archa rasmi (kanal posti uchun)
         from archa.custom_themes import CustomThemes
@@ -176,6 +177,7 @@ class Service:
         self.music_volume = int(await g("music_volume", "40") or 40)
         self.ref_goal = int(await g("ref_goal", str(logic.REF_GOAL)) or 0)
         self.regions_on = (await g("regions_on", "1")) != "0"
+        self.total_on = (await g("total_on", "1")) != "0"
         if v := await g("texts", None):
             self.texts = {k: t for k, t in json.loads(v).items() if k in DEFAULT_TEXTS}
 
@@ -546,6 +548,10 @@ class Service:
         rows = logic.region_board(await self.db.region_points(logic.REGION_PREMIUM_PTS))
         self._board = (time.monotonic(), rows)
         return rows
+
+    async def set_total_on(self, on: bool) -> None:
+        self.total_on = on
+        await self.db.set_setting("total_on", "1" if on else "0")
 
     async def set_regions_on(self, on: bool) -> None:
         self.regions_on = on

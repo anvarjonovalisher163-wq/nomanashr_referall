@@ -966,6 +966,10 @@ def test_sales_features(tmp_path, monkeypatch):
                 Api.total_cache["at"] = 0.0   # kesh muddati o'tgandek
                 monkeypatch.setattr(Api, "total_min", 1)
                 assert (await (await c.get("/api/state", headers=H(5))).json())["total"] == await db.total_wishes() >= 1
+                await c.post("/api/admin/settings", json={"totalOn": False}, headers=H(1))   # admin o'chirdi
+                assert (await (await c.get("/api/state", headers=H(5))).json())["total"] is None
+                assert (await (await c.get("/api/admin/settings", headers=H(1))).json())["totalOn"] is False
+                await c.post("/api/admin/settings", json={"totalOn": True}, headers=H(1))
                 monkeypatch.setattr(Api, "total_min", 500)
                 assert (await (await c.get("/api/state", headers=H(5))).json())["total"] is None
 

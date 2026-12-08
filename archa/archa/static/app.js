@@ -638,9 +638,10 @@
 
   // ------------------------------------------------------------------ pastki menyu: Archam · Sovg'alar · Bellashuv · Yana
   const TABS = [['tree', 'tree', 'Archam'], ['shop', 'gift', "Sovg'alar"], ['contest', 'trophy', 'Bellashuv'], ['more', 'grid', 'Yana']];
-  function tabNav(active, fixed) {
+  // do'st archasida faqat kerakligi: o'z archasi, sovg'alar, yana
+  function tabNav(active, fixed, only) {
     const dots = { shop: !!(S.me.ref && S.me.ref.avail), more: !S.opened && newsUnseen() };
-    return `<nav class="tabbar${fixed ? ' fixed' : ''}">${TABS.map(([k, ic, t]) =>
+    return `<nav class="tabbar${fixed ? ' fixed' : ''}">${TABS.filter(([k]) => !only || only.includes(k)).map(([k, ic, t]) =>
       `<button class="tb${k === active ? ' on' : ''}" data-tab="${k}" aria-label="${t}">${icon(ic)}<em>${t}</em>${dots[k] ? '<i class="nd"></i>' : ''}</button>`).join('')}</nav>`;
   }
   function bindNav(el) {
@@ -1354,7 +1355,7 @@
         ${(v.reviewing || []).length && !S.opened ? `<div class="review-note"><i></i><span><b>${v.reviewing.length > 1 ? v.reviewing.length + ' ta o\'yinchog\'ingiz' : esc(v.reviewing[0])}</b> to'lovi tekshirilmoqda — tez orada archaga osiladi</span></div>` : ''}
         <div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium o'yinchoq</span>` : ''}</div>
         ${v.proof && v.proof.last && !S.opened ? `<p class="proof-line">Oxirgi premium o'yinchoq ${agoText(v.proof.last)} osildi</p>` : ''}
-        ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>`}`, '', tabNav(null))}
+        ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>`}`, '', tabNav(null, false, ['tree', 'shop', 'more']))}
     </div>`);
     sceneFit(el, v);
     layoutTree(el, v);
