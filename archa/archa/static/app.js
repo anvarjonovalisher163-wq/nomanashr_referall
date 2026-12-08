@@ -537,11 +537,12 @@
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     envelope: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="m12 8 1.4 2.6L16 12l-2.6 1.4L12 16l-1.4-2.6L8 12l2.6-1.4z"/>',
   };
   const icon = (k) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
   // Archa sahnasi (to'liq ekran): tepada ism va taymer, o'rtada archa, pastda panel
-  function sceneHtml(view, opened, kicker, dock) {
+  function sceneHtml(view, opened, kicker, dock, extra) {
     const c = countdownParts();
     return `<section class="scene" data-scene>
         <img class="scene-bg" src="${thImg('bg', themeOf(view).bg)}" alt="">
@@ -553,6 +554,7 @@
                 `${i ? '<i>:</i>' : ''}<span><b data-k="${k}">${pad(c[k])}</b><small>${l}</small></span>`).join('')}</div>`}
           ${S.total ? `<div class="total-pill"><i></i>Hammasi bo'lib <b>${Number(S.total).toLocaleString('ru-RU').replace(/,/g, ' ')}</b> ta tilak ${opened ? 'ochildi' : 'yozildi'}</div>` : ''}
           ${S.preview && view.isMine ? '<button class="preview-tag" data-preview="0">Sinov rejimi — chiqish</button>' : ''}
+          ${extra || ''}
         </header>
         <div class="scene-tree">${treeHtml(view, opened)}</div>
         <footer class="dock">${dock}</footer>
@@ -598,7 +600,7 @@
           <div class="dock-row">
             ${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
             <button class="dock-more" data-more aria-label="Yana">${icon('more')}${S.me.ref && S.me.ref.avail ? '<i class="dot"></i>' : ''}</button>
-          </div>`)}
+          </div>`, opened ? '' : newsPill())}
       ${opened ? `<div class="after" data-list>${openedListHtml(t)}</div>` : ''}
     </div>`);
     sceneFit(el, tv);
@@ -609,6 +611,8 @@
     layoutTree(el, tv);
     tickCountdown(el);
     if (!opened && !localStorage.getItem(NEW_KEY)) setTimeout(() => { if (!document.querySelector('.sheet-bg')) whatsNew(); }, 900);
+    const news = el.querySelector('[data-news]');
+    if (news) news.onclick = () => { haptic(); whatsNew(); };
     const chip = el.querySelector('[data-refchip]');
     if (chip) chip.onclick = refSheet;
     const share = el.querySelector('[data-share]');
@@ -642,6 +646,7 @@
     const credits = Object.values(S.me.credits || {}).reduce((a, b) => a + b, 0);
     const R = S.me.ref, L = S.me.letter;
     const items = [
+      ...(opened ? [] : [['news', 'spark', 'Yangiliklar', "Ilovadagi so'nggi o'zgarishlar"]]),
       ...(R ? [['ref', 'users', 'Bepul premium shar', R.avail ? "🎁 Sovg'a tayyor — oling!" : `${R.count % R.goal}/${R.goal} do'st · har ${R.goal} tasiga 1 shar`]] : []),
       ...(S.me.regions ? [['regions', 'trophy', 'Viloyatlar bellashuvi', S.me.region ? regionName(S.me.region) + ' uchun ochko yig\'ing' : 'Viloyatingizni tanlang']] : []),
       ['letter', 'envelope', "O'zimga maktub", L ? (L.sent ? 'Xat yetib bordi ✉️' : 'Muhrlangan · ' + daysLeft(L.at) + ' kun qoldi') : "Kelasi yilgi o'zingizga xat · bepul"],
@@ -660,7 +665,7 @@
     bg.firstElementChild.classList.add('warm');
     bg.querySelector('[data-close]').onclick = () => bg.remove();
     const act = {
-      ref: refSheet, regions: () => (S.me.region ? regionsSheet() : regionPick(regionsSheet)), letter: letterSheet,
+      news: whatsNew, ref: refSheet, regions: () => (S.me.region ? regionsSheet() : regionPick(regionsSheet)), letter: letterSheet,
       copy: () => copyText(t.link), decor: themeSheet, want: () => wantSheet(t), gift: startGift, gifts: giftsSheet, packs: packsSheet,
       preview: () => { sessionStorage.setItem('archa-preview', '1'); load(); },
       admin: () => { location.href = '/admin'; },
@@ -744,7 +749,12 @@
 
   // ------------------------------------------------------------ yangiliklar (bir marta, sahifalab)
   const NEW_KEY = 'archa-new-v2';
-  const NEW_KINDS = ['ref', 'regions', 'letter', 'packs', 'decor'];
+  const NEW_KINDS = ['news', 'ref', 'regions', 'letter', 'packs', 'decor'];
+  const NEWS_HINT = 'Juftliklar uchun bezaklar';   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
+  const newsUnseen = () => !localStorage.getItem(NEW_KEY);
+  // Archa tepasidagi «Yangiliklar» tugmasi: yangilanishdan keyin 14 kun turadi, ko'rilmagan bo'lsa nuqta yonadi
+  const newsPill = () => (newsUnseen() || isNew('news')
+    ? `<button class="news-pill" data-news><span class="np-ic">${icon('spark')}</span><b>Yangiliklar</b><small>· ${NEWS_HINT}</small>${newsUnseen() ? '<i class="np-dot"></i>' : ''}</button>` : '');
   function isNew(k) {
     const at = +localStorage.getItem(NEW_KEY + '-at') || Date.now();
     return NEW_KINDS.includes(k) && Date.now() - at < 14 * 86400000;
@@ -768,6 +778,7 @@
 
   function whatsNew() {
     localStorage.setItem(NEW_KEY, '1');
+    document.querySelectorAll('.np-dot').forEach((d) => d.remove());
     if (!localStorage.getItem(NEW_KEY + '-at')) localStorage.setItem(NEW_KEY + '-at', String(Date.now()));
     const cat = S.catalog || {}, slides = [];
     const pay = cat.card && !S.me.free;
