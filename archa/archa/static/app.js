@@ -644,8 +644,9 @@
       `<button class="tb${k === active ? ' on' : ''}" data-tab="${k}" aria-label="${t}">${icon(ic)}<em>${t}</em>${dots[k] ? '<i class="nd"></i>' : ''}</button>`).join('')}</nav>`;
   }
   function bindNav(el) {
-    const go = { tree: () => myTreeScreen(), shop: shopScreen, contest: contestScreen, more: moreScreen };
-    el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { if (b.classList.contains('on')) return; haptic(); go[b.dataset.tab](); }));
+    const go = { tree: () => (target ? goMine() : myTreeScreen()), shop: shopScreen, contest: contestScreen, more: moreScreen };
+    // archasi yo'q odam (do'st archasidan kelgan) — avval o'z archasini yaratadi
+    el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { if (b.classList.contains('on')) return; haptic(); (S.myTree ? go[b.dataset.tab] : goMine)(); }));
   }
   function tabScreen(active, html) {
     const el = setMain(`<div class="screen tabscreen">${html}${tabNav(active, true)}</div>`);
@@ -1353,10 +1354,7 @@
         ${(v.reviewing || []).length && !S.opened ? `<div class="review-note"><i></i><span><b>${v.reviewing.length > 1 ? v.reviewing.length + ' ta o\'yinchog\'ingiz' : esc(v.reviewing[0])}</b> to'lovi tekshirilmoqda — tez orada archaga osiladi</span></div>` : ''}
         <div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium o'yinchoq</span>` : ''}</div>
         ${v.proof && v.proof.last && !S.opened ? `<p class="proof-line">Oxirgi premium o'yinchoq ${agoText(v.proof.last)} osildi</p>` : ''}
-        <div class="dock-row">
-          ${S.opened ? '' : `<button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>`}
-          <button class="${S.opened ? 'btn prime' : 'dock-more'}" data-mine aria-label="Mening archam">${S.opened ? (S.myTree ? 'Mening archam' : "O'z archamni yaratish") : icon('tree')}</button>
-        </div>`)}
+        ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>`}`, '', tabNav(null))}
     </div>`);
     sceneFit(el, v);
     layoutTree(el, v);
@@ -1379,7 +1377,9 @@
     if (w) w.onclick = () => go();
     const wp = el.querySelector('[data-wantpick]');
     if (wp && w) wp.onclick = () => { haptic(); go(wantOf(v).kind); };
-    el.querySelector('[data-mine]').onclick = goMine;
+    const mineBtn = el.querySelector('[data-mine]');
+    if (mineBtn) mineBtn.onclick = goMine;
+    bindNav(el);
   }
 
   function wantOf(v) {
