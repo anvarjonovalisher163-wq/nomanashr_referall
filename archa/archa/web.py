@@ -951,6 +951,8 @@ class Api:
             "regions": [{"id": k, "name": n} for k, n in logic.REGIONS] if self.svc.regions_on else None,
             "letter": {"at": letter["deliver_at"], "sent": bool(letter["sent"])} if letter else None,
             "letterAt": self.svc.letter_time().isoformat(),
+            "channel": self.svc.news_channel or None,
+            "support": self.svc.support or None,
         }
 
     async def ref_state(self, request: web.Request) -> web.Response:

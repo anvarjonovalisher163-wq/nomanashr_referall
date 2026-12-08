@@ -119,6 +119,7 @@ class Service:
         self.open_at: datetime = config.open_at
         self.extra_admins: frozenset[int] = frozenset()
         self.accepting = True
+        self.news_channel = "archam_tilaklar"   # ilovadagi «Kanalimiz» (bo'sh — ko'rinmaydi)
         self.support = "alisheranvar"   # «Adminga yozish» tugmasi: Telegram username (bo'sh — tugma yo'q)
         self.sale_pct = 0            # premium o'yinchoq chegirmasi, foiz (0 — yo'q)
         self.sale_until: datetime | None = None
@@ -163,6 +164,7 @@ class Service:
             self.extra_admins = _int_set(v)
         self.accepting = (await g("accepting", "1")) != "0"
         self.support = await g("support", self.support)
+        self.news_channel = await g("news_channel", self.news_channel)
         if v := await g("sale", None):
             d = json.loads(v)
             self.sale_pct = int(d.get("pct", 0))
@@ -290,6 +292,10 @@ class Service:
     def discounted(uzs: int, pct: int) -> int:
         """Chegirmali narx, 500 so'mga yaxlitlangan."""
         return max(1000, int(round(uzs * (100 - pct) / 100 / 500)) * 500) if pct else uzs
+
+    async def set_news_channel(self, username: str) -> None:
+        self.news_channel = username
+        await self.db.set_setting("news_channel", username)
 
     async def set_support(self, username: str) -> None:
         self.support = username

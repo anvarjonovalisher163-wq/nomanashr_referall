@@ -970,6 +970,11 @@ def test_sales_features(tmp_path, monkeypatch):
                 assert (await (await c.get("/api/state", headers=H(5))).json())["total"] is None
                 assert (await (await c.get("/api/admin/settings", headers=H(1))).json())["totalOn"] is False
                 await c.post("/api/admin/settings", json={"totalOn": True}, headers=H(1))
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                assert st["me"]["channel"] == "archam_tilaklar"
+                assert (await (await c.post("/api/admin/settings", json={"newsChannel": "x y"}, headers=H(1))).json())["ok"] is False
+                await c.post("/api/admin/settings", json={"newsChannel": "https://t.me/yangi_kanal"}, headers=H(1))
+                assert (await (await c.get("/api/state", headers=H(5))).json())["me"]["channel"] == "yangi_kanal"
                 monkeypatch.setattr(Api, "total_min", 500)
                 assert (await (await c.get("/api/state", headers=H(5))).json())["total"] is None
 

@@ -398,6 +398,7 @@
       linkRow('holder', 'Karta egasi', T.holder || '—', 'To\'lov oynasida ko\'rinadi') +
       linkRow('card-type', 'Karta turi', { uzcard: 'Uzcard', humo: 'Humo' }[T.cardBrand] || "noma'lum",
         T.cardType === 'auto' ? 'Avto: raqamdan aniqlanadi · logo to\'lov oynasida' : 'Qo\'lda tanlangan') +
+      linkRow('news-channel', 'Yangiliklar kanali', T.newsChannel ? '@' + T.newsChannel : "yo'q", "Ilovada «Yana» bo'limida «Kanalimiz» qatori") +
       linkRow('support', 'Yordam uchun username', T.support ? '@' + T.support : "yo'q", 'Rad etilgan chek xabarida «Adminga yozish» tugmasi') +
       '</div>' +
       themesCard(T.themes || []) +
@@ -1234,6 +1235,11 @@
         textSheet('Karta raqami', '8600 0000 0000 0000', T.card, function (v, close) {
           saveSetting({ card: v }, v ? 'Karta saqlandi' : "Karta o'chirildi").then(function (r) { if (r) close(); });
         }, 'numeric');
+        break;
+      case 'news-channel':
+        textSheet('Yangiliklar kanali', '@kanal', T.newsChannel ? '@' + T.newsChannel : '', function (v, close) {
+          saveSetting({ newsChannel: v }, 'Saqlandi').then(function (r) { if (r) close(); });
+        });
         break;
       case 'support':
         textSheet('Yordam uchun username', '@username', T.support ? '@' + T.support : '', function (v, close) {

@@ -240,7 +240,7 @@ class AdminApi:
             bundles=[{**b, "full": s.bundle_full(b["items"]),
                       "list": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
                      for b in s.get_bundles()],
-            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support,
+            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel,
             lastBackup=await self.db.get_setting("last_backup", ""),
             themes=[{"part": p, "id": x["id"], "title": x["title"], "premium": x["premium"],
                      "uzs": s.prices[f"{p}:{x['id']}"].uzs if x["premium"] else 0,
@@ -312,6 +312,11 @@ class AdminApi:
             await s.set_open_at(when)
         if "accepting" in b:
             await s.set_accepting(bool(b["accepting"]))
+        if "newsChannel" in b:
+            name = str(b["newsChannel"]).strip().rsplit("/", 1)[-1].lstrip("@")
+            if name and not re.fullmatch(r"[A-Za-z0-9_]{4,32}", name):
+                return fail("Kanal username noto'g'ri (masalan: @archam_tilaklar).")
+            await s.set_news_channel(name)
         if "support" in b:
             name = str(b["support"]).strip().rsplit("/", 1)[-1].lstrip("@")
             if name and not re.fullmatch(r"[A-Za-z0-9_]{4,32}", name):
