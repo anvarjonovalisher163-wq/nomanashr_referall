@@ -594,13 +594,13 @@
     const tv = { ...t, ghosts: !t.count && !opened };
     const el = setMain(`<div class="screen home">
       ${sceneHtml(tv, opened, 'Yangi yil archasi', `
-          ${!t.count && !opened ? `<p class="dock-note">Archangiz tayyor. Havolani yuboring — do'stlaringiz tilak osadi.</p>`
-            : `<div class="dock-stats"><span><b>${t.count}</b>tilak</span><span><b>${premium}</b>premium</span>${waiting ? `<span><b>${waiting}</b>sovg'a kutmoqda</span>` : ''}</div>`}
+          <div class="dock-top">${!t.count && !opened ? `<p class="dock-note">Archangiz tayyor. Havolani yuboring — do'stlaringiz tilak osadi.</p>`
+            : `<div class="dock-stats"><span><b>${t.count}</b>tilak</span><span><b>${premium}</b>premium</span>${waiting ? `<span><b>${waiting}</b>sovg'a kutmoqda</span>` : ''}</div>`}${opened ? '' : newsPill()}</div>
           ${!opened && S.me.ref ? refChip(S.me.ref) : ''}
           <div class="dock-row">
             ${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
             <button class="dock-more" data-more aria-label="Yana">${icon('more')}${S.me.ref && S.me.ref.avail ? '<i class="dot"></i>' : ''}</button>
-          </div>`, opened ? '' : newsPill())}
+          </div>`)}
       ${opened ? `<div class="after" data-list>${openedListHtml(t)}</div>` : ''}
     </div>`);
     sceneFit(el, tv);
@@ -752,9 +752,9 @@
   const NEW_KINDS = ['news', 'ref', 'regions', 'letter', 'packs', 'decor'];
   const NEWS_HINT = 'Juftliklar uchun bezaklar';   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
   const newsUnseen = () => !localStorage.getItem(NEW_KEY);
-  // Chap yuqori burchakdagi «Yangiliklar» tugmasi: yangilanishdan keyin 14 kun turadi, ko'rilmagan bo'lsa nuqta yonadi
+  // Pastki paneldagi «Yangiliklar» tugmasi (tilaklar soni yonida): yangilanishdan keyin 14 kun turadi, ko'rilmagan bo'lsa nuqta yonadi
   const newsPill = () => (newsUnseen() || isNew('news')
-    ? `<button class="news-pill" data-news aria-label="Yangiliklar: ${NEWS_HINT}">${icon('spark')}${newsUnseen() ? '<i class="np-dot"></i>' : ''}</button>` : '');
+    ? `<button class="news-pill" data-news aria-label="Yangiliklar: ${NEWS_HINT}"><span class="np-ic">${icon('spark')}</span>Yangiliklar${newsUnseen() ? '<i class="np-dot"></i>' : ''}</button>` : '');
   function isNew(k) {
     const at = +localStorage.getItem(NEW_KEY + '-at') || Date.now();
     return NEW_KINDS.includes(k) && Date.now() - at < 14 * 86400000;
