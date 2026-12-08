@@ -16,7 +16,7 @@
   var KINDS = { red: 'qizil o\'yinchoq', gold: 'oltinrang o\'yinchoq', blue: "ko'k o'yinchoq", green: 'yashil o\'yinchoq', silver: 'kumush o\'yinchoq', pink: 'pushti o\'yinchoq', purple: 'binafsha o\'yinchoq', naqsh: 'naqshli o\'yinchoq', kristall: 'kristall o\'yinchoq', yulduz: 'oltin yulduz' };
   var MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
-  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#F6EEE2'); tg.setBackgroundColor('#F6EEE2'); } catch (e) { /* eski versiya */ } }
+  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#F6EEE2'); tg.setBackgroundColor('#F6EEE2'); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) { /* eski versiya */ } }
 
   // ---------------------------------------------------------------- ikonlar
   function svg(d, w, sw) {
@@ -135,10 +135,12 @@
       default: html = screenHome();
     }
     app.innerHTML = html;
+    var np = app.querySelector('[data-newspage]');
+    if (np && A.newsClick) np.addEventListener('click', A.newsClick);
     loadReceipts();
     loadWishMedia();
     if (tg && tg.BackButton) {
-      if (['wishes', 'texts', 'text', 'admins', 'users', 'gifts'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
+      if (['wishes', 'texts', 'text', 'admins', 'users', 'gifts'].indexOf(S.screen) >= 0 || (S.screen === 'posts' && !S.poster)) tg.BackButton.show(); else tg.BackButton.hide();
     }
   }
   function loading() { return '<div class="loader" style="min-height:50vh"><span></span></div>'; }
@@ -789,10 +791,8 @@
 
   // Post yozuvchi uchun yagona sahifa: faqat kanal postlari
   function screenPosts() {
-    return '<div class="screen">' + top() +
-      '<h1 class="h-light" style="margin-top:6px">Kanal postlari</h1>' +
-      '<div class="small muted" style="line-height:1.45">Tayyor rasmli postlarni ko\'ring, matnini tahrirlang va kanalga joylang.</div>' +
-      '<button class="pill-btn" data-a="posts-open">Postlarni ochish<span class="arrow">' + I.arrow + '</span></button></div>';
+    return '<div class="screen" data-newspage>' + (S.poster ? top() : backRow()) +
+      '<h1 class="h-light" style="margin-top:6px">Kanal postlari</h1>' + (A.news || loading()) + '</div>';
   }
   function screenAdmins() {
     var B = A.admins;
@@ -879,8 +879,7 @@
           '<button data-edit="' + x.id + '" style="display:block;margin-top:2px;border:0;background:none;padding:0;font:inherit;font-size:13px;font-weight:700;color:var(--ink);text-decoration:underline;cursor:pointer">✏️ Matnni tahrirlash</button></span>' +
           '<button class="chip ' + (x.sent ? 'bg' : 'yellow') + '" data-send="' + x.id + '" style="border:0;cursor:pointer;font:inherit;font-weight:700">' + (x.sent ? 'Yana' : 'Joylash') + '</button></div>';
       };
-      sheet('<div style="font-size:22px;font-weight:500">Kanal postlari</div>' +
-        '<div class="small muted" style="margin-top:-6px">' + (r.channel ? '@' + esc(r.channel) : 'Kanal kiritilmagan') + ' · ' + done + '/' + r.items.length + ' joylangan</div>' +
+      var page = '<div class="small muted">' + (r.channel ? '@' + esc(r.channel) : 'Kanal kiritilmagan') + ' · ' + done + '/' + r.items.length + ' joylangan</div>' +
         (r.botAdmin === true ? '<div style="background:#e3f5e6;border-radius:16px;padding:12px 14px;font-size:14px">✅ <b>@' + esc(r.bot) + '</b> kanalda admin — postlar joylanadi</div>'
           : '<div style="background:#fff3d6;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.45">⚠️ ' + (r.botAdmin === false ? 'Bot hali kanalda admin emas.' : 'Bot kanalda admin bo\'lishi kerak.') +
             '<button data-askadmin class="pill-btn" style="margin-top:10px">Botni kanalga admin qilish<span class="arrow">' + I.check + '</span></button>' +
@@ -890,8 +889,11 @@
           '<span class="grow"><b style="display:block">Har kuni avtomatik</b><span class="tiny muted">' + (r.auto ? 'Yoqilgan: har kuni ' + r.hour + ':00 da navbatdagi post' : "O'chiq — faqat qo'lda") + '</span></span>' +
           '<span class="chip ' + (r.auto ? 'yellow' : 'bg') + '">' + (r.auto ? 'yoqilgan' : "o'chiq") + '</span></button>' +
         (r.auto ? '<button data-hour class="soft-btn">Vaqtni o\'zgartirish (' + r.hour + ':00)</button>' : '') +
-        '<div>' + r.items.map(row).join('') + '</div><button class="soft-btn" data-cancel>Yopish</button>',
-      function (e, bg, close) {
+        '<div class="card white" style="padding:4px 14px">' + r.items.map(row).join('') + '</div>';
+      // To'liq sahifa (oyna emas): ro'yxat uzun — Telegram'da bemalol suriladi
+      A.news = page;
+      A.newsClick = function (e) {
+        var close = function () {};
         var v = e.target.closest('[data-view]'), s = e.target.closest('[data-send]');
         if (e.target.closest('[data-askadmin]')) {
           api('/api/admin/news/askadmin', {}).then(function (res) {
@@ -930,7 +932,8 @@
             });
           });
         }
-      });
+      };
+      if (S.screen === 'posts') rerender(); else show('posts');
     });
   }
   function newsEdit(x) {
@@ -1150,7 +1153,7 @@
   function back() {
     stopPreview();
     if (S.screen === 'text') { show('texts'); return; }
-    if (S.screen === 'texts' || S.screen === 'admins') { open('settings'); return; }
+    if (S.screen === 'texts' || S.screen === 'admins' || S.screen === 'posts') { if (!S.poster) open('settings'); return; }
     open('home');
   }
   if (tg && tg.BackButton) tg.BackButton.onClick(back);
@@ -1467,7 +1470,6 @@
           });
         }, 'numeric');
         break;
-      case 'posts-open': newsSheet(); break;
       case 'pst-add':
         textSheet("Post yozuvchi qo'shish", 'Telegram ID (masalan 123456789)', '', function (v, close) {
           api('/api/admin/posters', { id: v }).then(function (r) {
@@ -1498,7 +1500,7 @@
   // Rol: to'liq admin yoki faqat kanal postlarini ko'radigan post yozuvchi
   api('/api/admin/role').then(function (r) {
     if (!r.ok) { fatal('Faqat adminlar uchun.'); return; }
-    if (r.role === 'poster') { S.poster = true; show('posts'); newsSheet(); return; }
+    if (r.role === 'poster') { S.poster = true; newsSheet(); return; }
     open(S.screen);
   });
 })();
