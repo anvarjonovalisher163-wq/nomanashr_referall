@@ -474,3 +474,12 @@ body.home-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
   background: linear-gradient(90deg, rgba(241,211,145,.14), rgba(241,211,145,.04)); border: 1px solid rgba(241,211,145,.35); }
 .decor-promo span { flex: 1; } .decor-promo b { display: block; font-size: 14.5px; } .decor-promo small { display: block; font-size: 12px; color: var(--muted); }
 .decor-promo em { font-style: normal; font-size: 12px; font-weight: 800; color: #7fe3ae; background: rgba(95,212,154,.13); padding: 3px 8px; border-radius: 8px; }
+
+/* ---------- ulashish oynasi ---------- */
+.share-opt { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; margin-bottom: 10px; border-radius: 18px; text-align: left; border: 1px solid var(--line); background: rgba(255,255,255,.04); }
+.share-opt.hi { border: 1.5px solid rgba(239,127,69,.6); background: linear-gradient(90deg, rgba(247,199,106,.13), rgba(214,64,124,.1)); }
+.so-ico { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; background: rgba(255,255,255,.06); color: var(--ink); }
+.so-ico.story { background: linear-gradient(135deg, #f7c76a, #ef7f45, #d6407c); color: #fff; }
+.so-ico.gold { background: rgba(241,211,145,.12); color: var(--gold); }
+.so-t { flex: 1; min-width: 0; } .so-t b { display: block; font-size: 15.5px; } .so-t small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.so-new { font-size: 10px; font-weight: 800; letter-spacing: .8px; padding: 3px 7px; border-radius: 6px; background: linear-gradient(90deg, #f7c76a, #ef7f45, #d6407c); color: #fff; }

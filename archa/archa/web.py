@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import hashlib
 import json
 import random
 import logging
@@ -143,6 +144,7 @@ class Api:
         app.router.add_get("/healthz", self.health)
         app.router.add_get("/themes/{name}", self.theme_file)
         app.router.add_get("/share/{owner:\\d+}.jpg", self.share_image)
+        app.router.add_get("/story/{owner:\\d+}.jpg", self.story_image)
         app.router.add_post("/api/share", self.share_prepare)
         AdminApi(self).routes(app)
         self.pay.routes(app)
@@ -200,6 +202,33 @@ class Api:
 
     async def share_image(self, request: web.Request) -> web.StreamResponse:
         path = await self._share_file(int(request.match_info["owner"]))
+        if not path:
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=300"})
+
+    async def _story_file(self, owner_id: int) -> Path | None:
+        """Story rasmi (9:16) — archa rasmi, nom yoki bot o'zgarmasa keshdan."""
+        from archa import share
+        base = await self._share_file(owner_id)
+        tree = await self.db.get_tree(owner_id)
+        if not base or not tree:
+            return None
+        count = len([w for w in await self.db.wishes(owner_id) if not w["hidden"]])
+        year = self.svc.open_at.astimezone(self.config.tz).year
+        tag = hashlib.sha1(f"s1|{base.stem}|{tree['title']}|{count}|{self.svc.bot_username}|{year}".encode()).hexdigest()[:10]
+        d = Path(self.config.db_path).resolve().parent / "story"
+        d.mkdir(parents=True, exist_ok=True)
+        path = d / f"{owner_id}-{tag}.jpg"
+        if path.is_file():
+            return path
+        data = await asyncio.to_thread(share.render_story, base, tree["title"] or "", count, self.svc.bot_username, year)
+        for old in d.glob(f"{owner_id}-*.jpg"):
+            old.unlink(missing_ok=True)
+        path.write_bytes(data)
+        return path
+
+    async def story_image(self, request: web.Request) -> web.StreamResponse:
+        path = await self._story_file(int(request.match_info["owner"]))
         if not path:
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "public, max-age=300"})
@@ -800,7 +829,7 @@ class Api:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         body = await self._body(request)
         ev, kind = str(body.get("event", "")), str(body.get("kind", ""))
-        if ev in ("form", "pick", "preview") and (not kind or kind in logic.PREMIUM_KINDS):
+        if ev in ("form", "pick", "preview", "story") and (not kind or kind in logic.PREMIUM_KINDS):
             await self.db.track(user.id, ev, kind, self._day())
         return ok()
 

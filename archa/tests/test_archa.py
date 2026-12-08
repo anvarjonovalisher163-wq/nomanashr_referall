@@ -1251,3 +1251,37 @@ def test_theme_bundles(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_story_image(tmp_path, monkeypatch):
+    """Story rasmi: 1080×1920 JPEG, keshlanadi; nom o'zgarsa qayta chiziladi."""
+    from archa.share import story_title
+    assert story_title("Malika") == "Malikaning archasi"
+    assert story_title("Bizning archa") == "Bizning archa"
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "s.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "archam_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                assert (await c.get("/story/5.jpg")).status == 404
+                await c.post("/api/tree", json={"title": "Malika"}, headers=H(5))
+                await c.post("/api/wish", json={"owner": 5, "kind": "red", "text": "Baxtli bo'ling!"}, headers=H(6))
+                r = await c.get("/story/5.jpg")
+                assert r.status == 200 and r.content_type == "image/jpeg"
+                from PIL import Image
+                import io as _io
+                assert Image.open(_io.BytesIO(await r.read())).size == (1080, 1920)
+                files = list((tmp_path / "story").glob("5-*.jpg"))
+                assert len(files) == 1
+                await c.get("/story/5.jpg")
+                assert list((tmp_path / "story").glob("5-*.jpg")) == files   # keshdan
+                assert (await (await c.post("/api/track", json={"event": "story"}, headers=H(5))).json())["ok"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())

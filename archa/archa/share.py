@@ -11,9 +11,10 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 STATIC = Path(__file__).parent / "static" / "img"
+FONTS = Path(__file__).parent / "fonts"   # Fraunces, Manrope — SIL OFL 1.1
 W, H = 1080, 1240
 STAGE = 0.91                 # app.css: .t-stage { transform: scale(.91); transform-origin: 50% 98% }
 
@@ -66,4 +67,73 @@ def render(bg_path: Path, tree_path: Path, slots: list[dict], kinds: list[str]) 
     canvas.alpha_composite(small, (ox, oy))
     buf = io.BytesIO()
     canvas.convert("RGB").save(buf, "JPEG", quality=84, optimize=True, progressive=True)
+    return buf.getvalue()
+
+
+# ------------------------------------------------------------------ story
+SW, SH = 1080, 1920
+GOLD, INK = (241, 211, 145), (246, 240, 226)
+
+
+@lru_cache(maxsize=16)
+def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(str(FONTS / name), size)
+
+
+def story_title(title: str) -> str:
+    """«Malika» -> «Malikaning archasi» (nomda «archa» bo'lsa — o'zgarmaydi)."""
+    t = " ".join(title.split())[:40] or "Mening"
+    return t if "archa" in t.lower() else f"{t}ning archasi"
+
+
+def render_story(tree_jpg: Path, title: str, count: int, bot: str, year: int) -> bytes:
+    """Telegram story uchun 9:16 rasm: archa rasmi + ism, savol, tilaklar soni, bot nomi.
+    Matnlar chetdan qirqilmaydigan va Telegram yozuvi tagida qolmaydigan joyda turadi."""
+    src = Image.open(tree_jpg).convert("RGB")
+    k = SH / src.height
+    back = src.resize((round(src.width * k), SH), Image.LANCZOS)
+    x0 = (back.width - SW) // 2
+    back = back.crop((x0, 0, x0 + SW, SH)).filter(ImageFilter.GaussianBlur(38))
+    back = Image.blend(back, Image.new("RGB", (SW, SH), (6, 14, 12)), 0.55).convert("RGBA")
+    tree = src.convert("RGBA")
+    mask = Image.new("L", tree.size, 255)
+    md = ImageDraw.Draw(mask)
+    for i in range(160):   # yuqori va pastki chetlar fonga singib ketadi
+        md.line([(0, i), (SW, i)], fill=int(255 * i / 160))
+        md.line([(0, tree.height - 1 - i), (SW, tree.height - 1 - i)], fill=int(255 * i / 160))
+    tree.putalpha(mask)
+    back.alpha_composite(tree, (0, 360))
+    shade = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shade)
+    for y in range(520):
+        sd.line([(0, y), (SW, y)], fill=(4, 10, 9, int(170 * (1 - y / 520))))
+    for y in range(560):
+        sd.line([(0, SH - 1 - y), (SW, SH - 1 - y)], fill=(4, 10, 9, int(215 * (1 - y / 560))))
+    back.alpha_composite(shade)
+    d = ImageDraw.Draw(back)
+
+    def center(y: float, text: str, font, fill) -> None:
+        d.text(((SW - d.textlength(text, font=font)) / 2, y), text, font=font, fill=fill)
+
+    f = _font("Manrope_800ExtraBold.ttf", 30)
+    chip = f"YANGI YIL  ·  {year}"
+    w = d.textlength(chip, font=f) + 70
+    d.rounded_rectangle(((SW - w) / 2, 150, (SW + w) / 2, 210), 30, outline=GOLD, width=3, fill=(0, 0, 0, 90))
+    center(160, chip, f, GOLD)
+    head = story_title(title)
+    size = 100
+    while size > 56 and d.textlength(head, font=_font("Fraunces_600SemiBold.ttf", size)) > SW - 260:
+        size -= 4
+    center(245, head, _font("Fraunces_600SemiBold.ttf", size), INK)
+    center(245 + size + 30, "Archamda sening sharing qani?", _font("Manrope_800ExtraBold.ttf", 44), GOLD)
+    note = f"{count} ta tilak osildi  ·  1-yanvarda ochiladi" if count else "Birinchi tilakni sen yoz!  ·  1-yanvarda ochiladi"
+    center(1540, note, _font("Manrope_700Bold.ttf", 36), (214, 224, 220))
+    if bot:
+        f = _font("Manrope_800ExtraBold.ttf", 40)
+        cta = f"Tilak yozish:  @{bot}"
+        w = d.textlength(cta, font=f) + 90
+        d.rounded_rectangle(((SW - w) / 2, 1605, (SW + w) / 2, 1695), 45, fill=(255, 255, 255))
+        center(1625, cta, f, (16, 38, 32))
+    buf = io.BytesIO()
+    back.convert("RGB").save(buf, "JPEG", quality=88, optimize=True, progressive=True)
     return buf.getvalue()

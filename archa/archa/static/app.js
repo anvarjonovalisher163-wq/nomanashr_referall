@@ -662,7 +662,49 @@
     </div>` : ''}`;
   }
 
-  async function shareTree(t) {
+  // O'z archasi: «Ulashish» oynasi (story / do'stlarga / havola); do'stniki — darhol yuborish
+  function shareTree(t) {
+    if (!t.isMine) return sendTree(t);
+    haptic();
+    const story = storyUrl(t);
+    fetch(story).catch(() => {});   // rasm oldindan tayyorlanib turadi — Telegram tez oladi
+    const SV = (p) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+    const bg = sheet(`<div class="center eyebrow">Archangizni ulashing</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">Do'stlaringiz tilak yozsin</h2>
+      <p class="muted center" style="margin:0 0 16px">Qancha ko'p odam ko'rsa, shuncha ko'p shar osiladi</p>
+      <button class="share-opt hi" data-so="story"><span class="so-ico story">${SV('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>')}</span>
+        <span class="so-t"><b>Storyga joylash</b><small>Archangiz rasmi tayyor, bir bosishda</small></span><span class="so-new">YANGI</span></button>
+      <button class="share-opt" data-so="send"><span class="so-ico gold">${SV('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>')}</span>
+        <span class="so-t"><b>Do'stlarga yuborish</b><small>Rasm va «Tilak yozish» tugmasi bilan</small></span></button>
+      <button class="share-opt" data-so="copy"><span class="so-ico">${SV('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>')}</span>
+        <span class="so-t"><b>Havolani nusxalash</b><small>Instagram, WhatsApp va boshqalar uchun</small></span></button>
+      <button class="link" style="width:100%" data-close>Yopish</button>`);
+    const act = { story: () => storyShare(t, story), send: () => sendTree(t), copy: () => copyText(t.link) };
+    bg.querySelectorAll('[data-so]').forEach((b) => (b.onclick = () => { bg.remove(); act[b.dataset.so](); }));
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+  }
+
+  function storyUrl(t) {
+    return `${location.origin}/story/${t.owner}.jpg?v=${t.count}-${encodeURIComponent(t.title || '')}`;
+  }
+
+  function storyShare(t, url) {
+    haptic();
+    const text = "Archamga tilak yozib keting 🎄 1-yanvar 00:00 da o'qiyman ✨\n" + t.link;
+    if (tg && tg.shareToStory && tg.isVersionAtLeast && tg.isVersionAtLeast('7.8')) {
+      const opts = { text: text.length <= 200 ? text : t.link };
+      const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (u && u.is_premium) opts.widget_link = { url: t.link, name: 'Tilak yozish' };   // Telegram: faqat Premium'da
+      try { tg.shareToStory(url, opts); api('POST', '/api/track', { event: 'story' }); return; } catch (_) {}
+    }
+    // Eski Telegram: rasmni saqlab beramiz, odam storyga o'zi joylaydi
+    if (tg && tg.downloadFile && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
+      try { tg.downloadFile({ url, file_name: 'archa-story.jpg' }); toast("Rasm saqlandi — storyga o'zingiz joylang 📸"); return; } catch (_) {}
+    }
+    openLink(url);
+  }
+
+  async function sendTree(t) {
     haptic();
     const text = S.shareText || "🎄 Archamga tilak yozib keting! 1-yanvar 00:00 da o'qiyman ✨";
     const plain = () => openLink('https://t.me/share/url?url=' + encodeURIComponent(t.link) + '&text=' + encodeURIComponent(text));
