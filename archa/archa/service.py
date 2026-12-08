@@ -21,6 +21,7 @@ from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboar
 
 from archa.config import Config, Pack, Price, _packs
 from archa.db import Database, now_iso as _now
+from archa import logic
 from archa.logic import PERKS, PREMIUM_TITLES, format_uzs, theme_item
 
 log = logging.getLogger(__name__)
@@ -128,6 +129,10 @@ class Service:
         self.music_on = False
         self.music_volume = 40      # foiz
         self._job_task: asyncio.Task | None = None
+        self.ref_goal = logic.REF_GOAL     # do'st chaqirish: shuncha do'st — 1 premium shar (0 — o'chiq)
+        self.regions_on = True              # viloyatlar bellashuvi
+        self._board: tuple[float, list[dict]] | None = None   # reyting keshi (vaqt, qatorlar)
+        self.share_file = None   # web.Api._share_file — archa rasmi (kanal posti uchun)
         from archa.custom_themes import CustomThemes
         self.custom = CustomThemes(self)
 
@@ -169,6 +174,8 @@ class Service:
             self.music_tracks = [{"f": old, "n": "Musiqa"}]
         self.music_on = (await g("music_on", "0")) == "1" and bool(self.music_tracks)
         self.music_volume = int(await g("music_volume", "40") or 40)
+        self.ref_goal = int(await g("ref_goal", str(logic.REF_GOAL)) or 0)
+        self.regions_on = (await g("regions_on", "1")) != "0"
         if v := await g("texts", None):
             self.texts = {k: t for k, t in json.loads(v).items() if k in DEFAULT_TEXTS}
 
@@ -490,6 +497,163 @@ class Service:
                 await self._notify_referrer(user)
         return missing
 
+    # -------------------------------------------------------- do'st chaqirish
+    async def set_ref_goal(self, goal: int) -> None:
+        self.ref_goal = max(0, min(100, int(goal)))
+        await self.db.set_setting("ref_goal", str(self.ref_goal))
+
+    async def ref_info(self, user_id: int, friends: bool = False) -> dict | None:
+        if not self.ref_goal:
+            return None
+        count = await self.db.ref_count(user_id)
+        claimed = await self.db.ref_claimed(user_id)
+        info = {"goal": self.ref_goal, "count": count, "claimed": claimed,
+                "avail": max(0, count // self.ref_goal - claimed), "kinds": list(logic.REF_KINDS)}
+        if friends:
+            info["friends"] = [{"name": r["full_name"] or "Do'st", "at": r["created_at"]}
+                               for r in await self.db.ref_friends(user_id, 30)]
+        return info
+
+    async def claim_ref(self, user_id: int, kind: str) -> bool:
+        if kind not in logic.REF_KINDS or not self.ref_goal:
+            return False
+        claimed = await self.db.ref_claimed(user_id)
+        if await self.db.ref_count(user_id) // self.ref_goal <= claimed:
+            return False
+        return await self.db.add_ref_reward(user_id, claimed + 1, kind)
+
+    async def tree_created(self, user_id: int) -> None:
+        """Yangi archa: uni taklif qilgan do'stga hisob (har N-chisida sovg'a xabari)."""
+        user = await self.db.get_user(user_id)
+        ref = user["referrer_id"] if user else None
+        if not ref or not self.ref_goal:
+            return
+        count = await self.db.ref_count(ref)
+        name = html.escape((user["full_name"] or "Do'stingiz").split()[0])
+        if count % self.ref_goal == 0:
+            await self.send(ref, f"🎁 <b>{name}</b> ham archa ochdi — bu sizning {count}-do'stingiz!\n\n"
+                                 "<b>Sovg'a tayyor:</b> bepul premium shar. Ilovada tanlab oling ✨",
+                            self.app_kb("🎁 Sovg'ani olish"))
+        elif self.ref_goal - count % self.ref_goal <= 3:
+            left = self.ref_goal - count % self.ref_goal
+            await self.send(ref, f"🎄 <b>{name}</b> sizning havolangiz orqali archa ochdi! "
+                                 f"Bepul premium shargacha yana <b>{left}</b> ta do'st qoldi.")
+
+    # ------------------------------------------------------------ viloyatlar
+    async def region_board(self) -> list[dict]:
+        if self._board and time.monotonic() - self._board[0] < 60:
+            return self._board[1]
+        rows = logic.region_board(await self.db.region_points(logic.REGION_PREMIUM_PTS))
+        self._board = (time.monotonic(), rows)
+        return rows
+
+    async def set_regions_on(self, on: bool) -> None:
+        self.regions_on = on
+        await self.db.set_setting("regions_on", "1" if on else "0")
+
+    # --------------------------------------------------------- o'zimga maktub
+    def letter_time(self) -> datetime:
+        return logic.letter_deliver_at(self.open_at, datetime.now(timezone.utc), self.config.tz)
+
+    async def _send_self_letters(self) -> None:
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        for i, row in enumerate(await self.db.due_letters(now)):
+            await self.db.mark_letter(row["user_id"])
+            when = datetime.fromisoformat(row["created_at"]).astimezone(self.config.tz)
+            res = await self.deliver(
+                row["user_id"],
+                "✉️ <b>Bir yil oldingi o'zingizdan xat keldi!</b>\n\n"
+                f"<i>{html.escape(row['text'])}</i>\n\n— {when.year}-yil {when.day}-{logic.MONTHS[when.month - 1]}",
+                self.app_kb("🎄 Yangi archa ochish"))
+            if res == "fail":
+                await self.db.mark_letter(row["user_id"], 0)   # keyingi aylanishda yana urinadi
+            if i % 25 == 24:
+                await asyncio.sleep(1.1)
+
+    # ------------------------------------------------------------- kanal posti
+    def post_caption(self, title: str, count: int) -> str:
+        from archa.share import story_title
+        head = f"🎄 <b>{html.escape(story_title(title))}</b>"
+        tail = f"\n\n🎁 Osilgan tilaklar: <b>{count}</b>" if count else ""
+        return (f"{head}\n\nArchamga tilak yozib keting! 1-yanvar 00:00 da hammasini o'qiyman ✨{tail}")
+
+    def post_kb(self, owner_id: int) -> InlineKeyboardMarkup:
+        return InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="🎁 Tilak yozish", url=self.tree_link(owner_id))]])
+
+    CH_REQ, GR_REQ = 701, 702   # request_chat id: kanal / guruh
+
+    async def ask_channel(self, user_id: int) -> None:
+        """Bot chatiga Telegram'ning o'z «kanal/guruh tanlash» tugmalari: bot o'zini post huquqi bilan qo'shadi."""
+        from aiogram.types import (ChatAdministratorRights, KeyboardButton, KeyboardButtonRequestChat,
+                                   ReplyKeyboardMarkup)
+
+        def rights(**on) -> ChatAdministratorRights:
+            names = ChatAdministratorRights.model_fields
+            return ChatAdministratorRights(**{k: bool(on.get(k)) for k in names
+                                              if k not in ("can_manage_topics", "can_manage_direct_messages",
+                                                           "can_manage_tags")})
+        kb = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True, keyboard=[
+            [KeyboardButton(text="📢 Kanalni tanlash", request_chat=KeyboardButtonRequestChat(
+                request_id=self.CH_REQ, chat_is_channel=True, request_title=True,
+                user_administrator_rights=rights(can_post_messages=True, can_edit_messages=True),
+                bot_administrator_rights=rights(can_post_messages=True, can_edit_messages=True)))],
+            [KeyboardButton(text="👥 Guruhni tanlash", request_chat=KeyboardButtonRequestChat(
+                request_id=self.GR_REQ, chat_is_channel=False, bot_is_member=True, request_title=True))],
+        ])
+        text = ("📢 <b>Archangizni kanal yoki guruhga joylaymiz</b>\n\n"
+                "Pastdagi tugmani bosib kanal yoki guruhni tanlang. Telegram meni admin qilishni so'rasa, "
+                "«Ruxsat berish»ni bosing — faqat post joylash huquqi kerak.")
+        if self.bot is None:
+            log.info("[dev] ask_channel -> %s", user_id)
+            return
+        try:
+            await self.bot.send_message(user_id, text, reply_markup=kb)
+        except TelegramAPIError as exc:
+            log.warning("Kanal tanlash tugmasi yuborilmadi (%s): %s", user_id, exc)
+
+    async def post_tree(self, owner_id: int, chat_id: int, photo: bytes | None) -> str:
+        """Archani kanal/guruhga joylaydi: ok | notree | forbidden | fail."""
+        tree = await self.db.get_tree(owner_id)
+        if not tree:
+            return "notree"
+        count = await self.db.wish_count(owner_id)
+        caption = self.post_caption(tree["title"], count)
+        if self.bot is None:
+            log.info("[dev] post -> %s: %s", chat_id, caption)
+            await self.db.add_channel_post(chat_id, 1, owner_id, tree["title"], count)
+            return "ok"
+        try:
+            if photo:
+                msg = await self.bot.send_photo(chat_id, BufferedInputFile(photo, "archa.jpg"), caption=caption,
+                                                reply_markup=self.post_kb(owner_id))
+            else:
+                msg = await self.bot.send_message(chat_id, caption, reply_markup=self.post_kb(owner_id))
+        except TelegramForbiddenError:
+            return "forbidden"
+        except TelegramAPIError as exc:
+            log.warning("Kanalga joylanmadi (%s): %s", chat_id, exc)
+            return "forbidden" if "rights" in str(exc).lower() or "not enough" in str(exc).lower() else "fail"
+        await self.db.add_channel_post(chat_id, msg.message_id, owner_id, tree["title"], count)
+        return "ok"
+
+    async def _refresh_posts(self, owner_id: int, count: int) -> None:
+        """Kanal postidagi tilaklar sonini yangilaydi (har 10 ta yangi tilakda — Telegram cheklovini asrab)."""
+        if self.bot is None:
+            return
+        for p in await self.db.channel_posts(owner_id):
+            if count - p["shown"] < 10:
+                continue
+            await self.db.set_post_shown(p["chat_id"], p["message_id"], count)
+            try:
+                await self.bot.edit_message_caption(chat_id=p["chat_id"], message_id=p["message_id"],
+                                                    caption=self.post_caption(p["title"], count),
+                                                    reply_markup=self.post_kb(owner_id))
+            except TelegramAPIError as exc:
+                text = str(exc).lower()
+                if "not found" in text or "forbidden" in text or "kicked" in text:
+                    await self.db.drop_channel_post(p["chat_id"], p["message_id"])
+
     async def _notify_referrer(self, user) -> None:
         ref = user["referrer_id"]
         if not ref:
@@ -513,6 +677,10 @@ class Service:
         if draft.get("riddle_q"):
             text += "\n🔒 Bu tilak topishmoq bilan qulflangan — yechsangiz, hozir o'qiysiz."
         await self.send(owner_id, text, self.app_kb("🎄 Archamni ko'rish"))
+        try:
+            await self._refresh_posts(owner_id, count)
+        except Exception:  # noqa: BLE001
+            log.exception("Kanal posti yangilanmadi")
         if not draft.get("premium") and await self.db.free_wish_count(author_id) in (1, 3):
             tree = await self.db.get_tree(owner_id)
             await self.send(author_id, self.text("nudge", tree=tree["title"] if tree else "", count=count),
@@ -687,6 +855,7 @@ class Service:
                     await self._broadcast_open()
                 if self.opened():
                     await self._send_letters()
+                await self._send_self_letters()
             except Exception:  # noqa: BLE001
                 log.exception("Ochilish xabarida xato")
             await asyncio.sleep(15)
@@ -710,12 +879,22 @@ class Service:
         owners = await self.db.tree_owner_ids()
         log.info("Archalar ochildi: %d ta egaga xabar", len(owners))
         kb = self.app_kb("🎆 Tilaklarni o'qish")
+        winner = None
+        if self.regions_on:
+            self._board = None
+            board = await self.region_board()
+            winner = board[0] if board and board[0]["points"] else None
         for i, owner in enumerate(owners):
             count = await self.db.wish_count(owner)
             if count:
                 text = self.text("opened", count=count)
             else:
                 text = "🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi. Yangi yilda barcha orzularingiz ushalsin!"
+            if winner:
+                user = await self.db.get_user(owner)
+                mine = user and user["region"] == winner["id"]
+                text += (f"\n\n🏆 Viloyatlar bellashuvi g'olibi — <b>{html.escape(winner['name'])}</b>! "
+                         + ("Siz ham shu g'alabaga hissa qo'shdingiz 🎉" if mine else f"({winner['points']} ochko)"))
             await self.send(owner, text, kb)
             if i % 25 == 24:
                 await asyncio.sleep(1.1)  # Telegram cheklovi: ~30 xabar/soniya

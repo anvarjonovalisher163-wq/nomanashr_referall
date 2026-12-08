@@ -110,6 +110,7 @@ class Api:
         self.config = svc.config
         self._rate: dict[int, deque[float]] = defaultdict(deque)
         self.pay = Payments(svc)
+        svc.share_file = self._share_file   # bot kanalga joylashda archa rasmini shu yerdan oladi
 
     def app(self) -> web.Application:
         app = web.Application(middlewares=[self._headers], client_max_size=22 * 1024 * 1024)
@@ -146,6 +147,12 @@ class Api:
         app.router.add_get("/share/{owner:\\d+}.jpg", self.share_image)
         app.router.add_get("/story/{owner:\\d+}.jpg", self.story_image)
         app.router.add_post("/api/share", self.share_prepare)
+        app.router.add_get("/api/ref", self.ref_state)
+        app.router.add_post("/api/ref/claim", self.ref_claim)
+        app.router.add_post("/api/region", self.set_region)
+        app.router.add_get("/api/regions", self.regions)
+        app.router.add_post("/api/letter", self.save_letter)
+        app.router.add_post("/api/channel", self.channel_start)
         AdminApi(self).routes(app)
         self.pay.routes(app)
         app.on_startup.append(self._load)
@@ -530,7 +537,7 @@ class Api:
             gift=gift, group=group, capsule=self.svc.capsule_range(), gifts=await self._gifts(user.id),
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
                 "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id)),
-                "free": self.svc.is_admin(user.id)},
+                "free": self.svc.is_admin(user.id), **await self._me_extra(user.id)},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.svc.open_at.isoformat(), shareText=self.svc.text("share"),
             music={"tracks": ["/music?v=" + t["f"] for t in self.svc.music_tracks],
                    "volume": self.svc.music_volume} if self.svc.music_on else None,
@@ -556,7 +563,10 @@ class Api:
         title = logic.clean_text(body.get("title"), logic.MAX_TITLE) or (user.first_name or "Mening")
         if logic.has_bad_words(title):
             return fail("bad", "Ismda nojo'ya so'z bor.")
+        new = not await self.db.get_tree(user.id)
         await self.db.create_tree(user.id, title)
+        if new:
+            await self.svc.tree_created(user.id)
         return ok(tree=await self._tree_view(user.id, user.id))
 
     # ------------------------------------------------------------------ wish
@@ -817,6 +827,82 @@ class Api:
         if not c["at"] or time.monotonic() - c["at"] > 30:
             c.update(n=await self.db.total_wishes(), at=time.monotonic())
         return c["n"]
+
+    # --------------------------------------------- do'st, viloyat, maktub, kanal
+    async def _me_extra(self, user_id: int) -> dict:
+        row = await self.db.get_user(user_id)
+        letter = await self.db.letter(user_id)
+        return {
+            "ref": await self.svc.ref_info(user_id),
+            "region": (row["region"] if row else None) if self.svc.regions_on else None,
+            "regions": [{"id": k, "name": n} for k, n in logic.REGIONS] if self.svc.regions_on else None,
+            "letter": {"at": letter["deliver_at"], "sent": bool(letter["sent"])} if letter else None,
+            "letterAt": self.svc.letter_time().isoformat(),
+        }
+
+    async def ref_state(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        info = await self.svc.ref_info(user.id, friends=True)
+        return ok(ref=info, link=self.svc.tree_link(user.id))
+
+    async def ref_claim(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        kind = str((await self._body(request)).get("kind", ""))
+        if not await self.svc.claim_ref(user.id, kind):
+            return fail("ref", "Sovg'a hali tayyor emas.")
+        return ok(ref=await self.svc.ref_info(user.id, friends=True), credits=await self.db.credits(user.id))
+
+    async def set_region(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        region = str((await self._body(request)).get("region", ""))
+        if region and region not in logic.REGION_NAMES:
+            return fail("region", "Bunday viloyat yo'q.")
+        await self.db.set_region(user.id, region or None)
+        self.svc._board = None
+        return ok(region=region or None)
+
+    async def regions(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if not self.svc.regions_on:
+            return fail("off", "Bellashuv o'chirilgan.")
+        row = await self.db.get_user(user.id)
+        return ok(board=await self.svc.region_board(), region=row["region"] if row else None,
+                  mine=await self.db.tree_points(user.id, logic.REGION_PREMIUM_PTS),
+                  premiumPts=logic.REGION_PREMIUM_PTS, openAt=self.svc.open_at.isoformat())
+
+    async def save_letter(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        text = logic.clean_text((await self._body(request)).get("text"), logic.MAX_LETTER)
+        if len(text) < 10:
+            return fail("short", "Xat juda qisqa — kamida bir-ikki gap yozing.")
+        if not await self.svc.can_write(user.id):
+            return self._start_error()
+        at = self.svc.letter_time().astimezone(timezone.utc).isoformat(timespec="seconds")
+        if not await self.db.add_letter(user.id, text, at):
+            return fail("exists", "Xatingiz allaqachon muhrlangan.")
+        return ok(letter={"at": at, "sent": False})
+
+    async def channel_start(self, request: web.Request) -> web.Response:
+        """Kanalga joylash: bot chatiga Telegram'ning «kanal/guruh tanlash» tugmalari yuboriladi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if not await self.db.get_tree(user.id):
+            return fail("tree", "Avval archangizni yarating.")
+        if not await self.svc.can_write(user.id):
+            return self._start_error()
+        await self.svc.ask_channel(user.id)
+        return ok(link=f"https://t.me/{self.svc.bot_username}" if self.svc.bot_username else "")
 
     @staticmethod
     def _day() -> str:

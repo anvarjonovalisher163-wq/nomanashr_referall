@@ -524,6 +524,10 @@
     chev: '<path d="m9 6 6 6-6 6"/>',
     pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
     tree: '<path d="M12 3 6 11h3l-4 6h14l-4-6h3z"/><path d="M12 17v4"/>',
+    trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    envelope: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   };
   const icon = (k) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 
@@ -583,7 +587,7 @@
             : `<div class="dock-stats"><span><b>${t.count}</b>tilak</span><span><b>${premium}</b>premium</span>${waiting ? `<span><b>${waiting}</b>sovg'a kutmoqda</span>` : ''}</div>`}
           <div class="dock-row">
             ${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
-            <button class="dock-more" data-more aria-label="Yana">${icon('more')}</button>
+            <button class="dock-more" data-more aria-label="Yana">${icon('more')}${S.me.ref && S.me.ref.avail ? '<i class="dot"></i>' : ''}</button>
           </div>`)}
       ${opened ? `<div class="after" data-list>${openedListHtml(t)}</div>` : ''}
     </div>`);
@@ -594,6 +598,7 @@
     el.querySelectorAll('.orn.ghost').forEach((b) => (b.onclick = () => { haptic(); shareTree(t); }));
     layoutTree(el, tv);
     tickCountdown(el);
+    if (fresh && S.me.regions && !S.me.region && !localStorage.getItem('archa-region-asked')) setTimeout(() => regionPick(), 900);
     const share = el.querySelector('[data-share]');
     if (share) share.onclick = () => (!t.want && !localStorage.getItem('archa-want-asked') ? wantSheet(t, () => shareTree(t)) : shareTree(t));
     const copy = el.querySelector('[data-copy]');
@@ -623,7 +628,11 @@
     haptic();
     const waiting = (S.gifts || []).filter((g) => !g.claimed).length;
     const credits = Object.values(S.me.credits || {}).reduce((a, b) => a + b, 0);
+    const R = S.me.ref, L = S.me.letter;
     const items = [
+      ...(R ? [['ref', 'users', 'Bepul premium shar', R.avail ? "🎁 Sovg'a tayyor — oling!" : `${R.count % R.goal}/${R.goal} do'st · har ${R.goal} tasiga 1 shar`]] : []),
+      ...(S.me.regions ? [['regions', 'trophy', 'Viloyatlar bellashuvi', S.me.region ? regionName(S.me.region) + ' uchun ochko yig\'ing' : 'Viloyatingizni tanlang']] : []),
+      ['letter', 'envelope', "O'zimga maktub", L ? (L.sent ? 'Xat yetib bordi ✉️' : 'Muhrlangan · ' + daysLeft(L.at) + ' kun qoldi') : "Kelasi yilgi o'zingizga xat · bepul"],
       ['copy', 'link', 'Havolani nusxalash', "Guruh yoki chatga o'zingiz joylang"],
       ['decor', 'brush', 'Archani bezash', "Fon va archa ko'rinishi"],
       ...(opened ? [] : [['want', 'gift', 'Qanday shar xohlayman', t.want ? ((S.catalog.premium.find((p) => p.kind === t.want) || {}).title || '') + " — do'stlar ko'radi" : "Do'stlaringizga ishora qiling"]]),
@@ -639,6 +648,7 @@
     bg.firstElementChild.classList.add('warm');
     bg.querySelector('[data-close]').onclick = () => bg.remove();
     const act = {
+      ref: refSheet, regions: () => (S.me.region ? regionsSheet() : regionPick(regionsSheet)), letter: letterSheet,
       copy: () => copyText(t.link), decor: themeSheet, want: () => wantSheet(t), gift: startGift, gifts: giftsSheet, packs: packsSheet,
       preview: () => { sessionStorage.setItem('archa-preview', '1'); load(); },
       admin: () => { location.href = '/admin'; },
@@ -678,8 +688,10 @@
         <span class="so-t"><b>Do'stlarga yuborish</b><small>Rasm va «Tilak yozish» tugmasi bilan</small></span></button>
       <button class="share-opt" data-so="copy"><span class="so-ico">${SV('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>')}</span>
         <span class="so-t"><b>Havolani nusxalash</b><small>Instagram, WhatsApp va boshqalar uchun</small></span></button>
+      <button class="share-opt" data-so="channel"><span class="so-ico">${SV('<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>')}</span>
+        <span class="so-t"><b>Kanalga joylash</b><small>Kanal yoki guruhingizga — bot o'zi joylaydi</small></span></button>
       <button class="link" style="width:100%" data-close>Yopish</button>`);
-    const act = { story: () => storyShare(t, story), send: () => sendTree(t), copy: () => copyText(t.link) };
+    const act = { story: () => storyShare(t, story), send: () => sendTree(t), copy: () => copyText(t.link), channel: channelPost };
     bg.querySelectorAll('[data-so]').forEach((b) => (b.onclick = () => { bg.remove(); act[b.dataset.so](); }));
     bg.querySelector('[data-close]').onclick = () => bg.remove();
   }
@@ -716,6 +728,188 @@
       }
     }
     plain();
+  }
+
+  // ------------------------------------------------------------ kanalga joylash
+  async function channelPost() {
+    haptic();
+    const r = await api('POST', '/api/channel');
+    if (!r.ok) {
+      if (r.code === 'start' && r.link) { toast('Avval botga /start bosing'); return openLink(r.link); }
+      return toast(r.message || 'Xatolik');
+    }
+    toast('Bot chatida kanalni tanlang 📢');
+    if (r.link) setTimeout(() => openLink(r.link), 500);
+  }
+
+  // ------------------------------------------------------------ do'st chaqirish
+  const REF_IMG = { kristall: 'Kristall', naqsh: 'Naqshli', musiqa: 'Musiqali', salyut: 'Salyut' };
+  const initials = (n) => esc(String(n || '?').trim().charAt(0).toUpperCase() || '?');
+  async function refSheet() {
+    haptic();
+    const r = await api('GET', '/api/ref');
+    if (!r.ok || !r.ref) return toast(r.message || "Hozircha o'chirilgan");
+    const R = r.ref;
+    S.me.ref = { ...S.me.ref, ...R };
+    if (R.avail) return refRewardSheet(R);
+    const cur = R.count % R.goal, left = R.goal - cur;
+    const friends = R.friends || [];
+    const bg = sheet(`<div class="center eyebrow">Do'st chaqiring</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">${R.goal} do'st — 1 premium shar bepul</h2>
+      <p class="muted center" style="margin:0 0 6px">Kimdir sizning havolangiz orqali kirib, o'z archasini ochsa — hisoblanadi</p>
+      <div class="ref-dots">${Array.from({ length: R.goal }, (_, i) => i < cur
+        ? `<span class="on">${initials((friends[cur - 1 - i] || {}).name)}</span>` : '<span></span>').join('')}</div>
+      <p class="ref-left">${cur} / ${R.goal} · ${left === 1 ? 'yana bitta do\'st qoldi' : 'yana ' + left + " ta do'st qoldi"}</p>
+      <div class="ref-bar"><i style="width:${Math.round(cur / R.goal * 100)}%"></i></div>
+      <div class="ref-gift"><img src="${IMG}ball-kristall.png?v=3" alt=""><div><b>Sovg'a: istalgan premium shar</b>
+        <small>Kristall, Naqshli, Musiqali yoki Salyut — o'zingiz tanlaysiz. Xohlagan do'stingiz archasiga osasiz.</small></div></div>
+      ${R.claimed ? `<p class="muted center" style="font-size:12.5px;margin:-4px 0 10px">Shu paytgacha ${R.claimed} ta shar oldingiz · jami ${R.count} do'st</p>` : ''}
+      <button class="btn gold" data-send>${icon('send')}Do'stlarga yuborish</button>
+      <p class="muted center" style="font-size:12px;margin-top:10px">Archangiz havolasi — o'zi taklif havolasi, alohida kod shart emas</p>`);
+    bg.querySelector('[data-send]').onclick = () => { bg.remove(); if (S.myTree) shareTree(S.myTree); };
+  }
+
+  function refRewardSheet(R) {
+    let pick = R.kinds[0];
+    const friends = (R.friends || []).slice(0, 3);
+    const bg = sheet(`<div class="confetti-bg"></div><img class="ball-big" data-big src="${IMG}ball-${pick}.png?v=3" alt="">
+      <div class="center eyebrow">Sovg'a tayyor</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">${R.count} ta do'stingiz qo'shildi!</h2>
+      <p class="muted center" style="margin:0 0 12px">Bepul premium sharni tanlang. U hisobingizga tushadi — xohlagan do'stingiz archasiga osasiz.</p>
+      <div class="ref-pick">${R.kinds.map((k) => `<button data-k="${k}" class="${k === pick ? 'on' : ''}"><img src="${IMG}ball-${k}.png?v=3" alt=""><small>${REF_IMG[k] || k}</small></button>`).join('')}</div>
+      ${friends.length ? `<div class="ref-list">${friends.map((f) => `<div><span>${initials(f.name)}</span><b>${esc(f.name)}</b><em>✓ archa ochdi</em></div>`).join('')}</div>` : ''}
+      <button class="btn gold" data-claim>${esc(REF_IMG[pick] || '')} sharni olish</button>`);
+    const claim = bg.querySelector('[data-claim]');
+    bg.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
+      haptic(); pick = b.dataset.k;
+      bg.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('on', x === b));
+      bg.querySelector('[data-big]').src = `${IMG}ball-${pick}.png?v=3`;
+      claim.textContent = (REF_IMG[pick] || '') + ' sharni olish';
+    }));
+    claim.onclick = async () => {
+      claim.disabled = true;
+      const r = await api('POST', '/api/ref/claim', { kind: pick });
+      claim.disabled = false;
+      if (!r.ok) return toast(r.message || 'Xatolik');
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+      S.me.credits = r.credits; S.me.ref = { ...S.me.ref, ...r.ref };
+      bg.remove();
+      toast(`🎁 ${REF_IMG[pick]} shar hisobingizda — do'stingiz archasiga osing`);
+      if (S.myTree) myTreeScreen();
+    };
+  }
+
+  // ------------------------------------------------------------ viloyatlar bellashuvi
+  const regionName = (id) => ((S.me.regions || []).find((r) => r.id === id) || {}).name || '';
+  function regionPick(after) {
+    localStorage.setItem('archa-region-asked', '1');
+    let sel = S.me.region || '';
+    const bg = sheet(`<div class="center eyebrow">Viloyatlar bellashuvi</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">Qaysi viloyatdansiz?</h2>
+      <p class="muted center" style="margin:0 0 4px">Archangizga osilgan har bir shar viloyatingizga ochko bo'ladi</p>
+      <div class="reg-chips">${S.me.regions.map((r) => `<button data-r="${r.id}" class="${r.id === sel ? 'on' : ''}">${esc(r.name)}</button>`).join('')}</div>
+      <button class="btn gold" data-ok>Davom etish</button>
+      <button class="btn ghost small" style="margin-top:8px" data-later>Keyinroq</button>`);
+    bg.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => {
+      haptic(); sel = b.dataset.r;
+      bg.querySelectorAll('[data-r]').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+    bg.querySelector('[data-later]').onclick = () => bg.remove();
+    bg.querySelector('[data-ok]').onclick = async () => {
+      if (!sel) return toast('Viloyatni tanlang');
+      const r = await api('POST', '/api/region', { region: sel });
+      if (!r.ok) return toast(r.message || 'Xatolik');
+      S.me.region = r.region;
+      bg.remove();
+      toast(sel === 'chet' ? 'Saqlandi 🌍' : `${regionName(sel)} jamoasidasiz! 🏆`);
+      if (after) after();
+    };
+  }
+
+  async function regionsSheet() {
+    haptic();
+    const r = await api('GET', '/api/regions');
+    if (!r.ok) return toast(r.message || 'Xatolik');
+    const B = r.board, top = B.slice(0, 3), max = Math.max(1, B[0].points);
+    // Ro'yxat qisqa: 4–8-o'rinlar va (pastroqda bo'lsa) o'z viloyati
+    const mineRow = B.find((x) => x.id === r.region);
+    const rest = B.slice(3, 8).concat(mineRow && mineRow.place > 8 ? [{ gap: true }, mineRow] : []);
+    const fmt = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ');
+    const me = B.find((x) => x.id === r.region);
+    const days = Math.max(0, Math.ceil((new Date(r.openAt) - Date.now() - clockSkew) / 86400000));
+    const pod = (x, cls, h) => x ? `<div class="pod ${cls}">${cls === 'p1' ? `<img src="${IMG}ball-yulduz.png?v=3" alt="">` : ''}<b>${esc(x.name)}</b><small>${fmt(x.points)}</small><div class="blk" style="height:${h}px">${x.place}</div></div>` : '<div class="pod"></div>';
+    let note = '';
+    if (me) {
+      const above = B[me.place - 2];
+      note = `Siz <b>${esc(me.name)}</b> uchun <b>${fmt(r.mine)} ochko</b> keltirdingiz. ` +
+        (above ? `${above.place}-o'ringa ${fmt(above.points - me.points + 1)} ochko yetmayapti.` : 'Viloyatingiz birinchi o\'rinda! 🥇');
+    } else if (r.region === 'chet') note = "Siz chet eldasiz — istalgan viloyatni qo'llab-quvvatlash uchun uni tanlang.";
+    const bg = sheet(`<div class="center eyebrow">Viloyatlar bellashuvi</div>
+      <h2 class="h2 center" style="margin:6px 0 2px">Qaysi viloyat archalari yorqinroq?</h2>
+      <p class="muted center" style="font-size:12.5px;margin:0">${days ? `G'olib 1-yanvar 00:00 da e'lon qilinadi · ${days} kun qoldi` : "G'olib aniqlandi 🎉"}</p>
+      <div class="podium">${pod(top[1], 'p2', 70)}${pod(top[0], 'p1', 96)}${pod(top[2], 'p3', 54)}</div>
+      <div class="lboard">${rest.map((x) => x.gap ? '<div class="gap">···</div>' : `<div class="${x.id === r.region ? 'me' : ''}"><span class="p">${x.place}</span><span class="nm">${esc(x.name)}</span><span class="bar"><i style="width:${Math.max(2, x.points / max * 100)}%"></i></span><span class="v">${fmt(x.points)}</span></div>`).join('')}</div>
+      ${note ? `<div class="reg-you">${icon('trophy')}<div>${note}</div></div>` : ''}
+      <p class="muted center" style="font-size:12px;margin:10px 0">Oddiy shar — 1 ochko, premium shar — ${r.premiumPts} ochko</p>
+      <button class="btn gold" data-share>Archamni ulashib, ochko qo'shish</button>
+      <button class="link" style="width:100%" data-change>Viloyatni o'zgartirish</button>`);
+    bg.querySelector('[data-share]').onclick = () => { bg.remove(); if (S.myTree) shareTree(S.myTree); };
+    bg.querySelector('[data-change]').onclick = () => { bg.remove(); regionPick(regionsSheet); };
+  }
+
+  // ------------------------------------------------------------ o'zimga maktub
+  const daysLeft = (iso) => Math.max(0, Math.ceil((new Date(iso) - Date.now() - clockSkew) / 86400000));
+  function letterSheet() {
+    haptic();
+    const L = S.me.letter;
+    if (L) return letterSealed(L);
+    const at = new Date(S.me.letterAt);
+    const year = at.getFullYear(), next = year + 1;
+    const tips = [['Bu yil nimaga erishdim', '\nBu yil erishganlarim: '], ['Kelasi yil maqsadim', '\nKelasi yil maqsadim: '], ["O'zimga maslahat", "\nO'zimga maslahatim: "]];
+    const bg = sheet(`<div class="center eyebrow">O'zimga maktub <span class="free-tag">BEPUL</span></div>
+      <h2 class="h2 center" style="margin:6px 0 4px">Bir yildan keyingi o'zingizga</h2>
+      <p class="muted center" style="margin:0">Xat muhrlanadi va ${year}-yil 31-dekabr 23:59 da bot sizga yuboradi</p>
+      <div class="paper"><div class="to">Hurmatli ${next}-yilgi ${esc(S.me.name || '')},</div>
+        <textarea data-text maxlength="2000" rows="6" placeholder="Hozir qanday kunlar, nimalarni orzu qilyapsiz, kim bilan birgasiz…"></textarea></div>
+      <div class="tips">${tips.map(([l], i) => `<button data-tip="${i}">+ ${l}</button>`).join('')}</div>
+      <p class="muted" style="font-size:12px;margin:10px 2px 12px">Muhrlangach o'zgartirib bo'lmaydi. Xatni hech kim ko'rmaydi — faqat siz, faqat belgilangan kunda.</p>
+      <button class="btn gold" data-seal>${icon('envelope')}Muhrlash</button>`);
+    const ta = bg.querySelector('[data-text]');
+    bg.querySelectorAll('[data-tip]').forEach((b) => (b.onclick = () => {
+      ta.value = (ta.value.trimEnd() + tips[+b.dataset.tip][1]).replace(/^\n/, '');
+      ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    }));
+    bg.querySelector('[data-seal]').onclick = async () => {
+      const text = ta.value.trim();
+      if (text.length < 10) return toast("Bir-ikki gap yozing ✍️");
+      const r = await api('POST', '/api/letter', { text });
+      if (!r.ok) {
+        if (r.code === 'start' && r.link) { toast('Avval botga /start bosing — xatni bot yuboradi'); return openLink(r.link); }
+        return toast(r.message || 'Xatolik');
+      }
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+      S.me.letter = r.letter;
+      bg.remove();
+      letterSealed(r.letter);
+    };
+  }
+
+  function letterSealed(L) {
+    const ms = Math.max(0, new Date(L.at) - Date.now() - clockSkew);
+    const d = Math.floor(ms / 86400000), hh = Math.floor(ms / 3600000) % 24, mm = Math.floor(ms / 60000) % 60;
+    const bg = sheet(`<div class="center eyebrow">${L.sent ? 'Yetib bordi' : 'Muhrlandi'}</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">${L.sent ? 'Xatingiz sizga yuborildi' : 'Xatingiz kelasi yilni kutyapti'}</h2>
+      <p class="muted center" style="margin:0">${L.sent ? 'Bot chatini oching ✉️' : 'Uni sizga 31-dekabr kechasi, yangi yildan bir daqiqa oldin yuboramiz'}</p>
+      <div class="env"><div class="seal">${initials(S.me.name)}</div></div>
+      ${L.sent ? '' : `<div class="ltimer"><div><b>${d}</b><small>kun</small></div><div><b>${pad(hh)}</b><small>soat</small></div><div><b>${pad(mm)}</b><small>daqiqa</small></div></div>`}
+      <div class="lock-note">${icon('lock')}<div>Xatni hech kim ko'rmaydi — archangizga kelgan do'stlar ham. Faqat siz, faqat belgilangan kunda.</div></div>
+      <button class="btn gold" data-inv>Do'stlarga ham taklif qilish</button>
+      <button class="btn ghost small" style="margin-top:8px" data-close>Archamga qaytish</button>`);
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+    bg.querySelector('[data-inv]').onclick = () => {
+      const link = S.myTree ? S.myTree.link : (S.bot ? `https://t.me/${S.bot}` : location.origin);
+      openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent("Men kelasi yilgi o'zimga xat yozdim ✉️ Bot uni bir yildan keyin yuboradi. Sen ham yoz:"));
+    };
   }
 
   async function copyText(text, msg) {

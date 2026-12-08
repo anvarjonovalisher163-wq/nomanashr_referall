@@ -139,6 +139,36 @@ CREATE TABLE IF NOT EXISTS gifts (
     wish_id    INTEGER
 );
 CREATE INDEX IF NOT EXISTS gifts_author ON gifts(author_id);
+
+-- Do'st chaqirish sovg'asi: har N ta do'st (archa ochgan) uchun bitta premium shar; n — nechanchi sovg'a
+CREATE TABLE IF NOT EXISTS ref_rewards (
+    user_id    INTEGER NOT NULL,
+    n          INTEGER NOT NULL,
+    kind       TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, n)
+);
+
+-- O'zimga maktub: kelasi yangi yil arafasida bot egasiga yuboradi (har kimga bitta)
+CREATE TABLE IF NOT EXISTS letters (
+    user_id    INTEGER PRIMARY KEY,
+    text       TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    deliver_at TEXT NOT NULL,        -- UTC ISO
+    sent       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Kanal/guruhga joylangan archa postlari (tilaklar soni yangilanib turadi)
+CREATE TABLE IF NOT EXISTS channel_posts (
+    chat_id    INTEGER NOT NULL,
+    message_id INTEGER NOT NULL,
+    owner_id   INTEGER NOT NULL,
+    title      TEXT NOT NULL DEFAULT '',
+    shown      INTEGER NOT NULL DEFAULT 0,   -- captionda ko'rsatilgan tilaklar soni
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (chat_id, message_id)
+);
+CREATE INDEX IF NOT EXISTS channel_posts_owner ON channel_posts(owner_id);
 """
 
 
@@ -180,6 +210,9 @@ class Database:
         for col in ("guess_tries", "guessed", "notified"):   # sirli shar urinishlari, topildi, kapsula/pochta xabari yuborildi
             if col not in wcols:
                 await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
+        ucols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(users)")).fetchall()}
+        if "region" not in ucols:   # viloyatlar bellashuvi (logic.REGIONS kaliti)
+            await self._conn.execute("ALTER TABLE users ADD COLUMN region TEXT")
         tcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(trees)")).fetchall()}
         for col in ("bg", "style", "want"):   # fon, archa ko'rinishi, egasi xohlagan shar (NULL — standart)
             if col not in tcols:
@@ -579,6 +612,93 @@ class Database:
         return row
 
     # ------------------------------------------------------------------ stats
+    # -------------------------------------------------------- do'st chaqirish
+    async def ref_friends(self, user_id: int, limit: int = 0) -> list[aiosqlite.Row]:
+        """Havolasi orqali kelib, o'z archasini ochgan do'stlar (eng yangisi birinchi)."""
+        sql = ("SELECT u.user_id, u.full_name, t.created_at FROM users u JOIN trees t ON t.owner_id = u.user_id "
+               "WHERE u.referrer_id = ? ORDER BY t.created_at DESC")
+        return await self._all(sql + (f" LIMIT {int(limit)}" if limit else ""), user_id)
+
+    async def ref_count(self, user_id: int) -> int:
+        return await self._scalar(
+            "SELECT COUNT(*) FROM users u JOIN trees t ON t.owner_id = u.user_id WHERE u.referrer_id = ?", user_id)
+
+    async def ref_claimed(self, user_id: int) -> int:
+        return await self._scalar("SELECT COUNT(*) FROM ref_rewards WHERE user_id = ?", user_id)
+
+    async def add_ref_reward(self, user_id: int, n: int, kind: str) -> bool:
+        cur = await self.conn.execute(
+            "INSERT OR IGNORE INTO ref_rewards (user_id, n, kind, created_at) VALUES (?, ?, ?, ?)",
+            (user_id, n, kind, now_iso()))
+        if cur.rowcount > 0:
+            await self.conn.execute(
+                "INSERT INTO credits (user_id, kind, qty) VALUES (?, ?, 1) "
+                "ON CONFLICT(user_id, kind) DO UPDATE SET qty = qty + 1", (user_id, kind))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    # ------------------------------------------------------------ viloyatlar
+    async def set_region(self, user_id: int, region: str | None) -> None:
+        await self.conn.execute("UPDATE users SET region = ? WHERE user_id = ?", (region, user_id))
+        await self.conn.commit()
+
+    async def region_points(self, premium_pts: int) -> dict[str, int]:
+        """Viloyat ochkosi: shu viloyatdagilar archasiga osilgan sharlar (premium — premium_pts)."""
+        rows = await self._all(
+            "SELECT u.region AS r, SUM(CASE WHEN w.premium = 1 THEN ? ELSE 1 END) AS p "
+            "FROM wishes w JOIN users u ON u.user_id = w.owner_id "
+            "WHERE w.hidden = 0 AND u.region IS NOT NULL GROUP BY u.region", premium_pts)
+        return {r["r"]: int(r["p"] or 0) for r in rows}
+
+    async def tree_points(self, owner_id: int, premium_pts: int) -> int:
+        return await self._scalar(
+            "SELECT SUM(CASE WHEN premium = 1 THEN ? ELSE 1 END) FROM wishes WHERE owner_id = ? AND hidden = 0",
+            premium_pts, owner_id)
+
+    async def region_people(self) -> dict[str, int]:
+        rows = await self._all("SELECT region, COUNT(*) AS n FROM users WHERE region IS NOT NULL GROUP BY region")
+        return {r["region"]: int(r["n"]) for r in rows}
+
+    # --------------------------------------------------------- o'zimga maktub
+    async def letter(self, user_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM letters WHERE user_id = ?", user_id)
+
+    async def add_letter(self, user_id: int, text: str, deliver_at: str) -> bool:
+        cur = await self.conn.execute(
+            "INSERT OR IGNORE INTO letters (user_id, text, created_at, deliver_at) VALUES (?, ?, ?, ?)",
+            (user_id, text, now_iso(), deliver_at))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def due_letters(self, now: str, limit: int = 200) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM letters WHERE sent = 0 AND deliver_at <= ? LIMIT ?", now, limit)
+
+    async def mark_letter(self, user_id: int, sent: int = 1) -> None:
+        await self.conn.execute("UPDATE letters SET sent = ? WHERE user_id = ?", (sent, user_id))
+        await self.conn.commit()
+
+    async def letters_count(self) -> int:
+        return await self._scalar("SELECT COUNT(*) FROM letters")
+
+    # ------------------------------------------------------------- kanal posti
+    async def add_channel_post(self, chat_id: int, message_id: int, owner_id: int, title: str, shown: int) -> None:
+        await self.conn.execute(
+            "INSERT OR REPLACE INTO channel_posts (chat_id, message_id, owner_id, title, shown, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)", (chat_id, message_id, owner_id, title, shown, now_iso()))
+        await self.conn.commit()
+
+    async def channel_posts(self, owner_id: int) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM channel_posts WHERE owner_id = ?", owner_id)
+
+    async def set_post_shown(self, chat_id: int, message_id: int, shown: int) -> None:
+        await self.conn.execute("UPDATE channel_posts SET shown = ? WHERE chat_id = ? AND message_id = ?",
+                                (shown, chat_id, message_id))
+        await self.conn.commit()
+
+    async def drop_channel_post(self, chat_id: int, message_id: int) -> None:
+        await self.conn.execute("DELETE FROM channel_posts WHERE chat_id = ? AND message_id = ?", (chat_id, message_id))
+        await self.conn.commit()
+
     async def total_wishes(self) -> int:
         return await self._scalar("SELECT COUNT(*) FROM wishes") or 0
 

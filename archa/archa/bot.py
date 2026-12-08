@@ -15,6 +15,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
     PreCheckoutQuery,
+    ReplyKeyboardRemove,
     WebAppInfo,
 )
 
@@ -79,6 +80,37 @@ async def start(message: Message, command: CommandObject, svc: Service) -> None:
                        svc.app_kb("✍️ Tilakka qo'shilish", gift=gift))
         return
     await _welcome(svc, user.id, user.first_name or user.full_name, owner_id)
+
+
+@router.message(F.chat_shared)
+async def chat_shared(message: Message, svc: Service) -> None:
+    """Kanal/guruh tanlandi — archa posti joylanadi."""
+    shared = message.chat_shared
+    if shared.request_id not in (svc.CH_REQ, svc.GR_REQ):
+        return
+    owner = message.from_user.id
+    photo = None
+    if svc.share_file:
+        try:
+            path = await svc.share_file(owner)
+            photo = path.read_bytes() if path else None
+        except Exception:  # noqa: BLE001
+            log.exception("Kanal posti uchun rasm chizilmadi")
+    res = await svc.post_tree(owner, shared.chat_id, photo)
+    where = html.escape(shared.title or ("kanal" if shared.request_id == svc.CH_REQ else "guruh"))
+    if res == "ok":
+        text = (f"✅ <b>Joylandi</b> · {where}\n\nPostdagi «Tilak yozish» tugmasi to'g'ridan-to'g'ri archangizga olib "
+                "keladi. Har 10 ta yangi tilakda postdagi raqam yangilanadi.")
+    elif res == "notree":
+        text = "Avval archangizni yarating 🎄"
+    elif res == "forbidden":
+        text = (f"⚠️ <b>{where}</b> ga yozolmadim. Meni u yerda admin qiling (post joylash huquqi bilan) "
+                "va qayta urinib ko'ring.")
+    else:
+        text = "⚠️ Joylab bo'lmadi, birozdan keyin qayta urinib ko'ring."
+    await message.answer(text, reply_markup=ReplyKeyboardRemove())
+    if res == "ok":
+        await svc.send(owner, "🎄 Archangiz:", svc.app_kb("🎄 Archamni ochish"))
 
 
 @router.callback_query(F.data.startswith("chk:"))

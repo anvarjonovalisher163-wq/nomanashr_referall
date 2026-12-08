@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import datetime, timedelta
 
 FREE_KINDS = ("red", "gold", "blue")
 PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz",
@@ -299,3 +300,41 @@ def theme_bundle_items(which: str, owned) -> list[str]:
 
 def bundle_price(full: int, pct: int) -> int:
     return max(1000, int(full * (100 - pct) / 100000 + 0.5) * 1000) if full else 0
+
+
+# ------------------------------------------------------------ do'st chaqirish
+REF_GOAL = 10                                          # shuncha do'st archa ochsa — 1 premium shar
+REF_KINDS = ("kristall", "naqsh", "musiqa", "salyut")  # sovg'a sifatida tanlanadigan sharlar
+
+# --------------------------------------------------------- viloyatlar bellashuvi
+REGIONS = (
+    ("toshkent-sh", "Toshkent sh."), ("toshkent", "Toshkent vil."), ("samarqand", "Samarqand"),
+    ("andijon", "Andijon"), ("fargona", "Farg'ona"), ("namangan", "Namangan"), ("buxoro", "Buxoro"),
+    ("xorazm", "Xorazm"), ("qashqadaryo", "Qashqadaryo"), ("surxondaryo", "Surxondaryo"), ("jizzax", "Jizzax"),
+    ("sirdaryo", "Sirdaryo"), ("navoiy", "Navoiy"), ("qoraqalpogiston", "Qoraqalpog'iston"), ("chet", "Chet elda"),
+)
+REGION_NAMES = dict(REGIONS)
+REGION_PREMIUM_PTS = 5   # premium shar shuncha ochko
+
+
+def region_board(points: dict[str, int]) -> list[dict]:
+    """Reyting: barcha viloyatlar (chet eldan tashqari), ochko bo'yicha kamayish tartibida."""
+    rows = [{"id": k, "name": n, "points": int(points.get(k, 0))} for k, n in REGIONS if k != "chet"]
+    rows.sort(key=lambda r: -r["points"])
+    for i, r in enumerate(rows):
+        r["place"] = i + 1
+    return rows
+
+
+# ------------------------------------------------------------- o'zimga maktub
+MAX_LETTER = 2000
+
+
+def letter_deliver_at(open_at: datetime, now: datetime, tz) -> datetime:
+    """Xat kelasi yangi yil arafasida (00:00 dan bir daqiqa oldin) keladi.
+    Archalar hali ochilmagan bo'lsa — keyingi yilning oxirida (bir yil o'tib), ochilgan bo'lsa — joriy yil oxirida."""
+    local_now = now.astimezone(tz)
+    year = open_at.astimezone(tz).year + 1 if now < open_at else local_now.year + 1
+    return datetime(year, 1, 1, tzinfo=tz) - timedelta(minutes=1)
+
+MONTHS = ("yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr")

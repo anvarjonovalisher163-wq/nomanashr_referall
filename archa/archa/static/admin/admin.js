@@ -403,6 +403,11 @@
       themesCard(T.themes || []) +
       '<div class="card white list">' + head('Premium sharlar va bezaklar narxi') + prices +
         (T.themePct ? linkRow('theme-pct', "Bezak to'plamlari chegirmasi", T.themePct.tree + '% · ' + T.themePct.bg + '% · ' + T.themePct.all + '%', 'Barcha archalar · barcha fonlar · hammasi birga') : '') + '</div>' +
+      '<div class="card white list">' + head("O'sish") +
+        linkRow('ref-goal', "Do'st chaqirish", T.refGoal ? T.refGoal + " do'st = 1 premium shar" : "o'chiq", "Havolasi orqali kelib archa ochgan do'stlar hisoblanadi") +
+        linkRow('regions', 'Viloyatlar bellashuvi', T.regionsOn ? 'yoqilgan' : "o'chiq",
+          T.regionsOn ? (Object.values(T.regionPeople || {}).reduce(function (a, b) { return a + b; }, 0)) + ' kishi viloyat tanlagan · g\'olib 1-yanvarda e\'lon qilinadi' : "Reyting ilovada ko'rinmaydi") +
+        linkRow('letters', "O'zimga maktub", (T.letters || 0) + ' ta xat', 'Bot kelasi yangi yil arafasida egasiga yuboradi') + '</div>' +
       '<div class="card white list">' + head('Shar paketlari') + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
       '<div class="card white list">' + head("Aralash to'plamlar") + (bundles || '<div class="small muted" style="padding:10px 0">To\'plam yo\'q.</div>') + addRow('bundle-add', "To'plam qo'shish") + '</div>' +
       '<div class="card white list">' + head('Majburiy kanal') + channels + addRow('ch-add', "Kanal qo'shish") + '</div>' +
@@ -880,6 +885,15 @@
       saveSetting({ themePct: d }, 'Saqlandi').then(function (ok) { if (ok) close(); });
     });
   }
+  function refGoalSheet() {
+    sheet('<div style="font-size:22px;font-weight:500">Do\'st chaqirish</div>' +
+      '<div class="small muted">Odamning havolasi orqali kelib, o\'z archasini ochgan shuncha do\'st uchun 1 ta bepul premium shar (Kristall, Naqshli, Musiqali yoki Salyut). 0 — o\'chiq.</div>' +
+      '<div class="label">Nechta do\'st</div><input data-goal inputmode="numeric" value="' + (A.set.refGoal || 0) + '">' + saveBtns,
+    function (e, el, close) {
+      if (!e.target.closest('[data-save]')) return;
+      saveSetting({ refGoal: +el.querySelector('[data-goal]').value.replace(/\D/g, '') || 0 }, 'Saqlandi').then(function (ok) { if (ok) close(); });
+    });
+  }
   function cardTypeSheet() {
     var T = A.set, cur = T.cardType || 'auto';
     var opts = [['auto', 'Avto', 'Raqamdan aniqlanadi'], ['uzcard', 'Uzcard', ''], ['humo', 'Humo', '']];
@@ -1234,6 +1248,9 @@
       case 'pack-add': packSheet(); break;
       case 'card-type': cardTypeSheet(); break;
       case 'theme-pct': themePctSheet(); break;
+      case 'ref-goal': refGoalSheet(); break;
+      case 'regions': saveSetting({ regionsOn: !A.set.regionsOn }, A.set.regionsOn ? "Bellashuv o'chirildi" : 'Bellashuv yoqildi'); break;
+      case 'letters': toast("Xatlarni hech kim o'qimaydi — faqat egasiga yuboriladi"); break;
       case 'bundle-add': bundleSheet(-1); break;
       case 'bundle-edit': bundleSheet(+el.dataset.i); break;
       case 'bundle-del':

@@ -1285,3 +1285,71 @@ def test_story_image(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_referral_regions_letter(tmp_path, monkeypatch):
+    """Do'st chaqirish (10 ta — 1 shar), viloyat reytingi, o'zimga maktub, kanal posti."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "r.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "archam_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Malika"}, headers=H(1))
+                st = await (await c.get("/api/state", headers=H(1))).json()
+                assert st["me"]["ref"]["goal"] == 10 and st["me"]["ref"]["avail"] == 0
+                assert st["me"]["letter"] is None and st["me"]["letterAt"].startswith("2099-12-31T23:59")
+                # 10 do'st 1-ning archasi orqali kirib, o'z archasini ochadi
+                for uid in range(100, 110):
+                    await c.get("/api/state?t=1", headers=H(uid))
+                    if uid < 109:
+                        await c.post("/api/tree", json={"title": f"D{uid}"}, headers=H(uid))
+                r = await (await c.get("/api/ref", headers=H(1))).json()
+                assert r["ref"]["count"] == 9 and r["ref"]["avail"] == 0
+                assert not (await (await c.post("/api/ref/claim", json={"kind": "kristall"}, headers=H(1))).json())["ok"]
+                await c.post("/api/tree", json={"title": "D109"}, headers=H(109))
+                await c.post("/api/tree", json={"title": "D109 yangi"}, headers=H(109))   # qayta nomlash — hisob emas
+                r = await (await c.get("/api/ref", headers=H(1))).json()
+                assert r["ref"]["count"] == 10 and r["ref"]["avail"] == 1 and len(r["ref"]["friends"]) == 10
+                assert not (await (await c.post("/api/ref/claim", json={"kind": "yulduz"}, headers=H(1))).json())["ok"]
+                r = await (await c.post("/api/ref/claim", json={"kind": "kristall"}, headers=H(1))).json()
+                assert r["ok"] and r["credits"]["kristall"] == 1 and r["ref"]["avail"] == 0
+                assert not (await (await c.post("/api/ref/claim", json={"kind": "naqsh"}, headers=H(1))).json())["ok"]
+
+                # viloyatlar: 1 — Samarqand, 100 — Andijon; tilaklar ochko beradi
+                assert not (await (await c.post("/api/region", json={"region": "mars"}, headers=H(1))).json())["ok"]
+                await c.post("/api/region", json={"region": "samarqand"}, headers=H(1))
+                await c.post("/api/region", json={"region": "andijon"}, headers=H(100))
+                await c.post("/api/wish", json={"owner": 1, "kind": "red", "text": "Baxtli bo'ling!"}, headers=H(101))
+                await c.post("/api/wish", json={"owner": 1, "kind": "red", "text": "Omad!"}, headers=H(102))
+                await c.post("/api/wish", json={"owner": 100, "kind": "red", "text": "Salom!"}, headers=H(101))
+                g = await (await c.get("/api/regions", headers=H(1))).json()
+                assert g["board"][0]["id"] == "samarqand" and g["board"][0]["points"] == 2 and g["mine"] == 2
+                assert g["board"][1]["id"] == "andijon" and len(g["board"]) == 14   # chet el reytingda yo'q
+
+                # o'zimga maktub: bitta, qisqasi rad
+                assert not (await (await c.post("/api/letter", json={"text": "qisqa"}, headers=H(1))).json())["ok"]
+                r = await (await c.post("/api/letter", json={"text": "Salom, kelajakdagi men! Orzularing ushaldimi?"},
+                                        headers=H(1))).json()
+                assert r["ok"] and r["letter"]["at"].startswith("2099-12-31T18:59")
+                assert (await (await c.post("/api/letter", json={"text": "Ikkinchi xat bo'lmaydi-da"},
+                                            headers=H(1))).json())["code"] == "exists"
+                assert not await db.due_letters("2099-12-31T18:58:00+00:00")
+                assert len(await db.due_letters("2099-12-31T19:00:00+00:00")) == 1
+                await db.conn.execute("UPDATE letters SET deliver_at = '2000-01-01T00:00:00+00:00'")
+                await svc._send_self_letters()
+                assert (await db.letter(1))["sent"] == 1
+
+                # kanal: dev rejimda post yoziladi
+                assert (await (await c.post("/api/channel", headers=H(1))).json())["ok"]
+                assert await svc.post_tree(1, -1001, None) == "ok"
+                assert len(await db.channel_posts(1)) == 1
+                assert "Malikaning archasi" in svc.post_caption("Malika", 3)
+        finally:
+            await db.close()
+
+    asyncio.run(run())
