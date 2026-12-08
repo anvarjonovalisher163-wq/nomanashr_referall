@@ -617,7 +617,7 @@ def test_log_channel(tmp_path, monkeypatch):
         assert await db.upsert_user(6, "Vali", None) == "back"
         await svc.tree_created(6)
         await svc.hang_wish(5, 6, {"author_name": "Vali", "kind": "kaptar", "premium": True, "text": "Salom"})
-        assert any("Archa ochdi" in x for x in svc._logq) and any("Ikki kaptar" in x for x in svc._logq)
+        assert any("Archa ochdi" in x for x in svc._logq) and any("Ikki kabutar" in x for x in svc._logq)
         task = asyncio.create_task(svc.log_loop())
         await asyncio.sleep(4.5)
         task.cancel()

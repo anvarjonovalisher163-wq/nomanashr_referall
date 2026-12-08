@@ -16,7 +16,7 @@ PREMIUM_TITLES = {
     "sirli": "Sirli o'yinchoq", "jamoa": "Jamoaviy o'yinchoq", "kapsula": "Vaqt kapsulasi", "qor": "Qorli o'yinchoq",
     "pochta": "Pochta o'yinchog'i", "bashorat": "Bashorat o'yinchog'i", "video": "Video o'yinchoq",
     "atirgul": "Shisha atirgul", "maktub": "Sevgi maktubi", "medalyon": "Bizning tarix",
-    "uzuk": "Savol uzugi", "ikkimiz": "Ikkimiz", "kaptar": "Ikki kaptar",
+    "uzuk": "Savol uzugi", "ikkimiz": "Ikkimiz", "kaptar": "Ikki kabutar",
 }
 # Har bir premium o'yinchoqning imkoniyatlari. Hammasida: uzun tilak (long) va surat (photo).
 # Ustiga: card — naqshli otkritka ramkasi, shine — archada yaltiraydi, audio — qo'shiq/ovozli tabrik,
@@ -49,7 +49,7 @@ PERKS = {
     "medalyon": ("long", "timeline"),
     "uzuk": BASE_PERKS + ("question",),
     "ikkimiz": BASE_PERKS + ("duo",),
-    # pair — 2 ta surat («sen va men»): ochilganda kaptar qanotlari ichida yonma-yon
+    # pair — 2 ta surat («sen va men»): ochilganda kabutar qanotlari ichida yonma-yon
     "kaptar": BASE_PERKS + ("pair",),
 }
 PERK_LABELS = {
@@ -72,7 +72,7 @@ PERK_LABELS = {
     "medalyon": "5 tagacha surat sana va izoh bilan — ochilganda ikkingizning tarixingiz bo'lib chiqadi",
     "uzuk": "Savol va 2 ta javob yozasiz — do'stingiz bittasini tanlaydi, javobini darhol bilasiz",
     "ikkimiz": "Ikki kishi bitta tilak yozadi — havolani juftingizga yuboring, u o'z qatorini qo'shadi",
-    "kaptar": "Sevishganlar uchun: uzun tilak va 2 ta surat — «sen va men» kaptar qanotlari ichida ochiladi",
+    "kaptar": "Sevishganlar uchun: uzun tilak va 2 ta surat — «sen va men» kabutar qanotlari ichida ochiladi",
 }
 MAX_PHOTOS = 3
 
@@ -109,7 +109,7 @@ ANIMATIONS = {
     "atirgul": "Atirgul gulbarglari aylanib yog'iladi", "maktub": "Muhr sinadi, yuraklar ko'tariladi",
     "medalyon": "Oltin zarralar, suratlar birin-ketin chiqadi", "uzuk": "Olmos chaqnab, oltin uchqunlar sochiladi",
     "ikkimiz": "Ikki yurak bir-biriga yaqinlashib birlashadi",
-    "kaptar": "Ikki kaptar ikki chetdan uchib kelib uchrashadi, oq patlar yog'iladi",
+    "kaptar": "Ikki kabutar ikki chetdan uchib kelib uchrashadi, oq patlar yog'iladi",
 }
 MAX_GROUP = 10
 MAX_GROUP_LINE = 200

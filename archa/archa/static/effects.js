@@ -568,7 +568,7 @@
   }
 
 
-  // ------------------------------------------------------------ kaptar: ikki kaptar ikki chetdan uchib kelib uchrashadi
+  // ------------------------------------------------------------ kaptar: ikki kabutar ikki chetdan uchib kelib uchrashadi
   function dovePath(ctx, flap) {
     // tana
     ctx.beginPath(); ctx.ellipse(0, 0, 22, 11, -0.08, 0, Math.PI * 2); ctx.fill();

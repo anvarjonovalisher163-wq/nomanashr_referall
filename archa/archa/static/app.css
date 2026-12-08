@@ -739,7 +739,7 @@ body.tabs-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 .c-row b { color: #fbf3e4; }
 .c-row .btn { width: auto; padding: 0 18px; }
 
-/* ---------------- Ikki kaptar ---------------- */
+/* ---------------- Ikki kabutar ---------------- */
 .orn.k-kaptar .ball { animation: rFly 3.4s ease-in-out infinite; }
 @keyframes rFly { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-4px) rotate(1.5deg); } }
 .orn.rom .r-fth { top: 18%; width: 14%; aspect-ratio: 1 / 2.4; border-radius: 50% 50% 50% 50% / 80% 80% 20% 20%; opacity: 0;

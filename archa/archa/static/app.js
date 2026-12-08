@@ -853,7 +853,7 @@
   // ------------------------------------------------------------ yangiliklar (bir marta, sahifalab)
   const NEW_KEY = 'archa-new-v3';
   const NEW_KINDS = ['news', 'ref', 'regions', 'letter', 'packs', 'decor'];
-  const NEWS_HINT = 'Yangi: Ikki kaptar';   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
+  const NEWS_HINT = 'Yangi: Ikki kabutar';   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
   const newsUnseen = () => !localStorage.getItem(NEW_KEY);
   // Pastki paneldagi «Yangiliklar» tugmasi (tilaklar soni yonida): yangilanishdan keyin 14 kun turadi, ko'rilmagan bo'lsa nuqta yonadi
   const newsPill = () => (newsUnseen() || isNew('news')
@@ -884,12 +884,12 @@
     const dove = rom.find((p) => p.kind === 'kaptar');
     if (dove) {
       slides.push({ vis: `<div class="wn-dove"><img src="${IMG}ball-kaptar.png?v=3" alt=""></div>`,
-        title: 'Yangi: «Ikki kaptar»', text: "Sevishganlar uchun. Uzun tilak va <b>ikki surat — «sen va men»</b>. Ochilganda ikki kaptar ikki chetdan uchib kelib uchrashadi.",
-        price: S.me.free || !pay ? null : ['Ikki kaptar', dove.uzs, 0], btn: "Ko'rib chiqish", go: romSheet });
+        title: 'Yangi: «Ikki kabutar»', text: "Sevishganlar uchun. Uzun tilak va <b>ikki surat — «sen va men»</b>. Ochilganda ikki kabutar ikki chetdan uchib kelib uchrashadi.",
+        price: S.me.free || !pay ? null : ['Ikki kabutar', dove.uzs, 0], btn: "Ko'rib chiqish", go: romSheet });
     }
     if (rom.length) {
       slides.push({ vis: `<div class="wn-fan">${rom.map((p, i) => `<img src="${IMG}ball-${p.kind}.png?v=3" style="--i:${i - (rom.length - 1) / 2}" alt="">`).join('')}</div>`,
-        title: 'Juftliklar uchun bezaklar', text: "Atirgul, sevgi maktubi, medalyon, uzuk, «Ikkimiz» va «Ikki kaptar». <b>Archada yaltirab, qimirlab turadi</b> — sevganingizga eng chiroyli tilak.",
+        title: 'Juftliklar uchun bezaklar', text: "Atirgul, sevgi maktubi, medalyon, uzuk, «Ikkimiz» va «Ikki kabutar». <b>Archada yaltirab, qimirlab turadi</b> — sevganingizga eng chiroyli tilak.",
         btn: "Ko'rib chiqish", go: romSheet });
     }
     const bundles = (cat.bundles || []).filter((b) => b.full > b.uzs).sort((a, b) => a.uzs - b.uzs);
