@@ -218,6 +218,15 @@
   // ------------------------------------------------------------------ archa chizish
   // Muzlagan shar: rangi ko'rinadi, ustida qirov qatlami (matn baribir yopiq)
   const frosted = (o, opened) => !o.premium && !opened && !o.open && !o.mine;
+  // Romantik bezaklar: uzunchoq (180x360), archada o'z animatsiyasi bilan qimirlaydi
+  const ROM = ['atirgul', 'maktub', 'medalyon', 'uzuk', 'ikkimiz'];
+  const isRom = (k) => ROM.includes(k);
+  function romFx(o) {
+    const st = [[30, 30], [62, 55], [40, 78]].map(([x, y], i) => `<i class="r-st" style="left:${x + rand(o.id, 10 + i) * 10 - 5}%;top:${y}%;animation-delay:${(i * 0.6 + rand(o.id, 9)).toFixed(2)}s"></i>`).join('');
+    const three = (cls, txt) => [0, 1, 2].map((i) => `<i class="${cls}" style="left:${28 + i * 22}%;animation-delay:${(i * 1.1 + rand(o.id, 11) * 0.5).toFixed(2)}s">${txt}</i>`).join('');
+    const kind = o.kind === 'atirgul' ? three('r-pet', '') : o.kind === 'maktub' || o.kind === 'ikkimiz' ? three('r-hrt', '♥') : o.kind === 'uzuk' ? '<i class="r-flash"></i>' : '';
+    return `<i class="r-shine" style="--m:url(${IMG}ball-${o.kind}.png?v=3)"></i>${st}${kind}`;
+  }
 
   // themes.json dagi joylar tartibi — to'ldirish tartibi: har qanday sonda sharlar archaga tekis tarqaladi.
   // Yulduz shar eng yuqoridagi bo'sh joyni oladi.
@@ -270,11 +279,11 @@
     const balls = placed.map(({ o, slot }, i) => {
         const amp = (1.6 + rand(o.id, 2) * 1.6).toFixed(2);
         const dur = (3.2 + rand(o.id, 3) * 2.2).toFixed(2);
-        const ice = !o.ghost && frosted(o, opened);
-        return `<button class="orn ${o.ghost ? 'ghost' : ''} ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''} ${o.premium && !view.isMine ? 'prem' : ''}" data-i="${i}" data-id="${o.id}">
+        const ice = !o.ghost && !isRom(o.kind) && frosted(o, opened);
+        return `<button class="orn ${o.ghost ? 'ghost' : ''} ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''} ${o.premium && !view.isMine && !isRom(o.kind) ? 'prem' : ''} ${isRom(o.kind) ? 'rom k-' + o.kind : ''}" data-i="${i}" data-id="${o.id}">
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
-            <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png?v=3" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png?v=3" alt="">` : ''}
+            <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png?v=3" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png?v=3" alt="">` : ''}${isRom(o.kind) && !o.ghost ? romFx(o) : ''}
             ${o.riddle && view.isMine && !o.open ? `<span class="charm"><i></i><img src="${IMG}lock.png?v=7" alt=""></span>` : ''}</span>
           </span></span>
         </button>`;
@@ -305,12 +314,12 @@
       const H = W * TREE_RATIO;
       tree.querySelectorAll('.orn').forEach((btn) => {
         const { o, slot } = placed[Number(btn.dataset.i)];
-        const star = o.kind === 'yulduz';
-        const w = Math.max(22, slot.r * H * 2 * (star ? 1.3 : 1.0));
-        const hgt = w * (star ? 1 : 175 / 150);
+        const star = o.kind === 'yulduz', rom = isRom(o.kind);
+        const w = Math.max(22, slot.r * H * 2 * (star ? 1.3 : rom ? 1.35 : 1.0));
+        const hgt = w * (star ? 1 : rom ? 2 : 175 / 150);
         // ip tepasi (ilmoq) archa konturi ichida bo'lsin — chekkada ip havoda osilib qolmasin
-        let thread = w * (0.45 + rand(o.id, 5) * 0.3);
-        const capY = slot.y * H - (star ? hgt / 2 : hgt - w / 2);
+        let thread = w * (rom ? 0.2 + rand(o.id, 5) * 0.2 : 0.45 + rand(o.id, 5) * 0.3);
+        const capY = slot.y * H - (star ? hgt / 2 : rom ? hgt * 0.45 : hgt - w / 2);
         while (thread > w * 0.22 && maskAt(mask, slot.x, (capY - thread) / H) < 0.75) thread -= w * 0.05;
         const top = capY - thread;   // ilmoq (shoxdagi nuqta)
         btn.style.cssText = `left:${slot.x * W - w / 2}px;top:${top}px;width:${w}px;height:${thread + hgt}px;--t:${thread}px`;
@@ -734,7 +743,7 @@
   }
 
   // ------------------------------------------------------------ yangiliklar (bir marta, sahifalab)
-  const NEW_KEY = 'archa-new-v1';
+  const NEW_KEY = 'archa-new-v2';
   const NEW_KINDS = ['ref', 'regions', 'letter', 'packs', 'decor'];
   function isNew(k) {
     const at = +localStorage.getItem(NEW_KEY + '-at') || Date.now();
@@ -747,11 +756,27 @@
   }
   const money = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ');
 
+  function romSheet() {
+    const rom = (S.catalog.premium || []).filter((p) => isRom(p.kind));
+    const bg = sheet(`<div class="center eyebrow">💞 Juftliklar uchun</div>
+      <h2 class="h2 center">Romantik bezaklar</h2>
+      <p class="muted center" style="margin:4px 0 12px">Sevganingizning archasiga oching va shu bezaklardan birini tanlang.</p>
+      <div class="rom-list">${rom.map((p) => `<div class="rom-row"><img src="${IMG}ball-${p.kind}.png?v=3" alt=""><div><b>${esc(p.title)}</b><p>${esc(p.about)}</p></div><span>${S.me.free ? 'tekin' : kSom(p.uzs)}</span></div>`).join('')}</div>
+      <button class="btn gold" data-close>Tushunarli</button>`);
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+  }
+
   function whatsNew() {
     localStorage.setItem(NEW_KEY, '1');
     if (!localStorage.getItem(NEW_KEY + '-at')) localStorage.setItem(NEW_KEY + '-at', String(Date.now()));
     const cat = S.catalog || {}, slides = [];
     const pay = cat.card && !S.me.free;
+    const rom = (cat.premium || []).filter((p) => isRom(p.kind));
+    if (rom.length) {
+      slides.push({ vis: `<div class="wn-fan">${rom.map((p, i) => `<img src="${IMG}ball-${p.kind}.png?v=3" style="--i:${i - (rom.length - 1) / 2}" alt="">`).join('')}</div>`,
+        title: 'Juftliklar uchun bezaklar', text: "Atirgul, sevgi maktubi, medalyon, uzuk va «Ikkimiz». <b>Archada yaltirab, qimirlab turadi</b> — sevganingizga eng chiroyli tilak.",
+        btn: "Ko'rib chiqish", go: romSheet });
+    }
     const bundles = (cat.bundles || []).filter((b) => b.full > b.uzs).sort((a, b) => a.uzs - b.uzs);
     if (pay && bundles.length) {
       const b = bundles[0], kinds = b.items.map((x) => x.kind).concat(['yurak', 'salyut']).filter((k, i, a) => a.indexOf(k) === i).slice(0, 5);
@@ -1083,12 +1108,19 @@
 
   function wishSheet(t, o) {
     const perks = o.perks || [];
+    const story = o.story || null;
     const nph = o.photos || (o.photo ? 1 : 0);
     const card = perks.includes('card');
-    const bg = sheet(`${nph ? `<div class="album">${Array.from({ length: nph }, (_, i) => `<div class="wish-photo"><img data-ph="${i}" alt=""></div>`).join('')}</div>${nph > 1 ? `<div class="album-dots">${'<i></i>'.repeat(nph)}</div>` : ''}` : `<img class="ball-big" src="${IMG}ball-${o.kind}.png?v=3" alt="">`}
-      <div class="center eyebrow" data-author>${o.mystery && !o.mystery.done ? "🕵️ Sirli do'st" : esc(o.author || 'Anonim')}${o.premium ? ' · premium' : ''}</div>
+    const duoName = o.kind === 'ikkimiz' && o.group && o.group.length ? ' & ' + esc(o.group[0].name) : '';
+    const fmtD = (d) => { const [y, m, dd] = (d || '').split('-').map(Number); return y ? `${dd}-${MONTHS[m - 1]}, ${y}` : ''; };
+    const bg = sheet(`${nph && !story ? `<div class="album">${Array.from({ length: nph }, (_, i) => `<div class="wish-photo"><img data-ph="${i}" alt=""></div>`).join('')}</div>${nph > 1 ? `<div class="album-dots">${'<i></i>'.repeat(nph)}</div>` : ''}` : `<img class="ball-big" src="${IMG}ball-${o.kind}.png?v=3" alt="">`}
+      <div class="center eyebrow" data-author>${o.isReply ? '💌 Javob maktubi · ' : ''}${o.mystery && !o.mystery.done ? "🕵️ Sirli do'st" : esc(o.author || 'Anonim')}${duoName}${o.premium && !o.isReply ? ' · premium' : ''}</div>
       ${mysteryHtml(o)}
-      ${card ? `<div class="naqsh-card"><p class="wish-text center">${esc(o.text)}</p></div>` : `<p class="wish-text center">${esc(o.text)}</p>`}
+      ${card ? `<div class="naqsh-card"><p class="wish-text center">${esc(o.text)}</p></div>` : o.kind === 'maktub' ? `<div class="letter-paper"><p class="wish-text">${esc(o.text)}</p></div>` : `<p class="wish-text center">${esc(o.text)}</p>`}
+      ${story ? `<div class="tl">${story.map((x, i) => `<div class="tl-item" style="animation-delay:${0.4 + i * 0.5}s">${x.d ? `<b>${fmtD(x.d)}</b>` : ''}<img data-ph="${i}" alt="">${x.c ? `<p>${esc(x.c)}</p>` : ''}</div>`).join('')}</div>` : ''}
+      ${o.ask ? `<div class="ask-box"><small>💍 Savol</small><p>${esc(o.ask.q)}</p><div class="ask-opts">${o.ask.a.map((a, i) => `<button data-pick="${i + 1}" class="${o.ask.pick === i + 1 ? 'on' : ''}" ${o.ask.pick ? 'disabled' : ''}>${esc(a)}</button>`).join('')}</div></div>` : ''}
+      ${o.reply ? `<div class="reply-box"><small>Sizning javobingiz</small><p>${esc(o.reply)}</p></div>`
+        : o.canReply ? `<div class="reply-box" data-replybox><small>💌 Javob yozing — bir marta</small><textarea maxlength="600" data-reply placeholder="${esc(o.author || "Do'stingiz")}ga javobingiz…"></textarea></div><div class="err" data-rerr></div><button class="btn ruby" data-sendreply>💌 Javobni yuborish</button>` : ''}
       ${o.group && o.group.length ? `<div class="group-lines">${o.group.map((g) => `<div><p>${esc(g.text)}</p><span>— ${esc(g.name)}</span></div>`).join('')}</div>` : ''}
       ${o.video ? '<video class="wish-video" data-vid controls playsinline preload="metadata"></video>' : ''}
       ${o.audio ? '<audio class="wish-audio" data-au controls></audio>' : ''}
@@ -1122,6 +1154,29 @@
       bg.querySelector('[data-mleft]').textContent = r.triesLeft;
       bg.querySelectorAll('[data-guess]').forEach((x) => (x.disabled = x.classList.contains('wrong')));
     }));
+    bg.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = async () => {
+      bg.querySelectorAll('[data-pick]').forEach((x) => (x.disabled = true));
+      const r = await api('POST', `/api/wish/${o.id}/pick`, { n: Number(b.dataset.pick) });
+      if (!r.ok) { toast(r.message); bg.querySelectorAll('[data-pick]').forEach((x) => (x.disabled = !!o.ask.pick)); return; }
+      o.ask.pick = r.pick;
+      b.classList.add('on');
+      notify('success');
+      toast(`💍 Javobingiz ${o.author || "do'stingiz"}ga yuborildi`);
+    }));
+    const sr = bg.querySelector('[data-sendreply]');
+    if (sr) sr.onclick = async () => {
+      const ta = bg.querySelector('[data-reply]'), er = bg.querySelector('[data-rerr]');
+      if (ta.value.trim().length < 3) { er.textContent = 'Javobingizni yozing ✍️'; return; }
+      sr.disabled = true;
+      const r = await api('POST', `/api/wish/${o.id}/reply`, { text: ta.value });
+      sr.disabled = false;
+      if (!r.ok) { er.textContent = r.message; notify('error'); return; }
+      o.reply = r.reply; o.canReply = false;
+      notify('success');
+      bg.querySelector('[data-replybox]').innerHTML = `<small>Sizning javobingiz</small><p>${esc(r.reply)}</p>`;
+      er.remove(); sr.remove();
+      toast(r.hung ? "💌 Javobingiz uning archasiga maktub bo'lib osildi" : '💌 Javobingiz botga xat bo\'lib yuborildi');
+    };
     for (let i = 0; i < nph; i++) mediaUrl(o.id, 'photo', i).then((u) => { const im = bg.querySelector(`[data-ph="${i}"]`); if (u && im) im.src = u; });
     if (o.audio) mediaUrl(o.id, 'audio').then((u) => {
       const au = bg.querySelector('[data-au]');
@@ -1253,14 +1308,17 @@
       <div class="center eyebrow">Sizning tilagingiz${o.premium ? ' · premium' : ''}</div>
       <p class="wish-text center">${esc(o.text || '')}</p>
       ${o.openOn ? `<p class="muted center">⏳ ${fmtDay(o.openOn)} kuni ochiladi</p>` : ''}
-      ${o.groupLink ? `<div class="premium-note">👥 Jamoaviy tilak: <b>${o.groupCount || 0}/10</b> do'st qo'shildi. Havolani guruhga tashlang — har kim bir-ikki og'iz qo'shadi.
+      ${o.groupLink && o.kind === 'ikkimiz' ? `<div class="premium-note">💞 ${o.groupCount ? "Juftingiz o'z qatorini qo'shdi ✅" : "Juftingiz hali qo'shilmadi — havolani unga yuboring."}
+        ${o.groupCount ? '' : `<button class="btn gold small" style="margin-top:8px" data-gshare>💌 Juftimga yuborish</button>`}</div>`
+        : o.groupLink ? `<div class="premium-note">👥 Jamoaviy tilak: <b>${o.groupCount || 0}/10</b> do'st qo'shildi. Havolani guruhga tashlang — har kim bir-ikki og'iz qo'shadi.
         <button class="btn gold small" style="margin-top:8px" data-gshare>📨 Do'stlarni chaqirish</button></div>` : ''}
+      ${o.picked ? `<div class="premium-note">💍 Do'stingiz javob berdi: <b>${esc(o.picked)}</b></div>` : ''}
       <div class="gap"></div>
       <button class="btn ghost small" data-close>Yopish</button>
       <button class="link" style="width:100%;color:#e87979;font-weight:700" data-del>🗑 Tilakni o'chirish</button>`);
     bg.querySelector('[data-close]').onclick = () => bg.remove();
     const gs = bg.querySelector('[data-gshare]');
-    if (gs) gs.onclick = () => groupShare(o.groupLink, S.view ? S.view.title : '');
+    if (gs) gs.onclick = () => groupShare(o.groupLink, S.view ? S.view.title : '', o.kind === 'ikkimiz');
     bg.querySelector('[data-del]').onclick = () => {
       bg.remove();
       const cf = sheet(`<div class="center" style="font-size:40px">🗑</div>
@@ -1287,8 +1345,9 @@
   }
 
   // ------------------------------------------------------------------ jamoaviy tilak
-  function groupShare(link, to) {
-    const text = `👥 ${to ? to + 'ga ' : ''}birgalikda Yangi yil tilagi yozyapmiz! Sen ham bir-ikki og'iz qo'sh 🎄`;
+  function groupShare(link, to, duo) {
+    const text = duo ? `💞 ${to ? to + 'ga ' : ''}ikkimiz birga Yangi yil tilagi yozamiz — sen ham o'z qatoringni qo'sh 🎄`
+      : `👥 ${to ? to + 'ga ' : ''}birgalikda Yangi yil tilagi yozyapmiz! Sen ham bir-ikki og'iz qo'sh 🎄`;
     openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
   }
 
@@ -1297,13 +1356,14 @@
     const el = setMain(`<div class="screen">
       <div class="grow"></div>
       <img class="ball-big" src="${IMG}ball-${g.kind}.png?v=3" alt="">
-      <div class="center eyebrow">👥 Jamoaviy tilak</div>
+      <div class="center eyebrow">${g.duo ? '💞 Ikkimiz' : '👥 Jamoaviy tilak'}</div>
       <h2 class="h2 center">${esc(g.to)}ga birgalikda tilak</h2>
-      <p class="muted center" style="margin:4px 0 14px"><b style="color:var(--ink)">${esc(g.author)}</b> boshlagan tilakka do'stlar o'z qatorini qo'shyapti. 1-yanvar 00:00 da ${esc(g.to)} hammasini birga o'qiydi. Qo'shilganlar: <b style="color:var(--ink)">${g.count}/${g.max}</b></p>
+      ${g.duo ? `<p class="muted center" style="margin:4px 0 14px"><b style="color:var(--ink)">${esc(g.author)}</b> sizni o'zi bilan birga tilak yozishga chaqirdi. 1-yanvar 00:00 da ${esc(g.to)} ikkingizning tilagingizni birga o'qiydi.</p>`
+        : `<p class="muted center" style="margin:4px 0 14px"><b style="color:var(--ink)">${esc(g.author)}</b> boshlagan tilakka do'stlar o'z qatorini qo'shyapti. 1-yanvar 00:00 da ${esc(g.to)} hammasini birga o'qiydi. Qo'shilganlar: <b style="color:var(--ink)">${g.count}/${g.max}</b></p>`}
       ${g.mine ? `<div class="paper"><div class="lbl">Siz yozdingiz ✅</div><p class="wish-text" style="color:#3a2a12">${esc(g.mine)}</p></div>`
         : g.isOwner ? `<p class="muted center">Bu tilak sizga atalgan — 1-yanvargacha sabr qiling 🙂</p>`
-        : g.isAuthor ? `<p class="muted center">Siz bu tilakning muallifisiz — havolani do'stlaringizga yuboring.</p><button class="btn gold" data-gshare>📨 Do'stlarni chaqirish</button>`
-        : g.closed ? `<p class="muted center">Bu tilakka endi qo'shib bo'lmaydi.</p>`
+        : g.isAuthor ? (g.duo && g.count ? `<p class="muted center">Juftingiz o'z qatorini qo'shdi ✅</p>` : `<p class="muted center">Siz bu tilakning muallifisiz — havolani ${g.duo ? 'juftingizga' : "do'stlaringizga"} yuboring.</p><button class="btn gold" data-gshare>${g.duo ? '💌 Juftimga yuborish' : "📨 Do'stlarni chaqirish"}</button>`)
+        : g.closed ? `<p class="muted center">${g.duo ? "Bu tilakka juftingiz allaqachon qo'shilgan." : "Bu tilakka endi qo'shib bo'lmaydi."}</p>`
         : `<div class="paper"><div class="lbl">Sizning qatoringiz <span data-glen>0/200</span></div>
             <textarea rows="3" maxlength="200" data-gtext placeholder="Yangi yilda senga…"></textarea></div>
            <div class="err" data-err></div>
@@ -1314,7 +1374,7 @@
     const leave = () => { groupCode = ''; S.group = null; goMine(); };
     el.querySelector('[data-mine]').onclick = leave;
     const gs = el.querySelector('[data-gshare]');
-    if (gs) gs.onclick = () => groupShare(g.link, g.to);
+    if (gs) gs.onclick = () => groupShare(g.link, g.to, g.duo);
     const ta = el.querySelector('[data-gtext]');
     if (ta) ta.oninput = () => (el.querySelector('[data-glen]').textContent = ta.value.length + '/200');
     const join = el.querySelector('[data-join]');
@@ -1409,7 +1469,7 @@
   }
 
   // ------------------------------------------------------------------ tilak formasi
-  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'card', audio: null, photos: [], video: null, openOn: '' };
+  const form = { kind: 'red', text: '', adviceKind: '', adviceText: '', showName: true, riddle: false, riddleQ: '', riddleA: '', pay: 'card', audio: null, photos: [], video: null, openOn: '', timeline: [], askQ: '', askA: ['', ''] };
   const maxPhotos = (kind) => (perk(kind, 'album') ? 3 : perk(kind, 'photo') ? 1 : 0);
   const perk = (kind, p) => { const x = S.catalog.premium.find((q) => q.kind === kind); return !!x && x.perks.includes(p); };
   const limitOf = (kind) => (perk(kind, 'long') ? 600 : 300);
@@ -1578,6 +1638,8 @@
       if (form.kind === 'surat' && !form.photos.length) { err.textContent = 'Kamida bitta surat tanlang 📸'; return; }
       if (form.kind === 'video' && !form.video) { err.textContent = 'Video tabrik yuklang 🎬'; return; }
       if (perk(form.kind, 'capsule') && !form.openOn) { err.textContent = 'Kapsula ochiladigan sanani tanlang ⏳'; return; }
+      if (perk(form.kind, 'timeline') && !form.timeline.length) { err.textContent = "Kamida bitta surat qo'shing 📸"; return; }
+      if (perk(form.kind, 'question') && (form.askQ.trim().length < 3 || !form.askA[0].trim() || !form.askA[1].trim())) { err.textContent = 'Savolni va ikkita javobni yozing 💍'; return; }
       if (giftMode && isPremium() && !S.me.free && !((S.me.credits || {})[form.kind])) { err.textContent = "Bepul shar tanlang yoki paket oling"; return; }
       $send.disabled = true;
       const r = await api('POST', giftMode ? '/api/gift' : '/api/wish', {
@@ -1589,6 +1651,8 @@
         pay: isPremium() ? form.pay : undefined,
         audio: perk(form.kind, 'audio') && form.audio ? form.audio.id : undefined,
         photos: form.photos.slice(0, maxPhotos(form.kind)).map((x) => x.id),
+        timeline: perk(form.kind, 'timeline') ? form.timeline.map((x) => ({ photo: x.id, date: x.date, caption: x.caption })) : undefined,
+        askQ: perk(form.kind, 'question') ? form.askQ : undefined, askA: perk(form.kind, 'question') ? form.askA : undefined,
       });
       $send.disabled = false;
       if (r.code === 'sub') return wishForm(r.channels);
@@ -1612,7 +1676,7 @@
   }
 
   function resetForm() {
-    Object.assign(form, { text: '', adviceKind: '', adviceText: '', riddle: false, riddleQ: '', riddleA: '', audio: null, photos: [], video: null, openOn: '' });
+    Object.assign(form, { text: '', adviceKind: '', adviceText: '', riddle: false, riddleQ: '', riddleA: '', audio: null, photos: [], video: null, openOn: '', timeline: [], askQ: '', askA: ['', ''] });
   }
 
   // ------------------------------------------------------------------ premium media (qo'shiq, ovoz, surat)
@@ -1638,7 +1702,43 @@
       box.innerHTML = `<div class="premium-note">🕵️ Ismingiz yashirin bo'ladi — do'stingiz uni 4 ta ism orasidan topishi kerak.</div>`;
     } else if (perk(k, 'group')) {
       box.innerHTML = `<div class="premium-note">👥 Yuborgandan keyin havola olasiz — do'stlaringiz unga o'z qatorini qo'shadi (10 kishigacha).</div>`;
+    } else if (perk(k, 'duo')) {
+      box.innerHTML = `<div class="premium-note">💞 Yuborgandan keyin havola olasiz — uni juftingizga yuboring, u ham o'z qatorini qo'shadi. Tilak ikkingiz nomidan ochiladi.</div>`;
+    } else if (perk(k, 'timeline')) timelineBox(box);
+    else if (perk(k, 'question')) {
+      box.innerHTML = `<div class="ask-edit"><div class="lbl">Savolingiz</div>
+        <input class="input" data-askq maxlength="120" placeholder="Masalan: Yozda qayerga boramiz?" value="${esc(form.askQ)}">
+        <div class="two"><input class="input" data-aska="0" maxlength="40" placeholder="1-javob: Samarqand" value="${esc(form.askA[0])}">
+        <input class="input" data-aska="1" maxlength="40" placeholder="2-javob: Dengizga" value="${esc(form.askA[1])}"></div>
+        <small style="display:block;margin:-2px 0 10px;color:#8a7350">💍 Do'stingiz bittasini tanlaydi — javobini botda darhol bilasiz</small></div>`;
+      box.querySelector('[data-askq]').oninput = (e) => (form.askQ = e.target.value);
+      box.querySelectorAll('[data-aska]').forEach((x) => (x.oninput = (e) => (form.askA[Number(x.dataset.aska)] = e.target.value)));
     } else box.innerHTML = '';
+  }
+
+  // Medalyon: 5 tagacha surat — har biriga sana va izoh
+  function timelineBox(box) {
+    const T = form.timeline;
+    box.innerHTML = `<div class="lbl">Ikkingizning tarixingiz <span>${T.length}/5</span></div>
+      <div class="tl-edit">${T.map((x, i) => `<div class="tl-row"><img src="${x.url}" alt="">
+        <div><input class="input" type="date" data-tld="${i}" value="${esc(x.date)}"><input class="input" data-tlc="${i}" maxlength="80" placeholder="Izoh: Birinchi uchrashuv" value="${esc(x.caption)}"></div>
+        <button class="x" data-tlx="${i}">✕</button></div>`).join('')}</div>
+      ${T.length < 5 ? `<div class="row media-btns"><label class="mpick">📷 Surat qo'shish<input type="file" accept="image/*" hidden data-tlfile></label></div>` : ''}
+      <small class="muted" style="display:block;margin:2px 0 10px">Ochilganda suratlar sana bo'yicha birin-ketin chiqadi</small><div class="err" data-tlerr></div>`;
+    box.querySelectorAll('[data-tld]').forEach((x) => (x.onchange = (e) => (T[Number(x.dataset.tld)].date = e.target.value)));
+    box.querySelectorAll('[data-tlc]').forEach((x) => (x.oninput = (e) => (T[Number(x.dataset.tlc)].caption = e.target.value)));
+    box.querySelectorAll('[data-tlx]').forEach((x) => (x.onclick = () => { T.splice(Number(x.dataset.tlx), 1); timelineBox(box); }));
+    const f = box.querySelector('[data-tlfile]');
+    if (f) f.onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      f.parentElement.firstChild.textContent = '⏳ Yuklanmoqda…';
+      const small = await shrink(file);
+      const r = await uploadMedia('photo', small, 'surat.jpg');
+      if (!r.ok) { box.querySelector('[data-tlerr]').textContent = r.message; notify('error'); f.parentElement.firstChild.textContent = "📷 Surat qo'shish"; return; }
+      T.push({ id: r.id, url: URL.createObjectURL(small), date: '', caption: '' });
+      notify('success'); timelineBox(box);
+    };
   }
 
   let recorder = null;
@@ -1750,12 +1850,25 @@
 
   async function hung(wishId, group) {
     const wasFree = !S.catalog.premium.some((p) => p.kind === form.kind);
+    const duo = perk(form.kind, 'duo');
     notify('success');
     resetForm();
     justHung = wishId;
     await load();
     if (!group) return successSheet(null, wasFree);
     const to = S.view ? S.view.title : '';
+    if (duo) {
+      const d = sheet(`<img class="ball-big" src="${IMG}ball-ikkimiz.png?v=3" alt="">
+        <h2 class="h2 center">«Ikkimiz» osildi!</h2>
+        <p class="muted center">Endi havolani juftingizga yuboring — u o'z qatorini qo'shadi. 1-yanvarda ${esc(to)} ikkingizning tilagingizni birga o'qiydi.</p>
+        <button class="btn gold" data-send>💌 Juftimga yuborish</button>
+        <button class="btn ghost small" style="margin-top:8px" data-copy>🔗 Havolani nusxalash</button>
+        <button class="link" style="width:100%" data-close>Yopish</button>`);
+      d.querySelector('[data-send]').onclick = () => groupShare(group, to, true);
+      d.querySelector('[data-copy]').onclick = () => copyText(group);
+      d.querySelector('[data-close]').onclick = () => d.remove();
+      return;
+    }
     const bg = sheet(`<div class="center" style="font-size:44px">👥</div>
       <h2 class="h2 center">Jamoaviy tilak osildi!</h2>
       <p class="muted center">Endi havolani do'stlaringizga yoki guruhga yuboring — har biri ${esc(to)}ga bir-ikki og'iz qo'shadi. 1-yanvarda hammasi birga ochiladi.</p>

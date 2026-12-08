@@ -204,10 +204,13 @@ class Database:
         if "reject_reason" not in cols:   # rad etilganda admin tanlagan sabab (notreceipt — chek o'rniga boshqa rasm)
             await self._conn.execute("ALTER TABLE orders ADD COLUMN reject_reason TEXT")
         wcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(wishes)")).fetchall()}
-        for col in ("audio", "photo", "video", "open_on", "group_code"):   # media fayl nomi, kapsula sanasi, jamoa kodi
+        # media fayl nomi, kapsula sanasi, jamoa kodi; medalyon sanalari/izohlari (JSON), uzuk savoli (JSON), maktubga javob
+        for col in ("audio", "photo", "video", "open_on", "group_code", "story", "ask", "reply"):
             if col not in wcols:
                 await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} TEXT")
-        for col in ("guess_tries", "guessed", "notified"):   # sirli shar urinishlari, topildi, kapsula/pochta xabari yuborildi
+        # sirli shar urinishlari, topildi, kapsula/pochta xabari yuborildi; uzuk: tanlangan javob (1/2);
+        # reply_of — bu maktub qaysi tilakka javob (javobga yana javob yozilmaydi)
+        for col in ("guess_tries", "guessed", "notified", "pick", "reply_of"):
             if col not in wcols:
                 await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
         ucols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(users)")).fetchall()}
@@ -322,13 +325,14 @@ class Database:
     async def add_wish(self, owner_id: int, author_id: int, data: dict) -> int:
         cur = await self.conn.execute(
             "INSERT INTO wishes (owner_id, author_id, author_name, kind, premium, text, advice_kind, advice_text, "
-            "riddle_q, riddle_a, audio, photo, video, open_on, group_code, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "riddle_q, riddle_a, audio, photo, video, open_on, group_code, story, ask, reply_of, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 owner_id, author_id, data.get("author_name"), data["kind"], int(bool(data.get("premium"))),
                 data["text"], data.get("advice_kind"), data.get("advice_text"),
                 data.get("riddle_q"), data.get("riddle_a"), data.get("audio"), data.get("photo"),
-                data.get("video"), data.get("open_on"), data.get("group_code"), now_iso(),
+                data.get("video"), data.get("open_on"), data.get("group_code"), data.get("story"), data.get("ask"),
+                int(data.get("reply_of") or 0), now_iso(),
             ),
         )
         await self.conn.commit()
@@ -542,6 +546,18 @@ class Database:
         cur = await self.conn.execute(
             "INSERT OR IGNORE INTO group_lines (wish_id, user_id, name, text, created_at) VALUES (?, ?, ?, ?, ?)",
             (wish_id, user_id, name, text, now_iso()))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def set_reply(self, wish_id: int, text: str) -> bool:
+        """Maktubga javob — faqat bir marta."""
+        cur = await self.conn.execute("UPDATE wishes SET reply = ? WHERE id = ? AND reply IS NULL", (text, wish_id))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def set_pick(self, wish_id: int, n: int) -> bool:
+        """Uzuk: javob tanlash — faqat bir marta."""
+        cur = await self.conn.execute("UPDATE wishes SET pick = ? WHERE id = ? AND pick = 0", (n, wish_id))
         await self.conn.commit()
         return cur.rowcount > 0
 

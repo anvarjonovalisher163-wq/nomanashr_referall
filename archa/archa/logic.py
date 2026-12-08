@@ -7,12 +7,16 @@ from datetime import datetime, timedelta
 
 FREE_KINDS = ("red", "gold", "blue")
 PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz",
-                 "sirli", "jamoa", "kapsula", "qor", "pochta", "bashorat", "video")
+                 "sirli", "jamoa", "kapsula", "qor", "pochta", "bashorat", "video",
+                 "atirgul", "maktub", "medalyon", "uzuk", "ikkimiz")
+ROMANTIC_KINDS = ("atirgul", "maktub", "medalyon", "uzuk", "ikkimiz")   # juftliklar uchun bezaklar
 PREMIUM_TITLES = {
     "naqsh": "Naqshli shar", "kristall": "Kristall shar", "musiqa": "Musiqali shar",
     "surat": "Suratli shar", "yurak": "Yurakli shar", "salyut": "Salyut shari", "yulduz": "Oltin yulduz",
     "sirli": "Sirli shar", "jamoa": "Jamoaviy shar", "kapsula": "Vaqt kapsulasi", "qor": "Qorli shar",
     "pochta": "Pochta shari", "bashorat": "Bashorat shari", "video": "Video shar",
+    "atirgul": "Shisha atirgul", "maktub": "Sevgi maktubi", "medalyon": "Bizning tarix",
+    "uzuk": "Savol uzugi", "ikkimiz": "Ikkimiz",
 }
 # Har bir premium sharning imkoniyatlari. Hammasida: uzun tilak (long) va surat (photo).
 # Ustiga: card — naqshli otkritka ramkasi, shine — archada yaltiraydi, audio — qo'shiq/ovozli tabrik,
@@ -37,6 +41,14 @@ PERKS = {
     "pochta": BASE_PERKS + ("mail",),
     "bashorat": BASE_PERKS + ("fortune",),
     "video": BASE_PERKS + ("video",),
+    # Romantik: petals — ochilganda gulbarglar; reply — egasi bir marta javob yozadi (muallif archasiga maktub
+    # bo'lib osiladi); timeline — 5 tagacha surat sana va izoh bilan; question — savol va 2 javob, egasi tanlaydi;
+    # duo — ikki kishi bitta tilak yozadi.
+    "atirgul": BASE_PERKS + ("petals",),
+    "maktub": BASE_PERKS + ("reply",),
+    "medalyon": ("long", "timeline"),
+    "uzuk": BASE_PERKS + ("question",),
+    "ikkimiz": BASE_PERKS + ("duo",),
 }
 PERK_LABELS = {
     "naqsh": "Tilak o'zbekona naqshli otkritka bo'lib ochiladi, naqsh gullari yoyiladi",
@@ -53,8 +65,18 @@ PERK_LABELS = {
     "pochta": "1-yanvar 00:00 da tilagingiz botga xat bo'lib keladi",
     "bashorat": "Tilak ostida do'stingizga 2027-yil uchun hazil bashorat chiqadi",
     "video": "1 daqiqalik video tabrik (20 MB gacha) — kino lentasi bo'lib ochiladi",
+    "atirgul": "Archada qizil nur taratib turadi, ochilganda atirgul gulbarglari yog'iladi",
+    "maktub": "Muhrli maktub: do'stingiz bir marta javob yozadi — javob sizning archangizga osiladi",
+    "medalyon": "5 tagacha surat sana va izoh bilan — ochilganda ikkingizning tarixingiz bo'lib chiqadi",
+    "uzuk": "Savol va 2 ta javob yozasiz — do'stingiz bittasini tanlaydi, javobini darhol bilasiz",
+    "ikkimiz": "Ikki kishi bitta tilak yozadi — havolani juftingizga yuboring, u o'z qatorini qo'shadi",
 }
 MAX_PHOTOS = 3
+MAX_TIMELINE = 5      # medalyon: suratlar soni
+MAX_CAPTION = 80
+MAX_ASK = 120         # uzuk: savol
+MAX_ANSWER_OPT = 40   # uzuk: javob varianti
+MAX_REPLY = 600       # maktubga javob
 # Admin panel uchun: funksiyalar nomi va ochilish animatsiyasi tavsifi
 PERK_NAMES = {
     "long": "Uzun tilak (600 belgi)", "photo": "Surat", "card": "Naqshli otkritka", "shine": "Archada yaltiraydi",
@@ -62,6 +84,8 @@ PERK_NAMES = {
     "top": "Archa tepasida, birinchi ochiladi", "mystery": "Sirli muallif (topish o'yini)",
     "group": "Jamoaviy tilak (10 kishigacha)", "capsule": "O'zi tanlagan kunda ochiladi", "shake": "Silkitib ochiladi",
     "mail": "Botga xat bo'lib keladi", "fortune": "Hazil bashorat", "video": "Video tabrik (1 daqiqa)",
+    "petals": "Gulbarglar yog'iladi", "reply": "Bir marta javob yozish", "timeline": "5 ta surat: sana va izoh",
+    "question": "Savol va 2 javob", "duo": "Ikki kishilik tilak",
 }
 ANIMATIONS = {
     "naqsh": "O'zbekona naqsh gullari aylanib yoyiladi", "kristall": "Kristall uchqunlar va nur chizig'i",
@@ -72,6 +96,9 @@ ANIMATIONS = {
     "kapsula": "Qum soati aylanadi, oltin qum zarralari to'kiladi", "qor": "Qalin qor bo'roni",
     "pochta": "Konvertlar uchib keladi", "bashorat": "Kosmik spiral va yulduzlar aylanadi",
     "video": "Kino lentasi o'tadi, projektor nuri yonadi",
+    "atirgul": "Atirgul gulbarglari aylanib yog'iladi", "maktub": "Muhr sinadi, yuraklar ko'tariladi",
+    "medalyon": "Oltin zarralar, suratlar birin-ketin chiqadi", "uzuk": "Olmos chaqnab, oltin uchqunlar sochiladi",
+    "ikkimiz": "Ikki yurak bir-biriga yaqinlashib birlashadi",
 }
 MAX_GROUP = 10
 MAX_GROUP_LINE = 200
@@ -238,6 +265,11 @@ def format_uzs(amount: int) -> str:
 
 def has_perk(kind: str, perk: str) -> bool:
     return perk in PERKS.get(kind, ())
+
+
+def group_max(kind: str) -> int:
+    """Jamoaviy tilakka nechta kishi qo'shila oladi: «Ikkimiz» — faqat juftingiz."""
+    return 1 if has_perk(kind, "duo") else MAX_GROUP
 
 
 def fortune(wish_id: int) -> str:

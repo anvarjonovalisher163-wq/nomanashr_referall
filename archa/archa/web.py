@@ -130,6 +130,8 @@ class Api:
         app.router.add_post("/api/theme", self.theme)
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
         app.router.add_post("/api/wish/{id:\\d+}/guess", self.guess)
+        app.router.add_post("/api/wish/{id:\\d+}/reply", self.reply)
+        app.router.add_post("/api/wish/{id:\\d+}/pick", self.pick)
         app.router.add_post("/api/group/join", self.join_group)
         app.router.add_post("/api/wish/{id:\\d+}/hide", self.hide)
         app.router.add_post("/api/wish/{id:\\d+}/delete", self.delete_own)
@@ -379,6 +381,8 @@ class Api:
                 if w["group_code"]:
                     item["groupLink"] = self.svc.group_link(w["group_code"])
                     item["groupCount"] = len(await self.db.group_lines(w["id"]))
+                if w["ask"] and w["pick"]:   # uzuk: do'sti qaysi javobni tanlagani
+                    item["picked"] = json.loads(w["ask"])["a"][w["pick"] - 1]
             if is_owner and w["riddle_q"] and not visible:
                 item["riddleQ"] = w["riddle_q"]
                 item["triesLeft"] = max(0, logic.RIDDLE_TRIES - w["riddle_tries"])
@@ -412,6 +416,16 @@ class Api:
             item["fortune"] = logic.fortune(w["id"])
         if w["group_code"]:
             item["group"] = [{"name": g["name"], "text": g["text"]} for g in await self.db.group_lines(w["id"])]
+        if w["story"]:   # medalyon: har bir surat sanasi va izohi
+            item["story"] = json.loads(w["story"])
+        if w["ask"]:
+            ask = json.loads(w["ask"])
+            item["ask"] = {"q": ask["q"], "a": ask["a"], "pick": w["pick"]}
+        if logic.has_perk(kind, "reply"):
+            item["reply"] = w["reply"]
+            item["canReply"] = not w["reply"] and not w["reply_of"]
+        if w["reply_of"]:
+            item["isReply"] = True
         if logic.has_perk(kind, "mystery") and w["author_name"]:
             left = max(0, logic.MYSTERY_TRIES - w["guess_tries"])
             if w["guessed"] or not left:
@@ -455,6 +469,64 @@ class Api:
         left = 0 if correct else left - 1
         return ok(correct=correct, triesLeft=left, author=wish["author_name"] if correct or not left else None)
 
+    async def reply(self, request: web.Request) -> web.Response:
+        """Sevgi maktubi: egasi bir marta javob yozadi. Muallifning archasi bo'lsa — unga maktub bo'lib osiladi
+        (bepul), bo'lmasa bot orqali xat bo'lib boradi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        wish = await self._own_wish(request, user)
+        if not wish or wish["hidden"] or not logic.has_perk(wish["kind"], "reply") or not self.svc.wish_open(wish):
+            return fail("wish", "Tilak topilmadi.", status=404)
+        if wish["reply"] or wish["reply_of"]:
+            return fail("done", "Bu maktubga javob yozilgan.")
+        text = logic.clean_text((await self._body(request)).get("text"), logic.MAX_REPLY)
+        if len(text) < 3:
+            return fail("text", "Javobingizni yozing.")
+        if logic.has_bad_words(text):
+            return fail("bad", "Matnda nojo'ya so'z bor. Iltimos, samimiy yozing 🙂")
+        if self._limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin urinib ko'ring.", status=429)
+        if not await self.db.set_reply(wish["id"], text):
+            return fail("done", "Bu maktubga javob yozilgan.")
+        name = (user.first_name or user.full_name)[:40]
+        author = wish["author_id"]
+        hung = False
+        if await self.db.get_tree(author):
+            await self.db.add_wish(author, user.id, {
+                "author_name": name, "kind": "maktub", "premium": True, "text": text, "reply_of": wish["id"]})
+            hung = True
+            await self.svc.send(author, f"💌 <b>{html.escape(name)}</b> maktubingizga javob yozdi — "
+                                        "javob archangizga maktub bo'lib osildi!", self.svc.app_kb("💌 Javobni o'qish"))
+        else:
+            await self.svc.send(author, f"💌 <b>{html.escape(name)}</b> maktubingizga javob yozdi:\n\n"
+                                        f"<i>{html.escape(text)}</i>", self.svc.app_kb("🎄 Archa yaratish"))
+        return ok(reply=text, hung=hung)
+
+    async def pick(self, request: web.Request) -> web.Response:
+        """Savol uzugi: egasi ikki javobdan birini tanlaydi, muallifga darhol xabar boradi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        wish = await self._own_wish(request, user)
+        if not wish or wish["hidden"] or not wish["ask"] or not self.svc.wish_open(wish):
+            return fail("wish", "Tilak topilmadi.", status=404)
+        try:
+            n = int((await self._body(request)).get("n"))
+        except (TypeError, ValueError):
+            n = 0
+        if n not in (1, 2):
+            return fail("pick", "Javobni tanlang.")
+        if wish["pick"] or not await self.db.set_pick(wish["id"], n):
+            return fail("done", "Javob allaqachon tanlangan.")
+        ask = json.loads(wish["ask"])
+        name = (user.first_name or user.full_name)[:40]
+        await self.svc.send(wish["author_id"],
+                            f"💍 <b>{html.escape(name)}</b> savolingizga javob berdi!\n\n"
+                            f"❓ {html.escape(ask['q'])}\n💬 <b>{html.escape(ask['a'][n - 1])}</b>",
+                            self.svc.app_kb("🎄 Archani ochish"))
+        return ok(pick=n)
+
     # ------------------------------------------------------------------ jamoa
     async def _group_info(self, code: str, user_id: int) -> dict | None:
         if not GROUP_RE.fullmatch(code):
@@ -466,9 +538,10 @@ class Api:
         lines = await self.db.group_lines(wish["id"])
         mine = next((g["text"] for g in lines if g["user_id"] == user_id), None)
         return {"code": code, "link": self.svc.group_link(code), "kind": wish["kind"], "to": tree["title"] if tree else "", "owner": wish["owner_id"],
-                "author": wish["author_name"] or "Do'stingiz", "count": len(lines), "max": logic.MAX_GROUP,
+                "author": wish["author_name"] or "Do'stingiz", "count": len(lines), "max": logic.group_max(wish["kind"]),
+                "duo": logic.has_perk(wish["kind"], "duo"),
                 "mine": mine, "isAuthor": wish["author_id"] == user_id, "isOwner": wish["owner_id"] == user_id,
-                "closed": self.svc.opened() or len(lines) >= logic.MAX_GROUP}
+                "closed": self.svc.opened() or len(lines) >= logic.group_max(wish["kind"])}
 
     async def join_group(self, request: web.Request) -> web.Response:
         user = await self._user(request)
@@ -492,8 +565,10 @@ class Api:
             return fail("text", "Bir-ikki og'iz tilak yozing.")
         if logic.has_bad_words(text):
             return fail("bad", "Matnda nojo'ya so'z bor. Iltimos, tilakni samimiy yozing 🙂")
-        if len(await self.db.group_lines(wish["id"])) >= logic.MAX_GROUP:
-            return fail("full", "Bu tilakka allaqachon 10 kishi qo'shilgan.")
+        most = logic.group_max(wish["kind"])
+        if len(await self.db.group_lines(wish["id"])) >= most:
+            return fail("full", "Bu tilakka juftingiz allaqachon qo'shilgan." if most == 1
+                        else f"Bu tilakka allaqachon {most} kishi qo'shilgan.")
         if not await self.db.add_group_line(wish["id"], user.id, (user.first_name or user.full_name)[:40], text):
             return fail("joined", "Siz allaqachon qo'shilgansiz.")
         return ok(group=await self._group_info(code, user.id))
@@ -649,7 +724,22 @@ class Api:
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or not first <= day <= last:
                 return None, fail("date", f"Kapsula ochiladigan sanani tanlang ({first} — {last}).")
             media["open_on"] = day
-        if logic.has_perk(kind, "group"):
+        if logic.has_perk(kind, "timeline"):
+            story, err = self._timeline(body.get("timeline"), user.id)
+            if err:
+                return None, err
+            media["photo"] = ",".join(x["p"] for x in story)
+            media["story"] = json.dumps([{"d": x["d"], "c": x["c"]} for x in story], ensure_ascii=False)
+        if logic.has_perk(kind, "question"):
+            q = logic.clean_text(body.get("askQ"), logic.MAX_ASK)
+            opts = body.get("askA") if isinstance(body.get("askA"), list) else []
+            opts = [logic.clean_text(x, logic.MAX_ANSWER_OPT) for x in opts[:2]]
+            if len(q) < 3 or len(opts) != 2 or not all(opts) or opts[0] == opts[1]:
+                return None, fail("ask", "Savolni va ikkita turli javobni yozing.")
+            if any(logic.has_bad_words(x) for x in (q, *opts)):
+                return None, fail("bad", "Matnda nojo'ya so'z bor. Iltimos, samimiy yozing 🙂")
+            media["ask"] = json.dumps({"q": q, "a": opts}, ensure_ascii=False)
+        if logic.has_perk(kind, "group") or logic.has_perk(kind, "duo"):
             media["group_code"] = "j" + secrets.token_hex(6)
         show_name = body.get("showName", True) or logic.has_perk(kind, "mystery")   # sirli: ism topish uchun kerak
         draft = {
@@ -659,6 +749,29 @@ class Api:
             "riddle_q": riddle_q or None, "riddle_a": riddle_a or None, **media,
         }
         return draft, None
+
+    def _timeline(self, raw, user_id: int) -> tuple[list[dict], web.Response | None]:
+        """Medalyon: [{photo, date, caption}] -> [{p, d, c}] (1..5 ta)."""
+        bad = fail("media", "Fayl topilmadi — qayta yuklang.")
+        if not isinstance(raw, list) or not raw:
+            return [], fail("timeline", "Kamida bitta surat qo'shing 📸")
+        if len(raw) > logic.MAX_TIMELINE:
+            return [], fail("timeline", f"{logic.MAX_TIMELINE} tagacha surat qo'shish mumkin.")
+        out = []
+        for x in raw:
+            if not isinstance(x, dict):
+                return [], bad
+            name = str(x.get("photo") or "")
+            if not name or not self._media_ok(name, user_id) or any(o["p"] == name for o in out):
+                return [], bad
+            day = str(x.get("date") or "")
+            if day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+                return [], fail("date", "Sanani to'g'ri tanlang.")
+            cap = logic.clean_text(x.get("caption"), logic.MAX_CAPTION)
+            if logic.has_bad_words(cap):
+                return [], fail("bad", "Matnda nojo'ya so'z bor. Iltimos, samimiy yozing 🙂")
+            out.append({"p": name, "d": day, "c": cap})
+        return out, None
 
     async def create_wish(self, request: web.Request) -> web.Response:
         user = await self._user(request)

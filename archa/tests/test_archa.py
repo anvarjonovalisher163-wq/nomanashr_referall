@@ -220,7 +220,8 @@ async def flow(client):
     assert r["ok"]
     st = await (await client.get("/api/state?t=6", headers=H(8))).json()
     assert {p["kind"] for p in st["catalog"]["premium"]} == {"naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz",
-                                                              "sirli", "jamoa", "kapsula", "qor", "pochta", "bashorat", "video"}
+                                                              "sirli", "jamoa", "kapsula", "qor", "pochta", "bashorat", "video",
+                                                                  "atirgul", "maktub", "medalyon", "uzuk", "ikkimiz"}
     assert st["catalog"]["free"] == ["red", "gold", "blue"]
 
     # muallif o'z tilagini o'chiradi; boshqa odam o'chira olmaydi; bepul shar qayta ochiladi
@@ -746,7 +747,7 @@ def test_album_and_photo_for_all_premium(tmp_path, monkeypatch):
 
     # har bir premium sharda uzun tilak va surat bor; albom faqat surat/yurak/yulduzda
     for k in logic.PREMIUM_KINDS:
-        assert logic.has_perk(k, "long") and logic.has_perk(k, "photo")
+        assert logic.has_perk(k, "long") and (logic.has_perk(k, "photo") or logic.has_perk(k, "timeline"))
     assert {k for k in logic.PREMIUM_KINDS if logic.has_perk(k, "album")} == {"surat", "yurak", "yulduz"}
 
     def jpg():
@@ -1349,6 +1350,108 @@ def test_referral_regions_letter(tmp_path, monkeypatch):
                 assert await svc.post_tree(1, -1001, None) == "ok"
                 assert len(await db.channel_posts(1)) == 1
                 assert "Malikaning archasi" in svc.post_caption("Malika", 3)
+        finally:
+            await db.close()
+
+    asyncio.run(run())
+
+
+def test_romantic_balls(tmp_path, monkeypatch):
+    """Juftliklar: maktubga javob, uzuk savoli, medalyon tarixi, «Ikkimiz» (2 kishi)."""
+    import io
+    from PIL import Image
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "rom.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    def jpg():
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 40), (200, 30, 30)).save(buf, "JPEG")
+        return buf.getvalue()
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        sent = []
+
+        async def spy(uid, text, markup=None):
+            sent.append((uid, text))
+            return True
+        svc.send = spy
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Malika"}, headers=H(5))
+                await c.post("/api/tree", json={"title": "Aziz"}, headers=H(1))
+                w = {"owner": 5, "text": "Seni sevaman!"}
+                # uzuk: savol va ikkita turli javob shart
+                assert (await (await c.post("/api/wish", json={**w, "kind": "uzuk", "askQ": "Qayerga boramiz?",
+                                                               "askA": ["Samarqand", ""]}, headers=H(1))).json())["code"] == "ask"
+                ring = await (await c.post("/api/wish", json={**w, "kind": "uzuk", "askQ": "Qayerga boramiz?",
+                                                              "askA": ["Samarqand", "Dengizga"]}, headers=H(1))).json()
+                assert ring["ok"]
+                letter = await (await c.post("/api/wish", json={**w, "kind": "maktub"}, headers=H(1))).json()
+                assert letter["ok"]
+                # medalyon: suratsiz bo'lmaydi, 5 tagacha
+                assert (await (await c.post("/api/wish", json={**w, "kind": "medalyon", "timeline": []}, headers=H(1))).json())["code"] == "timeline"
+                ids = []
+                for _ in range(2):
+                    f = FormData()
+                    f.add_field("type", "photo")
+                    f.add_field("file", jpg(), filename="s.jpg", content_type="image/jpeg")
+                    ids.append((await (await c.post("/api/media", data=f, headers=H(1))).json())["id"])
+                loc = await (await c.post("/api/wish", json={**w, "kind": "medalyon", "timeline": [
+                    {"photo": ids[0], "date": "2023-05-12", "caption": "Birinchi uchrashuv"},
+                    {"photo": ids[1], "date": "", "caption": ""}]}, headers=H(1))).json()
+                assert loc["ok"]
+                # ikkimiz: faqat bitta juft qo'shiladi
+                duo = await (await c.post("/api/wish", json={**w, "kind": "ikkimiz"}, headers=H(1))).json()
+                assert duo["ok"] and duo["group"]
+                wish = await db.wish(duo["wish"])
+                code = wish["group_code"]
+                assert (await (await c.post("/api/group/join", json={"code": code, "text": "Men ham!"}, headers=H(2))).json())["ok"]
+                r = await (await c.post("/api/group/join", json={"code": code, "text": "Men ham!"}, headers=H(3))).json()
+                assert r["code"] == "full"
+
+                # ochilmaguncha javob yozib/tanlab bo'lmaydi
+                assert (await c.post(f"/api/wish/{ring['wish']}/pick", json={"n": 1}, headers=H(5))).status == 404
+                svc.open_at = svc.open_at.replace(year=2000)
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                orns = {o["kind"]: o for o in st["myTree"]["ornaments"]}
+                assert orns["uzuk"]["ask"] == {"q": "Qayerga boramiz?", "a": ["Samarqand", "Dengizga"], "pick": 0}
+                assert orns["maktub"]["canReply"] and orns["maktub"]["reply"] is None
+                assert orns["medalyon"]["photos"] == 2 and orns["medalyon"]["story"][0] == {"d": "2023-05-12", "c": "Birinchi uchrashuv"}
+                assert orns["ikkimiz"]["group"][0]["text"] == "Men ham!"
+                assert (await c.get(f"/api/wish/{loc['wish']}/media/photo?i=1", headers=H(5))).status == 200
+
+                # uzuk: egasi tanlaydi — muallifga xabar, ikkinchi marta yo'q
+                assert (await (await c.post(f"/api/wish/{ring['wish']}/pick", json={"n": 3}, headers=H(5))).json())["code"] == "pick"
+                assert (await (await c.post(f"/api/wish/{ring['wish']}/pick", json={"n": 2}, headers=H(5))).json())["ok"]
+                assert sent[-1][0] == 1 and "Dengizga" in sent[-1][1]
+                assert (await (await c.post(f"/api/wish/{ring['wish']}/pick", json={"n": 1}, headers=H(5))).json())["code"] == "done"
+                assert (await c.post(f"/api/wish/{ring['wish']}/pick", json={"n": 1}, headers=H(7))).status == 404
+                # muallif tanlangan javobni ko'radi
+                v = await (await c.get("/api/state?t=5", headers=H(1))).json()
+                assert any(o.get("picked") == "Dengizga" for o in v["view"]["ornaments"])
+
+                # maktub: bir marta javob — muallif archasiga maktub bo'lib osiladi
+                r = await (await c.post(f"/api/wish/{letter['wish']}/reply", json={"text": "Men ham seni!"}, headers=H(5))).json()
+                assert r["ok"] and r["hung"]
+                assert (await (await c.post(f"/api/wish/{letter['wish']}/reply", json={"text": "Yana"}, headers=H(5))).json())["code"] == "done"
+                mine = await (await c.get("/api/state", headers=H(1))).json()
+                back = next(o for o in mine["myTree"]["ornaments"] if o["kind"] == "maktub")
+                assert back["text"] == "Men ham seni!" and back["isReply"] and not back["canReply"]
+                assert (await (await c.post(f"/api/wish/{back['id']}/reply", json={"text": "Uchinchi"}, headers=H(1))).json())["code"] == "done"
+                # muallifning archasi yo'q — javob bot orqali boradi
+                await c.post("/api/tree", json={"title": "Zarina"}, headers=H(6))
+                svc.open_at = svc.open_at.replace(year=2099)
+                l2 = await (await c.post("/api/wish", json={"owner": 6, "kind": "maktub", "text": "Salom!"}, headers=H(1))).json()
+                await db.conn.execute("DELETE FROM trees WHERE owner_id = 1")
+                await db.conn.commit()
+                svc.open_at = svc.open_at.replace(year=2000)
+                r = await (await c.post(f"/api/wish/{l2['wish']}/reply", json={"text": "Rahmat!"}, headers=H(6))).json()
+                assert r["ok"] and not r["hung"] and sent[-1][0] == 1 and "Rahmat!" in sent[-1][1]
         finally:
             await db.close()
 

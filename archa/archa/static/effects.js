@@ -471,6 +471,102 @@
     };
   }
 
+
+  // ------------------------------------------------------------ romantik: atirgul gulbarglari
+  function petalsLayer({ ctx, W, H, dpr }) {
+    const COLS = ['#d7263d', '#ff4d6d', '#b3123a', '#ff8fa3', '#e63950'];
+    const items = Array.from({ length: 54 }, (_, i) => ({
+      x: Math.random() * W, y: -Math.random() * H - 20 * dpr, s: rnd(10, 22) * dpr, vy: H * rnd(0.1, 0.18),
+      sway: rnd(0.8, 1.8), ph: rnd(0, 6.3), spin: rnd(-3, 3), flip: rnd(1.5, 3.5), col: COLS[i % COLS.length],
+    }));
+    return (dt, age) => {
+      let alive = false;
+      for (const p of items) {
+        p.y += p.vy * dt;
+        if (p.y > H + 30 * dpr) continue;
+        alive = true;
+        ctx.save();
+        ctx.globalAlpha = 0.95 * fadeOut(age, 5.2, 1.2);
+        ctx.translate(p.x + Math.sin(age * p.sway + p.ph) * 30 * dpr, p.y);
+        ctx.rotate(p.ph + age * p.spin);
+        ctx.scale(1, Math.abs(Math.sin(age * p.flip + p.ph)) * 0.7 + 0.3);   // gulbarg aylanib tushadi
+        const g = ctx.createLinearGradient(-p.s, -p.s, p.s, p.s);
+        g.addColorStop(0, '#ffd1da'); g.addColorStop(0.35, p.col); g.addColorStop(1, '#7a0c22');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(0, -p.s * 0.6);
+        ctx.bezierCurveTo(p.s * 0.7, -p.s * 0.6, p.s * 0.6, p.s * 0.4, 0, p.s * 0.6);
+        ctx.bezierCurveTo(-p.s * 0.6, p.s * 0.4, -p.s * 0.7, -p.s * 0.6, 0, -p.s * 0.6);
+        ctx.fill();
+        ctx.restore();
+      }
+      return alive && age < 6.6;
+    };
+  }
+
+  // ------------------------------------------------------------ romantik: pastdan ko'tariladigan yuraklar
+  function riseLayer({ ctx, W, H, dpr }) {
+    const COLS = ['#ff4d6d', '#ff8fa3', '#e63946', '#ffb3c1', '#f3c76b'];
+    const items = Array.from({ length: 38 }, (_, i) => ({
+      x: rnd(0.08, 0.92) * W, y: H + rnd(0, H * 0.7), s: rnd(10, 26) * dpr, vy: H * rnd(0.14, 0.24),
+      ph: rnd(0, 6.3), col: COLS[i % COLS.length],
+    }));
+    return (dt, age) => {
+      let alive = false;
+      for (const p of items) {
+        p.y -= p.vy * dt;
+        if (p.y < -30 * dpr) continue;
+        alive = true;
+        ctx.save();
+        ctx.globalAlpha = 0.9 * fadeOut(age, 4.8, 1.2) * Math.min(1, (H - p.y) / (H * 0.15));
+        ctx.translate(p.x + Math.sin(age * 1.6 + p.ph) * 16 * dpr, p.y);
+        ctx.scale(p.s / 16, p.s / 16);
+        heartPath(ctx);
+        ctx.fillStyle = p.col; ctx.shadowColor = p.col; ctx.shadowBlur = 10; ctx.fill();
+        ctx.restore();
+      }
+      return alive && age < 6.2;
+    };
+  }
+
+  // ------------------------------------------------------------ ikkimiz: ikki yurak yaqinlashib birlashadi
+  function twoHeartsLayer({ ctx, W, H, dpr }) {
+    const cy = H * 0.4, S = Math.min(W, H) * 0.09;
+    const sparks = [];
+    let merged = false;
+    return (dt, age) => {
+      const t = Math.min(1, age / 1.6), e = 1 - Math.pow(1 - t, 3);
+      const k = fadeOut(age, 4.6, 1.2);
+      if (!merged && t >= 1) {
+        merged = true;
+        for (let i = 0; i < 60; i++) {
+          const a = (i / 60) * Math.PI * 2, v = Math.min(W, H) * rnd(0.2, 0.45);
+          sparks.push({ x: W / 2, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, col: i % 2 ? '#ffd6a5' : '#ff8fa3' });
+        }
+        if (FX.haptic) FX.haptic();
+      }
+      const draw = (x, sc, col) => {
+        ctx.save(); ctx.globalAlpha = k; ctx.translate(x, cy + Math.sin(age * 3) * 4 * dpr); ctx.scale(sc, sc);
+        heartPath(ctx); ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 18; ctx.fill(); ctx.restore();
+      };
+      if (!merged) {
+        draw(W / 2 - (1 - e) * W * 0.38 - S * 0.35, S / 16, '#ff4d6d');
+        draw(W / 2 + (1 - e) * W * 0.38 + S * 0.35, S / 16, '#ffb3c1');
+      } else {
+        draw(W / 2, (S / 16) * (1.5 + Math.sin(Math.min(age - 1.6, 1) * Math.PI) * 0.35 + Math.sin(age * 6) * 0.05), '#ff2e57');
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.vx *= Math.pow(0.2, dt); p.vy = p.vy * Math.pow(0.2, dt) + H * 0.05 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= 0.6 * dt;
+        if (p.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx.globalAlpha = p.life * k; ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.2 * dpr, 0, Math.PI * 2); ctx.fill();
+      }
+      return age < 6;
+    };
+  }
+
   const MULTI = [['#ffe3a3', '#fff6e0'], ['#ff8fa3', '#8ecae6'], ['#b8f2e6', '#f6bd60'], ['#cdb4db', '#ffffff']];
   const PINK = [['#ff8fa3', '#ffd6e0'], ['#ff4d6d', '#ffe3a3']];
   const GOLD = [['#ffe3a3', '#fff6e0'], ['#ffd27a', '#ffb347'], ['#fff1c9', '#e9c46a']];
@@ -490,6 +586,11 @@
     pochta: () => run([mailLayer], 6.4),
     bashorat: () => run([cosmosLayer], 6.2),
     video: () => run([filmLayer], 6),
+    atirgul: () => run([petalsLayer], 7),
+    maktub: () => run([riseLayer], 6.4),
+    medalyon: () => run([goldLayer, riseLayer], 6.4),
+    uzuk: () => run([kristallLayer, fireworksLayer(GOLD, 1)], 6.4),
+    ikkimiz: () => run([twoHeartsLayer, riseLayer], 6.4),
   };
 
   const FX = {
