@@ -230,7 +230,7 @@ class AdminApi:
             free=list(logic.FREE_KINDS),
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
                     "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],
-            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False,
+            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support,
             lastBackup=await self.db.get_setting("last_backup", ""),
             themes=[{"part": p, "id": x["id"], "title": x["title"], "premium": x["premium"],
                      "uzs": s.prices[f"{p}:{x['id']}"].uzs if x["premium"] else 0,
@@ -279,6 +279,11 @@ class AdminApi:
             await s.set_open_at(when)
         if "accepting" in b:
             await s.set_accepting(bool(b["accepting"]))
+        if "support" in b:
+            name = str(b["support"]).strip().rsplit("/", 1)[-1].lstrip("@")
+            if name and not re.fullmatch(r"[A-Za-z0-9_]{4,32}", name):
+                return fail("Username noto'g'ri (masalan: @alisheranvar).")
+            await s.set_support(name)
         if "sale" in b:
             d = b["sale"] if isinstance(b["sale"], dict) else {}
             try:

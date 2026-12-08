@@ -390,6 +390,7 @@
       '<div class="card white list">' + head("To'lov kartasi (chek bilan)") +
       linkRow('card', 'Karta raqami', T.card ? T.card.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') : 'kiritilmagan', T.card ? 'Odamlar shu kartaga pul o\'tkazadi' : 'Bo\'sh bo\'lsa premium sharlar sotilmaydi') +
       linkRow('holder', 'Karta egasi', T.holder || '—', 'To\'lov oynasida ko\'rinadi') +
+      linkRow('support', 'Yordam uchun username', T.support ? '@' + T.support : "yo'q", 'Rad etilgan chek xabarida «Adminga yozish» tugmasi') +
       '</div>' +
       themesCard(T.themes || []) +
       '<div class="card white list">' + head('Premium sharlar va bezaklar narxi') + prices + '</div>' +
@@ -796,6 +797,41 @@
     return bg;
   }
   var saveBtns = '<button class="pill-btn" data-save>Saqlash<span class="arrow">' + I.check + '</span></button><button class="soft-btn" data-cancel>Bekor qilish</button>';
+  var REJECTS = [['money', '💸', 'Pul tushmadi', 'Chek bor, lekin kartaga kelmagan'],
+    ['unclear', '🧾', "Chek o'qilmaydi", "Xira, summa yoki vaqt ko'rinmaydi"],
+    ['amount', '🪙', 'Summa kam', "Narxdan kamroq o'tkazilgan"],
+    ['reused', '🔁', 'Eski yoki boshqa chek', "Avval ishlatilgan / boshqa to'lov"],
+    ['other', '✍️', "O'zim yozaman", "Sababni qo'lda yozish"]];
+  function rejectSheet(btn) {
+    var pick = 'money';
+    var bg = sheet('<div style="font-size:22px;font-weight:500">Nega rad etyapsiz?</div>' +
+      '<div class="small muted" style="margin-top:-6px">Sababi odamga chiroyli xabar bo\'lib boradi</div>' +
+      REJECTS.map(function (r, i) {
+        return '<button data-r="' + r[0] + '" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border-radius:16px;padding:12px 14px;cursor:pointer;font:inherit;border:2px solid ' + (i ? 'transparent' : 'var(--ink)') + '">' +
+          '<span style="font-size:22px">' + r[1] + '</span><span><b style="display:block">' + r[2] + '</b><span class="tiny muted">' + r[3] + '</span></span></button>';
+      }).join('') +
+      '<textarea data-note rows="2" placeholder="Sabab — odamga shunday boradi" style="display:none;' + fieldCss + '"></textarea>' +
+      '<button class="pill-btn" data-save style="justify-content:center">Rad etish va xabar yuborish</button><button class="soft-btn" data-cancel>Bekor qilish</button>',
+    function (e, el, close) {
+      var r = e.target.closest('[data-r]');
+      if (r) {
+        pick = r.dataset.r;
+        Array.prototype.forEach.call(el.querySelectorAll('[data-r]'), function (b) { b.style.borderColor = b === r ? 'var(--ink)' : 'transparent'; });
+        var note = el.querySelector('[data-note]');
+        note.style.display = pick === 'other' ? 'block' : 'none';
+        if (pick === 'other') note.focus();
+        return;
+      }
+      if (!e.target.closest('[data-save]')) return;
+      var text = el.querySelector('[data-note]').value.trim();
+      if (pick === 'other' && !text) { toast('Sababni yozing'); return; }
+      e.target.closest('[data-save]').disabled = true;
+      api('/api/admin/order/' + btn.dataset.id, { decision: 'no', reason: pick, note: text }).then(function (res) {
+        if (!res.ok) { toast(res.message); e.target.closest('[data-save]').disabled = false; return; }
+        close(); haptic('success'); toast('Rad etildi — odamga xabar yuborildi'); loadOrders();
+      });
+    });
+  }
   function textSheet(title, placeholder, value, onSave, mode) {
     sheet('<div style="font-size:22px;font-weight:500">' + esc(title) + '</div>' +
       '<input placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"' + (mode ? ' inputmode="' + mode + '"' : '') + '>' + saveBtns,
@@ -1039,9 +1075,9 @@
 
       // cheklar
       case 'otab': A.ordersTab = el.dataset.t; rerender(); break;
+      case 'order-no': rejectSheet(el); break;
       case 'order-ok':
-      case 'order-no':
-        var ok = a === 'order-ok';
+        var ok = true;
         confirmBox(ok ? "To'lov tasdiqlansinmi? Shar darhol archaga osiladi." : "To'lov rad etilsinmi? Odamga xabar boradi.").then(function (yes) {
           if (!yes) return;
           el.disabled = true;
@@ -1091,6 +1127,11 @@
         textSheet('Karta raqami', '8600 0000 0000 0000', T.card, function (v, close) {
           saveSetting({ card: v }, v ? 'Karta saqlandi' : "Karta o'chirildi").then(function (r) { if (r) close(); });
         }, 'numeric');
+        break;
+      case 'support':
+        textSheet('Yordam uchun username', '@username', T.support ? '@' + T.support : '', function (v, close) {
+          saveSetting({ support: v }, 'Saqlandi').then(function (r) { if (r) close(); });
+        });
         break;
       case 'holder':
         textSheet('Karta egasi', 'Ism Familiya', T.holder, function (v, close) {

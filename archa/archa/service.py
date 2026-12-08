@@ -20,7 +20,7 @@ from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboar
 
 from archa.config import Config, Pack, Price, _packs
 from archa.db import Database, now_iso as _now
-from archa.logic import PERKS, PREMIUM_TITLES, theme_item
+from archa.logic import PERKS, PREMIUM_TITLES, format_uzs, theme_item
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +46,23 @@ DEFAULT_TEXTS = {
               "🎆 <b>Salyut shari</b> — ochilganda ekranda salyut\n"
               "⭐ <b>Oltin yulduz</b> — archa tepasida, hammadan birinchi ochiladi\n\n"
               "Do'stingiz «buni kim yubordi?!» deb hayratda qolsin 😉"),
+    "reject_money": ("🎈 <b>Voy, {ball} yo'lda qolib ketdi…</b>\n\n"
+                     "Chekingizni ko'rdik, lekin kartaga pul tushmadi 😔 Balki o'tkazma hali kelmagandir yoki boshqa "
+                     "kartaga ketgandir — bank ilovangizni bir tekshirib ko'ring.\n\n"
+                     "{tree} archasida sharingiz uchun joy hali <b>bo'sh turibdi</b> ✨ 1-yanvar 00:00 da "
+                     "«buni kim yubordi?!» deb hayratda qolishi uchun yana bir urinish kifoya 😉"),
+    "reject_unclear": ("🧐 <b>Chek biroz xira chiqibdi…</b>\n\n"
+                       "Summa va vaqt ko'rinmagani uchun to'lovni tasdiqlay olmadik. Chekning aniq skrinshotini "
+                       "qayta yuboring — {ball} {tree} archasida porlashga tayyor turibdi 🌟"),
+    "reject_amount": ("🪙 <b>Bir oz yetmay qoldi!</b>\n\n"
+                      "{ball} narxi — <b>{amount}</b>, o'tkazmangiz esa kamroq ekan. Qayta to'lab, to'liq chekni yuboring.\n\n"
+                      "💡 Bir nechta do'stga sovg'a qilmoqchimisiz? <b>Shar paketlari</b> arzonroq chiqadi!"),
+    "reject_reused": ("🔁 <b>Bu chek avval ishlatilganga o'xshaydi…</b>\n\n"
+                      "Har bir shar uchun alohida to'lov kerak. {ball} uchun yangi o'tkazma qilib, o'sha chekni "
+                      "yuboring — {tree} archasi sizni kutyapti 🎄"),
+    "reject_other": ("😔 <b>{ball} uchun to'lov tasdiqlanmadi</b>\n\n"
+                     "Sabab: {reason}\n\n"
+                     "{tree} archasida sharingiz uchun joy hali bo'sh — qayta urinib ko'ring ✨"),
     "grant": ("🎁 {name}, sizga sovg'a!\n\nSizga premium sharlar sovg'a qilindi:\n{list}\n\n"
               "Ularni istalgan do'stingiz archasiga to'lovsiz osishingiz mumkin. "
               "Shar tanlaganda <b>×</b> belgisi turgan sharlar — sizniki."),
@@ -54,6 +71,11 @@ TEXT_INFO = {
     "share": ("Ulashish matni", "Do'stlarga yuborilganda havola bilan birga boradi", []),
     "welcome": ("/start xabari", "Botga birinchi kirganda", ["name"]),
     "opened": ("1-yanvar xabari", "Archalar ochilganda har bir egaga", ["count"]),
+    "reject_money": ("Rad: pul tushmadi", "Admin «Pul tushmadi» deb rad etganda", ["ball", "tree", "amount"]),
+    "reject_unclear": ("Rad: chek o'qilmaydi", "Admin «Chek o'qilmaydi» deb rad etganda", ["ball", "tree", "amount"]),
+    "reject_amount": ("Rad: summa kam", "Admin «Summa kam» deb rad etganda", ["ball", "tree", "amount"]),
+    "reject_reused": ("Rad: eski chek", "Admin «Eski yoki boshqa chek» deb rad etganda", ["ball", "tree", "amount"]),
+    "reject_other": ("Rad: boshqa sabab", "Admin sababni o'zi yozganda", ["ball", "tree", "amount", "reason"]),
     "grant": ("Sovg'a xabari", "Admin premium shar sovg'a qilganda (bloggerlar)", ["name", "list"]),
     "nudge": ("Premiumga undash", "Bepul shar osgan odamga (1- va 3-bepul sharidan keyin)", ["tree", "count"]),
 }
@@ -86,6 +108,7 @@ class Service:
         self.open_at: datetime = config.open_at
         self.extra_admins: frozenset[int] = frozenset()
         self.accepting = True
+        self.support = "alisheranvar"   # «Adminga yozish» tugmasi: Telegram username (bo'sh — tugma yo'q)
         self.sale_pct = 0            # premium shar chegirmasi, foiz (0 — yo'q)
         self.sale_until: datetime | None = None
         self.sale_first = True       # faqat birinchi premium sharga
@@ -118,6 +141,7 @@ class Service:
         if v := await g("admins", None):
             self.extra_admins = _int_set(v)
         self.accepting = (await g("accepting", "1")) != "0"
+        self.support = await g("support", self.support)
         if v := await g("sale", None):
             d = json.loads(v)
             self.sale_pct = int(d.get("pct", 0))
@@ -186,6 +210,10 @@ class Service:
     def discounted(uzs: int, pct: int) -> int:
         """Chegirmali narx, 500 so'mga yaxlitlangan."""
         return max(1000, int(round(uzs * (100 - pct) / 100 / 500)) * 500) if pct else uzs
+
+    async def set_support(self, username: str) -> None:
+        self.support = username
+        await self.db.set_setting("support", username)
 
     async def set_accepting(self, on: bool) -> None:
         self.accepting = on
@@ -469,12 +497,27 @@ class Service:
         await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! Sharingiz archaga osildi 🎄",
                         self.app_kb("🎄 Archani ko'rish", order["owner_id"]))
 
-    async def reject_order(self, order_id: int) -> bool:
+    REJECT_REASONS = ("money", "unclear", "amount", "reused", "other")
+
+    async def reject_order(self, order_id: int, reason: str = "money", note: str = "") -> bool:
         if not await self.db.claim_order(order_id, ("review", "pending"), status="rejected"):
             return False
         order = await self.db.order(order_id)
-        await self.send(order["buyer_id"],
-                        f"❌ Buyurtma #{order_id} bo'yicha to'lov tasdiqlanmadi. Savol bo'lsa, adminga yozing.")
+        if reason not in self.REJECT_REASONS or (reason == "other" and not note.strip()):
+            reason = "money"
+        title = PREMIUM_TITLES.get(order["kind"], "Premium shar")
+        ball = f"{order['pack_qty']} ta {title.lower()} paketi" if order["pack_qty"] else title
+        tree_row = None if order["pack_qty"] or theme_item(order["kind"]) else await self.db.get_tree(order["owner_id"])
+        tree = html.escape(tree_row["title"]) if tree_row else "Do'stingiz"
+        amount = format_uzs(order["amount"]) if order["method"] != "stars" else f"{order['amount']} ⭐"
+        text = self.text("reject_" + reason, ball=ball, tree=tree, amount=amount, reason=html.escape(note.strip()[:300]))
+        row = []
+        if self.config.webapp_url:
+            row.append(InlineKeyboardButton(text="🎄 Qayta urinish", web_app=WebAppInfo(
+                url=self.app_url(order["owner_id"] if tree_row else None))))
+        if self.support:
+            row.append(InlineKeyboardButton(text="💬 Adminga yozish", url=f"https://t.me/{self.support}"))
+        await self.send(order["buyer_id"], text, InlineKeyboardMarkup(inline_keyboard=[row]) if row else None)
         return True
 
     # ---------------------------------------------------------------- zaxira

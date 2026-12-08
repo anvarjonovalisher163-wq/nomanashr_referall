@@ -932,8 +932,10 @@ class Api:
         if not await self._admin(request):
             return fail("forbidden", "Faqat adminlar uchun.", status=403)
         order_id = int(request.match_info["id"])
-        decision = (await self._body(request)).get("decision")
-        done = await (self.svc.approve_order(order_id) if decision == "ok" else self.svc.reject_order(order_id))
+        body = await self._body(request)
+        decision = body.get("decision")
+        done = await (self.svc.approve_order(order_id) if decision == "ok" else
+                      self.svc.reject_order(order_id, str(body.get("reason") or "money"), str(body.get("note") or "")))
         if not done:
             return fail("state", "Bu buyurtma allaqachon ko'rib chiqilgan.", status=409)
         return ok()

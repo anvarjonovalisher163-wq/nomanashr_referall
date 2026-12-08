@@ -1024,3 +1024,51 @@ def test_admin_grants(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_reject_reasons(tmp_path, monkeypatch):
+    """Rad etishda sabab tanlanadi: odamga mos, premiumga undovchi xabar va tugmalar boradi."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "r.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+    monkeypatch.setenv("WEBAPP_URL", "https://archa.example")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        sent = []
+
+        async def fake_send(uid, text, markup=None):
+            sent.append((uid, text, markup))
+            return True
+        svc.send = fake_send
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Malika"}, headers=H(5))
+                body = {"owner": 5, "kind": "kristall", "text": "Baxtli bo'ling!"}
+                o1 = (await (await c.post("/api/wish", json=body, headers=H(6))).json())["order"]
+                o2 = (await (await c.post("/api/wish", json=body, headers=H(6))).json())["order"]
+                o3 = (await (await c.post("/api/wish", json=body, headers=H(6))).json())["order"]
+
+                r = await (await c.post(f"/api/admin/order/{o1}", json={"decision": "no", "reason": "amount"}, headers=H(1))).json()
+                assert r["ok"]
+                uid, text, kb = sent[-1]
+                assert uid == 6 and "Kristall shar" in text and "so'm" in text and "paket" in text
+                btns = [b for row in kb.inline_keyboard for b in row]
+                assert "?t=5" in btns[0].web_app.url and btns[1].url == "https://t.me/alisheranvar"
+
+                await c.post(f"/api/admin/order/{o2}", json={"decision": "no", "reason": "other", "note": "Karta <egasi>"}, headers=H(1))
+                assert "Karta &lt;egasi&gt;" in sent[-1][1] and "Malika" in sent[-1][1]
+
+                # username o'chirilsa — faqat «Qayta urinish»
+                assert (await (await c.post("/api/admin/settings", json={"support": ""}, headers=H(1))).json())["ok"]
+                assert not (await (await c.post("/api/admin/settings", json={"support": "a b"}, headers=H(1))).json())["ok"]
+                await c.post(f"/api/admin/order/{o3}", json={"decision": "no"}, headers=H(1))
+                assert "pul tushmadi" in sent[-1][1] and len(sent[-1][2].inline_keyboard[0]) == 1
+        finally:
+            await db.close()
+
+    asyncio.run(run())
