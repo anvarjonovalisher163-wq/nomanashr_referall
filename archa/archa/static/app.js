@@ -585,6 +585,7 @@
       ${sceneHtml(tv, opened, 'Yangi yil archasi', `
           ${!t.count && !opened ? `<p class="dock-note">Archangiz tayyor. Havolani yuboring — do'stlaringiz tilak osadi.</p>`
             : `<div class="dock-stats"><span><b>${t.count}</b>tilak</span><span><b>${premium}</b>premium</span>${waiting ? `<span><b>${waiting}</b>sovg'a kutmoqda</span>` : ''}</div>`}
+          ${!opened && S.me.ref ? refChip(S.me.ref) : ''}
           <div class="dock-row">
             ${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
             <button class="dock-more" data-more aria-label="Yana">${icon('more')}${S.me.ref && S.me.ref.avail ? '<i class="dot"></i>' : ''}</button>
@@ -598,7 +599,9 @@
     el.querySelectorAll('.orn.ghost').forEach((b) => (b.onclick = () => { haptic(); shareTree(t); }));
     layoutTree(el, tv);
     tickCountdown(el);
-    if (fresh && S.me.regions && !S.me.region && !localStorage.getItem('archa-region-asked')) setTimeout(() => regionPick(), 900);
+    if (!opened && !localStorage.getItem(NEW_KEY)) setTimeout(() => { if (!document.querySelector('.sheet-bg')) whatsNew(); }, 900);
+    const chip = el.querySelector('[data-refchip]');
+    if (chip) chip.onclick = refSheet;
     const share = el.querySelector('[data-share]');
     if (share) share.onclick = () => (!t.want && !localStorage.getItem('archa-want-asked') ? wantSheet(t, () => shareTree(t)) : shareTree(t));
     const copy = el.querySelector('[data-copy]');
@@ -643,7 +646,7 @@
       ...(S.me.admin ? [['admin', 'gear', 'Admin panel', 'Cheklar, statistika, sozlamalar']] : []),
     ];
     const bg = sheet(`<div class="menu">${items.map(([k, ic, title, sub]) =>
-      `<button class="menu-item" data-m="${k}"><span class="mi">${icon(ic)}</span><span class="mt"><b>${title}</b><small>${esc(sub)}</small></span>${icon('chev')}</button>`).join('')}</div>
+      `<button class="menu-item" data-m="${k}"><span class="mi">${icon(ic)}</span><span class="mt"><b>${title}</b><small>${esc(sub)}</small></span>${isNew(k) ? '<span class="new-tag">YANGI</span>' : icon('chev')}</button>`).join('')}</div>
       <button class="menu-close" data-close>Yopish</button>`);
     bg.firstElementChild.classList.add('warm');
     bg.querySelector('[data-close]').onclick = () => bg.remove();
@@ -728,6 +731,97 @@
       }
     }
     plain();
+  }
+
+  // ------------------------------------------------------------ yangiliklar (bir marta, sahifalab)
+  const NEW_KEY = 'archa-new-v1';
+  const NEW_KINDS = ['ref', 'regions', 'letter', 'packs', 'decor'];
+  function isNew(k) {
+    const at = +localStorage.getItem(NEW_KEY + '-at') || Date.now();
+    return NEW_KINDS.includes(k) && Date.now() - at < 14 * 86400000;
+  }
+  function refChip(R) {
+    const cur = R.count % R.goal, left = R.goal - cur;
+    return `<button class="ref-chip${R.avail ? ' ready' : ''}" data-refchip><img src="${IMG}ball-kristall.png?v=3" alt="">
+      <span>${R.avail ? "<b>Sovg'a tayyor!</b> Bepul premium sharni oling" : `<b>${cur}/${R.goal} do'st</b> — yana ${left} tasi va premium shar bepul`}</span>${icon('chev')}</button>`;
+  }
+  const money = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ');
+
+  function whatsNew() {
+    localStorage.setItem(NEW_KEY, '1');
+    if (!localStorage.getItem(NEW_KEY + '-at')) localStorage.setItem(NEW_KEY + '-at', String(Date.now()));
+    const cat = S.catalog || {}, slides = [];
+    const pay = cat.card && !S.me.free;
+    const bundles = (cat.bundles || []).filter((b) => b.full > b.uzs).sort((a, b) => a.uzs - b.uzs);
+    if (pay && bundles.length) {
+      const b = bundles[0], kinds = b.items.map((x) => x.kind).concat(['yurak', 'salyut']).filter((k, i, a) => a.indexOf(k) === i).slice(0, 5);
+      slides.push({ vis: `<div class="wn-fan">${kinds.map((k, i) => `<img src="${IMG}ball-${k}.png?v=3" style="--i:${i - (kinds.length - 1) / 2}" alt="">`).join('')}</div>`,
+        title: "Shar to'plamlari", text: "Bir nechta do'stingizga premium shar osmoqchimisiz? <b>To'plamda olsangiz — arzon.</b>",
+        price: [b.qty + ' ta shar', b.uzs, b.full], btn: "To'plamlarni ko'rish", go: packsSheet });
+    }
+    const tb = cat.themeBundles || {}, owned = new Set(S.me.themes || []);
+    const rest = ['tree', 'bg'].flatMap((p) => ((cat.themes || {})[p] || []).filter((x) => x.premium && !owned.has(`${p}:${x.id}`)).map((x) => [p, x]));
+    if (pay && tb.all != null && rest.length > 1) {
+      const rf = rest.reduce((a, [, x]) => a + x.uzs, 0), price = Math.max(1000, Math.floor(rf * (100 - tb.all) / 100000 + 0.5) * 1000);
+      const nt = rest.filter(([p]) => p === 'tree').length, nb = rest.length - nt;
+      slides.push({ vis: `<div class="wn-thm">${rest.slice(0, 6).map(([p, x]) => `<img src="${thImg(p, x.id, true)}" alt="">`).join('')}</div>`,
+        title: 'Barcha bezaklar birga', text: `${[nt ? nt + ' ta archa' : '', nb ? nb + ' ta fon' : ''].filter(Boolean).join(' va ')} — hammasi sizniki. <b>Xohlagan payt almashtirasiz.</b>`,
+        price: [rest.length + ' ta bezak', price, rf], btn: 'Archamni bezash', go: themeSheet });
+    }
+    const R = S.me.ref;
+    if (R) {
+      const cur = R.count % R.goal;
+      slides.push({ vis: `<div class="wn-ref"><div class="ref-dots">${Array.from({ length: R.goal }, (_, i) => `<span class="${i < cur ? 'on' : ''}"></span>`).join('')}</div>
+          <div class="wn-gift"><img src="${IMG}ball-kristall.png?v=3" alt="">= bepul premium shar</div></div>`,
+        title: `${R.goal} do'st — 1 shar bepul`, text: `Archangiz havolasini yuboring. <b>${R.goal} kishi u orqali kirib, o'z archasini ochsa</b> — premium shar sizga sovg'a.`,
+        btn: R.avail ? "Sovg'ani olish" : "Do'stlarga yuborish", go: () => (R.avail ? refSheet() : S.myTree && shareTree(S.myTree)) });
+    }
+    if (S.me.regions) {
+      slides.push({ vis: `<div class="wn-pod"><div><span>2</span></div><div><img src="${IMG}ball-yulduz.png?v=3" alt=""><span>1</span></div><div><span>3</span></div></div>`,
+        title: 'Viloyatlar bellashuvi', text: "Archangizga osilgan <b>har bir shar — viloyatingizga ochko.</b> G'olib viloyat 1-yanvar kechasi e'lon qilinadi.",
+        btn: S.me.region ? "Reytingni ko'rish" : 'Viloyatimni tanlash', go: () => (S.me.region ? regionsSheet() : regionPick(regionsSheet)) });
+    }
+    if (S.myTree) {
+      const u = storyUrl(S.myTree);
+      slides.push({ vis: `<div class="wn-st"><img src="${u}" alt=""></div>`,
+        title: 'Story va kanalga joylash', text: "Archangiz rasmi <b>o'zi tayyorlanadi.</b> Bir bosishda — storyga, kanalga yoki guruhga.",
+        btn: 'Archamni ulashish', go: () => shareTree(S.myTree) });
+    }
+    if (!S.me.letter) {
+      const at = new Date(S.me.letterAt);
+      slides.push({ vis: `<div class="wn-env"><div class="env"><div class="seal">${initials(S.me.name)}</div></div><em>${at.getFullYear()}-yil 31-dekabr, 23:59</em></div>`,
+        title: "O'zimga maktub", text: "Kelasi yilgi o'zingizga xat yozing. <b>Bot uni bir yildan keyin sizga yuboradi.</b> Bepul.",
+        btn: 'Xat yozish', go: letterSheet });
+    }
+    if (!slides.length) return;
+    let i = 0;
+    const bg = h(`<div class="wn"><div class="wn-top"><span data-n></span><button data-skip>O'tkazib yuborish</button></div>
+      <div class="wn-track" data-track>${slides.map((x) => `<section><div class="wn-vis">${x.vis}</div><h2>${x.title}</h2><p>${x.text}</p>
+        ${x.price ? `<div class="wn-price"><small>${x.price[0]}</small><b>${money(x.price[1])}</b><s>${money(x.price[2])}</s></div>` : ''}</section>`).join('')}</div>
+      <div class="wn-dots">${slides.map(() => '<i></i>').join('')}</div>
+      <button class="btn gold" data-go></button><button class="wn-next" data-next></button></div>`);
+    document.body.appendChild(bg);
+    const track = bg.querySelector('[data-track]'), go = bg.querySelector('[data-go]'), next = bg.querySelector('[data-next]');
+    const show = (n) => {
+      i = Math.max(0, Math.min(slides.length - 1, n));
+      track.style.transform = `translateX(${-i * 100}%)`;
+      bg.querySelector('[data-n]').textContent = `Yangilik · ${i + 1}/${slides.length}`;
+      bg.querySelectorAll('.wn-dots i').forEach((d, j) => d.classList.toggle('on', j === i));
+      go.textContent = slides[i].btn;
+      next.textContent = i === slides.length - 1 ? 'Yopish' : 'Keyingisi →';
+    };
+    const close = () => bg.remove();
+    bg.querySelector('[data-skip]').onclick = close;
+    next.onclick = () => { haptic(); if (i === slides.length - 1) close(); else show(i + 1); };
+    go.onclick = () => { haptic(); const f = slides[i].go; close(); f(); };
+    let x0 = null;
+    track.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    track.addEventListener('touchend', (e) => {
+      if (x0 == null) return;
+      const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 40) { haptic(); show(i + (dx < 0 ? 1 : -1)); }
+    });
+    show(0);
   }
 
   // ------------------------------------------------------------ kanalga joylash
