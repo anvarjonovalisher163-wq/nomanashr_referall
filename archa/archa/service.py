@@ -21,7 +21,7 @@ from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboar
 
 from archa.config import Config, Pack, Price, _packs
 from archa.db import Database, now_iso as _now
-from archa import logic
+from archa import channel_posts, logic
 from archa.logic import PERKS, PREMIUM_TITLES, format_uzs, theme_item
 
 log = logging.getLogger(__name__)
@@ -119,6 +119,8 @@ class Service:
         self.open_at: datetime = config.open_at
         self.extra_admins: frozenset[int] = frozenset()
         self.accepting = True
+        self.news_auto = False   # tayyor postlarni har kuni kanalga avtomatik joylash
+        self.news_hour = 19
         self.news_channel = "archam_tilaklar"   # ilovadagi «Kanalimiz» (bo'sh — ko'rinmaydi)
         self.support = "alisheranvar"   # «Adminga yozish» tugmasi: Telegram username (bo'sh — tugma yo'q)
         self.sale_pct = 0            # premium o'yinchoq chegirmasi, foiz (0 — yo'q)
@@ -165,6 +167,8 @@ class Service:
         self.accepting = (await g("accepting", "1")) != "0"
         self.support = await g("support", self.support)
         self.news_channel = await g("news_channel", self.news_channel)
+        self.news_auto = (await g("news_auto", "0")) == "1"
+        self.news_hour = int(await g("news_hour", "19") or 19)
         if v := await g("sale", None):
             d = json.loads(v)
             self.sale_pct = int(d.get("pct", 0))
@@ -296,6 +300,70 @@ class Service:
     async def set_news_channel(self, username: str) -> None:
         self.news_channel = username
         await self.db.set_setting("news_channel", username)
+
+    # --------------------------------------------------------- yangiliklar kanaliga tayyor postlar
+    async def news_sent(self) -> dict[str, str]:
+        raw = await self.db.get_setting("news_posts", "")
+        try:
+            return json.loads(raw) if raw else {}
+        except ValueError:
+            return {}
+
+    def news_link(self) -> str:
+        if self.config.app_name:
+            return f"https://t.me/{self.bot_username}/{self.config.app_name}"
+        return f"https://t.me/{self.bot_username}?start=kanal"
+
+    async def news_post(self, post_id: int) -> str:
+        """Tayyor postni kanalga joylaydi: ok | nochannel | nopost | forbidden | fail."""
+        post = channel_posts.BY_ID.get(post_id)
+        if not post:
+            return "nopost"
+        if not self.news_channel:
+            return "nochannel"
+        chat = "@" + self.news_channel
+        kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=post["button"], url=self.news_link())]])
+        if self.bot is None:
+            log.info("[dev] news post %s -> %s", post_id, chat)
+        else:
+            photo = Path(__file__).parent / "static" / "img" / "posts" / f"post-{post_id}.jpg"
+            try:
+                await self.bot.send_photo(chat, BufferedInputFile(photo.read_bytes(), photo.name),
+                                          caption=post["text"], reply_markup=kb)
+            except TelegramForbiddenError:
+                return "forbidden"
+            except TelegramAPIError as exc:
+                log.warning("Kanal posti joylanmadi (%s): %s", post_id, exc)
+                low = str(exc).lower()
+                return "forbidden" if "rights" in low or "not enough" in low or "not found" in low else "fail"
+        sent = await self.news_sent()
+        sent[str(post_id)] = _now()
+        await self.db.set_setting("news_posts", json.dumps(sent))
+        return "ok"
+
+    async def set_news_auto(self, on: bool, hour: int | None = None) -> None:
+        self.news_auto = on
+        await self.db.set_setting("news_auto", "1" if on else "0")
+        if hour is not None:
+            self.news_hour = hour
+            await self.db.set_setting("news_hour", str(hour))
+
+    async def news_auto_tick(self) -> None:
+        """Har kuni belgilangan soatda navbatdagi joylanmagan postni kanalga joylaydi (kuniga bittadan)."""
+        if not self.news_auto or not self.news_channel:
+            return
+        local = datetime.now(self.config.tz)
+        today = local.strftime("%Y-%m-%d")
+        if local.hour != self.news_hour or await self.db.get_setting("news_auto_day", "") == today:
+            return
+        sent = await self.news_sent()
+        nxt = next((p["id"] for p in channel_posts.POSTS if str(p["id"]) not in sent), None)
+        await self.db.set_setting("news_auto_day", today)
+        if nxt is None:
+            return
+        res = await self.news_post(nxt)
+        if res != "ok":
+            log.warning("Avtomatik kanal posti joylanmadi: %s", res)
 
     async def set_support(self, username: str) -> None:
         self.support = username
@@ -851,6 +919,10 @@ class Service:
                     await self.backup(sorted(self.config.admin_ids), "(kunlik)")
             except Exception:  # noqa: BLE001
                 log.exception("Zaxira olinmadi")
+            try:
+                await self.news_auto_tick()
+            except Exception:  # noqa: BLE001
+                log.exception("Kanal posti xatosi")
             await asyncio.sleep(600)
 
     # --------------------------------------------------------------- ochilish

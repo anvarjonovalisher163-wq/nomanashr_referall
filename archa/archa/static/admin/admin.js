@@ -398,6 +398,7 @@
       linkRow('holder', 'Karta egasi', T.holder || '—', 'To\'lov oynasida ko\'rinadi') +
       linkRow('card-type', 'Karta turi', { uzcard: 'Uzcard', humo: 'Humo' }[T.cardBrand] || "noma'lum",
         T.cardType === 'auto' ? 'Avto: raqamdan aniqlanadi · logo to\'lov oynasida' : 'Qo\'lda tanlangan') +
+      linkRow('news-posts', 'Kanal postlari', T.newsAuto ? 'har kuni ' + T.newsHour + ':00' : 'qo\'lda', "Tayyor rasmli postlar — bot kanalga o'zi joylaydi") +
       linkRow('news-channel', 'Yangiliklar kanali', T.newsChannel ? '@' + T.newsChannel : "yo'q", "Ilovada «Yana» bo'limida «Kanalimiz» qatori") +
       linkRow('support', 'Yordam uchun username', T.support ? '@' + T.support : "yo'q", 'Rad etilgan chek xabarida «Adminga yozish» tugmasi') +
       '</div>' +
@@ -850,6 +851,53 @@
       });
     });
   }
+  // Yangiliklar kanaliga tayyor postlar: ko'rish, qo'lda joylash, har kuni avtomatik
+  function newsSheet() {
+    api('/api/admin/news').then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      var done = r.items.filter(function (x) { return x.sent; }).length;
+      var row = function (x) {
+        return '<div style="display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
+          '<img data-view="' + x.id + '" src="' + x.img + '" style="width:54px;height:68px;object-fit:cover;border-radius:10px;cursor:pointer;flex:none">' +
+          '<span class="grow" style="min-width:0"><b style="display:block">' + x.id + '. ' + esc(x.title) + '</b>' +
+          '<span class="tiny muted">' + (x.sent ? '✓ joylangan · ' + esc(x.sent.slice(0, 10)) : 'hali joylanmagan') + '</span></span>' +
+          '<button class="chip ' + (x.sent ? 'bg' : 'yellow') + '" data-send="' + x.id + '" style="border:0;cursor:pointer;font:inherit;font-weight:700">' + (x.sent ? 'Yana' : 'Joylash') + '</button></div>';
+      };
+      sheet('<div style="font-size:22px;font-weight:500">Kanal postlari</div>' +
+        '<div class="small muted" style="margin-top:-6px">' + (r.channel ? '@' + esc(r.channel) : 'Kanal kiritilmagan') + ' · ' + done + '/' + r.items.length + ' joylangan. Bot kanalda admin bo\'lishi kerak.</div>' +
+        '<button data-auto style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border-radius:16px;padding:12px 14px;border:0;font:inherit;cursor:pointer">' +
+          '<span class="grow"><b style="display:block">Har kuni avtomatik</b><span class="tiny muted">' + (r.auto ? 'Yoqilgan: har kuni ' + r.hour + ':00 da navbatdagi post' : "O'chiq — faqat qo'lda") + '</span></span>' +
+          '<span class="chip ' + (r.auto ? 'yellow' : 'bg') + '">' + (r.auto ? 'yoqilgan' : "o'chiq") + '</span></button>' +
+        (r.auto ? '<button data-hour class="soft-btn">Vaqtni o\'zgartirish (' + r.hour + ':00)</button>' : '') +
+        '<div>' + r.items.map(row).join('') + '</div><button class="soft-btn" data-cancel>Yopish</button>',
+      function (e, bg, close) {
+        var v = e.target.closest('[data-view]'), s = e.target.closest('[data-send]');
+        if (e.target.closest('[data-auto]')) {
+          saveSetting({ newsAuto: !r.auto }, r.auto ? "Avtomatik joylash o'chirildi" : 'Har kuni avtomatik joylanadi').then(function (ok) { if (ok) { close(); newsSheet(); } });
+        } else if (e.target.closest('[data-hour]')) {
+          close();
+          textSheet('Soat nechada joylansin? (0–23)', '19', String(r.hour), function (val, c2) {
+            saveSetting({ newsHour: +val.replace(/\D/g, '') }, 'Saqlandi').then(function (ok) { if (ok) { c2(); newsSheet(); } });
+          }, 'numeric');
+        } else if (v) {
+          var x = r.items.filter(function (i) { return i.id === +v.dataset.view; })[0];
+          sheet('<img src="' + x.img + '" style="width:100%;border-radius:16px;display:block">' +
+            '<div style="white-space:pre-line;font-size:14px;line-height:1.45">' + x.text + '</div>' +
+            '<div class="chip bg" style="align-self:flex-start">🔘 ' + esc(x.button) + '</div><button class="soft-btn" data-cancel>Yopish</button>', function () {});
+        } else if (s) {
+          var it = r.items.filter(function (i) { return i.id === +s.dataset.send; })[0];
+          confirmBox((it.sent ? 'Bu post allaqachon joylangan. Yana joylansinmi?' : '«' + it.title + '» postini') + ' @' + r.channel + ' kanaliga joylaysizmi?').then(function (yes) {
+            if (!yes) return;
+            s.disabled = true; s.textContent = '…';
+            api('/api/admin/news/' + it.id + '/send', {}).then(function (res) {
+              if (!res.ok) { haptic('error'); toast(res.message); s.disabled = false; s.textContent = 'Joylash'; return; }
+              haptic('success'); toast('Kanalga joylandi'); close(); newsSheet();
+            });
+          });
+        }
+      });
+    });
+  }
   function textSheet(title, placeholder, value, onSave, mode) {
     sheet('<div style="font-size:22px;font-weight:500">' + esc(title) + '</div>' +
       '<input placeholder="' + esc(placeholder) + '" value="' + esc(value) + '"' + (mode ? ' inputmode="' + mode + '"' : '') + '>' + saveBtns,
@@ -1236,6 +1284,7 @@
           saveSetting({ card: v }, v ? 'Karta saqlandi' : "Karta o'chirildi").then(function (r) { if (r) close(); });
         }, 'numeric');
         break;
+      case 'news-posts': newsSheet(); break;
       case 'news-channel':
         textSheet('Yangiliklar kanali', '@kanal', T.newsChannel ? '@' + T.newsChannel : '', function (v, close) {
           saveSetting({ newsChannel: v }, 'Saqlandi').then(function (r) { if (r) close(); });

@@ -975,6 +975,18 @@ def test_sales_features(tmp_path, monkeypatch):
                 assert (await (await c.post("/api/admin/settings", json={"newsChannel": "x y"}, headers=H(1))).json())["ok"] is False
                 await c.post("/api/admin/settings", json={"newsChannel": "https://t.me/yangi_kanal"}, headers=H(1))
                 assert (await (await c.get("/api/state", headers=H(5))).json())["me"]["channel"] == "yangi_kanal"
+                # tayyor kanal postlari: ro'yxat, qo'lda joylash, avtomatik rejim
+                n = await (await c.get("/api/admin/news", headers=H(1))).json()
+                assert len(n["items"]) == 10 and not any(x["sent"] for x in n["items"]) and n["auto"] is False
+                assert (await c.get("/api/admin/news", headers=H(6))).status == 403
+                assert (await (await c.post("/api/admin/news/3/send", headers=H(1))).json())["ok"] is True
+                n = await (await c.get("/api/admin/news", headers=H(1))).json()
+                assert [x["id"] for x in n["items"] if x["sent"]] == [3]
+                assert (await (await c.post("/api/admin/news/99/send", headers=H(1))).json())["ok"] is False
+                assert (await (await c.post("/api/admin/settings", json={"newsHour": 30}, headers=H(1))).json())["ok"] is False
+                await c.post("/api/admin/settings", json={"newsAuto": True, "newsHour": 9}, headers=H(1))
+                st = await (await c.get("/api/admin/settings", headers=H(1))).json()
+                assert st["newsAuto"] is True and st["newsHour"] == 9
                 monkeypatch.setattr(Api, "total_min", 500)
                 assert (await (await c.get("/api/state", headers=H(5))).json())["total"] is None
 

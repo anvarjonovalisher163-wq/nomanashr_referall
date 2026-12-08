@@ -19,7 +19,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile
 from aiohttp import web
 
-from archa import logic
+from archa import channel_posts, logic
 from archa.config import Pack
 from archa.service import DEFAULT_TEXTS, TEXT_INFO
 
@@ -93,6 +93,8 @@ class AdminApi:
         r.add_post("/api/admin/broadcast", self.broadcast)
         r.add_post("/api/admin/export", self.export)
         r.add_post("/api/admin/backup", self.backup)
+        r.add_get("/api/admin/news", self.news)
+        r.add_post("/api/admin/news/{id:\\d+}/send", self.news_send)
         r.add_get("/api/admin/users", self.users)
         r.add_post("/api/admin/wipe", self.wipe)
         r.add_get("/api/admin/grants", self.grants)
@@ -240,7 +242,7 @@ class AdminApi:
             bundles=[{**b, "full": s.bundle_full(b["items"]),
                       "list": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
                      for b in s.get_bundles()],
-            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel,
+            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel, newsAuto=s.news_auto, newsHour=s.news_hour,
             lastBackup=await self.db.get_setting("last_backup", ""),
             themes=[{"part": p, "id": x["id"], "title": x["title"], "premium": x["premium"],
                      "uzs": s.prices[f"{p}:{x['id']}"].uzs if x["premium"] else 0,
@@ -312,6 +314,11 @@ class AdminApi:
             await s.set_open_at(when)
         if "accepting" in b:
             await s.set_accepting(bool(b["accepting"]))
+        if "newsAuto" in b or "newsHour" in b:
+            hour = b.get("newsHour")
+            if hour is not None and not (isinstance(hour, int) and 0 <= hour <= 23):
+                return fail("Soat 0–23 oralig'ida bo'lsin.")
+            await s.set_news_auto(bool(b.get("newsAuto", s.news_auto)), hour)
         if "newsChannel" in b:
             name = str(b["newsChannel"]).strip().rsplit("/", 1)[-1].lstrip("@")
             if name and not re.fullmatch(r"[A-Za-z0-9_]{4,32}", name):
@@ -647,6 +654,26 @@ class AdminApi:
                         removed += 1
         log.warning("Admin %s tabrik va daromadni tozaladi: %s, %d fayl", me.id, counts, removed)
         return ok(**counts, files=removed, backup=backup.name)
+
+    async def news(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        sent = await self.svc.news_sent()
+        return ok(channel=self.svc.news_channel, auto=self.svc.news_auto, hour=self.svc.news_hour,
+                  items=[{"id": p["id"], "title": p["title"], "text": p["text"], "button": p["button"],
+                          "img": f"/static/img/posts/post-{p['id']}.jpg", "sent": sent.get(str(p["id"]))}
+                         for p in channel_posts.POSTS])
+
+    async def news_send(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        res = await self.svc.news_post(int(request.match_info["id"]))
+        if res == "ok":
+            return ok(sent=(await self.svc.news_sent()).get(request.match_info["id"]))
+        return fail({"nochannel": "Avval «Yangiliklar kanali» username'ini kiriting.",
+                     "nopost": "Bunday post yo'q.",
+                     "forbidden": f"Bot @{self.svc.news_channel} kanalida admin emas — botni kanalga admin qilib, "
+                                  "«Xabar joylash» huquqini bering."}.get(res, "Joylanmadi — server jurnaliga qarang."))
 
     async def backup(self, request: web.Request) -> web.Response:
         me = await self._who(request)
