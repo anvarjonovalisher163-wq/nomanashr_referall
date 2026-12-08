@@ -13,7 +13,7 @@
     msg: { segment: 'all', text: '', button: true, file: null, preview: '' },
     timer: null, jobTimer: null
   };
-  var KINDS = { red: 'qizil shar', gold: 'oltinrang shar', blue: "ko'k shar", green: 'yashil shar', silver: 'kumush shar', pink: 'pushti shar', purple: 'binafsha shar', naqsh: 'naqshli shar', kristall: 'kristall shar', yulduz: 'oltin yulduz' };
+  var KINDS = { red: 'qizil o\'yinchoq', gold: 'oltinrang o\'yinchoq', blue: "ko'k o'yinchoq", green: 'yashil o\'yinchoq', silver: 'kumush o\'yinchoq', pink: 'pushti o\'yinchoq', purple: 'binafsha o\'yinchoq', naqsh: 'naqshli o\'yinchoq', kristall: 'kristall o\'yinchoq', yulduz: 'oltin yulduz' };
   var MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
   if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#F6EEE2'); tg.setBackgroundColor('#F6EEE2'); } catch (e) { /* eski versiya */ } }
@@ -226,8 +226,8 @@
       action('mint', I.mega, "E'lon yuborish", 'Foydalanuvchilarga xabar', 'data-a="tab" data-to="send"') +
       action('peach', I.ball, 'Tilaklar', 'Ko\'rish va shikoyat bo\'lsa yashirish', 'data-a="go-wishes"') +
       action('pink', I.receipt, 'Savdo', 'Kim qayerda to\'xtayapti, chegirma va taymer', 'data-a="go-sales"') +
-      action('yellow', I.ball, 'Sharlar', 'Har birining funksiyasi va animatsiyasi', 'data-a="go-balls"') +
-      action('peach', I.gift, 'Premium sovg\'a', 'Bloggerlarga shar berish — ular video qiladi', 'data-a="go-gifts"') +
+      action('yellow', I.ball, "O'yinchoqlar", 'Har birining funksiyasi va animatsiyasi', 'data-a="go-balls"') +
+      action('peach', I.gift, 'Premium sovg\'a', 'Bloggerlarga o\'yinchoq berish — ular video qiladi', 'data-a="go-gifts"') +
       action('mint', I.grid, 'Kimlar kirdi', 'Ro\'yxat, kunlik o\'sish, kim orqali kelgan', 'data-a="go-users"') +
       action('lilac', I.file, 'Foydalanuvchilar (Excel)', 'CSV fayl botga yuboriladi', 'data-a="export"') +
       '</div>' +
@@ -238,7 +238,7 @@
 
   // =================================================== CHEKLAR
   function orderCard(o, review) {
-    var what = o.bundle ? '<b>' + esc(o.title) + '</b> (' + o.pack + ' ta shar)' : o.pack ? '<b>' + o.pack + ' × ' + esc(o.title.toLowerCase()) + '</b> paketi' : '<b>' + esc(o.title) + '</b> → «' + esc(o.tree || '') + '» archasi';
+    var what = o.bundle ? '<b>' + esc(o.title) + '</b> (' + o.pack + ' ta o\'yinchoq)' : o.pack ? '<b>' + o.pack + ' × ' + esc(o.title.toLowerCase()) + '</b> paketi' : '<b>' + esc(o.title) + '</b> → «' + esc(o.tree || '') + '» archasi';
     var status = { paid: '<span class="chip mint">Tasdiqlangan</span>', rejected: '<span class="chip pink">Rad etilgan</span>' }[o.status] || '';
     return '<div class="card white" style="gap:12px">' +
       '<div class="between"><span class="chip bg">#' + o.id + ' · ' + esc(when(o.created)) + '</span>' +
@@ -260,7 +260,7 @@
         : '<div class="card mint lg" style="gap:6px"><div style="font-size:20px;font-weight:500">Hamma cheklar ko\'rib chiqilgan</div><div class="small sub">Yangi chek kelsa, bot sizga xabar yuboradi.</div></div>')
       : (O.history.length ? O.history.map(function (o) { return orderCard(o, false); }).join('') : '<div class="small muted">Hali to\'lov yo\'q.</div>'));
     return '<div class="screen with-nav">' + top() + '<h1 class="h-light" style="margin-top:6px">Cheklar</h1>' +
-      '<div class="small muted" style="line-height:1.4">Odam kartaga pul o\'tkazib, chek rasmini yuklaydi. Pul kelganini tekshirib tasdiqlang — shar o\'sha zahoti archaga osiladi.</div>' +
+      '<div class="small muted" style="line-height:1.4">Odam kartaga pul o\'tkazib, chek rasmini yuklaydi. Pul kelganini tekshirib tasdiqlang — o\'yinchoq o\'sha zahoti archaga osiladi.</div>' +
       tabs + list + '</div>' + nav('orders');
   }
   function loadReceipts() {
@@ -394,21 +394,21 @@
       '</div>' +
       onlineCard(T.online) +
       '<div class="card white list">' + head("To'lov kartasi (chek bilan)") +
-      linkRow('card', 'Karta raqami', T.card ? T.card.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') : 'kiritilmagan', T.card ? 'Odamlar shu kartaga pul o\'tkazadi' : 'Bo\'sh bo\'lsa premium sharlar sotilmaydi') +
+      linkRow('card', 'Karta raqami', T.card ? T.card.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ') : 'kiritilmagan', T.card ? 'Odamlar shu kartaga pul o\'tkazadi' : 'Bo\'sh bo\'lsa premium o\'yinchoqlar sotilmaydi') +
       linkRow('holder', 'Karta egasi', T.holder || '—', 'To\'lov oynasida ko\'rinadi') +
       linkRow('card-type', 'Karta turi', { uzcard: 'Uzcard', humo: 'Humo' }[T.cardBrand] || "noma'lum",
         T.cardType === 'auto' ? 'Avto: raqamdan aniqlanadi · logo to\'lov oynasida' : 'Qo\'lda tanlangan') +
       linkRow('support', 'Yordam uchun username', T.support ? '@' + T.support : "yo'q", 'Rad etilgan chek xabarida «Adminga yozish» tugmasi') +
       '</div>' +
       themesCard(T.themes || []) +
-      '<div class="card white list">' + head('Premium sharlar va bezaklar narxi') + prices +
+      '<div class="card white list">' + head('Premium o\'yinchoqlar va bezaklar narxi') + prices +
         (T.themePct ? linkRow('theme-pct', "Bezak to'plamlari chegirmasi", T.themePct.tree + '% · ' + T.themePct.bg + '% · ' + T.themePct.all + '%', 'Barcha archalar · barcha fonlar · hammasi birga') : '') + '</div>' +
       '<div class="card white list">' + head("O'sish") +
-        linkRow('ref-goal', "Do'st chaqirish", T.refGoal ? T.refGoal + " do'st = 1 premium shar" : "o'chiq", "Havolasi orqali kelib archa ochgan do'stlar hisoblanadi") +
+        linkRow('ref-goal', "Do'st chaqirish", T.refGoal ? T.refGoal + " do'st = 1 premium o'yinchoq" : "o'chiq", "Havolasi orqali kelib archa ochgan do'stlar hisoblanadi") +
         linkRow('regions', 'Viloyatlar bellashuvi', T.regionsOn ? 'yoqilgan' : "o'chiq",
           T.regionsOn ? (Object.values(T.regionPeople || {}).reduce(function (a, b) { return a + b; }, 0)) + ' kishi viloyat tanlagan · g\'olib 1-yanvarda e\'lon qilinadi' : "Reyting ilovada ko'rinmaydi") +
         linkRow('letters', "O'zimga maktub", (T.letters || 0) + ' ta xat', 'Bot kelasi yangi yil arafasida egasiga yuboradi') + '</div>' +
-      '<div class="card white list">' + head('Shar paketlari') + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
+      '<div class="card white list">' + head("O'yinchoq paketlari") + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
       '<div class="card white list">' + head("Aralash to'plamlar") + (bundles || '<div class="small muted" style="padding:10px 0">To\'plam yo\'q.</div>') + addRow('bundle-add', "To'plam qo'shish") + '</div>' +
       '<div class="card white list">' + head('Majburiy kanal') + channels + addRow('ch-add', "Kanal qo'shish") + '</div>' +
       music +
@@ -478,7 +478,7 @@
       Array.prototype.forEach.call(bg.querySelectorAll('[data-prem]'), function (b) { b.classList.toggle('on', (b.dataset.prem === '1') === st.premium); });
       bg.querySelector('[data-price]').style.display = st.premium ? '' : 'none';
       bg.querySelector('[data-hint]').textContent = st.part === 'tree'
-        ? "Archa rasmi shaffof fonli PNG yoki WebP bo'lsin (orqa foni yo'q). Server o'zi o'lchamga keltiradi, tagiga soya qo'shadi va sharlar joyini hisoblaydi."
+        ? "Archa rasmi shaffof fonli PNG yoki WebP bo'lsin (orqa foni yo'q). Server o'zi o'lchamga keltiradi, tagiga soya qo'shadi va o'yinchoqlar joyini hisoblaydi."
         : "Istalgan tik (vertikal) rasm — 1080×1240 ga kesiladi. Xona yoki iliq interyer yaxshi ko'rinadi.";
     }
     sync();
@@ -498,10 +498,10 @@
     return '<div class="card white list">' + head("Click va Payme (avtomatik)") +
       line('Click', on.click, [['Prepare URL', '/pay/click/prepare'], ['Complete URL', '/pay/click/complete']], 'CLICK_SERVICE_ID, CLICK_MERCHANT_ID, CLICK_SECRET_KEY') +
       line('Payme' + (on.test ? ' (sinov)' : ''), on.payme, [['Endpoint URL', '/pay/payme']], 'PAYME_MERCHANT_ID, PAYME_KEY') +
-      '<div class="tiny muted" style="padding:8px 0 10px;line-height:1.4">Ulangan bo\'lsa, odamlar to\'lagan zahoti shar osiladi — chek tekshirish shart emas. Karta ham kiritilgan bo\'lsa, «yoki kartaga o\'tkazma» varianti qo\'shimcha ko\'rinadi.</div></div>';
+      '<div class="tiny muted" style="padding:8px 0 10px;line-height:1.4">Ulangan bo\'lsa, odamlar to\'lagan zahoti o\'yinchoq osiladi — chek tekshirish shart emas. Karta ham kiritilgan bo\'lsa, «yoki kartaga o\'tkazma» varianti qo\'shimcha ko\'rinadi.</div></div>';
   }
 
-  // =================================================== SHARLAR (funksiya va animatsiya namoyishi)
+  // =================================================== O'YINCHOQLAR (funksiya va animatsiya namoyishi)
   function screenBalls() {
     var T = A.set;
     var body = !T ? loading() : T.balls.map(function (b) {
@@ -513,11 +513,11 @@
         '<div class="row" style="flex-wrap:wrap;gap:6px">' + b.perks.map(function (p) { return '<span class="chip bg">' + esc(p) + '</span>'; }).join('') + '</div>' +
         '<button class="pill-btn" data-a="fx" data-k="' + b.kind + '">▶ Animatsiyani ko\'rish<span class="arrow">' + I.arrow + '</span></button>' +
         '<div class="tiny muted">' + esc(b.anim) + '</div></div>';
-    }).join('') + '<div class="card white" style="gap:8px"><span style="font-weight:600">Bepul sharlar</span>' +
+    }).join('') + '<div class="card white" style="gap:8px"><span style="font-weight:600">Bepul o\'yinchoqlar</span>' +
       '<div class="row" style="gap:10px">' + T.free.map(function (k) { return '<img src="/static/img/ball-' + k + '.png?v=3" alt="" style="width:44px;height:52px;object-fit:contain">'; }).join('') + '</div>' +
       '<div class="tiny muted">Har kishi har archaga 1 ta, oddiy tilak (300 belgi), animatsiyasiz.</div></div>';
-    return '<div class="screen">' + backRow() + '<h1 class="h-light">Sharlar</h1>' +
-      '<div class="small muted" style="line-height:1.4">Hamma premium sharda: uzun tilak va surat. Ustiga har birining o\'z funksiyasi va ochilganda o\'z animatsiyasi bor. Narxlar — Sozlamalar bo\'limida.</div>' + body + '</div>';
+    return '<div class="screen">' + backRow() + '<h1 class="h-light">O\'yinchoqlar</h1>' +
+      '<div class="small muted" style="line-height:1.4">Hamma premium o\'yinchoqda: uzun tilak va surat. Ustiga har birining o\'z funksiyasi va ochilganda o\'z animatsiyasi bor. Narxlar — Sozlamalar bo\'limida.</div>' + body + '</div>';
   }
 
   function screenTexts() {
@@ -634,23 +634,23 @@
   function giftSend(btn) {
     var g = A.gift;
     if (!g.pick && !g.user.trim()) return toast('Kimga sovg\'a qilishni tanlang');
-    if (!giftCount()) return toast('Kamida bitta shar tanlang');
+    if (!giftCount()) return toast('Kamida bitta o\'yinchoq tanlang');
     btn.disabled = true;
     api('/api/admin/grant', { user: g.pick ? String(g.pick.id) : g.user, items: g.items, note: g.note, notify: g.notify }).then(function (r) {
       btn.disabled = false;
       if (!r.ok) return toast(r.message);
       haptic('success');
-      toast('🎁 ' + r.name + ': ' + r.total + ' ta shar berildi' + (g.notify ? (r.sent ? ', xabar yuborildi' : ' (xabar bormadi — botni bloklagan)') : ''));
+      toast('🎁 ' + r.name + ': ' + r.total + ' ta o\'yinchoq berildi' + (g.notify ? (r.sent ? ', xabar yuborildi' : ' (xabar bormadi — botni bloklagan)') : ''));
       A.gift = giftState();
       loadGrants();
     });
   }
   function giftRevoke(id) {
-    confirmBox('Ishlatilmagan sharlar qaytarib olinsinmi? Osib bo\'lingan sharlar archada qoladi.').then(function (yes) {
+    confirmBox('Ishlatilmagan o\'yinchoqlar qaytarib olinsinmi? Osib bo\'lingan o\'yinchoqlar archada qoladi.').then(function (yes) {
       if (!yes) return;
       api('/api/admin/grant/' + id + '/revoke', {}).then(function (r) {
         if (!r.ok) return toast(r.message);
-        toast(r.taken ? r.taken + ' ta shar qaytarib olindi' : 'Hammasi ishlatilgan — qaytaradigan shar qolmagan');
+        toast(r.taken ? r.taken + ' ta o\'yinchoq qaytarib olindi' : 'Hammasi ishlatilgan — qaytaradigan o\'yinchoq qolmagan');
         loadGrants();
       });
     });
@@ -660,7 +660,7 @@
     if (!A.gift) A.gift = giftState();
     var g = A.gift;
     var out = '<div class="screen">' + backRow() + '<h1 class="h-light">Premium sovg\'a</h1>' +
-      '<div class="small muted" style="padding:0 4px;margin-top:-6px;line-height:1.5">Bloggerga sharlar bering — u ularni istalgan do\'stining archasiga to\'lovsiz osadi va video qiladi.</div>';
+      '<div class="small muted" style="padding:0 4px;margin-top:-6px;line-height:1.5">Bloggerga o\'yinchoqlar bering — u ularni istalgan do\'stining archasiga to\'lovsiz osadi va video qiladi.</div>';
     if (!G) return out + loading() + '</div>';
     // 1. kimga
     var who = g.pick
@@ -675,7 +675,7 @@
             '<span class="tiny muted">ID ' + u.id + (u.tree ? ' · 🎄 archasi bor' : '') + '</span></span><span class="chip yellow">Tanlash</span></button>';
         }).join('') : '<div class="small muted">Topilmadi. U avval botga /start bosgan bo\'lishi kerak.</div>') : '');
     out += '<div class="card white" style="gap:10px"><div class="brand" style="font-size:11px;color:var(--muted)">1 · Kimga</div>' + who + '</div>';
-    // 2. sharlar
+    // 2. o'yinchoqlar
     var tiles = G.kinds.map(function (k) {
       var n = g.items[k.kind] || 0;
       return '<div style="background:' + (n ? '#FFF6D6' : 'var(--bg)') + ';border:2px solid ' + (n ? 'var(--yellow)' : 'transparent') + ';border-radius:18px;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:4px">' +
@@ -686,7 +686,7 @@
         '<b style="min-width:16px;text-align:center">' + n + '</b>' +
         '<button data-a="g-step" data-k="' + k.kind + '" data-d="1" style="width:28px;height:28px;border-radius:999px;border:0;background:var(--ink);color:#fff;font-size:18px;cursor:pointer">+</button></span></div>';
     }).join('');
-    out += '<div class="card white" style="gap:10px"><div class="between"><span class="brand" style="font-size:11px;color:var(--muted)">2 · Qaysi sharlar</span>' +
+    out += '<div class="card white" style="gap:10px"><div class="between"><span class="brand" style="font-size:11px;color:var(--muted)">2 · Qaysi o\'yinchoqlar</span>' +
       '<span class="row" style="gap:6px"><button class="chip" data-a="g-all" style="border:0;cursor:pointer">Hammasidan 1 tadan</button>' +
       (giftCount() ? '<button class="chip pink" data-a="g-clear" style="border:0;cursor:pointer">Tozalash</button>' : '') + '</span></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + tiles + '</div></div>';
@@ -694,7 +694,7 @@
     out += '<div class="card white" style="gap:10px"><div class="brand" style="font-size:11px;color:var(--muted)">3 · Izoh (o\'zingiz uchun)</div>' +
       '<input data-g="note" placeholder="Masalan: Instagram @blogger, video 20-dekabrgacha" value="' + esc(g.note) + '" style="border:0;background:var(--bg);border-radius:12px;padding:12px;font:inherit">' +
       row('Botga xabar yuborish', toggle(g.notify, 'g-notify'), 'Sovg\'a haqida — matnini «Bot matnlari»da o\'zgartirasiz') + '</div>' +
-      '<button class="pill-btn" data-a="g-send">🎁 Sovg\'a qilish' + (giftCount() ? ' · ' + giftCount() + ' ta shar' : '') + '<span class="arrow">' + I.check + '</span></button>';
+      '<button class="pill-btn" data-a="g-send">🎁 Sovg\'a qilish' + (giftCount() ? ' · ' + giftCount() + ' ta o\'yinchoq' : '') + '<span class="arrow">' + I.check + '</span></button>';
     // tarix
     var titles = {};
     G.kinds.forEach(function (k) { titles[k.kind] = k.title.toLowerCase(); });
@@ -734,7 +734,7 @@
       '<div class="card mint" style="gap:8px"><div class="small sub">Konversiya</div><div class="num-light" style="font-size:32px">' + conv + '%</div><div class="tiny sub">tilak ochgandan sotib olgangacha</div></div>' +
       '<div class="card peach" style="gap:8px"><div class="small sub">Bugungi savdo</div><div class="num-light" style="font-size:32px">' + num(F.today.uzs) + '</div><div class="tiny sub">so\'m · ' + num(F.today.count) + ' ta buyurtma</div></div>' +
       '</div>';
-    var steps = [['form', 'Tilak oynasini ochdi'], ['pick', 'Premium sharni tanladi'], ['preview', 'Animatsiyani ko\'rdi'], ['checkout', 'To\'lovga o\'tdi'], ['paid', 'To\'ladi']];
+    var steps = [['form', 'Tilak oynasini ochdi'], ['pick', 'Premium o\'yinchoqni tanladi'], ['preview', 'Animatsiyani ko\'rdi'], ['checkout', 'To\'lovga o\'tdi'], ['paid', 'To\'ladi']];
     var max = Math.max(st.form, 1), prev = null;
     var bars = steps.map(function (x) {
       var n = st[x[0]] || 0, w = Math.max(2, Math.round(n / max * 100));
@@ -887,7 +887,7 @@
   }
   function refGoalSheet() {
     sheet('<div style="font-size:22px;font-weight:500">Do\'st chaqirish</div>' +
-      '<div class="small muted">Odamning havolasi orqali kelib, o\'z archasini ochgan shuncha do\'st uchun 1 ta bepul premium shar (Kristall, Naqshli, Musiqali yoki Salyut). 0 — o\'chiq.</div>' +
+      '<div class="small muted">Odamning havolasi orqali kelib, o\'z archasini ochgan shuncha do\'st uchun 1 ta bepul premium o\'yinchoq (Kristall, Naqshli, Musiqali yoki Salyut). 0 — o\'chiq.</div>' +
       '<div class="label">Nechta do\'st</div><input data-goal inputmode="numeric" value="' + (A.set.refGoal || 0) + '">' + saveBtns,
     function (e, el, close) {
       if (!e.target.closest('[data-save]')) return;
@@ -917,7 +917,7 @@
     var balls = T.prices.filter(function (p) { return p.kind.indexOf(':') < 0; });
     var bg = sheet('<div style="font-size:22px;font-weight:500">' + (idx >= 0 ? "To'plamni tahrirlash" : "Yangi to'plam") + '</div>' +
       '<div class="label">Nomi</div><input data-v="title" maxlength="40" placeholder="masalan Do\'stlar to\'plami" value="' + esc(b.title) + '">' +
-      '<div class="label">Sharlar</div><div data-items style="max-height:38vh;overflow:auto"></div>' +
+      '<div class="label">O\'yinchoqlar</div><div data-items style="max-height:38vh;overflow:auto"></div>' +
       '<div class="label">To\'plam narxi (so\'m)</div><input data-v="uzs" inputmode="numeric" placeholder="masalan 39000" value="' + (b.uzs || '') + '">' +
       '<div class="small muted" data-hint></div>' + saveBtns,
     function (e, el, close) {
@@ -932,7 +932,7 @@
       var nb = { id: b.id, title: el.querySelector('[data-v="title"]').value.trim(), items: items,
         uzs: +el.querySelector('[data-v="uzs"]').value.replace(/\D/g, '') };
       if (!nb.title) return toast('Nomini yozing');
-      if (!Object.keys(items).length) return toast('Kamida 1 ta shar tanlang');
+      if (!Object.keys(items).length) return toast('Kamida 1 ta o\'yinchoq tanlang');
       if (idx >= 0) list[idx] = nb; else list.push(nb);
       saveBundles(list, "To'plam saqlandi").then(function (ok) { if (ok) close(); });
     });
@@ -951,7 +951,7 @@
       var full = 0, n = 0;
       balls.forEach(function (p) { var q = items[p.kind] || 0; full += p.uzs * q; n += q; });
       var u = +bg.querySelector('[data-v="uzs"]').value.replace(/\D/g, '') || 0;
-      bg.querySelector('[data-hint]').textContent = n ? n + ' ta shar · bittalab: ' + som(full) + (u && full > u ? ' · chegirma ' + Math.round((1 - u / full) * 100) + '%' : '') : '';
+      bg.querySelector('[data-hint]').textContent = n ? n + ' ta o\'yinchoq · bittalab: ' + som(full) + (u && full > u ? ' · chegirma ' + Math.round((1 - u / full) * 100) + '%' : '') : '';
     }
     bg.addEventListener('input', hint);
     paint();
@@ -962,7 +962,7 @@
       '<div class="row" style="flex-wrap:wrap">' + balls.map(function (p, i) {
         return '<button class="tab' + (i ? '' : ' on') + '" data-kind="' + p.kind + '">' + esc(p.title) + '</button>';
       }).join('') + '</div>' +
-      '<div class="label">Nechta shar</div><input data-v="qty" inputmode="numeric" value="3">' +
+      '<div class="label">Nechta o\'yinchoq</div><input data-v="qty" inputmode="numeric" value="3">' +
       '<div class="label">Paket narxi (so\'m)</div><input data-v="uzs" inputmode="numeric" placeholder="masalan 30000">' +
       '<div class="small muted" data-hint></div>' + saveBtns,
     function (e, el, close) {
@@ -1184,13 +1184,13 @@
       case 'order-no': rejectSheet(el); break;
       case 'order-ok':
         var ok = true;
-        confirmBox(ok ? "To'lov tasdiqlansinmi? Shar darhol archaga osiladi." : "To'lov rad etilsinmi? Odamga xabar boradi.").then(function (yes) {
+        confirmBox(ok ? "To'lov tasdiqlansinmi? O'yinchoq darhol archaga osiladi." : "To'lov rad etilsinmi? Odamga xabar boradi.").then(function (yes) {
           if (!yes) return;
           el.disabled = true;
           api('/api/admin/order/' + el.dataset.id, { decision: ok ? 'ok' : 'no' }).then(function (r) {
             if (!r.ok) { toast(r.message); el.disabled = false; return; }
             haptic('success');
-            toast(ok ? 'Tasdiqlandi — shar osildi' : 'Rad etildi');
+            toast(ok ? 'Tasdiqlandi — o\'yinchoq osildi' : 'Rad etildi');
             loadOrders();
           });
         });

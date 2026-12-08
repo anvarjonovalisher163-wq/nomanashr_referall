@@ -48,7 +48,7 @@ async def _welcome(svc: Service, user_id: int, name: str, owner_id: int | None) 
             await svc.send(
                 user_id,
                 f"🎄 <b>{html.escape(tree['title'])}</b>ning archasi sizni kutmoqda!\n\n"
-                "Unga shisha shar tanlab tilak osing. Tilaklar 1-yanvar soat 00:00 da ochiladi ✨",
+                "Unga shisha o'yinchoq tanlab tilak osing. Tilaklar 1-yanvar soat 00:00 da ochiladi ✨",
                 svc.app_kb("✍️ Tilak yozish", owner_id),
             )
             return
@@ -158,7 +158,7 @@ async def paid(message: Message, svc: Service) -> None:
         await svc.fulfil(order_id)   # o'zi xabar yuboradi
         return
     await _hang_paid(svc, order_id)
-    await message.answer("✅ To'lov qabul qilindi! Sharingiz archaga osildi 🎄")
+    await message.answer("✅ To'lov qabul qilindi! O'yinchog'ingiz archaga osildi 🎄")
 
 
 def _order_from_payload(payload: str) -> int | None:
@@ -180,14 +180,14 @@ def _after(order) -> str:
         return "yangi bezak archangizga qo'yiladi"
     if order["pack_qty"]:
         return "paketingiz faollashadi"
-    return "shar archaga osiladi"
+    return "o'yinchoq archaga osiladi"
 
 
 @router.message(F.photo | F.document)
 async def receipt(message: Message, bot: Bot, svc: Service) -> None:
     order = await svc.db.latest_card_order(message.from_user.id)
     if not order:
-        await message.answer("Hozir chek kutilayotgan buyurtma yo'q. Premium sharni ilovada tanlang 🎄")
+        await message.answer("Hozir chek kutilayotgan buyurtma yo'q. Premium o'yinchoqni ilovada tanlang 🎄")
         return
     file_id = message.photo[-1].file_id if message.photo else message.document.file_id
     if not await svc.db.claim_order(order["id"], ("pending",), status="review", receipt=file_id):
@@ -300,7 +300,7 @@ async def hide(message: Message, command: CommandObject, svc: Service) -> None:
 
 @router.message(Command("refund"))
 async def refund(message: Message, command: CommandObject, bot: Bot, svc: Service) -> None:
-    """/refund <buyurtma_id> — Stars to'lovini qaytaradi (shar archada qoladi, kerak bo'lsa /hide)."""
+    """/refund <buyurtma_id> — Stars to'lovini qaytaradi (o'yinchoq archada qoladi, kerak bo'lsa /hide)."""
     if not svc.is_admin(message.from_user.id):
         return
     raw = (command.args or "").strip()

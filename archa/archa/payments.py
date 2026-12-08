@@ -276,7 +276,7 @@ class Payments:
             await self.db.payme_set(tx_id, state=-1, reason=int(params.get("reason") or 0), cancel_time=now)
             return self._rpc_ok(rid, {"transaction": tx_id, "cancel_time": now, "state": -1})
         if tx["state"] == 2:
-            # Raqamli mahsulot darhol berilgan (shar osilgan / bezak qo'yilgan) — qaytarib bo'lmaydi
+            # Raqamli mahsulot darhol berilgan (o'yinchoq osilgan / bezak qo'yilgan) — qaytarib bo'lmaydi
             return self._rpc_err(rid, -31007, "Buyurtma bajarilgan, bekor qilib bo'lmaydi",
                                  "Заказ выполнен, отмена невозможна", "Order completed, cannot cancel")
         return self._rpc_ok(rid, {"transaction": tx_id, "cancel_time": tx["cancel_time"], "state": tx["state"]})

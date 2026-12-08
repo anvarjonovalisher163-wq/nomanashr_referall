@@ -397,7 +397,7 @@ class Api:
                 await self._extras(w, item)
             items.append(item)
         proof = None
-        if not is_owner:   # ijtimoiy isbot: nechta premium shar osilgan, oxirgisi qachon
+        if not is_owner:   # ijtimoiy isbot: nechta premium o'yinchoq osilgan, oxirgisi qachon
             n, last = await self.db.premium_proof(owner_id)
             proof = {"premium": n, "last": last} if n else None
         reviewing = [] if is_owner else [logic.PREMIUM_TITLES.get(k, k) for k in await self.db.reviewing(viewer_id, owner_id)]
@@ -410,7 +410,7 @@ class Api:
         }
 
     async def _extras(self, w, item: dict) -> None:
-        """Ochilgan tilakning yangi shar imkoniyatlari: sirli muallif, jamoa qatorlari, bashorat."""
+        """Ochilgan tilakning yangi o'yinchoq imkoniyatlari: sirli muallif, jamoa qatorlari, bashorat."""
         kind = w["kind"]
         if logic.has_perk(kind, "fortune"):
             item["fortune"] = logic.fortune(w["id"])
@@ -453,7 +453,7 @@ class Api:
         return names
 
     async def guess(self, request: web.Request) -> web.Response:
-        """Sirli shar: egasi kim yozganini topadi (3 urinish)."""
+        """Sirli o'yinchoq: egasi kim yozganini topadi (3 urinish)."""
         user = await self._user(request)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
@@ -680,7 +680,7 @@ class Api:
         kind = str(body.get("kind", ""))
         premium = kind in logic.PREMIUM_KINDS
         if kind not in logic.FREE_KINDS and not premium:
-            return None, fail("kind", "Sharni tanlang.")
+            return None, fail("kind", "O'yinchoqni tanlang.")
         text = logic.clean_text(body.get("text"), logic.text_limit(kind))
         if len(text) < 3:
             return None, fail("text", "Tilakni yozing.")
@@ -801,16 +801,16 @@ class Api:
             return err
         kind, premium = draft["kind"], draft["premium"]
         if not premium and await self.db.free_wish_exists(owner_id, user.id):
-            return fail("free_used", "Bu archaga bepul sharingizni osgansiz. Yana tilak uchun premium shar tanlang.")
+            return fail("free_used", "Bu archaga bepul o'yinchog'ingizni osgansiz. Yana tilak uchun premium o'yinchoq tanlang.")
         if self._limited(user.id):
             return fail("rate", "Juda ko'p tilak. Birozdan keyin urinib ko'ring.", status=429)
         group = self.svc.group_link(draft["group_code"]) if draft.get("group_code") else None
-        if not premium or self.svc.is_admin(user.id):   # bepul shar; admin uchun hammasi tekin
+        if not premium or self.svc.is_admin(user.id):   # bepul o'yinchoq; admin uchun hammasi tekin
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
             return ok(wish=wish_id, group=group)
         if body.get("pay") == "credit":   # paketdan: to'lovsiz, darhol osiladi
             if not await self.db.use_credit(user.id, kind):
-                return fail("credit", "Paketingizda bu turdagi shar qolmagan.")
+                return fail("credit", "Paketingizda bu turdagi o'yinchoq qolmagan.")
             wish_id = await self.svc.hang_wish(owner_id, user.id, draft)
             return ok(wish=wish_id, group=group, credits=await self.db.credits(user.id))
         return await self._premium(user, owner_id, tree["title"], kind, draft, "card")
@@ -853,8 +853,8 @@ class Api:
             elif await self.db.use_credit(user.id, draft["kind"]):
                 paid_with = "credit"
             else:
-                return fail("gift_premium", "Sovg'a tilakda premium shar faqat paketdan osiladi. "
-                                            "Bepul shar tanlang yoki shar paketini oling.")
+                return fail("gift_premium", "Sovg'a tilakda premium o'yinchoq faqat paketdan osiladi. "
+                                            "Bepul o'yinchoq tanlang yoki o'yinchoq paketini oling.")
         code = "g" + secrets.token_hex(6)
         await self.db.add_gift(code, user.id, draft, paid_with)
         return ok(code=code, link=self.svc.gift_link(code), credits=await self.db.credits(user.id),
@@ -889,7 +889,7 @@ class Api:
         row = await self.db.delete_gift(code, user.id)
         if not row:
             return fail("gift", "Sovg'a topilmadi yoki do'stingiz uni allaqachon olgan.")
-        if row["paid_with"] == "credit":   # paketdan olingan shar qaytariladi
+        if row["paid_with"] == "credit":   # paketdan olingan o'yinchoq qaytariladi
             await self.db.add_credits(user.id, json.loads(row["draft"])["kind"], 1)
         return ok(gifts=await self._gifts(user.id), credits=await self.db.credits(user.id))
 
@@ -925,7 +925,7 @@ class Api:
 
     async def _premium(self, user: WebAppUser, owner_id: int, title: str, kind: str, draft: dict,
                        method: str = "card") -> web.Response:
-        """Premium shar: faqat karta orqali (chek ilova ichida yuklanadi, admin tasdiqlaydi)."""
+        """Premium o'yinchoq: faqat karta orqali (chek ilova ichida yuklanadi, admin tasdiqlaydi)."""
         price = self.svc.prices[kind]
         amount = self.svc.discounted(price.uzs, await self.svc.sale_for(user.id))
         await self.db.track(user.id, "checkout", kind, self._day())
@@ -1033,13 +1033,13 @@ class Api:
         return ok()
 
     async def set_want(self, request: web.Request) -> web.Response:
-        """Archa egasi do'stlaridan qanday shar xohlashini belgilaydi (bo'sh — farqi yo'q)."""
+        """Archa egasi do'stlaridan qanday o'yinchoq xohlashini belgilaydi (bo'sh — farqi yo'q)."""
         user = await self._user(request)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         kind = str((await self._body(request)).get("kind") or "")
         if kind and kind not in logic.PREMIUM_KINDS:
-            return fail("kind", "Sharni tanlang.")
+            return fail("kind", "O'yinchoqni tanlang.")
         if not await self.db.get_tree(user.id):
             return fail("owner", "Archa topilmadi.")
         await self.db.set_want(user.id, kind or None)
@@ -1264,7 +1264,7 @@ class Api:
             and (self._media_dir() / name).is_file()
 
     async def upload_media(self, request: web.Request) -> web.Response:
-        """Premium shar uchun qo'shiq/ovozli tabrik yoki surat. Tilak yuborilganda nomi bilan bog'lanadi."""
+        """Premium o'yinchoq uchun qo'shiq/ovozli tabrik yoki surat. Tilak yuborilganda nomi bilan bog'lanadi."""
         user = await self._user(request)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
@@ -1323,7 +1323,7 @@ class Api:
         return web.FileResponse(path, headers=headers)
 
     async def delete_own(self, request: web.Request) -> web.Response:
-        """Muallif o'z tilagini 1-yanvargacha o'chiradi. Premium shar puli qaytarilmaydi (ilovada ogohlantiriladi)."""
+        """Muallif o'z tilagini 1-yanvargacha o'chiradi. Premium o'yinchoq puli qaytarilmaydi (ilovada ogohlantiriladi)."""
         user = await self._user(request)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)

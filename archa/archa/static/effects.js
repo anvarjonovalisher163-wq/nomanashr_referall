@@ -1,4 +1,4 @@
-/* Har bir premium sharning ochilish animatsiyasi. Ilova (app.js) va admin panel (namoyish) birga ishlatadi.
+/* Har bir premium o'yinchoqning ochilish animatsiyasi. Ilova (app.js) va admin panel (namoyish) birga ishlatadi.
    ArchaFX.play(kind) -> stop() — kind: PREMIUM_KINDS (logic.py) */
 (function () {
   'use strict';

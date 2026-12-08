@@ -336,7 +336,7 @@ class AdminApi:
             p = b["price"] if isinstance(b["price"], dict) else {}
             kind = p.get("kind")
             if kind not in s.prices:
-                return fail("Shar turi topilmadi.")
+                return fail("O'yinchoq turi topilmadi.")
             try:
                 uzs = int(p.get("uzs", s.prices[kind].uzs))
                 stars = int(p.get("stars", s.prices[kind].stars))
@@ -404,7 +404,7 @@ class AdminApi:
         except (TypeError, ValueError):
             return fail("Soni va narxini raqam bilan yozing.")
         if kind not in logic.PREMIUM_KINDS:
-            return fail("Shar turini tanlang.")
+            return fail("O'yinchoq turini tanlang.")
         if not (2 <= qty <= 50 and 500 <= uzs <= 50_000_000):
             return fail("Soni 2–50 orasida, narx 500 so'mdan katta bo'lsin.")
         packs = tuple(p for p in self.svc.packs if not (p.kind == kind and p.qty == qty))
@@ -422,7 +422,7 @@ class AdminApi:
             return fail("To'plamlar ro'yxati noto'g'ri.")
         clean = self.svc._clean_bundles(raw)
         if len(clean) != len(raw):
-            return fail("Har bir to'plamda nom, kamida 1 ta shar va 500 so'mdan katta narx bo'lsin.")
+            return fail("Har bir to'plamda nom, kamida 1 ta o'yinchoq va 500 so'mdan katta narx bo'lsin.")
         await self.svc.set_bundles(clean)
         return ok()
 
@@ -585,7 +585,7 @@ class AdminApi:
             if kind in logic.PREMIUM_KINDS and 0 < qty <= 50:
                 items[kind] = qty
         if not items:
-            return fail("Kamida bitta shar tanlang.")
+            return fail("Kamida bitta o'yinchoq tanlang.")
         note = str(body.get("note", "")).strip()[:200]
         await self.db.add_grant(who["user_id"], items, note, me.id)
         sent = False
@@ -677,7 +677,7 @@ class AdminApi:
 
     # ----------------------------------------------------------------- musiqa
     async def upload_theme(self, request: web.Request) -> web.Response:
-        """Yangi fon yoki archa: rasm serverda qayta ishlanadi (o'lcham, soya, shar joylari)."""
+        """Yangi fon yoki archa: rasm serverda qayta ishlanadi (o'lcham, soya, o'yinchoq joylari)."""
         from archa.custom_themes import ThemeError
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)

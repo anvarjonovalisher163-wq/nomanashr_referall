@@ -1,4 +1,4 @@
-"""Sof qoidalar: sharlar katalogi, matnni tekshirish, topishmoq javobini solishtirish."""
+"""Sof qoidalar: o'yinchoqlar katalogi, matnni tekshirish, topishmoq javobini solishtirish."""
 from __future__ import annotations
 
 import re
@@ -11,17 +11,17 @@ PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yul
                  "atirgul", "maktub", "medalyon", "uzuk", "ikkimiz")
 ROMANTIC_KINDS = ("atirgul", "maktub", "medalyon", "uzuk", "ikkimiz")   # juftliklar uchun bezaklar
 PREMIUM_TITLES = {
-    "naqsh": "Naqshli shar", "kristall": "Kristall shar", "musiqa": "Musiqali shar",
-    "surat": "Suratli shar", "yurak": "Yurakli shar", "salyut": "Salyut shari", "yulduz": "Oltin yulduz",
-    "sirli": "Sirli shar", "jamoa": "Jamoaviy shar", "kapsula": "Vaqt kapsulasi", "qor": "Qorli shar",
-    "pochta": "Pochta shari", "bashorat": "Bashorat shari", "video": "Video shar",
+    "naqsh": "Naqshli o'yinchoq", "kristall": "Kristall o'yinchoq", "musiqa": "Musiqali o'yinchoq",
+    "surat": "Suratli o'yinchoq", "yurak": "Yurakli o'yinchoq", "salyut": "Salyut o'yinchog'i", "yulduz": "Oltin yulduz",
+    "sirli": "Sirli o'yinchoq", "jamoa": "Jamoaviy o'yinchoq", "kapsula": "Vaqt kapsulasi", "qor": "Qorli o'yinchoq",
+    "pochta": "Pochta o'yinchog'i", "bashorat": "Bashorat o'yinchog'i", "video": "Video o'yinchoq",
     "atirgul": "Shisha atirgul", "maktub": "Sevgi maktubi", "medalyon": "Bizning tarix",
     "uzuk": "Savol uzugi", "ikkimiz": "Ikkimiz",
 }
-# Har bir premium sharning imkoniyatlari. Hammasida: uzun tilak (long) va surat (photo).
+# Har bir premium o'yinchoqning imkoniyatlari. Hammasida: uzun tilak (long) va surat (photo).
 # Ustiga: card — naqshli otkritka ramkasi, shine — archada yaltiraydi, audio — qo'shiq/ovozli tabrik,
 #   album — 3 tagacha surat, fireworks — ochilganda salyut, top — archa tepasida, birinchi ochiladi.
-# Ochilish animatsiyasi har bir sharda o'ziga xos (app.js: EFFECTS[kind]).
+# Ochilish animatsiyasi har bir o'yinchoqda o'ziga xos (app.js: EFFECTS[kind]).
 BASE_PERKS = ("long", "photo")
 PERKS = {
     "naqsh": BASE_PERKS + ("card",),
@@ -138,7 +138,7 @@ FORTUNES = (
 )
 
 # Archa bezaklari: fon va archa ko'rinishi. Bepullari hammaga ochiq, premiumi bir marta sotib olinadi.
-# Buyurtma turi: "bg:<id>" yoki "tree:<id>" (narxlari PREMIUM sharlar bilan bir joyda, admin o'zgartiradi).
+# Buyurtma turi: "bg:<id>" yoki "tree:<id>" (narxlari PREMIUM o'yinchoqlar bilan bir joyda, admin o'zgartiradi).
 THEMES = {
     "bg": (("xona", "Iliq xona", False), ("oq", "Oq xona", False), ("kamin", "Kaminli zal", True),
            ("kutubxona", "Kutubxona", True), ("mehmonxona", "O'zbek mehmonxonasi", True)),
@@ -304,7 +304,7 @@ DEFAULT_BUNDLES = (
 
 
 def clean_bundle_items(items) -> dict[str, int]:
-    """{tur: soni} — faqat premium sharlar, har biri 1–50."""
+    """{tur: soni} — faqat premium o'yinchoqlar, har biri 1–50."""
     out: dict[str, int] = {}
     if not isinstance(items, dict):
         return out
@@ -335,8 +335,8 @@ def bundle_price(full: int, pct: int) -> int:
 
 
 # ------------------------------------------------------------ do'st chaqirish
-REF_GOAL = 10                                          # shuncha do'st archa ochsa — 1 premium shar
-REF_KINDS = ("kristall", "naqsh", "musiqa", "salyut")  # sovg'a sifatida tanlanadigan sharlar
+REF_GOAL = 10                                          # shuncha do'st archa ochsa — 1 premium o'yinchoq
+REF_KINDS = ("kristall", "naqsh", "musiqa", "salyut")  # sovg'a sifatida tanlanadigan o'yinchoqlar
 
 # --------------------------------------------------------- viloyatlar bellashuvi
 REGIONS = (
@@ -346,7 +346,7 @@ REGIONS = (
     ("sirdaryo", "Sirdaryo"), ("navoiy", "Navoiy"), ("qoraqalpogiston", "Qoraqalpog'iston"), ("chet", "Chet elda"),
 )
 REGION_NAMES = dict(REGIONS)
-REGION_PREMIUM_PTS = 5   # premium shar shuncha ochko
+REGION_PREMIUM_PTS = 5   # premium o'yinchoq shuncha ochko
 
 
 def region_board(points: dict[str, int]) -> list[dict]:

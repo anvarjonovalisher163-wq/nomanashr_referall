@@ -1057,7 +1057,7 @@ def test_reject_reasons(tmp_path, monkeypatch):
                 r = await (await c.post(f"/api/admin/order/{o1}", json={"decision": "no", "reason": "amount"}, headers=H(1))).json()
                 assert r["ok"]
                 uid, text, kb = sent[-1]
-                assert uid == 6 and "Kristall shar" in text and "so'm" in text and "paket" in text
+                assert uid == 6 and "Kristall o'yinchoq" in text and "so'm" in text and "paket" in text
                 btns = [b for row in kb.inline_keyboard for b in row]
                 assert "?t=5" in btns[0].web_app.url and btns[1].url == "https://t.me/alisheranvar"
 

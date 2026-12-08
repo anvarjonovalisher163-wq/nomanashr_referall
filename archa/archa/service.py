@@ -42,36 +42,36 @@ DEFAULT_TEXTS = {
     "welcome": ("Salom, {name}! 🎄\n\nO'z Yangi yil archangizni yarating va havolani do'stlaringizga yuboring. "
                 "Ular archangizga tilak osadi, siz esa ularni <b>1-yanvar soat 00:00</b> da o'qiysiz."),
     "opened": "🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi — sizni <b>{count}</b> ta tilak kutmoqda.",
-    "nudge": ("🎈 Bepul sharingiz <b>{tree}</b> archasiga osildi!\n\n"
-              "Ochig'ini aytsak, qizil shar ham yaxshi… lekin u archada <b>{count}</b> ta shar orasida turibdi 🙈\n"
-              "🎵 <b>Musiqali shar</b> — 1-yanvarda ovozingiz yangraydi\n"
-              "🎆 <b>Salyut shari</b> — ochilganda ekranda salyut\n"
+    "nudge": ("🎈 Bepul o'yinchog'ingiz <b>{tree}</b> archasiga osildi!\n\n"
+              "Ochig'ini aytsak, qizil o'yinchoq ham yaxshi… lekin u archada <b>{count}</b> ta o'yinchoq orasida turibdi 🙈\n"
+              "🎵 <b>Musiqali o'yinchoq</b> — 1-yanvarda ovozingiz yangraydi\n"
+              "🎆 <b>Salyut o'yinchog'i</b> — ochilganda ekranda salyut\n"
               "⭐ <b>Oltin yulduz</b> — archa tepasida, hammadan birinchi ochiladi\n\n"
               "Do'stingiz «buni kim yubordi?!» deb hayratda qolsin 😉"),
     "reject_money": ("🎈 <b>Voy, {ball} yo'lda qolib ketdi…</b>\n\n"
                      "Chekingizni ko'rdik, lekin kartaga pul tushmadi 😔 Balki o'tkazma hali kelmagandir yoki boshqa "
                      "kartaga ketgandir — bank ilovangizni bir tekshirib ko'ring.\n\n"
-                     "{tree} archasida sharingiz uchun joy hali <b>bo'sh turibdi</b> ✨ 1-yanvar 00:00 da "
+                     "{tree} archasida o'yinchog'ingiz uchun joy hali <b>bo'sh turibdi</b> ✨ 1-yanvar 00:00 da "
                      "«buni kim yubordi?!» deb hayratda qolishi uchun yana bir urinish kifoya 😉"),
     "reject_notreceipt": ("📸 <b>Chiroyli surat, lekin bu chek emas</b> 🙂\n\n"
                           "{ball} uchun to'lov chekini kutgan edik — bank ilovasidagi o'tkazma skrinshotini. "
-                          "{tree} archasida sharingiz uchun joy hali bo'sh turibdi ✨\n\n"
-                          "Kartaga o'tkazib, <b>chekni</b> yuboring — admin tasdiqlashi bilan shar osiladi."),
+                          "{tree} archasida o'yinchog'ingiz uchun joy hali bo'sh turibdi ✨\n\n"
+                          "Kartaga o'tkazib, <b>chekni</b> yuboring — admin tasdiqlashi bilan o'yinchoq osiladi."),
     "reject_unclear": ("🧐 <b>Chek biroz xira chiqibdi…</b>\n\n"
                        "Summa va vaqt ko'rinmagani uchun to'lovni tasdiqlay olmadik. Chekning aniq skrinshotini "
                        "qayta yuboring — {ball} {tree} archasida porlashga tayyor turibdi 🌟"),
     "reject_amount": ("🪙 <b>Bir oz yetmay qoldi!</b>\n\n"
                       "{ball} narxi — <b>{amount}</b>, o'tkazmangiz esa kamroq ekan. Qayta to'lab, to'liq chekni yuboring.\n\n"
-                      "💡 Bir nechta do'stga sovg'a qilmoqchimisiz? <b>Shar paketlari</b> arzonroq chiqadi!"),
+                      "💡 Bir nechta do'stga sovg'a qilmoqchimisiz? <b>O'yinchoq paketlari</b> arzonroq chiqadi!"),
     "reject_reused": ("🔁 <b>Bu chek avval ishlatilganga o'xshaydi…</b>\n\n"
-                      "Har bir shar uchun alohida to'lov kerak. {ball} uchun yangi o'tkazma qilib, o'sha chekni "
+                      "Har bir o'yinchoq uchun alohida to'lov kerak. {ball} uchun yangi o'tkazma qilib, o'sha chekni "
                       "yuboring — {tree} archasi sizni kutyapti 🎄"),
     "reject_other": ("😔 <b>{ball} uchun to'lov tasdiqlanmadi</b>\n\n"
                      "Sabab: {reason}\n\n"
-                     "{tree} archasida sharingiz uchun joy hali bo'sh — qayta urinib ko'ring ✨"),
-    "grant": ("🎁 {name}, sizga sovg'a!\n\nSizga premium sharlar sovg'a qilindi:\n{list}\n\n"
+                     "{tree} archasida o'yinchog'ingiz uchun joy hali bo'sh — qayta urinib ko'ring ✨"),
+    "grant": ("🎁 {name}, sizga sovg'a!\n\nSizga premium o'yinchoqlar sovg'a qilindi:\n{list}\n\n"
               "Ularni istalgan do'stingiz archasiga to'lovsiz osishingiz mumkin. "
-              "Shar tanlaganda <b>×</b> belgisi turgan sharlar — sizniki."),
+              "O'yinchoq tanlaganda <b>×</b> belgisi turgan o'yinchoqlar — sizniki."),
 }
 TEXT_INFO = {
     "share": ("Ulashish matni", "Do'stlarga yuborilganda havola bilan birga boradi", []),
@@ -84,8 +84,8 @@ TEXT_INFO = {
     "reject_amount": ("Rad: summa kam", "Admin «Summa kam» deb rad etganda", ["ball", "tree", "amount"]),
     "reject_reused": ("Rad: eski chek", "Admin «Eski yoki boshqa chek» deb rad etganda", ["ball", "tree", "amount"]),
     "reject_other": ("Rad: boshqa sabab", "Admin sababni o'zi yozganda", ["ball", "tree", "amount", "reason"]),
-    "grant": ("Sovg'a xabari", "Admin premium shar sovg'a qilganda (bloggerlar)", ["name", "list"]),
-    "nudge": ("Premiumga undash", "Bepul shar osgan odamga (1- va 3-bepul sharidan keyin)", ["tree", "count"]),
+    "grant": ("Sovg'a xabari", "Admin premium o'yinchoq sovg'a qilganda (bloggerlar)", ["name", "list"]),
+    "nudge": ("Premiumga undash", "Bepul o'yinchoq osgan odamga (1- va 3-bepul o'yinchog'idan keyin)", ["tree", "count"]),
 }
 
 
@@ -120,16 +120,16 @@ class Service:
         self.extra_admins: frozenset[int] = frozenset()
         self.accepting = True
         self.support = "alisheranvar"   # «Adminga yozish» tugmasi: Telegram username (bo'sh — tugma yo'q)
-        self.sale_pct = 0            # premium shar chegirmasi, foiz (0 — yo'q)
+        self.sale_pct = 0            # premium o'yinchoq chegirmasi, foiz (0 — yo'q)
         self.sale_until: datetime | None = None
-        self.sale_first = True       # faqat birinchi premium sharga
+        self.sale_first = True       # faqat birinchi premium o'yinchoqqa
         self.texts: dict[str, str] = {}
         self.job: dict | None = None
         self.music_tracks: list[dict] = []   # [{"f": data/ ichidagi fayl, "n": asl nomi}]
         self.music_on = False
         self.music_volume = 40      # foiz
         self._job_task: asyncio.Task | None = None
-        self.ref_goal = logic.REF_GOAL     # do'st chaqirish: shuncha do'st — 1 premium shar (0 — o'chiq)
+        self.ref_goal = logic.REF_GOAL     # do'st chaqirish: shuncha do'st — 1 premium o'yinchoq (0 — o'chiq)
         self.regions_on = True              # viloyatlar bellashuvi
         self._board: tuple[float, list[dict]] | None = None   # reyting keshi (vaqt, qatorlar)
         self.share_file = None   # web.Api._share_file — archa rasmi (kanal posti uchun)
@@ -532,12 +532,12 @@ class Service:
         name = html.escape((user["full_name"] or "Do'stingiz").split()[0])
         if count % self.ref_goal == 0:
             await self.send(ref, f"🎁 <b>{name}</b> ham archa ochdi — bu sizning {count}-do'stingiz!\n\n"
-                                 "<b>Sovg'a tayyor:</b> bepul premium shar. Ilovada tanlab oling ✨",
+                                 "<b>Sovg'a tayyor:</b> bepul premium o'yinchoq. Ilovada tanlab oling ✨",
                             self.app_kb("🎁 Sovg'ani olish"))
         elif self.ref_goal - count % self.ref_goal <= 3:
             left = self.ref_goal - count % self.ref_goal
             await self.send(ref, f"🎄 <b>{name}</b> sizning havolangiz orqali archa ochdi! "
-                                 f"Bepul premium shargacha yana <b>{left}</b> ta do'st qoldi.")
+                                 f"Bepul premium o'yinchoqqacha yana <b>{left}</b> ta do'st qoldi.")
 
     # ------------------------------------------------------------ viloyatlar
     async def region_board(self) -> list[dict]:
@@ -666,7 +666,7 @@ class Service:
         wish_id = await self.db.add_wish(owner_id, author_id, draft)
         count = await self.db.wish_count(owner_id)
         if draft.get("premium"):
-            title = PREMIUM_TITLES.get(draft["kind"], "Premium shar")
+            title = PREMIUM_TITLES.get(draft["kind"], "Premium o'yinchoq")
             text = (f"✨ Archangizga <b>{title}</b> osildi! Bu tilak 1-yanvarda birinchilardan bo'lib ochiladi.\n"
                     f"Jami tilaklar: <b>{count}</b>")
         else:
@@ -684,7 +684,7 @@ class Service:
         if not draft.get("premium") and await self.db.free_wish_count(author_id) in (1, 3):
             tree = await self.db.get_tree(owner_id)
             await self.send(author_id, self.text("nudge", tree=tree["title"] if tree else "", count=count),
-                            self.app_kb("✨ Premium shar tanlash", owner_id))
+                            self.app_kb("✨ Premium o'yinchoq tanlash", owner_id))
         return wish_id
 
     async def claim_gift(self, code: str, owner_id: int) -> dict | None:
@@ -728,7 +728,7 @@ class Service:
                             "Archani bezash bo'limida xohlaganingizni tanlab qo'yishingiz mumkin.",
                             self.app_kb("🎄 Archamni ko'rish"))
             return
-        if order["kind"] == "bundle":   # aralash to'plam: har bir shar turi hisobga tushadi
+        if order["kind"] == "bundle":   # aralash to'plam: har bir o'yinchoq turi hisobga tushadi
             d = json.loads(order["draft"] or "{}")
             items = {k: int(q) for k, q in (d.get("items") or {}).items() if k in PREMIUM_TITLES}
             for k, q in items.items():
@@ -751,7 +751,7 @@ class Service:
             return
         if order["pack_qty"]:
             await self.db.add_credits(order["buyer_id"], order["kind"], order["pack_qty"])
-            title = PREMIUM_TITLES.get(order["kind"], "premium shar")
+            title = PREMIUM_TITLES.get(order["kind"], "premium o'yinchoq")
             await self.send(order["buyer_id"],
                             f"✅ Paketingiz faollashdi: <b>{order['pack_qty']} ta {title.lower()}</b>!\n"
                             "Ularni istalgan do'stingiz archasiga osishingiz mumkin — to'lovsiz, darhol.",
@@ -759,7 +759,7 @@ class Service:
             return
         wish_id = await self.hang_wish(order["owner_id"], order["buyer_id"], json.loads(order["draft"]))
         await self.db.set_order(order_id, wish_id=wish_id)
-        await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! Sharingiz archaga osildi 🎄",
+        await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! O'yinchog'ingiz archaga osildi 🎄",
                         self.app_kb("🎄 Archani ko'rish", order["owner_id"]))
 
     REJECT_REASONS = ("money", "notreceipt", "unclear", "amount", "reused", "other")
@@ -770,7 +770,7 @@ class Service:
         if not await self.db.claim_order(order_id, ("review", "pending"), status="rejected", reject_reason=reason):
             return False
         order = await self.db.order(order_id)
-        title = PREMIUM_TITLES.get(order["kind"], "Premium shar")
+        title = PREMIUM_TITLES.get(order["kind"], "Premium o'yinchoq")
         ball = f"{order['pack_qty']} ta {title.lower()} paketi" if order["pack_qty"] else title
         if order["kind"] in ("bundle", "tbundle"):
             ball = html.escape(json.loads(order["draft"] or "{}").get("title") or "To'plam", quote=False)
@@ -861,7 +861,7 @@ class Service:
             await asyncio.sleep(15)
 
     async def _send_letters(self) -> None:
-        """Pochta shari — 1-yanvarda tilak botga xat bo'lib keladi; vaqt kapsulasi — o'z sanasida xabar."""
+        """Pochta o'yinchog'i — 1-yanvarda tilak botga xat bo'lib keladi; vaqt kapsulasi — o'z sanasida xabar."""
         mail = tuple(k for k in PREMIUM_TITLES if "mail" in PERKS.get(k, ()))
         for i, w in enumerate(await self.db.mail_wishes(mail)):
             await self.db.set_notified(w["id"])
