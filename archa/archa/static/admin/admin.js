@@ -860,7 +860,8 @@
         return '<div style="display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
           '<img data-view="' + x.id + '" src="' + x.img + '" style="width:54px;height:68px;object-fit:cover;border-radius:10px;cursor:pointer;flex:none">' +
           '<span class="grow" style="min-width:0"><b style="display:block">' + x.id + '. ' + esc(x.title) + '</b>' +
-          '<span class="tiny muted">' + (x.sent ? '✓ joylangan · ' + esc(x.sent.slice(0, 10)) : 'hali joylanmagan') + '</span></span>' +
+          '<span class="tiny muted">' + (x.sent ? '✓ joylangan · ' + esc(x.sent.slice(0, 10)) : 'hali joylanmagan') + (x.edited ? ' · tahrirlangan' : '') + '</span>' +
+          '<button data-edit="' + x.id + '" style="display:block;margin-top:2px;border:0;background:none;padding:0;font:inherit;font-size:13px;font-weight:700;color:var(--ink);text-decoration:underline;cursor:pointer">✏️ Matnni tahrirlash</button></span>' +
           '<button class="chip ' + (x.sent ? 'bg' : 'yellow') + '" data-send="' + x.id + '" style="border:0;cursor:pointer;font:inherit;font-weight:700">' + (x.sent ? 'Yana' : 'Joylash') + '</button></div>';
       };
       sheet('<div style="font-size:22px;font-weight:500">Kanal postlari</div>' +
@@ -879,11 +880,9 @@
           textSheet('Soat nechada joylansin? (0–23)', '19', String(r.hour), function (val, c2) {
             saveSetting({ newsHour: +val.replace(/\D/g, '') }, 'Saqlandi').then(function (ok) { if (ok) { c2(); newsSheet(); } });
           }, 'numeric');
-        } else if (v) {
-          var x = r.items.filter(function (i) { return i.id === +v.dataset.view; })[0];
-          sheet('<img src="' + x.img + '" style="width:100%;border-radius:16px;display:block">' +
-            '<div style="white-space:pre-line;font-size:14px;line-height:1.45">' + x.text + '</div>' +
-            '<div class="chip bg" style="align-self:flex-start">🔘 ' + esc(x.button) + '</div><button class="soft-btn" data-cancel>Yopish</button>', function () {});
+        } else if (v || e.target.closest('[data-edit]')) {
+          close();
+          newsEdit(r.items.filter(function (i) { return i.id === +(v || e.target.closest('[data-edit]')).dataset[v ? 'view' : 'edit']; })[0]);
         } else if (s) {
           var it = r.items.filter(function (i) { return i.id === +s.dataset.send; })[0];
           confirmBox((it.sent ? 'Bu post allaqachon joylangan. Yana joylansinmi?' : '«' + it.title + '» postini') + ' @' + r.channel + ' kanaliga joylaysizmi?').then(function (yes) {
@@ -897,6 +896,36 @@
         }
       });
     });
+  }
+  function newsEdit(x) {
+    var fc = 'width:100%;border:0;border-radius:16px;padding:12px 14px;font:inherit;background:#fff;color:var(--ink)';
+    var bg = sheet('<div style="font-size:22px;font-weight:500">' + x.id + '. ' + esc(x.title) + '</div>' +
+      '<img src="' + x.img + '" style="width:100%;border-radius:16px;display:block">' +
+      '<div class="label">Post matni</div>' +
+      '<textarea data-t rows="12" maxlength="1500" style="' + fc + ';font-size:15px;line-height:1.45">' + esc(x.raw) + '</textarea>' +
+      '<div class="tiny muted" style="margin-top:-6px">**qalin** va _qiya_ ishlaydi · <span data-n></span>/1024 belgi</div>' +
+      '<div class="label">Tugma matni</div><input data-b maxlength="40" value="' + esc(x.button) + '">' +
+      '<div class="tiny muted" style="margin-top:-6px">Rasmdagi yozuvlar o\'zgarmaydi — faqat rasm ostidagi matn va tugma</div>' +
+      saveBtns + (x.edited ? '<button class="soft-btn" data-reset>Asl matnga qaytarish</button>' : ''),
+    function (e, b, close) {
+      if (e.target.closest('[data-reset]')) {
+        confirmBox('Asl matnga qaytarilsinmi?').then(function (yes) {
+          if (!yes) return;
+          api('/api/admin/news/' + x.id + '/edit', { reset: true }).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            haptic('success'); toast('Asl matn tiklandi'); close(); newsSheet();
+          });
+        });
+      } else if (e.target.closest('[data-save]')) {
+        api('/api/admin/news/' + x.id + '/edit', { text: b.querySelector('[data-t]').value, button: b.querySelector('[data-b]').value }).then(function (r) {
+          if (!r.ok) { haptic('error'); toast(r.message); return; }
+          haptic('success'); toast('Saqlandi'); close(); newsSheet();
+        });
+      }
+    });
+    var ta = bg.querySelector('[data-t]'), n = bg.querySelector('[data-n]');
+    var count = function () { n.textContent = ta.value.replace(/\*\*|(^|\W)_|_(?=\W|$)/g, '$1').length; };
+    ta.addEventListener('input', count); count();
   }
   function textSheet(title, placeholder, value, onSave, mode) {
     sheet('<div style="font-size:22px;font-weight:500">' + esc(title) + '</div>' +

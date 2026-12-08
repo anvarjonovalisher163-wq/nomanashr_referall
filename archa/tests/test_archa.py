@@ -984,6 +984,20 @@ def test_sales_features(tmp_path, monkeypatch):
                 assert [x["id"] for x in n["items"] if x["sent"]] == [3]
                 assert (await (await c.post("/api/admin/news/99/send", headers=H(1))).json())["ok"] is False
                 assert (await (await c.post("/api/admin/settings", json={"newsHour": 30}, headers=H(1))).json())["ok"] is False
+                # post matnini tahrirlash: **qalin** → <b>, asl holiga qaytarish, uzunlik chegarasi
+                n = await (await c.get("/api/admin/news", headers=H(1))).json()
+                assert n["items"][0]["raw"].startswith("🎄 **Do'stlaringiz tilaklari")
+                r = await (await c.post("/api/admin/news/1/edit", json={"text": "**Yangi** matn <x>", "button": "Och"}, headers=H(1))).json()
+                assert r["ok"] is True
+                n = await (await c.get("/api/admin/news", headers=H(1))).json()
+                one = n["items"][0]
+                assert one["text"] == "<b>Yangi</b> matn &lt;x&gt;" and one["button"] == "Och" and one["edited"] is True
+                assert one["raw"] == "**Yangi** matn <x>"
+                assert (await (await c.post("/api/admin/news/1/edit", json={"text": "a" * 1100, "button": "Och"}, headers=H(1))).json())["ok"] is False
+                assert (await (await c.post("/api/admin/news/1/edit", json={"text": "", "button": "Och"}, headers=H(1))).json())["ok"] is False
+                await c.post("/api/admin/news/1/edit", json={"reset": True}, headers=H(1))
+                n = await (await c.get("/api/admin/news", headers=H(1))).json()
+                assert n["items"][0]["edited"] is False and n["items"][0]["button"] == "🎄 Archa ochish — bepul"
                 await c.post("/api/admin/settings", json={"newsAuto": True, "newsHour": 9}, headers=H(1))
                 st = await (await c.get("/api/admin/settings", headers=H(1))).json()
                 assert st["newsAuto"] is True and st["newsHour"] == 9

@@ -309,6 +309,28 @@ class Service:
         except ValueError:
             return {}
 
+    async def news_items(self) -> list[dict]:
+        """Tayyor postlar, admin tahrirlagan matn/tugma bilan (asli channel_posts.py da)."""
+        raw = await self.db.get_setting("news_texts", "")
+        try:
+            edits = json.loads(raw) if raw else {}
+        except ValueError:
+            edits = {}
+        return [{**p, **edits.get(str(p["id"]), {}), "edited": str(p["id"]) in edits} for p in channel_posts.POSTS]
+
+    async def set_news_text(self, post_id: int, text: str | None, button: str | None) -> None:
+        """Matn va tugmani saqlaydi; ikkalasi ham None bo'lsa — asl holiga qaytadi."""
+        raw = await self.db.get_setting("news_texts", "")
+        try:
+            edits = json.loads(raw) if raw else {}
+        except ValueError:
+            edits = {}
+        if text is None and button is None:
+            edits.pop(str(post_id), None)
+        else:
+            edits[str(post_id)] = {"text": text, "button": button}
+        await self.db.set_setting("news_texts", json.dumps(edits, ensure_ascii=False))
+
     def news_link(self) -> str:
         if self.config.app_name:
             return f"https://t.me/{self.bot_username}/{self.config.app_name}"
@@ -316,7 +338,7 @@ class Service:
 
     async def news_post(self, post_id: int) -> str:
         """Tayyor postni kanalga joylaydi: ok | nochannel | nopost | forbidden | fail."""
-        post = channel_posts.BY_ID.get(post_id)
+        post = next((p for p in await self.news_items() if p["id"] == post_id), None)
         if not post:
             return "nopost"
         if not self.news_channel:

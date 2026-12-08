@@ -52,6 +52,13 @@ def _rich(text: str) -> str:
     return re.sub(r"(?<![\w/])_(.+?)_(?!\w)", r"<i>\1</i>", t, flags=re.S)
 
 
+def _unrich(t: str) -> str:
+    """Post HTML'i → tahrirlash uchun oddiy matn (**qalin**, _qiya_)."""
+    t = re.sub(r"<b>(.+?)</b>", r"**\1**", t, flags=re.S)
+    t = re.sub(r"<i>(.+?)</i>", r"_\1_", t, flags=re.S)
+    return html.unescape(t)
+
+
 def _audio_ext(data: bytes) -> str | None:
     if data[4:8] == b"ftyp":
         return "m4a"
@@ -95,6 +102,7 @@ class AdminApi:
         r.add_post("/api/admin/backup", self.backup)
         r.add_get("/api/admin/news", self.news)
         r.add_post("/api/admin/news/{id:\\d+}/send", self.news_send)
+        r.add_post("/api/admin/news/{id:\\d+}/edit", self.news_edit)
         r.add_get("/api/admin/users", self.users)
         r.add_post("/api/admin/wipe", self.wipe)
         r.add_get("/api/admin/grants", self.grants)
@@ -660,9 +668,31 @@ class AdminApi:
             return fail("Faqat adminlar uchun.", 403)
         sent = await self.svc.news_sent()
         return ok(channel=self.svc.news_channel, auto=self.svc.news_auto, hour=self.svc.news_hour,
-                  items=[{"id": p["id"], "title": p["title"], "text": p["text"], "button": p["button"],
+                  items=[{"id": p["id"], "title": p["title"], "text": p["text"], "raw": _unrich(p["text"]),
+                          "button": p["button"], "edited": p["edited"],
                           "img": f"/static/img/posts/post-{p['id']}.jpg", "sent": sent.get(str(p["id"]))}
-                         for p in channel_posts.POSTS])
+                         for p in await self.svc.news_items()])
+
+    async def news_edit(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        pid = int(request.match_info["id"])
+        if pid not in channel_posts.BY_ID:
+            return fail("Bunday post yo'q.")
+        b = await request.json()
+        if b.get("reset"):
+            await self.svc.set_news_text(pid, None, None)
+            return ok()
+        text, button = str(b.get("text") or "").strip(), str(b.get("button") or "").strip()
+        if not text or not button:
+            return fail("Matn va tugma bo'sh bo'lmasin.")
+        rich = _rich(text)
+        if len(html.unescape(re.sub(r"<[^>]+>", "", rich))) > 1024:
+            return fail("Matn juda uzun — Telegram rasm ostiga 1024 belgigacha ruxsat beradi.")
+        if len(button) > 40:
+            return fail("Tugma matni 40 belgigacha bo'lsin.")
+        await self.svc.set_news_text(pid, rich, button)
+        return ok()
 
     async def news_send(self, request: web.Request) -> web.Response:
         if not await self._who(request):
