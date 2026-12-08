@@ -752,9 +752,9 @@
   const NEW_KINDS = ['news', 'ref', 'regions', 'letter', 'packs', 'decor'];
   const NEWS_HINT = 'Juftliklar uchun bezaklar';   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
   const newsUnseen = () => !localStorage.getItem(NEW_KEY);
-  // Archa tepasidagi «Yangiliklar» tugmasi: yangilanishdan keyin 14 kun turadi, ko'rilmagan bo'lsa nuqta yonadi
+  // Chap yuqori burchakdagi «Yangiliklar» tugmasi: yangilanishdan keyin 14 kun turadi, ko'rilmagan bo'lsa nuqta yonadi
   const newsPill = () => (newsUnseen() || isNew('news')
-    ? `<button class="news-pill" data-news><span class="np-ic">${icon('spark')}</span><b>Yangiliklar</b><small>· ${NEWS_HINT}</small>${newsUnseen() ? '<i class="np-dot"></i>' : ''}</button>` : '');
+    ? `<button class="news-pill" data-news aria-label="Yangiliklar: ${NEWS_HINT}">${icon('spark')}${newsUnseen() ? '<i class="np-dot"></i>' : ''}</button>` : '');
   function isNew(k) {
     const at = +localStorage.getItem(NEW_KEY + '-at') || Date.now();
     return NEW_KINDS.includes(k) && Date.now() - at < 14 * 86400000;
