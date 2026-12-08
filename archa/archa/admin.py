@@ -104,6 +104,7 @@ class AdminApi:
         r.add_post("/api/admin/news/{id:\\d+}/send", self.news_send)
         r.add_post("/api/admin/news/{id:\\d+}/edit", self.news_edit)
         r.add_post("/api/admin/news/askadmin", self.news_askadmin)
+        r.add_post("/api/admin/log/askadmin", self.log_askadmin)
         r.add_post("/api/admin/news/auto", self.news_auto)
         r.add_get("/api/admin/role", self.role)
         r.add_post("/api/admin/posters", self.add_poster)
@@ -260,7 +261,7 @@ class AdminApi:
             bundles=[{**b, "full": s.bundle_full(b["items"]),
                       "list": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
                      for b in s.get_bundles()],
-            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel, newsAuto=s.news_auto, newsHour=s.news_hour,
+            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel, logChannel=s.log_title if s.log_chat else "", newsAuto=s.news_auto, newsHour=s.news_hour,
             lastBackup=await self.db.get_setting("last_backup", ""),
             themes=[{"part": p, "id": x["id"], "title": x["title"], "premium": x["premium"],
                      "uzs": s.prices[f"{p}:{x['id']}"].uzs if x["premium"] else 0,
@@ -351,6 +352,9 @@ class AdminApi:
             if hour is not None and not (isinstance(hour, int) and 0 <= hour <= 23):
                 return fail("Soat 0–23 oralig'ida bo'lsin.")
             await s.set_news_auto(bool(b.get("newsAuto", s.news_auto)), hour)
+        if "logChannel" in b:
+            if err := await s.set_log_channel(str(b["logChannel"] or "")):
+                return fail(err)
         if "newsChannel" in b:
             name = str(b["newsChannel"]).strip().rsplit("/", 1)[-1].lstrip("@")
             if name and not re.fullmatch(r"[A-Za-z0-9_]{4,32}", name):
@@ -748,6 +752,14 @@ class AdminApi:
         if not me:
             return fail("Faqat adminlar uchun.", 403)
         if not await self.svc.ask_news_admin(me.id):
+            return fail(f"Bot sizga yozolmadi — avval @{self.svc.bot_username} ga /start bosing.")
+        return ok(bot=self.svc.bot_username)
+
+    async def log_askadmin(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        if not await self.svc.ask_news_admin(me.id, log_chan=True):
             return fail(f"Bot sizga yozolmadi — avval @{self.svc.bot_username} ga /start bosing.")
         return ok(bot=self.svc.bot_username)
 

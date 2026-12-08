@@ -258,20 +258,23 @@ class Database:
     # ------------------------------------------------------------------ users
     async def upsert_user(self, user_id: int, full_name: str, username: str | None,
                           referrer_id: int | None = None) -> bool:
-        """Foydalanuvchini qo'shadi yoki ismini yangilaydi. Yangi bo'lsa True."""
+        """Foydalanuvchini qo'shadi yoki ismini yangilaydi. -> "new" (yangi) | "back" (bloklagan edi, qaytdi) | ""."""
         ref = referrer_id if referrer_id and referrer_id != user_id else None
         cur = await self.conn.execute(
             "INSERT OR IGNORE INTO users (user_id, full_name, username, referrer_id, created_at) VALUES (?, ?, ?, ?, ?)",
             (user_id, full_name, username, ref, now_iso()),
         )
         created = cur.rowcount > 0
+        back = False
         if not created:
+            cur = await self.conn.execute("UPDATE users SET blocked = 0 WHERE user_id = ? AND blocked = 1", (user_id,))
+            back = cur.rowcount > 0
             await self.conn.execute(
-                "UPDATE users SET full_name = ?, username = ?, blocked = 0 WHERE user_id = ?",
+                "UPDATE users SET full_name = ?, username = ? WHERE user_id = ?",
                 (full_name, username, user_id),
             )
         await self.conn.commit()
-        return created
+        return "new" if created else "back" if back else ""
 
     async def get_user(self, user_id: int) -> aiosqlite.Row | None:
         return await self._one("SELECT * FROM users WHERE user_id = ?", user_id)
@@ -287,9 +290,14 @@ class Database:
         await self.conn.execute("UPDATE users SET subscribed = ? WHERE user_id = ?", (int(value), user_id))
         await self.conn.commit()
 
-    async def set_blocked(self, user_id: int) -> None:
-        await self.conn.execute("UPDATE users SET blocked = 1 WHERE user_id = ?", (user_id,))
+    async def user_count(self) -> int:
+        return await self._scalar("SELECT COUNT(*) FROM users") or 0
+
+    async def set_blocked(self, user_id: int) -> bool:
+        """Bloklagan deb belgilaydi. Avval bloklanmagan bo'lsa True (yangi hodisa)."""
+        cur = await self.conn.execute("UPDATE users SET blocked = 1 WHERE user_id = ? AND blocked = 0", (user_id,))
         await self.conn.commit()
+        return cur.rowcount > 0
 
     # ------------------------------------------------------------------ trees
     async def get_tree(self, owner_id: int) -> aiosqlite.Row | None:

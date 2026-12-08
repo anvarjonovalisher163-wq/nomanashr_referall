@@ -6,11 +6,12 @@ import json
 import logging
 
 from aiogram import Bot, F, Router
-from aiogram.enums import ChatType
+from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (
     CallbackQuery,
+    ChatMemberUpdated,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
@@ -62,7 +63,7 @@ async def start(message: Message, command: CommandObject, svc: Service) -> None:
     user = message.from_user
     owner_id = _owner_from(command.args)
     referrer = owner_id if owner_id and await svc.db.get_tree(owner_id) else None
-    await svc.db.upsert_user(user.id, user.full_name, user.username, referrer)
+    await svc.log_joined(user.id, await svc.db.upsert_user(user.id, user.full_name, user.username, referrer), "bot")
     missing = await svc.missing_channels(user.id, fresh=True)
     if missing:
         await message.answer(
@@ -86,6 +87,13 @@ async def start(message: Message, command: CommandObject, svc: Service) -> None:
 async def chat_shared(message: Message, svc: Service) -> None:
     """Kanal/guruh tanlandi — archa posti joylanadi."""
     shared = message.chat_shared
+    if shared.request_id == svc.LOG_REQ:   # log kanal: bot admin bo'ldi — darhol ulaymiz
+        if not svc.is_admin(message.from_user.id):
+            return
+        err = await svc.set_log_channel(str(shared.chat_id))
+        await message.answer(err or f"✅ <b>{html.escape(shared.title or 'Kanal')}</b> log kanal sifatida ulandi.",
+                             reply_markup=ReplyKeyboardRemove())
+        return
     if shared.request_id == svc.NEWS_REQ:   # yangiliklar kanali: bot endi u yerda admin
         await message.answer(f"✅ <b>{html.escape(shared.title or 'Kanal')}</b> — endi postlarni joylay olaman. "
                              "Admin paneldagi «Kanal postlari»ga qayting.", reply_markup=ReplyKeyboardRemove())
@@ -326,3 +334,14 @@ async def fallback(message: Message, svc: Service) -> None:
     user = message.from_user
     await svc.db.upsert_user(user.id, user.full_name, user.username)
     await _welcome(svc, user.id, user.first_name or user.full_name, None)
+
+
+@router.my_chat_member(F.chat.type == ChatType.PRIVATE)
+async def bot_status(event: ChatMemberUpdated, svc: Service) -> None:
+    """Foydalanuvchi botni blokladi yoki blokdan chiqardi (faqat o'z bot rejimida keladi)."""
+    user = event.from_user
+    status = event.new_chat_member.status
+    if status in (ChatMemberStatus.KICKED, ChatMemberStatus.LEFT):
+        await svc.mark_blocked(user.id)
+    elif status == ChatMemberStatus.MEMBER:
+        await svc.log_joined(user.id, await svc.db.upsert_user(user.id, user.full_name, user.username), "bot")

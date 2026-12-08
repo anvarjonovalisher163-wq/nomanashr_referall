@@ -403,6 +403,7 @@
         T.cardType === 'auto' ? 'Avto: raqamdan aniqlanadi · logo to\'lov oynasida' : 'Qo\'lda tanlangan') +
       linkRow('news-posts', 'Kanal postlari', T.newsAuto ? 'har kuni ' + T.newsHour + ':00' : 'qo\'lda', "Tayyor rasmli postlar — bot kanalga o'zi joylaydi") +
       linkRow('news-channel', 'Yangiliklar kanali', T.newsChannel ? '@' + T.newsChannel : "yo'q", "Ilovada «Yana» bo'limida «Kanalimiz» qatori") +
+      linkRow('log-channel', 'Log kanal', T.logChannel || 'ulanmagan', "Kim kirdi (kim orqali), archa, tilak, to'lov, kim blokladi — hammasi shu kanalga") +
       linkRow('support', 'Yordam uchun username', T.support ? '@' + T.support : "yo'q", 'Rad etilgan chek xabarida «Adminga yozish» tugmasi') +
       '</div>' +
       themesCard(T.themes || []) +
@@ -1356,6 +1357,29 @@
       case 'news-channel':
         textSheet('Yangiliklar kanali', '@kanal', T.newsChannel ? '@' + T.newsChannel : '', function (v, close) {
           saveSetting({ newsChannel: v }, 'Saqlandi').then(function (r) { if (r) close(); });
+        });
+        break;
+      case 'log-channel':
+        sheet('<div style="font-size:22px;font-weight:500">Log kanal</div>' +
+          '<div class="tiny muted" style="line-height:1.5">1) Yopiq kanal oching. 2) «Botni kanalga admin qilish»ni bosing — bot sizga tugma yuboradi, kanalni tanlang. ' +
+          'Shu bilan kanal o\'zi ulanadi.<br>Yoki botni qo\'lda admin qilib, kanal <b>@username</b> yoki <b>-100…</b> ID sini yozing.</div>' +
+          '<input placeholder="@kanal yoki -1001234567890" value="">' +
+          '<button class="soft-btn" data-logadmin>Botni kanalga admin qilish</button>' + saveBtns +
+          (T.logChannel ? '<button class="soft-btn" data-logoff style="color:#b3261e">Log kanalni uzish</button>' : ''),
+        function (e, bg, close) {
+          if (e.target.closest('[data-logadmin]')) {
+            api('/api/admin/log/askadmin', {}).then(function (r) {
+              if (!r.ok) { toast(r.message); return; }
+              toast('Botga o\'ting — u «Kanalni tanlash» tugmasini yubordi');
+              if (tg && tg.openTelegramLink && r.bot) tg.openTelegramLink('https://t.me/' + r.bot);
+            });
+          } else if (e.target.closest('[data-save]')) {
+            var v = bg.querySelector('input').value.trim();
+            if (!v) { toast('Kanalni yozing'); return; }
+            saveSetting({ logChannel: v }, 'Log kanal ulandi').then(function (r) { if (r) close(); });
+          } else if (e.target.closest('[data-logoff]')) {
+            saveSetting({ logChannel: '' }, 'Log kanal uzildi').then(function (r) { if (r) close(); });
+          }
         });
         break;
       case 'support':

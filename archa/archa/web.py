@@ -296,7 +296,9 @@ class Api:
         key = (user.full_name, user.username)
         if self.svc.seen.get(user.id) == key:
             return
-        await self.db.upsert_user(user.id, user.full_name, user.username, referrer)
+        status = await self.db.upsert_user(user.id, user.full_name, user.username, referrer)
+        if status:
+            await self.svc.log_joined(user.id, status, "ilova")
         if len(self.svc.seen) > 200_000:
             self.svc.seen.clear()
         self.svc.seen[user.id] = key

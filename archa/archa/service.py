@@ -123,6 +123,9 @@ class Service:
         self.news_auto = False   # tayyor postlarni har kuni kanalga avtomatik joylash
         self.news_hour = 19
         self.news_channel = "archam_tilaklar"   # ilovadagi «Kanalimiz» (bo'sh — ko'rinmaydi)
+        self.log_chat = 0          # log kanal: kim kirdi (kim orqali), archa, tilak, to'lov, blok (0 — o'chiq)
+        self.log_title = ""
+        self._logq: list[str] = []
         self.support = "alisheranvar"   # «Adminga yozish» tugmasi: Telegram username (bo'sh — tugma yo'q)
         self.sale_pct = 0            # premium o'yinchoq chegirmasi, foiz (0 — yo'q)
         self.sale_until: datetime | None = None
@@ -170,6 +173,8 @@ class Service:
         self.accepting = (await g("accepting", "1")) != "0"
         self.support = await g("support", self.support)
         self.news_channel = await g("news_channel", self.news_channel)
+        self.log_chat = int(await g("log_chat", "0") or 0)
+        self.log_title = await g("log_title", "")
         self.news_auto = (await g("news_auto", "0")) == "1"
         self.news_hour = int(await g("news_hour", "19") or 19)
         if v := await g("sale", None):
@@ -487,6 +492,8 @@ class Service:
         try:
             await self.bot.send_chat_action(user_id, "typing")
         except TelegramForbiddenError:
+            if await self.db.get_user(user_id):   # botni bloklagan
+                await self.mark_blocked(user_id)
             return False
         except TelegramAPIError as exc:   # "chat not found" — hali hech qachon yozishmagan
             if "chat not found" in str(exc).lower():
@@ -516,7 +523,7 @@ class Service:
             except TelegramRetryAfter as exc:
                 await asyncio.sleep(exc.retry_after + 0.5)
             except TelegramForbiddenError:
-                await self.db.set_blocked(user_id)
+                await self.mark_blocked(user_id)
                 self.writable.discard(user_id)
                 self.seen.pop(user_id, None)   # qaytib kirsa — «bloklagan» belgisi olinadi
                 return "blocked"
@@ -634,6 +641,9 @@ class Service:
     async def tree_created(self, user_id: int) -> None:
         """Yangi archa: uni taklif qilgan do'stga hisob (har N-chisida sovg'a xabari)."""
         user = await self.db.get_user(user_id)
+        tree = await self.db.get_tree(user_id)
+        await self.log(f"🎄 <b>Archa ochdi:</b> {await self.who(user_id)}"
+                       + (f" — «{html.escape(tree['title'])}»" if tree else ""))
         ref = user["referrer_id"] if user else None
         if not ref or not self.ref_goal:
             return
@@ -694,7 +704,7 @@ class Service:
         return InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text="🎁 Tilak yozish", url=self.tree_link(owner_id))]])
 
-    CH_REQ, GR_REQ, NEWS_REQ = 701, 702, 703   # request_chat id: kanal / guruh / yangiliklar kanali (admin)
+    CH_REQ, GR_REQ, NEWS_REQ, LOG_REQ = 701, 702, 703, 704   # request_chat id: kanal / guruh / yangiliklar / log kanali
 
     async def ask_channel(self, user_id: int) -> None:
         """Bot chatiga Telegram'ning o'z «kanal/guruh tanlash» tugmalari: bot o'zini post huquqi bilan qo'shadi."""
@@ -725,7 +735,99 @@ class Service:
         except TelegramAPIError as exc:
             log.warning("Kanal tanlash tugmasi yuborilmadi (%s): %s", user_id, exc)
 
-    async def ask_news_admin(self, user_id: int) -> bool:
+    # ------------------------------------------------------------- log kanal
+    async def who(self, user_id: int, user=None) -> str:
+        """Log uchun: bosiladigan ism, @username va ID."""
+        user = user or await self.db.get_user(user_id)
+        name = html.escape(((user["full_name"] if user else "") or "Noma'lum")[:40])
+        un = f" @{user['username']}" if user and user["username"] else ""
+        return f'<a href="tg://user?id={user_id}">{name}</a>{un} <code>{user_id}</code>'
+
+    async def log(self, line: str) -> None:
+        """Log kanalga qator qo'shadi — log_loop har bir necha soniyada bitta xabar qilib yuboradi."""
+        if not self.log_chat:
+            return
+        if len(self._logq) < 5000:
+            self._logq.append(line)
+
+    async def log_joined(self, user_id: int, status: str, via: str = "ilova") -> None:
+        """upsert_user natijasi: yangi foydalanuvchi (kim orqali) yoki bloklab qaytgan."""
+        if not status or not self.log_chat:
+            return
+        user = await self.db.get_user(user_id)
+        if status == "back":
+            await self.log(f"🔓 <b>Qaytdi</b> (blokdan chiqardi): {await self.who(user_id, user)}")
+            return
+        ref = user["referrer_id"] if user else None
+        src = f"\n   ↳ <b>kim orqali:</b> {await self.who(ref)}" if ref else "\n   ↳ o'zi kirdi"
+        n = await self.db.user_count()
+        await self.log(f"🆕 <b>Yangi</b> ({via}{f' · {n}-chi' if n else ''}): {await self.who(user_id, user)}{src}")
+
+    async def mark_blocked(self, user_id: int) -> None:
+        if await self.db.set_blocked(user_id):
+            await self.log(f"⛔ <b>Blokladi:</b> {await self.who(user_id)}")
+
+    async def log_loop(self) -> None:
+        """Navbatdagi log qatorlarini bitta xabarga yig'ib yuboradi (Telegram limitiga tushmaslik uchun)."""
+        while True:
+            await asyncio.sleep(4)
+            if not self._logq or not self.log_chat:
+                continue
+            chunk, size = [], 0
+            while self._logq and size + len(self._logq[0]) < 3800:
+                line = self._logq.pop(0)
+                chunk.append(line)
+                size += len(line) + 1
+            if not chunk:   # bitta juda uzun qator
+                chunk = [self._logq.pop(0)[:3800]]
+            if self.bot is None:
+                log.info("[dev] log -> %s:\n%s", self.log_chat, "\n".join(chunk))
+                continue
+            try:
+                await self.bot.send_message(self.log_chat, "\n".join(chunk), disable_notification=True,
+                                            disable_web_page_preview=True)
+            except TelegramRetryAfter as exc:
+                self._logq[:0] = chunk
+                await asyncio.sleep(exc.retry_after + 1)
+            except TelegramAPIError as exc:
+                log.warning("Log kanalga yuborilmadi (%s): %s", self.log_chat, exc)
+                await asyncio.sleep(30)
+            except Exception:  # noqa: BLE001
+                log.exception("Log xatosi")
+
+    async def set_log_channel(self, raw: str) -> str | None:
+        """@username, t.me/username yoki -100… ID. Bot u yerda yoza olishi kerak. -> xato matni yoki None."""
+        raw = (raw or "").strip().rsplit("/", 1)[-1]
+        if not raw:
+            self.log_chat, self.log_title = 0, ""
+            await self.db.set_setting("log_chat", "0")
+            await self.db.set_setting("log_title", "")
+            return None
+        if raw.lstrip("-").isdigit():
+            target: int | str = int(raw)
+        elif re.fullmatch(r"@?[A-Za-z0-9_]{4,32}", raw):
+            target = "@" + raw.lstrip("@")
+        else:
+            return "Kanal username yoki ID noto'g'ri (masalan: @archa_log yoki -1001234567890)."
+        if self.bot is None:
+            chat_id, title = (target if isinstance(target, int) else -100), str(target)
+        else:
+            try:
+                chat = await self.bot.get_chat(target)
+                await self.bot.send_message(chat.id, "✅ <b>Log kanal ulandi.</b> Bu yerga kim kirgani (kim orqali), "
+                                                     "archa, tilak, to'lov va bloklaganlar yozib boriladi.",
+                                            disable_notification=True)
+            except TelegramAPIError as exc:
+                log.warning("Log kanal ulanmadi (%s): %s", target, exc)
+                return ("Bot bu kanalga yoza olmadi. Botni kanalga admin qiling (post joylash huquqi bilan) "
+                        "va qayta urinib ko'ring.")
+            chat_id, title = chat.id, chat.title or str(target)
+        self.log_chat, self.log_title = chat_id, title
+        await self.db.set_setting("log_chat", str(chat_id))
+        await self.db.set_setting("log_title", title)
+        return None
+
+    async def ask_news_admin(self, user_id: int, log_chan: bool = False) -> bool:
         """Adminga «Kanalni tanlash» tugmasi: tanlaganda Telegram botni kanalga post huquqi bilan o'zi qo'shadi."""
         from aiogram.types import (ChatAdministratorRights, KeyboardButton, KeyboardButtonRequestChat,
                                    ReplyKeyboardMarkup)
@@ -735,13 +837,18 @@ class Service:
                                                          "can_manage_tags")})
         kb = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True, keyboard=[
             [KeyboardButton(text="📢 Kanalni tanlash", request_chat=KeyboardButtonRequestChat(
-                request_id=self.NEWS_REQ, chat_is_channel=True, request_title=True,
+                request_id=self.LOG_REQ if log_chan else self.NEWS_REQ, chat_is_channel=True, request_title=True,
                 user_administrator_rights=rights, bot_administrator_rights=rights))]])
         ch = f"@{self.news_channel}" if self.news_channel else "yangiliklar kanalingiz"
         text = (f"📢 <b>Meni {ch} ga admin qiling</b>\n\n"
                 "Pastdagi «Kanalni tanlash» tugmasini bosing, kanalni tanlang va Telegram so'raganda "
                 "«Ruxsat berish»ni bosing. Faqat post joylash huquqi beriladi.\n\n"
                 "So'ng admin paneldagi «Kanal postlari»ga qayting.")
+        if log_chan:
+            text = ("📋 <b>Meni log kanalingizga admin qiling</b>\n\n"
+                    "Pastdagi «Kanalni tanlash» tugmasini bosing, log kanalni tanlang va «Ruxsat berish»ni bosing. "
+                    "Faqat post joylash huquqi beriladi.\n\n"
+                    "So'ng admin panel → Sozlamalar → «Log kanal»ga kanal username'ini yoki ID'sini yozing.")
         if self.bot is None:
             log.info("[dev] ask_news_admin -> %s", user_id)
             return True
@@ -805,6 +912,9 @@ class Service:
     async def hang_wish(self, owner_id: int, author_id: int, draft: dict) -> int:
         wish_id = await self.db.add_wish(owner_id, author_id, draft)
         count = await self.db.wish_count(owner_id)
+        kind = PREMIUM_TITLES.get(draft.get("kind"), "") if draft.get("premium") else "oddiy"
+        await self.log(f"✍️ <b>Tilak:</b> {await self.who(author_id)} → {await self.who(owner_id)} archasiga "
+                       f"· {html.escape(kind or str(draft.get('kind')))} · jami {count}")
         if draft.get("premium"):
             title = PREMIUM_TITLES.get(draft["kind"], "Premium o'yinchoq")
             text = (f"✨ Archangizga <b>{title}</b> osildi! Bu tilak 1-yanvarda birinchilardan bo'lib ochiladi.\n"
@@ -854,6 +964,14 @@ class Service:
     async def fulfil(self, order_id: int) -> None:
         """To'langan buyurtmani bajaradi (karta tasdig'i yoki Stars to'lovi)."""
         order = await self.db.order(order_id)
+        try:
+            what = PREMIUM_TITLES.get(order["kind"]) or {"tbundle": "Bezaklar to'plami", "bundle": "To'plam"}.get(
+                order["kind"], order["kind"])
+            amount = f"{order['amount']} ⭐" if order["method"] == "stars" else f"{format_uzs(order['amount'])} so'm"
+            await self.log(f"💰 <b>To'lov:</b> {await self.who(order['buyer_id'])} · {html.escape(str(what))} · "
+                           f"{amount} · {html.escape(order['method'] or '')} · #{order_id}")
+        except Exception:  # noqa: BLE001
+            log.exception("To'lov logi yozilmadi")
         if order["kind"] == "tbundle":   # bezak to'plami: hammasi uniki, tanlagani darhol qo'yiladi
             d = json.loads(order["draft"] or "{}")
             for item in d.get("themes") or []:

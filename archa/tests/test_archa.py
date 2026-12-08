@@ -592,6 +592,42 @@ def test_opening_backup(tmp_path, monkeypatch):
     asyncio.run(run())
 
 
+def test_log_channel(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "log.db"))
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        assert await db.upsert_user(5, "Ali", "ali") == "new"
+        await svc.log_joined(5, "new")
+        assert svc._logq == []                       # kanal ulanmagan — hech narsa yig'ilmaydi
+        assert await svc.set_log_channel("x y") is not None
+        assert await svc.set_log_channel("-1001234567890") is None and svc.log_chat == -1001234567890
+        await db.create_tree(5, "Ali")
+        assert await db.upsert_user(6, "Vali", None, referrer_id=5) == "new"
+        await svc.log_joined(6, "new")
+        assert "Yangi" in svc._logq[-1] and "kim orqali" in svc._logq[-1] and "Ali" in svc._logq[-1]
+        assert await db.upsert_user(6, "Vali", None) == ""
+        await svc.mark_blocked(6)
+        await svc.mark_blocked(6)                    # ikkinchi marta — takror yozilmaydi
+        assert sum("Blokladi" in x for x in svc._logq) == 1
+        assert await db.upsert_user(6, "Vali", None) == "back"
+        await svc.tree_created(6)
+        await svc.hang_wish(5, 6, {"author_name": "Vali", "kind": "kaptar", "premium": True, "text": "Salom"})
+        assert any("Archa ochdi" in x for x in svc._logq) and any("Ikki kaptar" in x for x in svc._logq)
+        task = asyncio.create_task(svc.log_loop())
+        await asyncio.sleep(4.5)
+        task.cancel()
+        assert svc._logq == []
+        assert await svc.set_log_channel("") is None and svc.log_chat == 0
+        await db.close()
+
+    asyncio.run(run())
+
+
 def test_users_stats_and_wipe(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "w.db"))
     monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
@@ -975,6 +1011,9 @@ def test_sales_features(tmp_path, monkeypatch):
                 assert st["me"]["channel"] == "archam_tilaklar"
                 assert (await (await c.post("/api/admin/settings", json={"newsChannel": "x y"}, headers=H(1))).json())["ok"] is False
                 await c.post("/api/admin/settings", json={"newsChannel": "https://t.me/yangi_kanal"}, headers=H(1))
+                assert (await (await c.post("/api/admin/settings", json={"logChannel": "@archa_log"}, headers=H(1))).json())["ok"]
+                assert (await (await c.get("/api/admin/settings", headers=H(1))).json())["logChannel"]
+                assert (await (await c.post("/api/admin/log/askadmin", json={}, headers=H(1))).json())["ok"]
                 assert (await (await c.get("/api/state", headers=H(5))).json())["me"]["channel"] == "yangi_kanal"
                 # tayyor kanal postlari: ro'yxat, qo'lda joylash, avtomatik rejim
                 n = await (await c.get("/api/admin/news", headers=H(1))).json()
