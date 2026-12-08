@@ -1441,6 +1441,17 @@ def test_referral_regions_letter(tmp_path, monkeypatch):
                 assert g["board"][0]["id"] == "samarqand" and g["board"][0]["points"] == 2 and g["mine"] == 2
                 assert g["board"][1]["id"] == "andijon" and len(g["board"]) == 14   # chet el reytingda yo'q
 
+                # shaxslar bellashuvi: bepul — faqat archasi bor do'stdan; premium — narxidan (25 000 → 13)
+                await c.get("/api/state?t=100", headers=H(300))
+                await c.post("/api/wish", json={"owner": 100, "kind": "red", "text": "Soxta akkaunt"}, headers=H(300))
+                await db.add_wish(100, 103, {"author_name": "D", "kind": "kaptar", "premium": True, "text": "Seni sevaman"})
+                k = await (await c.get("/api/contest", headers=H(1))).json()
+                assert [(x["id"], x["points"]) for x in k["top"]] == [(100, 14), (1, 2)]
+                assert k["me"]["place"] == 2 and k["me"]["gap"] == 13 and k["top"][0]["name"] == "User100"
+                assert {"uzs": 25000, "pts": 13} in k["tiers"] and k["prizes"]
+                assert logic.short_name("Dilnoza Rahimova") == "Dilnoza R." and logic.wish_points(29900) == 15
+                await svc._broadcast_open()
+
                 # o'zimga maktub: bitta, qisqasi rad
                 assert not (await (await c.post("/api/letter", json={"text": "qisqa"}, headers=H(1))).json())["ok"]
                 r = await (await c.post("/api/letter", json={"text": "Salom, kelajakdagi men! Orzularing ushaldimi?"},

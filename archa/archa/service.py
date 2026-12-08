@@ -151,6 +151,8 @@ class Service:
         self.regions_on = True              # viloyatlar bellashuvi
         self.total_on = True                # archa tepasida «jami N ta tilak yozildi»
         self._board: tuple[float, list[dict]] | None = None   # reyting keshi (vaqt, qatorlar)
+        self._people: tuple | None = None   # shaxslar reytingi keshi (vaqt, qatorlar, o'rinlar)
+        self.contest_prizes = "1-o'rin — barcha bezaklar, 2–3-o'rin — premium o'yinchoq"
         self.share_file = None   # web.Api._share_file — archa rasmi (kanal posti uchun)
         from archa.custom_themes import CustomThemes
         self.custom = CustomThemes(self)
@@ -202,6 +204,7 @@ class Service:
         self.music_volume = int(await g("music_volume", "40") or 40)
         self.ref_goal = int(await g("ref_goal", str(logic.REF_GOAL)) or 0)
         self.regions_on = (await g("regions_on", "1")) != "0"
+        self.contest_prizes = await g("contest_prizes", self.contest_prizes)
         self.total_on = (await g("total_on", "1")) != "0"
         if v := await g("texts", None):
             self.texts = {k: t for k, t in json.loads(v).items() if k in DEFAULT_TEXTS}
@@ -668,6 +671,26 @@ class Service:
             left = self.ref_goal - count % self.ref_goal
             await self.send(ref, f"🎄 <b>{name}</b> sizning havolangiz orqali archa ochdi! "
                                  f"Bepul premium o'yinchoqqacha yana <b>{left}</b> ta do'st qoldi.")
+
+    # ------------------------------------------------------------ bellashuv (shaxslar)
+    def kind_points(self) -> dict[str, int]:
+        """Premium o'yinchoq turi → ochko (admin paneldagi hozirgi narxdan)."""
+        return {k: logic.wish_points(p.uzs) for k, p in self.prices.items() if k in PREMIUM_TITLES and ":" not in k}
+
+    async def contest_board(self) -> tuple[list[dict], dict[int, int]]:
+        """(reyting, egasi → o'rni). 60 soniya keshlanadi."""
+        if self._people and time.monotonic() - self._people[0] < 60:
+            return self._people[1], self._people[2]
+        rows = await self.db.people_points(self.kind_points(), logic.FREE_PTS)
+        board = [{"id": r["owner_id"], "name": logic.short_name(r["full_name"]), "points": int(r["points"]),
+                  "place": i + 1} for i, r in enumerate(rows)]
+        rank = {b["id"]: i for i, b in enumerate(board)}
+        self._people = (time.monotonic(), board, rank)
+        return board, rank
+
+    async def set_contest_prizes(self, text: str) -> None:
+        self.contest_prizes = text
+        await self.db.set_setting("contest_prizes", text)
 
     # ------------------------------------------------------------ viloyatlar
     async def region_board(self) -> list[dict]:
@@ -1199,22 +1222,28 @@ class Service:
         owners = await self.db.tree_owner_ids()
         log.info("Archalar ochildi: %d ta egaga xabar", len(owners))
         kb = self.app_kb("🎆 Tilaklarni o'qish")
-        winner = None
+        top, rank = [], {}
         if self.regions_on:
-            self._board = None
-            board = await self.region_board()
-            winner = board[0] if board and board[0]["points"] else None
+            self._people = None
+            board, rank = await self.contest_board()
+            top = board[:3]
+            if top:
+                lines = [f"{b['place']}. {await self.who(b['id'])} — {b['points']} ochko" for b in top]
+                await self.log("🏆 <b>Bellashuv g'oliblari:</b>\n" + "\n".join(lines))
+        medals = ("🥇", "🥈", "🥉")
         for i, owner in enumerate(owners):
             count = await self.db.wish_count(owner)
             if count:
                 text = self.text("opened", count=count)
             else:
                 text = "🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi. Yangi yilda barcha orzularingiz ushalsin!"
-            if winner:
-                user = await self.db.get_user(owner)
-                mine = user and user["region"] == winner["id"]
-                text += (f"\n\n🏆 Viloyatlar bellashuvi g'olibi — <b>{html.escape(winner['name'])}</b>! "
-                         + ("Siz ham shu g'alabaga hissa qo'shdingiz 🎉" if mine else f"({winner['points']} ochko)"))
+            if top:
+                text += "\n\n🏆 <b>Bellashuv g'oliblari:</b>\n" + "\n".join(
+                    f"{medals[b['place'] - 1]} {html.escape(b['name'])} — {b['points']} ochko" for b in top)
+                if owner in rank:
+                    place = rank[owner] + 1
+                    text += ("\n\n🎉 <b>Tabriklaymiz — siz " + f"{place}-o'rinni oldingiz!</b> Sovg'angiz haqida admin yozadi."
+                             if place <= 3 else f"\n\nSiz <b>{place}-o'rinni</b> egalladingiz.")
             await self.send(owner, text, kb)
             if i % 25 == 24:
                 await asyncio.sleep(1.1)  # Telegram cheklovi: ~30 xabar/soniya

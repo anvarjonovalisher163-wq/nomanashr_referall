@@ -411,8 +411,9 @@
         (T.themePct ? linkRow('theme-pct', "Bezak to'plamlari chegirmasi", T.themePct.tree + '% · ' + T.themePct.bg + '% · ' + T.themePct.all + '%', 'Barcha archalar · barcha fonlar · hammasi birga') : '') + '</div>' +
       '<div class="card white list">' + head("O'sish") +
         linkRow('ref-goal', "Do'st chaqirish", T.refGoal ? T.refGoal + " do'st = 1 premium o'yinchoq" : "o'chiq", "Havolasi orqali kelib archa ochgan do'stlar hisoblanadi") +
-        linkRow('regions', 'Viloyatlar bellashuvi', T.regionsOn ? 'yoqilgan' : "o'chiq",
-          T.regionsOn ? (Object.values(T.regionPeople || {}).reduce(function (a, b) { return a + b; }, 0)) + ' kishi viloyat tanlagan · g\'olib 1-yanvarda e\'lon qilinadi' : "Reyting ilovada ko'rinmaydi") +
+        linkRow('contest-prizes', "Bellashuv sovg'alari", T.contestPrizes ? 'yozilgan' : "yo'q", T.contestPrizes || "Ilovadagi bellashuvda ko'rinadi") +
+        linkRow('regions', 'Bellashuv (shaxslar aro)', T.regionsOn ? 'yoqilgan' : "o'chiq",
+          T.regionsOn ? "Kimning archasi yorqinroq · ochko narxdan · g'oliblar 1-yanvarda e'lon qilinadi" : "Reyting ilovada ko'rinmaydi") +
         linkRow('total', 'Jami tilaklar soni', T.totalOn ? 'yoqilgan' : "o'chiq", T.totalOn ? "Archa tepasida «Hammasi bo'lib N ta tilak yozildi» (500 dan oshganda)" : 'Ilovada ko\'rinmaydi') +
         linkRow('letters', "O'zimga maktub", (T.letters || 0) + ' ta xat', 'Bot kelasi yangi yil arafasida egasiga yuboradi') + '</div>' +
       '<div class="card white list">' + head("O'yinchoq paketlari") + (packs || '<div class="small muted" style="padding:10px 0">Paket yo\'q.</div>') + addRow('pack-add', "Paket qo'shish") + '</div>' +
@@ -1397,6 +1398,11 @@
       case 'card-type': cardTypeSheet(); break;
       case 'theme-pct': themePctSheet(); break;
       case 'ref-goal': refGoalSheet(); break;
+      case 'contest-prizes':
+        textSheet("Bellashuv sovg'alari", "1-o'rin — …, 2–3-o'rin — …", T.contestPrizes || '', function (v, close) {
+          saveSetting({ contestPrizes: v }, 'Saqlandi').then(function (r) { if (r) close(); });
+        });
+        break;
       case 'regions': saveSetting({ regionsOn: !A.set.regionsOn }, A.set.regionsOn ? "Bellashuv o'chirildi" : 'Bellashuv yoqildi'); break;
       case 'total': saveSetting({ totalOn: !A.set.totalOn }, A.set.totalOn ? "Tilaklar soni yashirildi" : "Tilaklar soni ko'rsatiladi"); break;
       case 'letters': toast("Xatlarni hech kim o'qimaydi — faqat egasiga yuboriladi"); break;

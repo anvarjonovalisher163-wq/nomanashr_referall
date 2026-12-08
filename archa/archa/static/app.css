@@ -534,6 +534,7 @@ body.home-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 .lboard .bar { flex: 1; height: 6px; border-radius: 4px; background: rgba(255,255,255,.07); overflow: hidden; }
 .lboard .bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #dcae58, #f5e0ab); }
 .lboard .v { width: 54px; text-align: right; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pod.me b { color: #f1d391; }
 .lboard > div.me { margin: 0 -14px; padding: 9px 14px; background: rgba(241,211,145,.09); border-radius: 12px; }
 .lboard > div.me .nm { color: var(--gold); }
 .reg-you { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: rgba(95,212,154,.08); border: 1px solid rgba(95,212,154,.25); margin-top: 12px; font-size: 13px; line-height: 1.45; }
@@ -759,3 +760,7 @@ body.tabs-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 .pair-cap { margin-top: 10px; font: italic 500 15px Fraunces, serif; color: #f3dcae; letter-spacing: .04em; }
 .wn-dove { width: 300px; height: 200px; display: grid; place-items: center; }
 .wn-dove img { height: 190px; filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .5)) drop-shadow(0 0 18px rgba(255, 220, 230, .35)); animation: rFly 3.4s ease-in-out infinite; }
+.tiers { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 6px; }
+.tiers small { width: 100%; text-align: center; color: var(--muted); font-size: 12px; }
+.tiers span { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.tiers span b { color: #f1d391; font-size: 13px; }

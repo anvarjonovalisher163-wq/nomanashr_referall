@@ -153,6 +153,7 @@ class Api:
         app.router.add_post("/api/ref/claim", self.ref_claim)
         app.router.add_post("/api/region", self.set_region)
         app.router.add_get("/api/regions", self.regions)
+        app.router.add_get("/api/contest", self.contest)
         app.router.add_post("/api/letter", self.save_letter)
         app.router.add_post("/api/channel", self.channel_start)
         AdminApi(self).routes(app)
@@ -952,6 +953,7 @@ class Api:
             "ref": await self.svc.ref_info(user_id),
             "region": (row["region"] if row else None) if self.svc.regions_on else None,
             "regions": [{"id": k, "name": n} for k, n in logic.REGIONS] if self.svc.regions_on else None,
+            "contest": self.svc.regions_on,
             "letter": {"at": letter["deliver_at"], "sent": bool(letter["sent"])} if letter else None,
             "letterAt": self.svc.letter_time().isoformat(),
             "channel": self.svc.news_channel or None,
@@ -995,6 +997,24 @@ class Api:
         return ok(board=await self.svc.region_board(), region=row["region"] if row else None,
                   mine=await self.db.tree_points(user.id, logic.REGION_PREMIUM_PTS),
                   premiumPts=logic.REGION_PREMIUM_PTS, openAt=self.svc.open_at.isoformat())
+
+    async def contest(self, request: web.Request) -> web.Response:
+        """Shaxslar bellashuvi: top-10, o'z o'rni va keyingi o'ringacha qancha ochko yetmayapti."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if not self.svc.regions_on:
+            return fail("off", "Bellashuv o'chirilgan.")
+        board, rank = await self.svc.contest_board()
+        me = None
+        if user.id in rank:
+            i = rank[user.id]
+            me = {**board[i], "gap": board[i - 1]["points"] - board[i]["points"] + 1 if i else 0}
+        tiers = sorted({(p.uzs, logic.wish_points(p.uzs)) for k, p in self.svc.prices.items()
+                        if k in logic.PREMIUM_TITLES and ":" not in k})
+        return ok(top=[{**b, "me": b["id"] == user.id} for b in board[:10]], me=me, total=len(board),
+                  tiers=[{"uzs": u, "pts": p} for u, p in tiers], free=logic.FREE_PTS,
+                  prizes=self.svc.contest_prizes, openAt=self.svc.open_at.isoformat())
 
     async def save_letter(self, request: web.Request) -> web.Response:
         user = await self._user(request)

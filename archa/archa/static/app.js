@@ -723,29 +723,50 @@
   async function contestScreen() {
     const R = S.me.ref;
     const cur = R ? R.count % R.goal : 0;
-    const el = tabScreen('contest', `<div class="eyebrow">Do'stlar va viloyatlar</div>
+    const el = tabScreen('contest', `<div class="eyebrow">Do'stlar va reyting</div>
       <h1 class="h1">Bellashuv</h1>
-      <p class="tab-sub">Do'stlaringizni chaqiring, viloyatingiz uchun ochko yig'ing</p>
+      <p class="tab-sub">Archangizga eng ko'p tilak yig'ing — g'oliblar 1-yanvarda e'lon qilinadi</p>
       ${R ? `<div class="c-card"><div class="c-head"><span class="mi">${icon('users')}</span><div><b>${R.goal} do'st — 1 o'yinchoq bepul</b><small>Havolangiz orqali kirib archa ochganlar hisoblanadi</small></div></div>
         <div class="ref-bar"><i style="width:${Math.round(cur / R.goal * 100)}%"></i></div>
         <div class="c-row"><span>${R.avail ? "<b>Sovg'a tayyor!</b>" : `<b>${cur}/${R.goal}</b> do'st`}</span><button class="btn gold small" data-ref>${R.avail ? "Sovg'ani olish" : 'Batafsil'}</button></div></div>` : ''}
-      <div data-regions>${S.me.regions ? '<div class="c-card c-load">Yuklanmoqda…</div>' : ''}</div>
+      <div data-regions>${S.me.contest ? '<div class="c-card c-load">Yuklanmoqda…</div>' : ''}</div>
       <button class="btn prime" style="margin-top:4px" data-share>${icon('send')}Do'stlarga yuborish</button>`);
     const ref = el.querySelector('[data-ref]');
     if (ref) ref.onclick = refSheet;
     el.querySelector('[data-share]').onclick = () => S.myTree && shareTree(S.myTree);
-    if (!S.me.regions) return;
+    if (!S.me.contest) return;
     const box = el.querySelector('[data-regions]');
-    if (!S.me.region) {
-      box.innerHTML = `<div class="c-card"><div class="c-head"><span class="mi">${icon('trophy')}</span><div><b>Viloyatlar bellashuvi</b><small>Qaysi viloyat archalari yorqinroq? Viloyatingizni tanlang</small></div></div>
-        <button class="btn gold small" style="width:100%;margin-top:12px" data-pick>Viloyatni tanlash</button></div>`;
-      box.querySelector('[data-pick]').onclick = () => regionPick(contestScreen);
-      return;
-    }
-    const r = await api('GET', '/api/regions');
-    if (!r.ok || !document.body.contains(box)) return;
-    box.innerHTML = `<div class="c-card">${regionsHtml(r)}<button class="link" style="width:100%" data-change>Viloyatni o'zgartirish</button></div>`;
-    box.querySelector('[data-change]').onclick = () => regionPick(contestScreen);
+    const r = await api('GET', '/api/contest');
+    if (!document.body.contains(box)) return;
+    box.innerHTML = r.ok ? `<div class="c-card">${contestHtml(r)}</div>` : '';
+  }
+
+  // Shaxslar bellashuvi: top-3 shohsupa, 4–10-o'rinlar, o'z o'rni
+  function contestHtml(r) {
+    const fmt = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ');
+    const T = r.top, top = T.slice(0, 3), max = Math.max(1, (T[0] || {}).points || 1);
+    const days = Math.max(0, Math.ceil((new Date(r.openAt) - Date.now() - clockSkew) / 86400000));
+    const me = r.me;
+    const rest = T.slice(3).concat(me && me.place > 10 ? [{ gap: true }, { ...me, me: true, name: 'Siz' }] : []);
+    const pod = (x, cls, h) => x ? `<div class="pod ${cls}${x.me ? ' me' : ''}">${cls === 'p1' ? `<img src="${IMG}ball-yulduz.png?v=3" alt="">` : ''}<b>${esc(x.name)}</b><small>${fmt(x.points)}</small><div class="blk" style="height:${h}px">${x.place}</div></div>` : '<div class="pod"></div>';
+    const note = !me ? "Archangizga hali ochko yo'q. <b>Havolani do'stlaringizga yuboring</b> — har bir tilak ochko beradi."
+      : me.place === 1 ? `Siz <b>1-o'rindasiz</b>, ${fmt(me.points)} ochko 🥇 O'rningizni saqlab qoling!`
+      : `Siz <b>${me.place}-o'rindasiz</b>, ${fmt(me.points)} ochko. <b>${me.place - 1}-o'ringa ${fmt(me.gap)} ochko</b> yetmayapti.`;
+    const tiers = [['Bepul', r.free]].concat(r.tiers.map((t) => [fmt(t.uzs), t.pts])).map(([a, p]) => `<span>${a}<b>${p}</b></span>`).join('');
+    return `<h2 class="h2 center" style="margin:6px 0 2px">Kimning archasi eng yorqin?</h2>
+      <p class="muted center" style="font-size:12.5px;margin:0">${days ? `G'oliblar 1-yanvar 00:00 da e'lon qilinadi · ${days} kun qoldi` : "G'oliblar aniqlandi 🎉"}</p>
+      ${T.length ? `<div class="podium">${pod(top[1], 'p2', 70)}${pod(top[0], 'p1', 96)}${pod(top[2], 'p3', 54)}</div>` : '<p class="muted center" style="margin:16px 0">Hali hech kim ochko yig\'magan — birinchi bo\'ling!</p>'}
+      ${rest.length ? `<div class="lboard">${rest.map((x) => x.gap ? '<div class="gap">···</div>' : `<div class="${x.me ? 'me' : ''}"><span class="p">${x.place}</span><span class="nm">${esc(x.name)}</span><span class="bar"><i style="width:${Math.max(2, x.points / max * 100)}%"></i></span><span class="v">${fmt(x.points)}</span></div>`).join('')}</div>` : ''}
+      <div class="reg-you">${icon('trophy')}<div>${note}</div></div>
+      ${r.prizes ? `<div class="reg-you" style="margin-top:8px"><span style="font-size:20px;line-height:1">🎁</span><div><b>Sovg'alar:</b> ${esc(r.prizes)}</div></div>` : ''}
+      <div class="tiers"><small>O'yinchoq narxi → ochko</small>${tiers}</div>
+      <p class="muted center" style="font-size:11.5px;margin:0 0 6px">Bepul tilak — faqat yozgan do'stning o'z archasi bo'lsa hisoblanadi</p>`;
+  }
+  async function contestSheet() {
+    const r = await api('GET', '/api/contest');
+    if (!r.ok) return toast(r.message || 'Xatolik');
+    const bg = sheet(`<div class="center eyebrow">Bellashuv</div>${contestHtml(r)}<button class="btn gold" data-close>Yopish</button>`);
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
   }
 
   // Yana: qolgan hamma narsa
@@ -916,10 +937,10 @@
         title: `${R.goal} do'st — 1 o'yinchoq bepul`, text: `Archangiz havolasini yuboring. <b>${R.goal} kishi u orqali kirib, o'z archasini ochsa</b> — premium o'yinchoq sizga sovg'a.`,
         btn: R.avail ? "Sovg'ani olish" : "Do'stlarga yuborish", go: () => (R.avail ? refSheet() : S.myTree && shareTree(S.myTree)) });
     }
-    if (S.me.regions) {
+    if (S.me.contest) {
       slides.push({ vis: `<div class="wn-pod"><div><span>2</span></div><div><img src="${IMG}ball-yulduz.png?v=3" alt=""><span>1</span></div><div><span>3</span></div></div>`,
-        title: 'Viloyatlar bellashuvi', text: "Archangizga osilgan <b>har bir o'yinchoq — viloyatingizga ochko.</b> G'olib viloyat 1-yanvar kechasi e'lon qilinadi.",
-        btn: S.me.region ? "Reytingni ko'rish" : 'Viloyatimni tanlash', go: () => (S.me.region ? regionsSheet() : regionPick(regionsSheet)) });
+        title: 'Bellashuv: kimning archasi yorqinroq?', text: "Archangizga osilgan <b>har bir o'yinchoq — sizga ochko</b>, qimmatrog'i ko'proq. G'oliblar 1-yanvar kechasi e'lon qilinadi.",
+        btn: "Reytingni ko'rish", go: contestSheet });
     }
     if (S.myTree) {
       const u = storyUrl(S.myTree);

@@ -256,7 +256,7 @@ class AdminApi:
             packs=[{"id": p.id, "kind": p.kind, "qty": p.qty, "uzs": p.uzs, "title": logic.PREMIUM_TITLES[p.kind],
                     "full": p.qty * s.prices[p.kind].uzs} for p in s.packs],
             themePct=s.theme_bundle_pct(),
-            refGoal=s.ref_goal, regionsOn=s.regions_on, totalOn=s.total_on, letters=await self.db.letters_count(),
+            refGoal=s.ref_goal, regionsOn=s.regions_on, contestPrizes=s.contest_prizes, totalOn=s.total_on, letters=await self.db.letters_count(),
             regionPeople=await self.db.region_people(),
             bundles=[{**b, "full": s.bundle_full(b["items"]),
                       "list": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
@@ -335,6 +335,8 @@ class AdminApi:
             await s.set_ref_goal(goal)
         if "totalOn" in b:
             await s.set_total_on(bool(b["totalOn"]))
+        if "contestPrizes" in b:
+            await s.set_contest_prizes(str(b["contestPrizes"] or "").strip()[:200])
         if "regionsOn" in b:
             await s.set_regions_on(bool(b["regionsOn"]))
         if "openAt" in b:

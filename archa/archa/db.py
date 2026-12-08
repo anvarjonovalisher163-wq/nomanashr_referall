@@ -679,6 +679,18 @@ class Database:
             "SELECT SUM(CASE WHEN premium = 1 THEN ? ELSE 1 END) FROM wishes WHERE owner_id = ? AND hidden = 0",
             premium_pts, owner_id)
 
+    async def people_points(self, kind_pts: dict[str, int], free_pts: int = 1) -> list[aiosqlite.Row]:
+        """Shaxslar bellashuvi: har bir archa egasining ochkosi (kamayish tartibida).
+        Premium — turi bo'yicha (narxidan); bepul — faqat yozgan odamning o'z archasi bo'lsa (soxta akkauntlarga qarshi)."""
+        cases = " ".join(f"WHEN '{k}' THEN {int(v)}" for k, v in kind_pts.items() if k.isidentifier())
+        prem = f"CASE w.kind {cases} ELSE 5 END" if cases else "5"
+        return await self._all(
+            f"SELECT t.owner_id, u.full_name, t.created_at, SUM(CASE WHEN COALESCE(w.reply_of, 0) != 0 THEN ? WHEN w.premium = 1 THEN {prem} "
+            "WHEN EXISTS (SELECT 1 FROM trees a WHERE a.owner_id = w.author_id) THEN ? ELSE 0 END) AS points "
+            "FROM wishes w JOIN trees t ON t.owner_id = w.owner_id LEFT JOIN users u ON u.user_id = t.owner_id "
+            "WHERE w.hidden = 0 AND w.author_id != w.owner_id "
+            "GROUP BY t.owner_id HAVING points > 0 ORDER BY points DESC, t.created_at ASC", free_pts, free_pts)
+
     async def region_people(self) -> dict[str, int]:
         rows = await self._all("SELECT region, COUNT(*) AS n FROM users WHERE region IS NOT NULL GROUP BY region")
         return {r["region"]: int(r["n"]) for r in rows}

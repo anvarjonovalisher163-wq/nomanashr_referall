@@ -360,6 +360,25 @@ REGION_NAMES = dict(REGIONS)
 REGION_PREMIUM_PTS = 5   # premium o'yinchoq shuncha ochko
 
 
+# ------------------------------------------------------- shaxslar bellashuvi
+FREE_PTS = 1           # bepul o'yinchoq
+PTS_PER_UZS = 2000     # premium: har 2 000 so'mga 1 ochko (yaxlitlanadi)
+
+
+def wish_points(uzs: int) -> int:
+    """Premium o'yinchoq ochkosi narxidan: 9 900 → 5, 14 900 → 7, 19 900 → 10, 24 900 → 12, 29 900 → 15."""
+    return max(FREE_PTS + 1, int(uzs / PTS_PER_UZS + 0.5))
+
+
+def short_name(full: str | None) -> str:
+    """Reyting uchun: «Dilnoza Rahimova» → «Dilnoza R.» (to'liq familiya hammaga ko'rinmasin)."""
+    parts = (full or "").split()
+    if not parts:
+        return "Anonim"
+    first = parts[0][:16]
+    return f"{first} {parts[1][0].upper()}." if len(parts) > 1 and parts[1][:1].isalpha() else first
+
+
 def region_board(points: dict[str, int]) -> list[dict]:
     """Reyting: barcha viloyatlar (chet eldan tashqari), ochko bo'yicha kamayish tartibida."""
     rows = [{"id": k, "name": n, "points": int(points.get(k, 0))} for k, n in REGIONS if k != "chet"]
