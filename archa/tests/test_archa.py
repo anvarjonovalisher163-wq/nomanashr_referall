@@ -1072,3 +1072,37 @@ def test_reject_reasons(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_subscription_gate(tmp_path, monkeypatch):
+    """Majburiy kanalga obuna bo'lmagan odam ilovada hech narsani ko'rmaydi (archalar ham)."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "sub.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        from archa.service import Channel
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        subscribed = {5}
+
+        async def missing(uid, fresh=False):
+            return [] if uid in subscribed else [Channel("@kanal", "Kanal", "https://t.me/kanal")]
+        svc.missing_channels = missing
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Malika"}, headers=H(5))
+                st = await (await c.get("/api/state?t=5", headers=H(6))).json()
+                assert st["ok"] and st["sub"]["tree"] == "Malika" and st["sub"]["channels"][0]["title"] == "Kanal"
+                assert "view" not in st and "myTree" not in st
+                st = await (await c.get("/api/state", headers=H(6))).json()
+                assert st["sub"]["tree"] is None
+                subscribed.add(6)
+                st = await (await c.get("/api/state?t=5", headers=H(6))).json()
+                assert "sub" not in st and st["view"]["title"] == "Malika"
+        finally:
+            await db.close()
+
+    asyncio.run(run())

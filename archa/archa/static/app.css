@@ -403,3 +403,12 @@ body.home-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 .pay-steps .now i { border: 3px solid rgba(240,200,110,.3); border-top-color: #f0c86e; background: none; animation: spin 1s linear infinite; }
 .review-note { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; background: rgba(240,200,110,.14); border: 1px solid rgba(240,200,110,.35); font-size: 13px; line-height: 1.35; }
 .review-note i { width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%; border: 2.5px solid rgba(240,200,110,.3); border-top-color: #f0c86e; animation: spin 1s linear infinite; }
+
+/* Majburiy kanal: butun ilova yopiq */
+.gate { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100vh; }
+.gate-top { position: relative; margin-bottom: -40px; }
+.gate-tree { filter: blur(3px) brightness(.75); pointer-events: none; }
+.gate-lock { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: 54px; text-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.gate-card { position: relative; padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.gate-card .channel { display: flex; align-items: center; gap: 8px; }
+.gate-card .channel small { font-size: 13px; opacity: .75; white-space: nowrap; margin-left: auto; padding-right: 8px; }

@@ -466,6 +466,13 @@ class Api:
         user = await self._user(request, referrer)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        # Majburiy kanal: obuna bo'lmaguncha ilovaning hech narsasi ko'rinmaydi (archalar ham)
+        if missing := await self.svc.missing_channels(user.id):
+            tree = await self.db.get_tree(target_id) if target_id and target_id != user.id else None
+            return ok(sub={"channels": [{"title": c.title, "url": c.url} for c in missing],
+                           "tree": tree["title"] if tree else None},
+                      me={"id": user.id, "name": user.first_name or user.full_name, "admin": False},
+                      bot=self.svc.bot_username)
         # Sinov: admin o'z archasini 1-yanvardagidek ochilgan holda ko'radi (boshqalarga ta'sir qilmaydi)
         preview = request.query.get("preview") == "1" and self.svc.is_admin(user.id)
         my_tree = await self._tree_view(user.id, user.id, preview)

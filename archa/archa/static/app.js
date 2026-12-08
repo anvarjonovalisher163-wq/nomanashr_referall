@@ -449,6 +449,7 @@
     if (sessionStorage.getItem('archa-preview') === '1') prm.set('preview', '1');
     const data = await api('GET', '/api/state' + (prm.toString() ? '?' + prm : ''));
     if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
+    if (data.sub) return gateScreen(data.sub);
     S = data;
     mergeCustom(S.catalog);
     clockSkew = new Date(S.now).getTime() - Date.now();
@@ -1658,6 +1659,24 @@
     return `<div class="channels"><p class="muted center" style="margin:0">Davom etish uchun kanalga obuna bo'ling:</p>
       ${channels.map((c) => `<a class="channel glass" data-url="${esc(c.url || '')}">📢 ${esc(c.title)}</a>`).join('')}
       <button class="btn ghost small" data-checksub>✅ Obuna bo'ldim</button></div>`;
+  }
+
+  // Obuna bo'lmaguncha butun ilova yopiq: do'st havolasi bilan kelsa — kimning archasi kutayotgani yoziladi
+  function gateScreen(sub) {
+    const who = sub.tree;
+    const el = setMain(`<div class="screen gate">
+      <div class="gate-top"><div class="gate-tree">${treeHtml({ ornaments: [], isMine: false }, false)}</div><span class="gate-lock">🔒</span></div>
+      <div class="glass gate-card">
+        <div class="eyebrow center">Yangi yil · 2027</div>
+        <h1 class="h2 center" style="margin:6px 0 8px">${who ? `<b>${esc(who)}</b> archasi sizni kutyapti` : 'Archangiz sizni kutyapti'}</h1>
+        <p class="muted center" style="margin:0 0 14px">${who
+          ? `Archani ochib, ${esc(who)}ga tilak osish uchun kanalimizga obuna bo'ling — bu bir soniya 🎄`
+          : "Archangizni yaratib, do'stlardan tilak yig'ish uchun kanalimizga obuna bo'ling — bu bir soniya 🎄"}</p>
+        ${sub.channels.map((c) => `<a class="channel glass" data-url="${esc(c.url || '')}"><span>📢 ${esc(c.title)}</span><small>Obuna bo'lish</small></a>`).join('')}
+        <button class="btn gold" data-checksub>✅ Obuna bo'ldim</button>
+      </div>
+    </div>`);
+    bindChannels(el, load);
   }
 
   function bindChannels(el, onDone) {
