@@ -118,6 +118,7 @@ class Service:
         self.packs: tuple[Pack, ...] = config.packs
         self.open_at: datetime = config.open_at
         self.extra_admins: frozenset[int] = frozenset()
+        self.posters: frozenset[int] = frozenset()   # faqat «Kanal postlari»ni ko'radigan yordamchilar
         self.accepting = True
         self.news_auto = False   # tayyor postlarni har kuni kanalga avtomatik joylash
         self.news_hour = 19
@@ -164,6 +165,8 @@ class Service:
             self.open_at = datetime.fromisoformat(v)
         if v := await g("admins", None):
             self.extra_admins = _int_set(v)
+        if v := await g("posters", None):
+            self.posters = _int_set(v)
         self.accepting = (await g("accepting", "1")) != "0"
         self.support = await g("support", self.support)
         self.news_channel = await g("news_channel", self.news_channel)
@@ -398,6 +401,14 @@ class Service:
     async def set_admins(self, ids: frozenset[int]) -> None:
         self.extra_admins = frozenset(i for i in ids if i not in self.config.admin_ids)
         await self.db.set_setting("admins", ",".join(str(i) for i in sorted(self.extra_admins)))
+
+    async def set_posters(self, ids: frozenset[int]) -> None:
+        self.posters = frozenset(ids)
+        await self.db.set_setting("posters", ",".join(str(i) for i in sorted(self.posters)))
+
+    def is_poster(self, user_id: int) -> bool:
+        """Kanal postlarini boshqara oladimi: adminlar va post yozuvchilar."""
+        return self.is_admin(user_id) or user_id in self.posters
 
     async def set_text(self, key: str, value: str) -> None:
         if value.strip() and value != DEFAULT_TEXTS[key]:

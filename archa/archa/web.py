@@ -611,6 +611,7 @@ class Api:
                   "first": self.svc.sale_first} if sale else None,
             gift=gift, group=group, capsule=self.svc.capsule_range(), gifts=await self._gifts(user.id),
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
+                "poster": user.id in self.svc.posters and not self.svc.is_admin(user.id),
                 "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id)),
                 "free": self.svc.is_admin(user.id), **await self._me_extra(user.id)},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.svc.open_at.isoformat(), shareText=self.svc.text("share"),

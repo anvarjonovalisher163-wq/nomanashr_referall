@@ -131,6 +131,7 @@
       case 'balls': html = screenBalls(); break;
       case 'sales': html = screenSales(); break;
       case 'gifts': html = screenGifts(); break;
+      case 'posts': html = screenPosts(); break;
       default: html = screenHome();
     }
     app.innerHTML = html;
@@ -786,6 +787,13 @@
     });
   }
 
+  // Post yozuvchi uchun yagona sahifa: faqat kanal postlari
+  function screenPosts() {
+    return '<div class="screen">' + top() +
+      '<h1 class="h-light" style="margin-top:6px">Kanal postlari</h1>' +
+      '<div class="small muted" style="line-height:1.45">Tayyor rasmli postlarni ko\'ring, matnini tahrirlang va kanalga joylang.</div>' +
+      '<button class="pill-btn" data-a="posts-open">Postlarni ochish<span class="arrow">' + I.arrow + '</span></button></div>';
+  }
   function screenAdmins() {
     var B = A.admins;
     var list = !B ? loading() : '<div class="card white list">' + B.items.map(function (a) {
@@ -795,6 +803,13 @@
         (a.main ? '<span class="chip yellow">asosiy</span>' : (B.can_manage ? delBtn('adm-del', 'data-id="' + a.id + '"') : '')) + '</div>';
     }).join('') + (B.can_manage ? addRow('adm-add', "Admin qo'shish") : '') + '</div>';
     return '<div class="screen">' + backRow() + '<h1 class="h-light">Adminlar</h1>' + list +
+      (B ? '<div class="label" style="margin-top:8px">Post yozuvchilar</div><div class="card white list">' + (B.posters || []).map(function (a) {
+        return '<div class="lrow"><span class="avatar" style="background:var(--mint, #d9f2e3)">' + esc((a.name || '?')[0].toUpperCase()) + '</span>' +
+          '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(a.name || 'Nomaʼlum') + '</span>' +
+          '<span class="tiny muted">' + a.id + (a.username ? ' · @' + esc(a.username) : '') + ' · faqat kanal postlari</span></span>' +
+          (B.can_manage ? delBtn('pst-del', 'data-id="' + a.id + '"') : '') + '</div>';
+      }).join('') + (B.can_manage ? addRow('pst-add', "Post yozuvchi qo'shish") : (B.posters || []).length ? '' : '<div class="small muted" style="padding:10px 0">Yo\'q</div>') + '</div>' +
+      '<div class="tiny muted" style="padding:0 6px;line-height:1.5">Post yozuvchi admin panelda faqat «Kanal postlari»ni ko\'radi: matnni tahrirlaydi va kanalga joylaydi. Cheklar, pullar va sozlamalar unga yopiq.</div>' : '') +
       '<div class="tiny muted" style="padding:0 6px;line-height:1.5">' + (B && B.can_manage
         ? 'Yangi admin avval botni ochgan bo\'lishi kerak. Telegram ID ni @userinfobot orqali bilish mumkin.'
         : 'Adminlarni faqat asosiy adminlar qo\'sha oladi.') + ' Asosiy adminlar serverdagi .env faylida (ADMIN_IDS).</div></div>';
@@ -889,11 +904,17 @@
           var t = '@' + r.bot;
           (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Nusxalandi: ' + t); }, function () { toast(t); });
         } else if (e.target.closest('[data-auto]')) {
-          saveSetting({ newsAuto: !r.auto }, r.auto ? "Avtomatik joylash o'chirildi" : 'Har kuni avtomatik joylanadi').then(function (ok) { if (ok) { close(); newsSheet(); } });
+          api('/api/admin/news/auto', { on: !r.auto }).then(function (res) {
+            if (!res.ok) { toast(res.message); return; }
+            haptic('success'); toast(r.auto ? "Avtomatik joylash o'chirildi" : 'Har kuni avtomatik joylanadi'); close(); newsSheet();
+          });
         } else if (e.target.closest('[data-hour]')) {
           close();
           textSheet('Soat nechada joylansin? (0–23)', '19', String(r.hour), function (val, c2) {
-            saveSetting({ newsHour: +val.replace(/\D/g, '') }, 'Saqlandi').then(function (ok) { if (ok) { c2(); newsSheet(); } });
+            api('/api/admin/news/auto', { on: true, hour: +val.replace(/\D/g, '') }).then(function (res) {
+              if (!res.ok) { toast(res.message); return; }
+              toast('Saqlandi'); c2(); newsSheet();
+            });
           }, 'numeric');
         } else if (v || e.target.closest('[data-edit]')) {
           close();
@@ -1446,6 +1467,20 @@
           });
         }, 'numeric');
         break;
+      case 'posts-open': newsSheet(); break;
+      case 'pst-add':
+        textSheet("Post yozuvchi qo'shish", 'Telegram ID (masalan 123456789)', '', function (v, close) {
+          api('/api/admin/posters', { id: v }).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            close(); toast('Post yozuvchi qilindi: ' + r.name); loadAdmins();
+          });
+        }, 'numeric');
+        break;
+      case 'pst-del':
+        confirmBox('Post yozuvchilikdan olinsinmi?').then(function (y) {
+          if (y) api('/api/admin/posters/' + el.dataset.id + '/delete', {}).then(function (r) { if (!r.ok) toast(r.message); loadAdmins(); });
+        });
+        break;
       case 'adm-del':
         confirmBox('Adminlikdan olinsinmi?').then(function (y) {
           if (y) api('/api/admin/admins/' + el.dataset.id + '/delete', {}).then(function (r) { if (!r.ok) toast(r.message); loadAdmins(); });
@@ -1460,5 +1495,10 @@
   }, 1000);
 
   if (!auth().Authorization) { fatal('Admin panelni bot orqali oching'); return; }
-  open(S.screen);
+  // Rol: to'liq admin yoki faqat kanal postlarini ko'radigan post yozuvchi
+  api('/api/admin/role').then(function (r) {
+    if (!r.ok) { fatal('Faqat adminlar uchun.'); return; }
+    if (r.role === 'poster') { S.poster = true; show('posts'); newsSheet(); return; }
+    open(S.screen);
+  });
 })();

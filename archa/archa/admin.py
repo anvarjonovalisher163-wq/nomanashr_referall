@@ -104,6 +104,10 @@ class AdminApi:
         r.add_post("/api/admin/news/{id:\\d+}/send", self.news_send)
         r.add_post("/api/admin/news/{id:\\d+}/edit", self.news_edit)
         r.add_post("/api/admin/news/askadmin", self.news_askadmin)
+        r.add_post("/api/admin/news/auto", self.news_auto)
+        r.add_get("/api/admin/role", self.role)
+        r.add_post("/api/admin/posters", self.add_poster)
+        r.add_post("/api/admin/posters/{id:\\d+}/delete", self.del_poster)
         r.add_get("/api/admin/users", self.users)
         r.add_post("/api/admin/wipe", self.wipe)
         r.add_get("/api/admin/grants", self.grants)
@@ -118,6 +122,11 @@ class AdminApi:
     async def _who(self, request: web.Request):
         user = await self.web._user(request)
         return user if user and self.svc.is_admin(user.id) else None
+
+    async def _poster(self, request: web.Request):
+        """Admin yoki post yozuvchi (faqat «Kanal postlari» ochiq)."""
+        user = await self.web._user(request)
+        return user if user and self.svc.is_poster(user.id) else None
 
     # ------------------------------------------------------------- sahifalar
     async def page(self, _: web.Request) -> web.Response:
@@ -478,9 +487,12 @@ class AdminApi:
         ids = self.svc.admin_ids()
         users = await self.db.users_by_ids(ids)
         main = self.svc.config.admin_ids
+        pu = await self.db.users_by_ids(sorted(self.svc.posters))
         return ok(can_manage=me.id in main, items=[{
             "id": i, "name": users[i]["full_name"] if i in users else "", "username": users[i]["username"] if i in users else None,
-            "main": i in main, "me": i == me.id} for i in ids])
+            "main": i in main, "me": i == me.id} for i in ids],
+            posters=[{"id": i, "name": pu[i]["full_name"] if i in pu else "",
+                      "username": pu[i]["username"] if i in pu else None} for i in sorted(self.svc.posters)])
 
     async def add_admin(self, request: web.Request) -> web.Response:
         me = await self._who(request)
@@ -679,7 +691,7 @@ class AdminApi:
         return ok(**counts, files=removed, backup=backup.name)
 
     async def news(self, request: web.Request) -> web.Response:
-        if not await self._who(request):
+        if not await self._poster(request):
             return fail("Faqat adminlar uchun.", 403)
         sent = await self.svc.news_sent()
         return ok(bot=self.svc.bot_username, botAdmin=await self._can_post(self.svc.news_channel),
@@ -689,8 +701,50 @@ class AdminApi:
                           "img": f"/static/img/posts/post-{p['id']}.jpg", "sent": sent.get(str(p["id"]))}
                          for p in await self.svc.news_items()])
 
-    async def news_askadmin(self, request: web.Request) -> web.Response:
+    async def role(self, request: web.Request) -> web.Response:
+        user = await self.web._user(request)
+        if user and self.svc.is_admin(user.id):
+            return ok(role="admin")
+        if user and self.svc.is_poster(user.id):
+            return ok(role="poster")
+        return fail("Faqat adminlar uchun.", 403)
+
+    async def news_auto(self, request: web.Request) -> web.Response:
+        if not await self._poster(request):
+            return fail("Faqat adminlar uchun.", 403)
+        b = await self.web._body(request)
+        hour = b.get("hour")
+        if hour is not None and not (isinstance(hour, int) and 0 <= hour <= 23):
+            return fail("Soat 0–23 oralig'ida bo'lsin.")
+        await self.svc.set_news_auto(bool(b.get("on", self.svc.news_auto)), hour)
+        return ok(auto=self.svc.news_auto, hour=self.svc.news_hour)
+
+    async def add_poster(self, request: web.Request) -> web.Response:
         me = await self._who(request)
+        if not me or me.id not in self.svc.config.admin_ids:
+            return fail("Post yozuvchini faqat asosiy adminlar qo'sha oladi.", 403)
+        raw = str((await self.web._body(request)).get("id", "")).strip()
+        if not raw.isdigit():
+            return fail("Telegram ID raqamini yozing (masalan 123456789).")
+        uid = int(raw)
+        user = await self.db.get_user(uid)
+        if not user:
+            return fail("Bu odam hali botga kirmagan. Avval botni ochsin.")
+        if self.svc.is_admin(uid):
+            return fail("Bu odam allaqachon admin — hamma bo'lim unga ochiq.")
+        await self.svc.set_posters(self.svc.posters | {uid})
+        return ok(name=user["full_name"] or raw)
+
+    async def del_poster(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me or me.id not in self.svc.config.admin_ids:
+            return fail("Post yozuvchini faqat asosiy adminlar o'chira oladi.", 403)
+        uid = int(request.match_info["id"])
+        await self.svc.set_posters(frozenset(i for i in self.svc.posters if i != uid))
+        return ok()
+
+    async def news_askadmin(self, request: web.Request) -> web.Response:
+        me = await self._poster(request)
         if not me:
             return fail("Faqat adminlar uchun.", 403)
         if not await self.svc.ask_news_admin(me.id):
@@ -698,7 +752,7 @@ class AdminApi:
         return ok(bot=self.svc.bot_username)
 
     async def news_edit(self, request: web.Request) -> web.Response:
-        if not await self._who(request):
+        if not await self._poster(request):
             return fail("Faqat adminlar uchun.", 403)
         pid = int(request.match_info["id"])
         if pid not in channel_posts.BY_ID:
@@ -719,7 +773,7 @@ class AdminApi:
         return ok()
 
     async def news_send(self, request: web.Request) -> web.Response:
-        if not await self._who(request):
+        if not await self._poster(request):
             return fail("Faqat adminlar uchun.", 403)
         res = await self.svc.news_post(int(request.match_info["id"]))
         if res == "ok":

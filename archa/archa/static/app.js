@@ -760,6 +760,7 @@
       ...(S.me.support ? [['help', 'help', 'Yordam', "Savol bo'lsa — @" + S.me.support + ' ga yozing']] : []),
       ...(S.me.admin && !S.preview ? [['preview', 'eye', "Sinov: ochib ko'rish", "1-yanvardagidek — faqat sizga ko'rinadi"]] : []),
       ...(S.me.admin ? [['admin', 'gear', 'Admin panel', 'Cheklar, statistika, sozlamalar']] : []),
+      ...(S.me.poster ? [['admin', 'mega', 'Kanal postlari', 'Postlarni tahrirlash va kanalga joylash']] : []),
     ];
     const tag = (k) => ((k === 'news' && newsUnseen()) || isNew(k) ? '<span class="new-tag">YANGI</span>' : '');
     const el = tabScreen('more', `<div class="eyebrow">Sozlamalar va boshqalar</div>

@@ -980,6 +980,22 @@ def test_sales_features(tmp_path, monkeypatch):
                 assert len(n["items"]) == 10 and not any(x["sent"] for x in n["items"]) and n["auto"] is False
                 assert (await c.get("/api/admin/news", headers=H(6))).status == 403
                 assert (await (await c.post("/api/admin/news/askadmin", headers=H(1))).json())["ok"] is True
+                # post yozuvchi: faqat kanal postlari ochiq, qolgan hamma narsa yopiq
+                assert (await c.get("/api/admin/role", headers=H(7))).status == 403
+                assert (await (await c.post("/api/admin/posters", json={"id": "999999"}, headers=H(1))).json())["ok"] is False
+                assert (await (await c.post("/api/admin/posters", json={"id": "7"}, headers=H(1))).json())["ok"] is True
+                assert (await (await c.get("/api/admin/role", headers=H(7))).json())["role"] == "poster"
+                assert (await (await c.get("/api/admin/role", headers=H(1))).json())["role"] == "admin"
+                assert (await (await c.get("/api/admin/news", headers=H(7))).json())["ok"] is True
+                assert (await (await c.post("/api/admin/news/auto", json={"on": False}, headers=H(7))).json())["ok"] is True
+                for path in ("/api/admin/overview", "/api/admin/orders", "/api/admin/settings", "/api/admin/users", "/api/admin/admins"):
+                    assert (await c.get(path, headers=H(7))).status == 403, path
+                assert (await c.post("/api/admin/settings", json={"totalOn": False}, headers=H(7))).status == 403
+                assert (await c.post("/api/admin/posters", json={"id": "8"}, headers=H(7))).status == 403
+                assert (await (await c.get("/api/state", headers=H(7))).json())["me"]["poster"] is True
+                assert [p["id"] for p in (await (await c.get("/api/admin/admins", headers=H(1))).json())["posters"]] == [7]
+                await c.post("/api/admin/posters/7/delete", headers=H(1))
+                assert (await c.get("/api/admin/news", headers=H(7))).status == 403
                 assert (await c.post("/api/admin/news/askadmin", headers=H(6))).status == 403
                 assert (await (await c.post("/api/admin/news/3/send", headers=H(1))).json())["ok"] is True
                 n = await (await c.get("/api/admin/news", headers=H(1))).json()
