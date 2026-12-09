@@ -191,7 +191,9 @@ class Api:
         if not tree:
             return None
         th = self._theme_of(tree)
-        kinds = [w["kind"] for w in await self.db.wishes(owner_id) if not w["hidden"]]
+        live = [dict(w) for w in await self.db.wishes(owner_id) if not w["hidden"]]
+        cap = self.svc.tree_cap(th["tree"])
+        kinds = [w["kind"] for w in logic.shown_wishes(live, cap)]
         name = f"{owner_id}-{share.key(th['bg'], th['tree'], kinds)}.jpg"
         d = Path(self.config.db_path).resolve().parent / "share"
         d.mkdir(parents=True, exist_ok=True)
@@ -204,7 +206,7 @@ class Api:
             return (custom.dir() if custom.catalog_extra(part, tid) else STATIC / "img" / "themes") / f"{part}-{tid}.webp"
         extra = custom.catalog_extra("tree", th["tree"])
         meta = extra.get("meta") or share._builtin_meta()["trees"].get(th["tree"], {"slots": []})
-        data = await asyncio.to_thread(share.render, src("bg", th["bg"]), src("tree", th["tree"]), meta["slots"], kinds)
+        data = await asyncio.to_thread(share.render, src("bg", th["bg"]), src("tree", th["tree"]), meta["slots"][:cap], kinds)
         for old in d.glob(f"{owner_id}-*.jpg"):
             old.unlink(missing_ok=True)
         path.write_bytes(data)
@@ -356,6 +358,7 @@ class Api:
             "stars": False,   # Telegram Stars o'chirilgan — to'lov faqat karta orqali
             "themes": {
                 part: [{"id": tid, "title": title, "premium": paid, **self.svc.custom.catalog_extra(part, tid),
+                        **({"cap": self.svc.tree_cap(tid)} if part == "tree" else {}),
                         **({"stars": prices[f"{part}:{tid}"].stars, "uzs": prices[f"{part}:{tid}"].uzs} if paid else {})}
                        for tid, title, paid in items]
                 for part, items in logic.all_themes().items()

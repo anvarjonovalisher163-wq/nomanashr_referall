@@ -56,7 +56,7 @@ def process_bg(data: bytes) -> tuple[bytes, bytes, str]:
     return _webp(im, 80), _webp(im.resize((SW, SH), Image.LANCZOS), 78), "#%02x%02x%02x" % top
 
 
-def process_tree(data: bytes) -> tuple[bytes, bytes, dict]:
+def process_tree(data: bytes, want: int = 0) -> tuple[bytes, bytes, dict]:
     """-> (katta webp, kichik webp, {"tip", "slots"})."""
     src = _open(data)
     if src.mode not in ("RGBA", "LA", "PA") and not (src.mode == "P" and "transparency" in src.info):
@@ -87,11 +87,12 @@ def process_tree(data: bytes) -> tuple[bytes, bytes, dict]:
     shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     shadow.putalpha(sh.filter(ImageFilter.GaussianBlur(18)))
     shadow.alpha_composite(canvas)
-    return _webp(shadow, 86), _webp(shadow.resize((SW, SH), Image.LANCZOS), 80), tree_meta(solid)
+    return _webp(shadow, 86), _webp(shadow.resize((SW, SH), Image.LANCZOS), 80), tree_meta(solid, want)
 
 
-def tree_meta(solid: Image.Image) -> dict:
-    """Shar joylari: shoxlar ichida, chetdan uzoqda; to'ldirish tartibi — eng uzoq nuqta."""
+def tree_meta(solid: Image.Image, want: int = 0) -> dict:
+    """Shar joylari: shoxlar ichida, chetdan uzoqda; to'ldirish tartibi — eng uzoq nuqta.
+    want — kamida shuncha joy kerak (katta sig'imli archa): oraliq zichlashadi, sharlar kichrayadi."""
     m = solid.resize((MW, MH))
     full = [[m.getpixel((x, y)) > 0 for x in range(MW)] for y in range(MH)]
     er_img = m.filter(ImageFilter.MinFilter(9))
@@ -102,7 +103,35 @@ def tree_meta(solid: Image.Image) -> dict:
     widest = max(range(max(1, bot - 5)), key=lambda y: widths[y])
     ystart = top + int((bot - top) * 0.17)
     yend = max(ystart + 20, min(widest - 4, bot - int((bot - top) * 0.12)))
-    rows = max(6, min(11, round((yend - ystart) / 17)))
+    for gap in (24, 22, 20, 18, 16.5, 15, 13.5, 12):
+        cands = _cands(er, ystart, yend, gap)
+        if len(cands) >= want:
+            break
+    if len(cands) < 8:
+        raise ThemeError("Archa shakli juda ingichka — sharlar uchun joy yetmaydi. Boshqa rasm tanlang.")
+    return {"tip": round(top / MH, 4), "slots": spread(cands)}
+
+
+def spread(cands: list[dict], order: list[dict] | None = None) -> list[dict]:
+    """To'ldirish tartibi: har keyingi joy — oldingilardan eng uzoq nuqta (har qanday sonda tekis)."""
+    rest = list(cands)
+    if not order:
+        cx = sum(c["x"] for c in rest) / len(rest)
+        cy = sum(c["y"] for c in rest) / len(rest)
+        first = min(rest, key=lambda c: (c["x"] - cx) ** 2 + (c["y"] - cy) ** 2)
+        order = [first]
+        rest.remove(first)
+    order = list(order)
+    while rest:
+        best = max(rest, key=lambda c: min((c["x"] - o["x"]) ** 2 + ((c["y"] - o["y"]) * 1.15) ** 2 for o in order))
+        order.append(best)
+        rest.remove(best)
+    return order
+
+
+def _cands(er: list[list[bool]], ystart: int, yend: int, gap: float) -> list[dict]:
+    rows = max(6, min(int(11 * 24 / gap), round((yend - ystart) / (17 * gap / 24))))
+    shrink = gap / 24
     cands = []
     for k in range(rows):
         y = int(ystart + (yend - ystart) * k / (rows - 1))
@@ -111,24 +140,14 @@ def tree_meta(solid: Image.Image) -> dict:
             continue
         x0, x1 = xs[0], xs[-1]
         span = x1 - x0
-        n = max(1, int(span / 24))
+        n = max(1, int(span / gap))
         for j in range(n):
             t = (j + 0.5 + (0.25 if k % 2 else 0)) / n
             x = x0 + span * min(t, 0.98)
             if er[y][int(x)]:
-                r = 0.022 + 0.009 * k / (rows - 1)
+                r = (0.022 + 0.009 * k / (rows - 1)) * max(0.72, shrink)
                 cands.append({"x": round(x / MW, 4), "y": round(y / MH, 4), "r": round(r, 4), "row": k})
-    if len(cands) < 8:
-        raise ThemeError("Archa shakli juda ingichka — sharlar uchun joy yetmaydi. Boshqa rasm tanlang.")
-    cx = sum(c["x"] for c in cands) / len(cands)
-    cy = sum(c["y"] for c in cands) / len(cands)
-    first = min(cands, key=lambda c: (c["x"] - cx) ** 2 + (c["y"] - cy) ** 2)
-    order, rest = [first], [c for c in cands if c is not first]
-    while rest:
-        best = max(rest, key=lambda c: min((c["x"] - o["x"]) ** 2 + ((c["y"] - o["y"]) * 1.15) ** 2 for o in order))
-        order.append(best)
-        rest.remove(best)
-    return {"tip": round(top / MH, 4), "slots": order}
+    return cands
 
 
 class CustomThemes:

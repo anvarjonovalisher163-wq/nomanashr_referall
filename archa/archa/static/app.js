@@ -7,7 +7,7 @@
   const IMG = '/static/img/';
   const TREE_RATIO = 1240 / 1080;
   const TH = IMG + 'themes/';
-  const THEME_V = 6;
+  const THEME_V = 7;
   const DEFAULT_THEME = { bg: 'xona', tree: 'klassik' };
 
   let S = null;          // /api/state javobi
@@ -247,6 +247,18 @@
     }
   }
   const slotsOf = (treeId) => (themeMeta.trees[treeId] || { slots: [] }).slots;
+  // Archa sig'imi: shuncha o'yinchoq ko'rinadi. Joy yetmasa — avval o'zingizniki, keyin premium, keyin birinchilar.
+  const capOf = (treeId) => {
+    const it = (((S.catalog || {}).themes || {}).tree || []).find((x) => x.id === treeId);
+    const n = slotsOf(treeId).length;
+    return it && it.cap ? Math.min(it.cap, n) : n;
+  };
+  const shownOrn = (list, cap) => (list.length <= cap ? list
+    : [...list].sort((a, b) => (!!b.mine - !!a.mine) || (!!b.premium - !!a.premium) || a.id - b.id).slice(0, cap));
+  const placedOf = (view) => {
+    const tid = themeOf(view).tree, cap = capOf(tid);
+    return assignSlots(shownOrn(ornList(view), cap), slotsOf(tid).slice(0, cap));
+  };
   function assignSlots(ornaments, slots) {
     const free = slots.map((_, i) => i);
     const take = (yulduz) => {
@@ -273,7 +285,7 @@
 
   function treeHtml(view, opened) {
     const th = themeOf(view);
-    const placed = assignSlots(ornList(view), slotsOf(th.tree));
+    const placed = placedOf(view);
     const extra = view.ghosts ? 0 : view.ornaments.length - placed.length;
     const tip = (themeMeta.trees[th.tree] || { tip: 0.06 }).tip;
     const balls = placed.map(({ o, slot }, i) => {
@@ -297,7 +309,7 @@
         <div class="sparks" data-sparks></div>
         ${balls.join('')}
       </div>
-      ${extra > 0 ? `<div class="more">+${extra} ta o'yinchoq</div>` : ''}
+      ${extra > 0 && !view.isMine ? `<div class="more">+${extra} ta o'yinchoq</div>` : ''}
     </div>`;
   }
 
@@ -305,7 +317,7 @@
     const tree = root.querySelector('[data-tree]');
     if (!tree) return;
     const th = themeOf(view);
-    const placed = assignSlots(ornList(view), slotsOf(th.tree));
+    const placed = placedOf(view);
     if (tree.matches('.screen > .tree:first-child')) matchHeader(tree, th.bg);
     const mask = treeMask(th.tree, () => { place(); sparkle(tree, mask, th.tree); });
     sparkle(tree, mask, th.tree);
@@ -595,11 +607,14 @@
     const premium = t.ornaments.filter((o) => o.premium).length;
     const waiting = (S.gifts || []).filter((g) => !g.claimed).length;
     const tv = { ...t, ghosts: !t.count && !opened };
+    const n = t.ornaments.length, cap = capOf(themeOf(t).tree);
     const el = setMain(`<div class="screen home">
       ${sceneHtml(tv, opened, 'Yangi yil archasi', `
           <div class="dock-top">${!t.count && !opened ? `<p class="dock-note">Archangiz tayyor. Havolani yuboring — do'stlaringiz tilak osadi.</p>`
             : `<div class="dock-stats"><span><b>${t.count}</b>tilak</span><i></i><span><b>${premium}</b>sovg'a</span>${waiting ? `<i></i><span><b>${waiting}</b>kutmoqda</span>` : ''}</div>`}${opened ? '' : newsPill()}</div>
-          ${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}`, '', tabNav('tree'))}
+          <div class="dock-row">${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
+            <button class="decor-btn" data-decor>${icon('brush')}<span>Bezash</span>${localStorage.getItem('archa-decor-seen') ? '' : '<i>YANGI</i>'}</button></div>
+          <button class="cap-chip${n > cap ? ' full' : ''}" data-decor>🎄 <b>${Math.min(n, cap)} / ${cap}</b><i><i style="width:${Math.min(100, n / cap * 100)}%"></i></i>${n > cap ? `+${n - cap} kutmoqda` : 'joy'}</button>`, '', tabNav('tree'))}
       ${opened ? `<div class="after" data-list>${openedListHtml(t)}</div>` : ''}
     </div>`);
     sceneFit(el, tv);
@@ -616,8 +631,7 @@
     if (share) share.onclick = () => (!t.want && !localStorage.getItem('archa-want-asked') ? wantSheet(t, () => shareTree(t)) : shareTree(t));
     const copy = el.querySelector('[data-copy]');
     if (copy) copy.onclick = () => copyText(t.link);
-    const decor = el.querySelector('[data-decor]');
-    if (decor) decor.onclick = themeSheet;
+    el.querySelectorAll('[data-decor]').forEach((b) => (b.onclick = () => { localStorage.setItem('archa-decor-seen', '1'); themeSheet(); }));
     const giftBtn = el.querySelector('[data-gift]');
     if (giftBtn) giftBtn.onclick = startGift;
     const giftsBtn = el.querySelector('[data-gifts]');
@@ -2033,107 +2047,126 @@
   }
 
   // ------------------------------------------------------------------ bezash (fon va archa)
-  function themeSheet() {
+  // Archani bezash — to'liq ekran: archa jonli almashadi (o'yinchoqlari bilan), pastda archa / fon tanlash.
+  // Archalar sig'imi har xil: qimmatrog'i — kattaroq (catalog.themes.tree[].cap).
+  function themeSheet(tab0) {
     haptic();
+    document.querySelectorAll('.sheet-bg').forEach((x) => x.remove());
     const cat = S.catalog.themes;
     const owned = new Set(S.me.themes || []);
-    const cur = themeOf(S.myTree);
+    const t = S.myTree;
+    const cur = themeOf(t);
     const pick = { ...cur };
-    let tab = 'tree';
-    let sel = 'all';
+    let tab = tab0 === 'bg' ? 'bg' : 'tree';
     const has = (part, it) => !it.premium || S.me.free || owned.has(`${part}:${it.id}`);
-    const bg = sheet(`<div class="center eyebrow">Archani bezash</div>
-      <div class="decor-preview"><img data-pv="bg" alt=""><img data-pv="tree" alt=""></div>
-      <div class="decor-tabs"><button data-tab="tree">🎄 Archa</button><button data-tab="bg">🌌 Fon</button></div>
-      <div class="decor-grid" data-grid></div>
-      <div class="err" data-err></div>
-      <div data-action></div>
-      <button class="link" style="width:100%" data-close>Yopish</button>`);
-    const grid = bg.querySelector('[data-grid]');
-    const action = bg.querySelector('[data-action]');
+    const kfmt = (n) => (n >= 1000 ? String(Math.round(n / 100) / 10).replace(/\.0$/, '') + 'K' : String(n));
+    const n = t.ornaments.length;
+    const view = () => ({ ...t, theme: { ...pick }, ghosts: !t.count && !S.opened });
+    const el = setMain(`<div class="screen home decor-mode">${sceneHtml(view(), S.opened, '', '<div data-panel></div>')}</div>`);
+    const scene = el.querySelector('[data-scene]');
+    scene.querySelector('.scene-top').innerHTML = `<div class="dm-top"><button class="dm-x" data-x aria-label="Yopish">✕</button>
+        <div class="dm-t"><div class="kicker">Mening archam</div><h2>Archani bezash</h2></div><i></i></div>
+        <span class="dm-pv" data-pv hidden><i></i>Ko'rinish — hali saqlanmagan</span>`;
+    const panel = scene.querySelector('footer.dock');
+    panel.classList.add('dm-panel');
+    scene.querySelector('[data-x]').onclick = () => { haptic(); myTreeScreen(); };
+    let scrollTo = true;
+    const paintTree = () => {
+      const v = view();
+      scene.querySelector('.scene-bg').src = thImg('bg', pick.bg);
+      scene.querySelector('.scene-tree').innerHTML = treeHtml(v, S.opened);
+      sceneFit(el, v);
+      layoutTree(el, v);
+      scene.querySelector('[data-pv]').hidden = pick.bg === cur.bg && pick.tree === cur.tree;
+    };
     const render = () => {
-      bg.querySelector('[data-pv="bg"]').src = thImg('bg', pick.bg, 1);
-      bg.querySelector('[data-pv="tree"]').src = thImg('tree', pick.tree, 1);
-      bg.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-      grid.innerHTML = cat[tab].map((it) => `<button class="decor-item ${pick[tab] === it.id ? 'on' : ''} di-${tab}" data-id="${it.id}">
-          ${tab === 'tree' ? `<img class="under" src="${thImg('bg', pick.bg, 1)}" alt="">` : ''}
-          <img src="${thImg(tab, it.id, 1)}" alt="">
-          <span class="tag ${has(tab, it) ? (it.premium ? 'own' : 'free') : 'paid'}">${has(tab, it) ? (it.premium ? (S.me.free && !owned.has(`${tab}:${it.id}`) ? '👑 tekin' : '✓ sizniki') : 'bepul') : ((it.uzs / 1000) + 'K')}</span>
-          <small>${esc(it.title)}</small></button>`).join('');
-      grid.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { haptic(); pick[tab] = b.dataset.id; render(); }));
-      // tugmalar: tanlangan bezaklardan to'lanmagani bo'lsa — sotib olish, aks holda qo'yish
-      const need = ['tree', 'bg'].map((part) => [part, cat[part].find((x) => x.id === pick[part])])
-        .filter(([part, it]) => it && !has(part, it));
-      const same = pick.bg === cur.bg && pick.tree === cur.tree;
-      if (need.length) {
-        const [part, it] = need[0];
-        const card = S.catalog.card;
-        const tb = S.catalog.themeBundles || {};
-        const left = (p) => cat[p].filter((x) => x.premium && !owned.has(`${p}:${x.id}`));
-        const price = (list, which) => Math.max(1000, Math.floor(list.reduce((a, x) => a + x.uzs, 0) * (100 - tb[which]) / 100000 + 0.5) * 1000);
-        const fullOf = (list) => list.reduce((a, x) => a + x.uzs, 0);
-        const opts = [{ id: 'one', title: esc(it.title), sub: 'Faqat shu bezak', uzs: it.uzs, full: 0 }];
-        const lp = left(part), la = [...left('tree'), ...left('bg')];
-        if (tb[part] != null && lp.length > 1) opts.push({ id: part, title: part === 'tree' ? 'Barcha archalar' : 'Barcha fonlar', sub: lp.length + ' ta ' + (part === 'tree' ? 'archa' : 'fon'), uzs: price(lp, part), full: fullOf(lp) });
-        if (tb.all != null && la.length > lp.length) opts.push({ id: 'all', title: 'Hammasi birga', sub: left('tree').length + ' ta archa + ' + left('bg').length + ' ta fon', uzs: price(la, 'all'), full: fullOf(la) });
-        if (!opts.some((o) => o.id === sel)) sel = opts[opts.length - 1].id;
-        const pctOf = (o) => (o.full > o.uzs ? Math.round((1 - o.uzs / o.full) * 100) : 0);
-        const n = (v) => sum(v).replace(/\s*so'm$/, '');
-        action.innerHTML = `<div class="premium-note" style="margin:4px 0 12px">✨ <b>${esc(it.title)}</b> — premium. Bir marta to'laysiz, keyin doim sizniki: xohlagan paytda almashtirasiz.</div>
-          ${opts.length > 1 ? opts.map((o) => `<button class="pk${o.id === sel ? ' on' : ''}" data-opt="${o.id}">
-            ${o.id === 'all' ? '<span class="pk-badge">Eng foydali</span>' : ''}<span class="pk-rad"></span>
-            <span class="pk-t"><b>${o.title}</b><small>${esc(o.sub)}</small></span>
-            <span class="pk-p">${o.full > o.uzs ? `<s>${n(o.full)}</s>` : ''}${n(o.uzs)}<small>so'm</small>${pctOf(o) ? `<em>−${pctOf(o)}%</em>` : ''}</span></button>`).join('') : ''}
-          ${card ? `<button class="btn gold" data-buy="card">💳 To'lash · ${sum((opts.find((o) => o.id === sel) || opts[0]).uzs)}</button>` : '<p class="muted center">To\'lov hozircha yoqilmagan.</p>'}`;
-        action.querySelectorAll('[data-opt]').forEach((b) => (b.onclick = () => { haptic(); sel = b.dataset.opt; render(); }));
-        const buy = action.querySelector('[data-buy]');
-        if (buy) buy.onclick = () => {
-          const apply = need.map(([p, x]) => `${p}:${x.id}`);
-          if (sel === 'one') buyTheme(`${part}:${it.id}`, 'card', bg);
-          else buyTheme('all:' + sel, 'card', bg, apply);
-        };
+      const items = cat[tab];
+      const it = items.find((x) => x.id === pick[tab]) || items[0];
+      const capNow = capOf(cur.tree), capNew = capOf(pick.tree);
+      const tag = (part, x) => (has(part, x) ? (x.premium ? '<span class="dm-pr own">✓</span>' : '<span class="dm-pr free">bepul</span>') : `<span class="dm-pr">${kfmt(x.uzs)}</span>`);
+      const cards = items.map((x) => `<button class="dm-card${x.id === pick[tab] ? ' on' : ''}" data-id="${x.id}">
+          <span class="dm-th"><img src="${thImg('bg', tab === 'bg' ? x.id : pick.bg, 1)}" alt=""><img src="${thImg('tree', tab === 'tree' ? x.id : pick.tree, 1)}" alt="">
+          ${tag(tab, x)}${tab === 'tree' ? `<span class="dm-cap">${capOf(x.id)} joy</span>` : ''}</span><b>${esc(x.title.replace(/ archa$/, ''))}</b></button>`).join('');
+      let info;
+      if (tab === 'tree') {
+        const d = capNew - capNow, wait = Math.max(0, n - capNew);
+        info = `<div class="r1"><h3>${esc(it.title)}</h3>${d ? `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)} joy</span>` : ''}</div>
+          <p>${capNew} ta o'yinchoq sig'adi · ${n ? `sizda ${n} ta` : "hali o'yinchoq yo'q"}${wait ? ` · <b>${wait} tasi joy kutadi</b>` : ''}</p>
+          <div class="dm-meter"><s style="width:${Math.min(100, d > 0 ? 100 : capNew / Math.max(capNow, 1) * 100)}%"></s><b style="width:${Math.min(100, n / capNew * 100)}%"></b></div>
+          <div class="dm-leg"><span>${Math.min(n, capNew)} osilgan</span><span>${pick.tree === cur.tree ? 'Hozirgi archangiz' : `${esc(cat.tree.find((x) => x.id === cur.tree)?.title.replace(/ archa$/, '') || '')}: ${capNow} → ${capNew}`}</span></div>`;
       } else {
-        const tb = S.catalog.themeBundles || {};
-        const rest = ['tree', 'bg'].flatMap((p) => cat[p].filter((x) => x.premium && !owned.has(`${p}:${x.id}`)).map((x) => [p, x]));
-        const promo = S.catalog.card && !S.me.free && tb.all != null && rest.length > 1;
-        const rf = rest.reduce((a, [, x]) => a + x.uzs, 0);
-        const promoPct = rf ? Math.round((1 - Math.max(1000, Math.floor(rf * (100 - tb.all) / 100000 + 0.5) * 1000) / rf) * 100) : 0;
-        action.innerHTML = `${promo ? `<button class="decor-promo" data-promo>⭐ <span><b>Hammasi birga</b><small>${rest.length} ta premium bezak bitta to'lovda</small></span><em>−${promoPct}%</em></button>` : ''}
-          <button class="btn gold" data-apply ${same ? 'disabled' : ''}>${same ? '✓ Archangizda shu turibdi' : '✅ Archaga qo\'yish'}</button>`;
-        const pr = action.querySelector('[data-promo]');
-        if (pr) pr.onclick = () => {
-          haptic();
-          const [p, x] = rest.find(([q]) => q === tab) || rest[0];
-          tab = p; pick[p] = x.id; sel = 'all'; render();
-        };
+        info = `<div class="r1"><h3>${esc(it.title)}</h3><span class="${has('bg', it) ? 'own' : 'up'}">${has('bg', it) ? (it.premium ? '✓ sizniki' : 'bepul') : sum(it.uzs)}</span></div>
+          <p>Do'stlaringiz ham archangizni shu xonada ko'radi</p>`;
       }
-      const ap = action.querySelector('[data-apply]');
+      const need = ['tree', 'bg'].map((part) => [part, cat[part].find((x) => x.id === pick[part])]).filter(([part, x]) => x && !has(part, x));
+      const same = pick.bg === cur.bg && pick.tree === cur.tree;
+      const tb = S.catalog.themeBundles || {};
+      const rest = ['tree', 'bg'].flatMap((p) => cat[p].filter((x) => x.premium && !owned.has(`${p}:${x.id}`)));
+      const rf = rest.reduce((a, x) => a + x.uzs, 0);
+      const allPrice = Math.max(1000, Math.floor(rf * (100 - (tb.all || 0)) / 100000 + 0.5) * 1000);
+      const promo = S.catalog.card && !S.me.free && tb.all != null && rest.length > 1 && need.length;
+      let cta;
+      if (need.length) {
+        const total = need[0][1].uzs;
+        cta = S.catalog.card ? `<button class="btn gold" data-buy>💳 To'lash · ${sum(total)}</button>
+            ${promo ? `<button class="dm-promo" data-all>⭐ <span><b>Hammasi birga — ${rest.length} ta bezak</b><small><s>${money(rf)}</s> ${money(allPrice)} so'm</small></span><em>−${Math.round((1 - allPrice / rf) * 100)}%</em></button>` : ''}
+            <div class="dm-sub">Bir marta to'laysiz — doim sizniki · tilaklar joyida qoladi</div>`
+          : '<p class="muted center">To\'lov hozircha yoqilmagan.</p>';
+      } else {
+        cta = `<button class="btn gold" data-apply ${same ? 'disabled' : ''}>${same ? '✓ Archangizda shu turibdi' : "✅ Archaga qo'yish"}</button>
+          <div class="dm-sub">Do'stlaringiz ham archangizni shu ko'rinishda ko'radi</div>`;
+      }
+      const keep = panel.querySelector('[data-car]');
+      const left = keep ? keep.scrollLeft : 0;
+      panel.innerHTML = `<div class="dm-seg">${[['tree', '🎄 Archa'], ['bg', '🌌 Fon'], ['box', "🎁 Qutilar"]].map(([k, l]) =>
+          `<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${l}${k === 'box' ? '<em>TEZ</em>' : ''}</button>`).join('')}</div>
+        <div class="dm-car" data-car>${cards}</div>
+        <div class="dm-info">${info}</div>
+        <div class="err" data-err></div>
+        <div class="dm-cta">${cta}</div>`;
+      const car = panel.querySelector('[data-car]');
+      const on = car.querySelector('.on');
+      if (scrollTo && on) car.scrollLeft = on.offsetLeft - (car.clientWidth - on.offsetWidth) / 2;
+      else car.scrollLeft = left;
+      scrollTo = false;
+      car.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => {
+        if (pick[tab] === b.dataset.id) return;
+        haptic(); pick[tab] = b.dataset.id; paintTree(); render();
+      }));
+      panel.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => {
+        if (b.dataset.tab === 'box') { haptic(); toast("Tez orada: archa ostidagi sovg'a qutilari 🎁"); return; }
+        if (b.dataset.tab === tab) return;
+        haptic(); tab = b.dataset.tab; scrollTo = true; render();
+      }));
+      const err = (m) => { panel.querySelector('[data-err]').textContent = m; notify('error'); };
+      const pay = async (item, apply, btn) => {
+        btn.disabled = true;
+        const r = await api('POST', '/api/theme', { item, pay: 'card', apply });
+        btn.disabled = false;
+        if (!r.ok) return err(r.message);
+        if (r.tree) { S.myTree = r.tree; myTreeScreen(); toast('Archangiz yangilandi 🎨'); return; }
+        paySheet({ ...r, theme: true });
+      };
+      const buy = panel.querySelector('[data-buy]');
+      if (buy) buy.onclick = () => { haptic(); const [p, x] = need[0]; pay(`${p}:${x.id}`, undefined, buy); };
+      const all = panel.querySelector('[data-all]');
+      if (all) all.onclick = () => { haptic(); pay('all:all', need.map(([q, y]) => `${q}:${y.id}`), all); };
+      const ap = panel.querySelector('[data-apply]');
       if (ap) ap.onclick = async () => {
         ap.disabled = true;
         for (const part of ['bg', 'tree']) {
           if (pick[part] === cur[part]) continue;
           const r = await api('POST', '/api/theme', { item: `${part}:${pick[part]}` });
-          if (!r.ok) { bg.querySelector('[data-err]').textContent = r.message; ap.disabled = false; return; }
+          if (!r.ok) { ap.disabled = false; return err(r.message); }
           S.myTree = r.tree;
         }
         notify('success');
-        bg.remove();
         myTreeScreen();
         toast('Archangiz yangilandi 🎨');
       };
     };
-    bg.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(); }));
-    bg.querySelector('[data-close]').onclick = () => bg.remove();
+    paintTree();
     render();
-  }
-
-  async function buyTheme(item, pay, sheetEl, apply) {
-    haptic();
-    const r = await api('POST', '/api/theme', { item, pay, apply });
-    if (!r.ok) { sheetEl.querySelector('[data-err]').textContent = r.message; notify('error'); return; }
-    if (r.tree) { S.myTree = r.tree; sheetEl.remove(); myTreeScreen(); return; }
-    sheetEl.remove();
-    paySheet({ ...r, theme: true });
   }
 
   // To'lov: Click / Payme (avtomatik, admin kutilmaydi) va/yoki karta (chek rasmi → admin tasdiqlaydi)

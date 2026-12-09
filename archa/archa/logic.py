@@ -153,9 +153,15 @@ FORTUNES = (
 THEMES = {
     "bg": (("xona", "Iliq xona", False), ("oq", "Oq xona", False), ("kamin", "Kaminli zal", True),
            ("kutubxona", "Kutubxona", True), ("mehmonxona", "O'zbek mehmonxonasi", True)),
-    "tree": (("klassik", "Klassik archa", False), ("tuvak", "Tuvakdagi archa", False), ("nurli", "Nurli archa", True),
-             ("sehrli", "Sehrli archa", True), ("atlas", "Atlas archa", True)),
+    "tree": (("tuvak", "Tuvakdagi archa", False), ("klassik", "Klassik archa", False), ("kumush", "Kumush archa", True),
+             ("atlas", "Atlas archa", True), ("nurli", "Nurli archa", True), ("qorli", "Qorli archa", True),
+             ("sehrli", "Sehrli archa", True), ("oltin", "Oltin archa", True), ("kristall", "Kristall archa", True),
+             ("shoh", "Shoh archa", True)),
 }
+# Archa sig'imi: shuncha o'yinchoq ko'rinadi, ortig'i «joy kutadi» (tilak yo'qolmaydi, kattaroq archada chiqadi).
+TREE_CAP = {"tuvak": 15, "klassik": 25, "kumush": 30, "atlas": 35, "nurli": 40, "qorli": 45,
+            "sehrli": 50, "oltin": 60, "kristall": 80, "shoh": 100}
+CUSTOM_CAP = 40
 DEFAULT_THEME = {"bg": "xona", "tree": "klassik"}
 THEME_PREMIUM = tuple(f"{part}:{tid}" for part, items in THEMES.items() for tid, _, paid in items if paid)
 for _part, _items in THEMES.items():
@@ -179,6 +185,19 @@ def all_themes() -> dict[str, tuple]:
 
 def theme_premium() -> tuple[str, ...]:
     return tuple(f"{part}:{tid}" for part, items in all_themes().items() for tid, _, paid in items if paid)
+
+
+def tree_cap(tid: str, slots: int | None = None) -> int:
+    cap = TREE_CAP.get(tid, CUSTOM_CAP)
+    return min(cap, slots) if slots else cap
+
+
+def shown_wishes(wishes: list[dict], cap: int) -> list[dict]:
+    """Archada ko'rinadiganlari: joy yetmasa — avval premium, keyin eng birinchi osilganlar (id tartibida)."""
+    if len(wishes) <= cap:
+        return list(wishes)
+    pick = sorted(wishes, key=lambda w: (w["kind"] not in PREMIUM_KINDS, w["id"]))[:cap]
+    return sorted(pick, key=lambda w: w["id"])
 
 
 def theme_item(item: str) -> tuple[str, str, bool] | None:

@@ -171,10 +171,16 @@ class Service:
             self.theme_pct = {k: int(x) for k, x in json.loads(v).items() if k in ("tree", "bg", "all")}
         if (v := await g("channels", None)) is not None:
             self.channel_refs = _split_channels(v)
+        # archa narxlari sig'im bilan birga yangilandi (2-avlod): eski saqlangan archa narxlari bir marta tashlanadi
+        trees_v2 = await g("tree_prices", "") == "2"
         if v := await g("prices", None):
             for kind, pair in json.loads(v).items():
-                if kind in self.prices:
+                if kind in self.prices and (trees_v2 or not kind.startswith("tree:")):
                     self.prices[kind] = Price(int(pair[0]), int(pair[1]))
+        if not trees_v2:
+            if v:
+                await self.db.set_setting("prices", json.dumps({k: [p.stars, p.uzs] for k, p in self.prices.items()}))
+            await self.db.set_setting("tree_prices", "2")
         if (v := await g("packs", None)) is not None:
             self.packs = tuple(p for p in _packs(v) if p.kind in self.prices)
         if v := await g("open_at", None):
@@ -985,6 +991,17 @@ class Service:
         name = html.escape(user["full_name"] or "Do'stingiz")
         await self.send(ref, f"🎉 <b>{name}</b> sizning havolangiz orqali qo'shildi!")
 
+    def tree_cap(self, style: str | None) -> int:
+        """Archa sig'imi (ko'rinadigan o'yinchoqlar soni) — joylar xaritasidan oshmaydi."""
+        tid = style if style and logic.theme_item(f"tree:{style}") else logic.DEFAULT_THEME["tree"]
+        extra = self.custom.catalog_extra("tree", tid)
+        if extra:
+            slots = len(extra["meta"]["slots"])
+        else:
+            from archa import share
+            slots = len(share._builtin_meta()["trees"].get(tid, {}).get("slots", ())) or None
+        return logic.tree_cap(tid, slots)
+
     # ------------------------------------------------------------- tilaklar
     async def hang_wish(self, owner_id: int, author_id: int, draft: dict) -> int:
         wish_id = await self.db.add_wish(owner_id, author_id, draft)
@@ -1003,6 +1020,11 @@ class Service:
                     f"Jami tilaklar: <b>{count}</b>")
         if draft.get("riddle_q"):
             text += "\n🔒 Bu tilak topishmoq bilan qulflangan — yechsangiz, hozir o'qiysiz."
+        tree = await self.db.get_tree(owner_id)
+        cap = self.tree_cap(tree["style"] if tree else None)
+        if count > cap:
+            text += (f"\n\n🎄 Archangiz to'ldi: <b>{count - cap}</b> ta o'yinchoq joy kutmoqda. "
+                     "Kattaroq archa tanlasangiz — hammasi ko'rinadi («Bezash»).")
         await self.send(owner_id, text, self.app_kb("🎄 Archamni ko'rish"))
         try:
             await self._refresh_posts(owner_id, count)

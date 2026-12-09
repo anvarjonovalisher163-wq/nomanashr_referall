@@ -107,8 +107,12 @@ def load_config() -> Config:
         "ikkimiz": Price(_int("PRICE_IKKIMIZ_STARS", 80), _int("PRICE_IKKIMIZ_UZS", 20000)),
         "kaptar": Price(_int("PRICE_KAPTAR_STARS", 100), _int("PRICE_KAPTAR_UZS", 25000)),
     }
-    for item in ("bg:kamin", "bg:kutubxona", "bg:mehmonxona", "tree:nurli", "tree:sehrli", "tree:atlas"):
+    for item in ("bg:kamin", "bg:kutubxona", "bg:mehmonxona"):
         prices[item] = Price(50, 12000)
+    # archalar: qimmatrog'i — kattaroq (logic.TREE_CAP)
+    for tid, uzs in (("kumush", 9900), ("atlas", 14900), ("nurli", 19900), ("qorli", 24900), ("sehrli", 29900),
+                     ("oltin", 39900), ("kristall", 59900), ("shoh", 99000)):
+        prices[f"tree:{tid}"] = Price(max(1, uzs // 240), uzs)
     return Config(
         bot_token=token or "0:dev",
         admin_ids=admins,

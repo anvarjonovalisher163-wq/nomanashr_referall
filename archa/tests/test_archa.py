@@ -266,8 +266,15 @@ def test_themes(tmp_path, monkeypatch):
                 st = await (await c.get("/api/state", headers=H(5))).json()
                 assert st["myTree"]["theme"] == {"bg": "xona", "tree": "klassik"}
                 cat = st["catalog"]["themes"]
-                assert len(cat["bg"]) == 5 and len(cat["tree"]) == 5
-                assert sum(not x["premium"] for x in cat["bg"]) == 2 and sum(x["premium"] for x in cat["tree"]) == 3
+                assert len(cat["bg"]) == 5 and len(cat["tree"]) == 10
+                assert sum(not x["premium"] for x in cat["bg"]) == 2 and sum(x["premium"] for x in cat["tree"]) == 8
+                caps = {x["id"]: x["cap"] for x in cat["tree"]}
+                assert caps["tuvak"] == 15 and caps["klassik"] == 25 and caps["shoh"] == 100
+                assert [x["cap"] for x in cat["tree"]] == sorted(caps.values())
+                assert next(x for x in cat["tree"] if x["id"] == "shoh")["uzs"] == 99000
+                # sig'im: joy yetmasa avval premium ko'rinadi, ortig'i kutadi
+                ws = [{"id": i, "kind": "red"} for i in range(1, 6)] + [{"id": 9, "kind": "yulduz"}]
+                assert [w["id"] for w in logic.shown_wishes(ws, 3)] == [1, 2, 9]
                 # bepul — darhol
                 r = await (await c.post("/api/theme", json={"item": "tree:tuvak"}, headers=H(5))).json()
                 assert r["ok"] and r["tree"]["theme"]["tree"] == "tuvak"
