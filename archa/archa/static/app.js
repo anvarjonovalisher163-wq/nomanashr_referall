@@ -691,13 +691,15 @@
 
   // Sovg'alar: archa o'yinchoqlari, bepul o'yinchoq, to'plamlar, bezaklar
   let shopFilter = 'all';
-  const SHOP_FILTERS = [['all', 'Hammasi'], ['rom', 'Romantik'], ['voice', 'Ovoz va surat'], ['magic', 'Sehrli']];
+  const SHOP_FILTERS = [['all', 'Hammasi'], ['free', 'Bepul'], ['rom', 'Romantik'], ['voice', 'Ovoz va surat'], ['magic', 'Sehrli']];
   const shopKind = (p) => (isRom(p.kind) ? 'rom' : p.perks.some((x) => x === 'audio' || x === 'video' || x === 'album') ? 'voice' : 'magic');
   function shopScreen() {
     const cat = S.catalog, R = S.me.ref;
     const credits = S.me.credits || {};
     const waiting = (S.gifts || []).filter((g) => !g.claimed).length;
     const list = cat.premium.filter((p) => shopFilter === 'all' || shopKind(p) === shopFilter);
+    const FREE_T = { red: "Qizil o'yinchoq", gold: "Oltinrang o'yinchoq", blue: "Ko'k o'yinchoq" };
+    const frees = shopFilter === 'all' || shopFilter === 'free' ? cat.free : [];
     const price = (p) => (credits[p.kind] ? `<em class="own">Sizda ×${credits[p.kind]}</em>` : S.me.free ? '<em>tekin</em>'
       : salePct() ? `<em><s>${money(p.uzs)}</s> ${money(salePrice(p.uzs))} so'm</em>` : `<em>${money(p.uzs)} so'm</em>`);
     const cur = R ? R.count % R.goal : 0;
@@ -709,7 +711,7 @@
       ${R ? `<button class="free-card${R.avail ? ' ready' : ''}" data-ref><img src="${IMG}ball-kristall.png?v=3" alt=""><span class="fc-t"><b>${R.avail ? "Sovg'a tayyor — oling!" : "Bepul o'yinchoq oling"}</b>
         <small>${R.avail ? "Do'stlaringiz archa ochdi — istalgan o'yinchoqni tanlang" : `${R.goal} do'st archa ochsa — 1 tasi sizga · ${cur}/${R.goal}`}</small>
         ${R.avail ? '' : `<i class="fbar"><i style="width:${Math.round(cur / R.goal * 100)}%"></i></i>`}</span>${icon('chev')}</button>` : ''}
-      <div class="toy-grid">${list.map((p) => `<button class="toy" data-toy="${p.kind}"><span class="ti"><img src="${IMG}ball-${p.kind}.png?v=3" alt=""></span><b>${esc(p.title)}</b>${price(p)}</button>`).join('')}</div>
+      <div class="toy-grid">${frees.map((k) => `<button class="toy" data-free="${k}"><span class="ti"><img src="${IMG}ball-${k}.png?v=3" alt=""></span><b>${FREE_T[k] || "Shisha o'yinchoq"}</b><em class="free">Bepul</em></button>`).join('')}${shopFilter === 'free' ? '' : list.map((p) => `<button class="toy" data-toy="${p.kind}"><span class="ti"><img src="${IMG}ball-${p.kind}.png?v=3" alt=""></span><b>${esc(p.title)}</b>${price(p)}</button>`).join('')}</div>
       <div class="menu shop-more">
         ${(cat.packs || []).length || (cat.bundles || []).length ? rowHtml('packs', 'bag', "To'plamlar — arzonroq", creditsTotal() ? 'Sizda ' + creditsTotal() + " ta o'yinchoq bor" : "Bir nechta do'stga — bir yo'la olsangiz arzon") : ''}
         ${rowHtml('decor', 'brush', 'Archa va fon bezaklari', "O'z archangiz ko'rinishini o'zgartiring")}
@@ -717,11 +719,25 @@
         ${(S.gifts || []).length ? rowHtml('gifts', 'mail', "Yuborgan sovg'alarim", waiting ? waiting + ' ta kutmoqda' : 'Hammasi olingan') : ''}
       </div>`);
     el.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { shopFilter = b.dataset.f; haptic(); shopScreen(); }));
+    el.querySelectorAll('[data-free]').forEach((b) => (b.onclick = () => freeToySheet(b.dataset.free, b.querySelector('b').textContent)));
     el.querySelectorAll('[data-toy]').forEach((b) => (b.onclick = () => toySheet(cat.premium.find((p) => p.kind === b.dataset.toy))));
     const ref = el.querySelector('[data-ref]');
     if (ref) ref.onclick = refSheet;
     const act = { packs: packsSheet, decor: themeSheet, gift: startGift, gifts: giftsSheet };
     el.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => act[b.dataset.m]()));
+  }
+
+  // Bepul o'yinchoq: har bir do'st archasiga bittadan
+  function freeToySheet(kind, title) {
+    haptic();
+    const bg = sheet(`<img class="ball-big" src="${IMG}ball-${kind}.png?v=3" alt="">
+      <div class="center eyebrow">bepul</div>
+      <h2 class="h2 center" style="margin:4px 0 6px">${esc(title)}</h2>
+      <p class="muted center" style="margin:0 0 14px">Klassik shisha o'yinchoq. Har bir do'stingiz archasiga <b>bittadan bepul</b> tilak osa olasiz — u 1-yanvar 00:00 da ochiladi.</p>
+      ${S.myTree && !S.opened ? `<button class="btn gold" data-share>Do'stlarimga archamni yuborish</button>` : ''}
+      <p class="muted center" style="font-size:12px;margin:12px 0 0">Do'stingizga osish uchun u yuborgan archa havolasini oching va shu o'yinchoqni tanlang</p>`);
+    const sh = bg.querySelector('[data-share]');
+    if (sh) sh.onclick = () => { bg.remove(); shareTree(S.myTree); };
   }
 
   // O'yinchoq haqida: nima qila oladi, ochilishi, «do'stlarim shuni sovg'a qilsin»

@@ -728,6 +728,7 @@ body.tabs-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 .toy em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--gold); }
 .toy em s { color: rgba(255, 240, 215, .4); font-weight: 600; }
 .toy em.own { color: #5fd49a; }
+.toy em.free { color: #5fd49a; }
 .shop-more, .more-list { margin: 0; padding: 2px 14px; border-radius: 20px; background: rgba(255, 240, 215, .04); border: 1px solid rgba(255, 236, 205, .08); }
 .c-card { padding: 16px; margin-bottom: 12px; border-radius: 20px; background: rgba(255, 240, 215, .05); border: 1px solid rgba(255, 236, 205, .09); }
 .c-card.c-load { text-align: center; color: rgba(255, 240, 215, .5); font-size: 13px; }
