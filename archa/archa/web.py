@@ -502,6 +502,8 @@ class Api:
             await self.db.add_wish(author, user.id, {
                 "author_name": name, "kind": "maktub", "premium": True, "text": text, "reply_of": wish["id"]})
             hung = True
+            await self.svc.log(f"💌 <b>Maktubga javob:</b> {await self.svc.who(user.id)} → {await self.svc.who(author)}"
+                               + self.svc.wish_quote({"text": text}))
             await self.svc.send(author, f"💌 <b>{html.escape(name)}</b> maktubingizga javob yozdi — "
                                         "javob archangizga maktub bo'lib osildi!", self.svc.app_kb("💌 Javobni o'qish"))
         else:
@@ -577,6 +579,8 @@ class Api:
                         else f"Bu tilakka allaqachon {most} kishi qo'shilgan.")
         if not await self.db.add_group_line(wish["id"], user.id, (user.first_name or user.full_name)[:40], text):
             return fail("joined", "Siz allaqachon qo'shilgansiz.")
+        await self.svc.log(f"👥 <b>Guruh tilagiga qo'shildi:</b> {await self.svc.who(user.id)} → "
+                           f"{await self.svc.who(wish['owner_id'])} archasi" + self.svc.wish_quote({"text": text}))
         return ok(group=await self._group_info(code, user.id))
 
     @staticmethod

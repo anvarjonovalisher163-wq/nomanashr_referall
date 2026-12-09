@@ -1003,12 +1003,31 @@ class Service:
         return logic.tree_cap(tid, slots)
 
     # ------------------------------------------------------------- tilaklar
+    @staticmethod
+    def wish_quote(draft: dict, limit: int = 700) -> str:
+        """Log uchun tilak matni (iqtibos): imzo, ilova belgilari, topishmoq, ochilish sanasi."""
+        text = str(draft.get("text") or "").strip()
+        if len(text) > limit:
+            text = text[:limit].rstrip() + "…"
+        marks = [m for k, m in (("photo", "🖼 rasm"), ("video", "🎬 video"), ("audio", "🎙 ovoz")) if draft.get(k)]
+        if draft.get("riddle_q"):
+            marks.append(f"🔒 topishmoq: {html.escape(str(draft['riddle_q'])[:120])} → "
+                         f"<tg-spoiler>{html.escape(str(draft.get('riddle_a') or ''))[:60]}</tg-spoiler>")
+        if draft.get("open_on"):
+            marks.append(f"⏳ {html.escape(str(draft['open_on']))} da ochiladi")
+        if draft.get("advice_text"):
+            marks.append(f"💡 {html.escape(str(draft['advice_text'])[:200])}")
+        sign = f"\n— <i>{html.escape(str(draft['author_name'])[:40])}</i>" if draft.get("author_name") else ""
+        tag = "blockquote expandable" if len(text) > 250 else "blockquote"
+        out = f"\n<{tag}>{html.escape(text)}{sign}</blockquote>" if text else ""
+        return out + "".join(f"\n   {m}" for m in marks)
+
     async def hang_wish(self, owner_id: int, author_id: int, draft: dict) -> int:
         wish_id = await self.db.add_wish(owner_id, author_id, draft)
         count = await self.db.wish_count(owner_id)
         kind = PREMIUM_TITLES.get(draft.get("kind"), "") if draft.get("premium") else "oddiy"
         await self.log(f"✍️ <b>Tilak:</b> {await self.who(author_id)} → {await self.who(owner_id)} archasiga "
-                       f"· {html.escape(kind or str(draft.get('kind')))} · jami {count}")
+                       f"· {html.escape(kind or str(draft.get('kind')))} · jami {count}" + self.wish_quote(draft))
         if draft.get("premium"):
             title = PREMIUM_TITLES.get(draft["kind"], "Premium o'yinchoq")
             text = (f"✨ Archangizga <b>{title}</b> osildi! Bu tilak 1-yanvarda birinchilardan bo'lib ochiladi.\n"
