@@ -757,9 +757,21 @@
   }
 
   // Shaxslar bellashuvi: top-3 shohsupa, qolgan hamma o'rinlar (50 tadan), o'z o'rni
-  const lbRow = (x, max) => `<div class="${x.me ? 'me' : ''}"${x.me && x.name === 'Siz' ? ' data-pin' : ''}><span class="p">${x.place}</span><span class="nm">${esc(x.name)}</span><span class="bar"><i style="width:${Math.max(2, x.points / max * 100)}%"></i></span><span class="v">${Number(x.points).toLocaleString('ru-RU').replace(/,/g, ' ')}</span></div>`;
+  const lbRow = (x, max) => `<div class="${x.me ? 'me' : ''}" data-uid="${x.id}"${x.me && x.name === 'Siz' ? ' data-pin' : ''}><span class="p">${x.place}</span><span class="nm">${esc(x.name)}</span><span class="bar"><i style="width:${Math.max(2, x.points / max * 100)}%"></i></span><span class="v">${Number(x.points).toLocaleString('ru-RU').replace(/,/g, ' ')}</span></div>`;
   // Reyting: keyingi 50 tasi — «Yana ko'rsatish»; o'z o'rni yuklangach, pastdagi «Siz» qatori olib tashlanadi
+  // reytingdagi odamni bossa — uning archasi ochiladi (o'ziniki bo'lsa — o'z archasi)
+  function openTree(id) {
+    haptic();
+    document.querySelectorAll('.sheet-bg').forEach((x) => x.remove());
+    if (String(id) === String(S.me.id)) return (target ? goMine() : myTreeScreen());
+    qs.set('t', String(id));
+    load();
+  }
   function bindContest(root, r) {
+    root.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-uid]');
+      if (row && root.contains(row)) openTree(row.dataset.uid);
+    });
     const btn = root.querySelector('[data-more]');
     if (!btn) return;
     btn.onclick = async () => {
@@ -785,7 +797,7 @@
     const me = r.me;
     const rest = T.slice(3);
     const pin = me && me.place > T.length ? `<div class="gap" data-pin>···</div>${lbRow({ ...me, me: true, name: 'Siz' }, max)}` : '';
-    const pod = (x, cls, h) => x ? `<div class="pod ${cls}${x.me ? ' me' : ''}">${cls === 'p1' ? `<img src="${IMG}ball-yulduz.png?v=3" alt="">` : ''}<b>${esc(x.name)}</b><small>${fmt(x.points)}</small><div class="blk" style="height:${h}px">${x.place}</div></div>` : '<div class="pod"></div>';
+    const pod = (x, cls, h) => x ? `<div class="pod ${cls}${x.me ? ' me' : ''}" data-uid="${x.id}">${cls === 'p1' ? `<img src="${IMG}ball-yulduz.png?v=3" alt="">` : ''}<b>${esc(x.name)}</b><small>${fmt(x.points)}</small><div class="blk" style="height:${h}px">${x.place}</div></div>` : '<div class="pod"></div>';
     const note = !me ? "Archangizga hali ochko yo'q. <b>Havolani do'stlaringizga yuboring</b> — har bir tilak ochko beradi."
       : me.place === 1 ? `Siz <b>1-o'rindasiz</b>, ${fmt(me.points)} ochko 🥇 O'rningizni saqlab qoling!`
       : `Siz <b>${me.place}-o'rindasiz</b>, ${fmt(me.points)} ochko. <b>${me.place - 1}-o'ringa ${fmt(me.gap)} ochko</b> yetmayapti.`;
