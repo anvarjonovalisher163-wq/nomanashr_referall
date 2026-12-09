@@ -198,7 +198,7 @@ class AdminApi:
         out = {"id": e["id"], "amount": e["amount"], "cat": e["category"],
                "catTitle": logic.EXPENSE_CATS.get(e["category"], e["category"]), "note": e["note"], "day": e["day"]}
         if e["category"] in logic.AD_CATS:
-            st = (stats or {}).get(f"ad{e['id']}", {"joined": 0, "trees": 0, "paid": 0, "revenue": 0})
+            st = (stats or {}).get(f"ad{e['id']}", {"joined": 0, "trees": 0, "paid": 0, "revenue": 0, "selfRev": 0, "treeRev": 0})
             out.update(st, link=self.svc.gift_link(f"ad{e['id']}"), roi=logic.ad_roi(e["amount"], st["revenue"]),
                        perUser=round(e["amount"] / st["joined"]) if st["joined"] else None,
                        perTree=round(e["amount"] / st["trees"]) if st["trees"] else None)

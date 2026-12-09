@@ -1617,6 +1617,12 @@ def test_finance_and_ad_links(tmp_path, monkeypatch):
                 await c.post("/api/tree", json={"title": "Sardor"}, headers=H(9))
                 o = await (await c.post("/api/theme", json={"item": "bg:kamin"}, headers=H(9))).json()
                 assert await svc.approve_order(o["order"])
+                # Vali (reklamadan emas) reklamadan kelgan odamning archasiga premium sovg'a oldi — reklamaga yoziladi
+                await c.get("/api/state?t=9", headers=H(10))
+                w = await (await c.post("/api/wish", json={"owner": 9, "kind": "kristall", "text": "Baxtli bo'ling!"},
+                                        headers=H(10))).json()
+                assert await svc.approve_order(w["order"])
+                gift = svc.prices["kristall"].uzs
                 # eski foydalanuvchi havolani keyin bossa — reklamaga yozilmaydi
                 await c.get("/api/state", headers=H(1))
                 await c.get("/api/state", headers={"Authorization": "dev 1:Admin", "X-Dev-Start": f"ad{ad['id']}"})
@@ -1625,7 +1631,8 @@ def test_finance_and_ad_links(tmp_path, monkeypatch):
                 paid = (await db.stats())["uzs"]
                 assert f["income"] == paid and f["expense"] == 25000 and f["profit"] == paid - 25000
                 a = f["ads"][0]
-                assert a["joined"] == 1 and a["trees"] == 1 and a["paid"] == 1 and a["revenue"] == paid
+                assert a["joined"] == 1 and a["trees"] == 1 and a["paid"] == 2 and a["revenue"] == paid
+                assert a["treeRev"] == gift and a["selfRev"] == paid - gift
                 assert a["perUser"] == 20000 and a["roi"] == logic.ad_roi(20000, paid)
                 assert [x["id"] for x in f["other"]] == [srv["id"]] and len(f["daily"]) == 14
                 assert f["daily"][-1]["expense"] == 25000 and f["daily"][-1]["income"] == paid

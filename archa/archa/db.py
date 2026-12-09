@@ -920,12 +920,17 @@ class Database:
         for r in await self._all(
                 "SELECT source, COUNT(*), SUM(EXISTS(SELECT 1 FROM trees t WHERE t.owner_id = u.user_id)) "
                 "FROM users u WHERE source IS NOT NULL GROUP BY source"):
-            out[r[0]] = {"joined": int(r[1] or 0), "trees": int(r[2] or 0), "paid": 0, "revenue": 0}
+            out[r[0]] = {"joined": int(r[1] or 0), "trees": int(r[2] or 0), "paid": 0, "revenue": 0, "selfRev": 0, "treeRev": 0}
+        # To'lov reklamaga yoziladi: to'lovchi o'zi reklamadan kelgan bo'lsa — o'ziniki; bo'lmasa,
+        # reklamadan kelgan odamning archasiga sovg'a olingan bo'lsa — o'sha archa egasiniki (har to'lov bir marta).
         for r in await self._all(
-                "SELECT u.source, COUNT(DISTINCT o.buyer_id), SUM(o.amount) FROM orders o JOIN users u ON u.user_id = o.buyer_id "
-                "WHERE o.status = 'paid' AND o.method != 'stars' AND u.source IS NOT NULL GROUP BY u.source"):
+                "SELECT COALESCE(b.source, w.source) AS src, COUNT(DISTINCT o.buyer_id), SUM(o.amount), "
+                "SUM(CASE WHEN b.source IS NOT NULL THEN o.amount ELSE 0 END) "
+                "FROM orders o LEFT JOIN users b ON b.user_id = o.buyer_id LEFT JOIN users w ON w.user_id = o.owner_id "
+                "WHERE o.status = 'paid' AND o.method != 'stars' AND COALESCE(b.source, w.source) IS NOT NULL GROUP BY src"):
             if r[0] in out:
-                out[r[0]]["paid"], out[r[0]]["revenue"] = int(r[1] or 0), int(r[2] or 0)
+                own = int(r[3] or 0)
+                out[r[0]].update(paid=int(r[1] or 0), revenue=int(r[2] or 0), selfRev=own, treeRev=int(r[2] or 0) - own)
         return out
 
     async def wipe_wishes_and_revenue(self, premium_themes: set[str]) -> dict[str, int]:

@@ -817,6 +817,7 @@
       '<div class="ad-kpi"><span><b>' + num(e.joined) + '</b>kirdi</span><span><b>' + (e.perUser == null ? '—' : num(e.perUser)) + '</b>so\'m/kishi</span>' +
       '<span><b>' + num(e.trees) + '</b>archa</span><span><b>' + num(e.revenue) + '</b>tushum</span></div>' +
       '<div class="between"><span class="tiny muted">' + (e.perTree ? '1 archa = ' + num(e.perTree) + ' so\'m' : e.paid ? num(e.paid) + ' kishi to\'ladi' : 'Hali archa ochilmadi') + '</span>' + roi + '</div>' +
+      (e.treeRev ? '<div class="tiny muted">Tushum: o\'zlari <b>' + num(e.selfRev) + '</b> + archalariga do\'stlari <b>' + num(e.treeRev) + '</b></div>' : '') +
       '<div class="ad-link"><span>' + esc(e.link) + '</span>' +
       '<button class="round-btn" data-a="fin-copy" data-link="' + esc(e.link) + '" aria-label="Nusxalash">' + I.copy + '</button>' +
       delBtn('fin-del', 'data-id="' + e.id + '"') + '</div></div>';
