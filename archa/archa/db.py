@@ -169,6 +169,17 @@ CREATE TABLE IF NOT EXISTS channel_posts (
     PRIMARY KEY (chat_id, message_id)
 );
 CREATE INDEX IF NOT EXISTS channel_posts_owner ON channel_posts(owner_id);
+
+-- Rasxodlar (reklama, bloger, server...): sof foyda = tushum − rasxod. Reklamaning kuzatish havolasi: ?startapp=ad<id>
+CREATE TABLE IF NOT EXISTS expenses (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    amount     INTEGER NOT NULL,        -- so'm
+    category   TEXT NOT NULL,           -- reklama | bloger | server | dizayn | boshqa
+    note       TEXT NOT NULL DEFAULT '',
+    day        TEXT NOT NULL,           -- Toshkent sanasi YYYY-MM-DD
+    by_id      INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -216,6 +227,9 @@ class Database:
         ucols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(users)")).fetchall()}
         if "region" not in ucols:   # viloyatlar bellashuvi (logic.REGIONS kaliti)
             await self._conn.execute("ALTER TABLE users ADD COLUMN region TEXT")
+        if "source" not in ucols:   # qaysi reklama havolasi orqali kelgan: "ad7" (faqat birinchi kirishda yoziladi)
+            await self._conn.execute("ALTER TABLE users ADD COLUMN source TEXT")
+            await self._conn.execute("CREATE INDEX IF NOT EXISTS idx_users_source ON users (source)")
         tcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(trees)")).fetchall()}
         for col in ("bg", "style", "want"):   # fon, archa ko'rinishi, egasi xohlagan shar (NULL — standart)
             if col not in tcols:
@@ -257,12 +271,13 @@ class Database:
 
     # ------------------------------------------------------------------ users
     async def upsert_user(self, user_id: int, full_name: str, username: str | None,
-                          referrer_id: int | None = None) -> bool:
-        """Foydalanuvchini qo'shadi yoki ismini yangilaydi. -> "new" (yangi) | "back" (bloklagan edi, qaytdi) | ""."""
+                          referrer_id: int | None = None, source: str | None = None) -> bool:
+        """Foydalanuvchini qo'shadi yoki ismini yangilaydi. -> "new" (yangi) | "back" (bloklagan edi, qaytdi) | "".
+        source — reklama havolasi ("ad7"), faqat yangi foydalanuvchiga yoziladi."""
         ref = referrer_id if referrer_id and referrer_id != user_id else None
         cur = await self.conn.execute(
-            "INSERT OR IGNORE INTO users (user_id, full_name, username, referrer_id, created_at) VALUES (?, ?, ?, ?, ?)",
-            (user_id, full_name, username, ref, now_iso()),
+            "INSERT OR IGNORE INTO users (user_id, full_name, username, referrer_id, source, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, full_name, username, ref, source or None, now_iso()),
         )
         created = cur.rowcount > 0
         back = False
@@ -857,6 +872,61 @@ class Database:
             "with_tree": await self._scalar("SELECT COUNT(*) FROM trees"),
             "blocked": await self._scalar("SELECT COUNT(*) FROM users WHERE blocked = 1"),
         }
+
+    # --------------------------------------------------------------- moliya
+    _PAID_DAY = "substr(datetime(COALESCE(paid_at, created_at), '+5 hours'), 1, 10)"   # Toshkent sanasi
+
+    async def add_expense(self, amount: int, category: str, note: str, day: str, by_id: int) -> int:
+        cur = await self.conn.execute(
+            "INSERT INTO expenses (amount, category, note, day, by_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (amount, category, note, day, by_id, now_iso()))
+        await self.conn.commit()
+        return int(cur.lastrowid)
+
+    async def expense(self, expense_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM expenses WHERE id = ?", expense_id)
+
+    async def del_expense(self, expense_id: int) -> bool:
+        cur = await self.conn.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def expenses(self, since: str = "") -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM expenses WHERE day >= ? ORDER BY day DESC, id DESC", since)
+
+    async def expense_total(self, since: str = "") -> int:
+        return await self._scalar("SELECT SUM(amount) FROM expenses WHERE day >= ?", since)
+
+    async def income_total(self, since: str = "") -> tuple[int, int]:
+        """-> (so'm, stars) — tasdiqlangan to'lovlar, Toshkent sanasi bo'yicha."""
+        row = await self._one(
+            "SELECT SUM(CASE WHEN method != 'stars' THEN amount END), SUM(CASE WHEN method = 'stars' THEN amount END) "
+            f"FROM orders WHERE status = 'paid' AND {self._PAID_DAY} >= ?", since)
+        return int(row[0] or 0), int(row[1] or 0)
+
+    async def daily_money(self, since: str) -> dict[str, list[int]]:
+        """{kun: [tushum, rasxod]} — grafik uchun."""
+        out: dict[str, list[int]] = {}
+        for r in await self._all(f"SELECT {self._PAID_DAY} AS d, SUM(amount) FROM orders WHERE status = 'paid' "
+                                 f"AND method != 'stars' AND {self._PAID_DAY} >= ? GROUP BY d", since):
+            out.setdefault(r[0], [0, 0])[0] = int(r[1] or 0)
+        for r in await self._all("SELECT day, SUM(amount) FROM expenses WHERE day >= ? GROUP BY day", since):
+            out.setdefault(r[0], [0, 0])[1] = int(r[1] or 0)
+        return out
+
+    async def source_stats(self) -> dict[str, dict[str, int]]:
+        """Reklama havolalari: {"ad7": {joined, trees, paid, revenue}}."""
+        out: dict[str, dict[str, int]] = {}
+        for r in await self._all(
+                "SELECT source, COUNT(*), SUM(EXISTS(SELECT 1 FROM trees t WHERE t.owner_id = u.user_id)) "
+                "FROM users u WHERE source IS NOT NULL GROUP BY source"):
+            out[r[0]] = {"joined": int(r[1] or 0), "trees": int(r[2] or 0), "paid": 0, "revenue": 0}
+        for r in await self._all(
+                "SELECT u.source, COUNT(DISTINCT o.buyer_id), SUM(o.amount) FROM orders o JOIN users u ON u.user_id = o.buyer_id "
+                "WHERE o.status = 'paid' AND o.method != 'stars' AND u.source IS NOT NULL GROUP BY u.source"):
+            if r[0] in out:
+                out[r[0]]["paid"], out[r[0]]["revenue"] = int(r[1] or 0), int(r[2] or 0)
+        return out
 
     async def wipe_wishes_and_revenue(self, premium_themes: set[str]) -> dict[str, int]:
         """Tabriklar va daromadni tozalaydi (foydalanuvchilar va archalar qoladi)."""

@@ -1585,3 +1585,56 @@ def test_romantic_balls(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_finance_and_ad_links(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "f.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+    assert logic.ad_source("ad7") == "ad7" and logic.ad_source("t5") is None and logic.ad_source("ad") is None
+    assert logic.ad_roi(200, 246) == 23 and logic.ad_roi(0, 5) is None
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                assert (await c.post("/api/admin/expense", json={"amount": 5, "cat": "server"}, headers=H(5))).status == 403
+                bad = await (await c.post("/api/admin/expense", json={"amount": "0", "cat": "server"}, headers=H(1))).json()
+                assert not bad["ok"]
+                r = await (await c.post("/api/admin/expense", json={"amount": "20 000", "cat": "reklama",
+                                                                    "note": "@kanal"}, headers=H(1))).json()
+                ad = r["expense"]
+                assert ad["amount"] == 20000 and ad["link"].endswith(f"start=ad{ad['id']}") and ad["joined"] == 0
+                srv = (await (await c.post("/api/admin/expense", json={"amount": 5000, "cat": "server"}, headers=H(1))).json())["expense"]
+                assert "link" not in srv
+
+                # reklama havolasi orqali yangi odam keldi, archa ochdi va to'ladi
+                await c.get("/api/state", headers={"Authorization": "dev 9:Reklamadan", "X-Dev-Start": f"ad{ad['id']}"})
+                await c.post("/api/tree", json={"title": "Sardor"}, headers=H(9))
+                o = await (await c.post("/api/theme", json={"item": "bg:kamin"}, headers=H(9))).json()
+                assert await svc.approve_order(o["order"])
+                # eski foydalanuvchi havolani keyin bossa — reklamaga yozilmaydi
+                await c.get("/api/state", headers=H(1))
+                await c.get("/api/state", headers={"Authorization": "dev 1:Admin", "X-Dev-Start": f"ad{ad['id']}"})
+
+                f = await (await c.get("/api/admin/finance", headers=H(1))).json()
+                paid = (await db.stats())["uzs"]
+                assert f["income"] == paid and f["expense"] == 25000 and f["profit"] == paid - 25000
+                a = f["ads"][0]
+                assert a["joined"] == 1 and a["trees"] == 1 and a["paid"] == 1 and a["revenue"] == paid
+                assert a["perUser"] == 20000 and a["roi"] == logic.ad_roi(20000, paid)
+                assert [x["id"] for x in f["other"]] == [srv["id"]] and len(f["daily"]) == 14
+                assert f["daily"][-1]["expense"] == 25000 and f["daily"][-1]["income"] == paid
+                assert (await (await c.get("/api/admin/overview", headers=H(1))).json())["expense"] == 25000
+
+                assert (await (await c.post(f"/api/admin/expense/{srv['id']}/delete", json={}, headers=H(1))).json())["ok"]
+                f = await (await c.get("/api/admin/finance?days=7", headers=H(1))).json()
+                assert f["expense"] == 20000 and len(f["daily"]) == 7 and not f["other"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())

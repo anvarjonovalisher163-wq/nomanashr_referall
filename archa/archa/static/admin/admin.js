@@ -46,6 +46,8 @@
     eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle>'),
     eyeOff: svg('<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.1 6.1C3.6 7.8 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1"></path>'),
     speaker: svg('<path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6"></path>'),
+    coins: svg('<ellipse cx="9" cy="7" rx="6" ry="3"></ellipse><path d="M3 7v4c0 1.7 2.7 3 6 3s6-1.3 6-3V7M3 11v4c0 1.7 2.7 3 6 3 1 0 2-.1 2.8-.4M15 13.5c0-1.4 2.7-2.5 6-2.5M15 13.5V17c0 1.4 2.7 2.5 6 2.5"></path>', 20),
+    copy: svg('<rect x="9" y="9" width="12" height="12" rx="3"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path>'),
     search: svg('<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>')
   };
 
@@ -130,6 +132,7 @@
       case 'users': html = screenUsers(); break;
       case 'balls': html = screenBalls(); break;
       case 'sales': html = screenSales(); break;
+      case 'finance': html = screenFinance(); break;
       case 'gifts': html = screenGifts(); break;
       case 'posts': html = screenPosts(); break;
       default: html = screenHome();
@@ -140,7 +143,7 @@
     loadReceipts();
     loadWishMedia();
     if (tg && tg.BackButton) {
-      if (['wishes', 'texts', 'text', 'admins', 'users', 'gifts'].indexOf(S.screen) >= 0 || (S.screen === 'posts' && !S.poster)) tg.BackButton.show(); else tg.BackButton.hide();
+      if (['wishes', 'texts', 'text', 'admins', 'users', 'gifts', 'finance'].indexOf(S.screen) >= 0 || (S.screen === 'posts' && !S.poster)) tg.BackButton.show(); else tg.BackButton.hide();
     }
   }
   function loading() { return '<div class="loader" style="min-height:50vh"><span></span></div>'; }
@@ -222,12 +225,15 @@
       '<button data-a="go-users" style="all:unset;display:block;cursor:pointer">' + stat('mint', 'Foydalanuvchilar →', num(st.users), '+' + num(st.users_today) + ' bugun') + '</button>' +
       stat('peach', 'Archalar', num(st.trees), '+' + num(st.trees_today) + ' bugun') +
       stat('lilac', 'Tilaklar', num(st.wishes), '+' + num(st.wishes_today) + ' bugun · ' + num(st.premium) + ' premium') +
-      stat('pink', 'Daromad', num(st.uzs), "so'm · " + num(st.packs) + ' paket') +
+      '<button data-a="go-finance" style="all:unset;display:block;cursor:pointer">' +
+      (o.expense ? stat('pink', 'Sof foyda →', num(st.uzs - o.expense), num(st.uzs) + ' tushum<br>− ' + num(o.expense) + ' rasxod')
+        : stat('pink', 'Daromad →', num(st.uzs), "so'm · " + num(st.packs) + ' paket')) + '</button>' +
       '</div>' +
       '<div class="card white list">' +
       action('yellow', I.receipt, 'Cheklarni tekshirish', st.review ? 'To\'lov cheklari tasdiq kutmoqda' : 'Yangi chek yo\'q', 'data-a="tab" data-to="orders"', st.review ? num(st.review) : '') +
       action('mint', I.mega, "E'lon yuborish", 'Foydalanuvchilarga xabar', 'data-a="tab" data-to="send"') +
       action('peach', I.ball, 'Tilaklar', 'Ko\'rish va shikoyat bo\'lsa yashirish', 'data-a="go-wishes"') +
+      action('pink', I.coins, 'Moliya va reklama', 'Rasxodlar, sof foyda, qaysi reklama o\'zini oqladi', 'data-a="go-finance"') +
       action('pink', I.receipt, 'Savdo', 'Kim qayerda to\'xtayapti, chegirma va taymer', 'data-a="go-sales"') +
       action('yellow', I.ball, "O'yinchoqlar", 'Har birining funksiyasi va animatsiyasi', 'data-a="go-balls"') +
       action('peach', I.gift, 'Premium sovg\'a', 'Bloggerlarga o\'yinchoq berish — ular video qiladi', 'data-a="go-gifts"') +
@@ -771,6 +777,146 @@
     }
     return out + '</div>';
   }
+  // =================================================== MOLIYA
+  var CATS = [['reklama', '📢', 'Reklama'], ['bloger', '🎥', 'Bloger'], ['server', '🖥', 'Server'], ['dizayn', '🎨', 'Dizayn'], ['boshqa', '🧾', 'Boshqa']];
+  function catIcon(c) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === c) return CATS[i][1]; return '🧾'; }
+  function dayName(d, today) {
+    if (d === today) return 'bugun';
+    var p = d.split('-');
+    return (+p[2]) + '-' + MONTHS[+p[1] - 1];
+  }
+  function isoDay(dt) { var p = function (x) { return (x < 10 ? '0' : '') + x; }; return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate()); }
+  function loadFinance() {
+    api('/api/admin/finance?days=' + (A.finDays || 0)).then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      A.fin = r;
+      if (S.screen === 'finance') rerender();
+    });
+  }
+  function copyText(t) {
+    function done() { haptic('success'); toast('Havola nusxalandi'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { prompt('Havola:', t); });
+    else prompt('Havola:', t);
+  }
+  function delExpense(id) {
+    confirmBox('Bu rasxod o\'chirilsinmi?').then(function (yes) {
+      if (!yes) return;
+      api('/api/admin/expense/' + id + '/delete', {}).then(function (r) {
+        if (!r.ok) return toast(r.message);
+        haptic('success'); toast('O\'chirildi'); loadFinance();
+      });
+    });
+  }
+  function adCard(e, today) {
+    var roi = e.roi == null ? '' : e.roi >= 0 ? '<span class="roi p">+' + e.roi + '% o\'zini oqladi</span>'
+      : e.revenue ? '<span class="roi n">' + e.roi + '% zarar</span>' : '<span class="roi n">Hali tushum yo\'q</span>';
+    return '<div class="ad">' +
+      '<div class="ad-top"><span class="ad-ic ' + (e.cat === 'bloger' ? 'peach' : 'lilac') + '">' + catIcon(e.cat) + '</span>' +
+      '<span class="ad-nm"><b>' + esc(e.note || e.catTitle) + '</b><small>' + esc(e.catTitle) + ' · ' + dayName(e.day, today) + ' · #' + e.id + '</small></span>' +
+      '<span class="ad-sum">' + num(e.amount) + '</span></div>' +
+      '<div class="ad-kpi"><span><b>' + num(e.joined) + '</b>kirdi</span><span><b>' + (e.perUser == null ? '—' : num(e.perUser)) + '</b>so\'m/kishi</span>' +
+      '<span><b>' + num(e.trees) + '</b>archa</span><span><b>' + num(e.revenue) + '</b>tushum</span></div>' +
+      '<div class="between"><span class="tiny muted">' + (e.perTree ? '1 archa = ' + num(e.perTree) + ' so\'m' : e.paid ? num(e.paid) + ' kishi to\'ladi' : 'Hali archa ochilmadi') + '</span>' + roi + '</div>' +
+      '<div class="ad-link"><span>' + esc(e.link) + '</span>' +
+      '<button class="round-btn" data-a="fin-copy" data-link="' + esc(e.link) + '" aria-label="Nusxalash">' + I.copy + '</button>' +
+      delBtn('fin-del', 'data-id="' + e.id + '"') + '</div></div>';
+  }
+  function screenFinance() {
+    var F = A.fin;
+    var out = '<div class="screen">' + backRow() + '<h1 class="h-light">Moliya</h1>';
+    var days = A.finDays || 0;
+    out += '<div class="row" style="gap:6px;flex-wrap:wrap">' + [[1, 'Bugun'], [7, '7 kun'], [30, '30 kun'], [0, 'Hammasi']].map(function (d) {
+      return '<button class="tab' + (d[0] === days ? ' on' : '') + '" data-a="fin-days" data-d="' + d[0] + '">' + d[1] + '</button>';
+    }).join('') + '</div>';
+    if (!F) return out + loading() + '</div>';
+    out += '<div class="card xl black fin-hero"><span class="small sub">Sof foyda</span>' +
+      '<span class="num-light fin-v' + (F.profit < 0 ? ' neg' : '') + '">' + (F.profit < 0 ? '−' : '') + num(Math.abs(F.profit)) + ' <small>so\'m</small></span>' +
+      '<div class="fin-eq"><span>Tushum <b>' + num(F.income) + '</b></span><span>− Rasxod <b>' + num(F.expense) + '</b></span>' +
+      (F.margin != null ? '<span class="' + (F.margin >= 0 ? 'm-p' : 'm-n') + '">Marja <b>' + F.margin + '%</b></span>' : '') + '</div>' +
+      (F.stars ? '<span class="tiny sub">+ ' + num(F.stars) + ' ⭐ Stars alohida (so\'mga qo\'shilmagan)</span>' : '') + '</div>';
+    var max = 1;
+    F.daily.forEach(function (x) { max = Math.max(max, x.income, x.expense); });
+    var n = F.daily.length, step = n > 14 ? 5 : n > 7 ? 2 : 1;
+    out += '<div class="card white" style="gap:8px"><div class="between"><span style="font-weight:600">Kunlar bo\'yicha</span>' +
+      '<span class="legend"><span><i style="background:var(--mint)"></i>tushum</span><span><i style="background:var(--pink)"></i>rasxod</span></span></div>' +
+      '<div class="dbars" style="grid-template-columns:repeat(' + n + ',1fr)">' + F.daily.map(function (x) {
+        return '<div title="' + esc(x.day) + ': +' + num(x.income) + ' / −' + num(x.expense) + '"><i class="t" style="height:' + Math.round(x.income / max * 96) + 'px"></i>' +
+          '<i class="r" style="height:' + Math.round(x.expense / max * 96) + 'px"></i></div>';
+      }).join('') + '</div><div class="dlab" style="grid-template-columns:repeat(' + n + ',1fr)">' + F.daily.map(function (x, i) {
+        return '<span>' + ((n - 1 - i) % step === 0 ? (x.day === F.today ? 'bugun' : +x.day.slice(8)) : '') + '</span>';
+      }).join('') + '</div></div>';
+    out += '<div class="card white" style="gap:0;padding:6px 16px"><div class="between" style="padding:10px 0 4px"><span style="font-weight:600">Reklama samaradorligi</span><span class="tiny muted">havola orqali kuzatiladi</span></div>' +
+      (F.ads.length ? F.ads.map(function (e) { return adCard(e, F.today); }).join('')
+        : '<div class="small muted" style="padding:6px 0 12px;line-height:1.45">Hali reklama yo\'q. «Rasxod qo\'shish» → «Reklama» yoki «Bloger» tanlang — sizga kuzatish havolasi beriladi. Uni postga qo\'ysangiz, kim kirdi, nechta archa ochdi, qancha to\'ladi — hammasi shu yerda ko\'rinadi.</div>') + '</div>';
+    if (F.other.length) {
+      out += '<div class="card white list">' + head('Boshqa rasxodlar') + F.other.map(function (e) {
+        return '<div class="lrow"><span class="ico lg" style="font-size:18px;background:var(--bg)">' + catIcon(e.cat) + '</span><span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(e.note || e.catTitle) + '</span>' +
+          '<span class="tiny muted">' + esc(e.catTitle) + ' · ' + dayName(e.day, F.today) + '</span></span><b style="white-space:nowrap">' + num(e.amount) + '</b>' + delBtn('fin-del', 'data-id="' + e.id + '"') + '</div>';
+      }).join('') + '</div>';
+    }
+    if (F.cats.length > 1) {
+      out += '<div class="card white list">' + head('Rasxod turlari') + F.cats.map(function (c) {
+        return '<div class="lrow"><span class="grow small" style="font-weight:600">' + catIcon(c.cat) + ' ' + esc(c.title) + '</span><span class="tiny muted">' + pct(c.amount, F.expense) + '%</span><b>' + num(c.amount) + '</b></div>';
+      }).join('') + '</div>';
+    }
+    return out + '<div style="height:70px"></div><button class="fab" data-a="fin-add">' + I.plus + 'Rasxod qo\'shish</button></div>';
+  }
+  function expenseSheet() {
+    var st = { cat: 'reklama', when: 'today' };
+    var today = new Date(), yest = new Date(Date.now() - 864e5);
+    var bg = sheet('<div style="font-size:24px;font-weight:500">Rasxod qo\'shish</div>' +
+      '<div class="lbl">Summa</div><div class="inp-big"><input data-f="amount" inputmode="numeric" placeholder="200 000" autocomplete="off"><small>so\'m</small></div>' +
+      '<div class="lbl">Turi</div><div class="cats">' + CATS.map(function (c) { return '<button data-cat="' + c[0] + '">' + c[1] + ' ' + c[2] + '</button>'; }).join('') + '</div>' +
+      '<div class="lbl">Qayerga / izoh</div><input data-f="note" maxlength="120" placeholder="@kanal_nomi — kanal posti">' +
+      '<div class="lbl">Sana</div><div class="cats"><button data-when="today">Bugun</button><button data-when="yest">Kecha</button>' +
+      '<label class="cat-date"><span>📅 Boshqa kun</span><input type="date" data-f="day" max="' + isoDay(today) + '"></label></div>' +
+      '<div class="track" data-track><b>🔗 Kuzatish havolasi</b><span class="small">Saqlagandan keyin havola beriladi. Postga shuni qo\'ying — kim kirdi, nechta archa ochdi, qancha to\'ladi, hammasi shu reklamaga yoziladi.</span></div>' +
+      saveBtns,
+    function (e, el, close) {
+      var c = e.target.closest('[data-cat]'), w = e.target.closest('[data-when]');
+      if (c) { st.cat = c.dataset.cat; sync(); return; }
+      if (w) { st.when = w.dataset.when; el.querySelector('[data-f="day"]').value = ''; el.querySelector('.cat-date span').textContent = '📅 Boshqa kun'; sync(); return; }
+      var cp = e.target.closest('[data-copy]');
+      if (cp) { copyText(cp.dataset.copy); return; }
+      if (e.target.closest('[data-done]')) { close(); loadFinance(); return; }
+      if (!e.target.closest('[data-save]')) return;
+      var amount = +(el.querySelector('[data-f="amount"]').value || '').replace(/\D/g, '');
+      if (!amount) { toast('Summani kiriting'); return; }
+      var dv = el.querySelector('[data-f="day"]').value;
+      var day = dv || isoDay(st.when === 'yest' ? yest : today);
+      var btn = e.target.closest('[data-save]'); btn.disabled = true;
+      api('/api/admin/expense', { amount: amount, cat: st.cat, note: el.querySelector('[data-f="note"]').value, day: day }).then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) { haptic('error'); toast(r.message); return; }
+        haptic('success');
+        if (!r.expense.link) { close(); toast('Rasxod qo\'shildi'); loadFinance(); return; }
+        el.querySelector('.sheet').innerHTML = '<div style="font-size:24px;font-weight:500">Tayyor ✨</div>' +
+          '<div class="small muted" style="margin-top:-6px">' + num(r.expense.amount) + ' so\'m · ' + esc(r.expense.catTitle) + (r.expense.note ? ' · ' + esc(r.expense.note) : '') + '</div>' +
+          '<div class="track"><b>🔗 Kuzatish havolasi</b><span class="small">Reklama postiga aynan shu havolani qo\'ying. Shu havola orqali kirgan har bir yangi odam shu reklamaga yoziladi.</span>' +
+          '<div class="ad-link"><span>' + esc(r.expense.link) + '</span><button class="round-btn" data-copy="' + esc(r.expense.link) + '" aria-label="Nusxalash">' + I.copy + '</button></div></div>' +
+          '<button class="pill-btn" data-copy="' + esc(r.expense.link) + '">Havolani nusxalash<span class="arrow">' + I.copy + '</span></button>' +
+          '<button class="soft-btn" data-done>Yopish</button>';
+      });
+    });
+    var dateIn = bg.querySelector('[data-f="day"]');
+    dateIn.addEventListener('change', function () {
+      st.when = dateIn.value ? 'other' : 'today';
+      bg.querySelector('.cat-date span').textContent = dateIn.value ? '📅 ' + dayName(dateIn.value, '') : '📅 Boshqa kun';
+      sync();
+    });
+    bg.querySelector('[data-f="amount"]').addEventListener('input', function (e) {
+      var v = e.target.value.replace(/\D/g, '').slice(0, 11);
+      e.target.value = v ? num(+v) : '';
+    });
+    function sync() {
+      Array.prototype.forEach.call(bg.querySelectorAll('[data-cat]'), function (b) { b.classList.toggle('on', b.dataset.cat === st.cat); });
+      Array.prototype.forEach.call(bg.querySelectorAll('[data-when]'), function (b) { b.classList.toggle('on', b.dataset.when === st.when); });
+      bg.querySelector('.cat-date').classList.toggle('on', st.when === 'other');
+      var tr = bg.querySelector('[data-track]');
+      if (tr) tr.style.display = st.cat === 'reklama' || st.cat === 'bloger' ? '' : 'none';
+    }
+    sync();
+  }
   function wipeSheet() {
     sheet('<div style="font-size:22px;font-weight:500">Tabrik va daromadni tozalash</div>' +
       '<div class="small" style="line-height:1.5">Hamma <b>tilaklar</b> (ovoz va suratlari bilan), <b>buyurtmalar va daromad</b>, cheklar, sotib olingan paket va bezaklar o\'chadi. Foydalanuvchilar va ularning archalari qoladi.<br><br>Oldin baza zaxirasi olinib, botga yuboriladi.</div>' +
@@ -1150,6 +1296,7 @@
     if ((screen === 'texts' || screen === 'balls' || screen === 'sales') && !A.set) { loadSettings(); }
     if (screen === 'sales') { A.funnel = null; loadFunnel(); }
     if (screen === 'gifts') { A.grants = null; loadGrants(); }
+    if (screen === 'finance') { A.fin = null; loadFinance(); }
     show(screen);
   }
   function back() {
@@ -1252,6 +1399,11 @@
       case 'go-users': open('users'); break;
       case 'go-balls': open('balls'); break;
       case 'go-sales': open('sales'); break;
+      case 'go-finance': open('finance'); break;
+      case 'fin-days': A.finDays = +el.dataset.d; A.fin = null; rerender(); loadFinance(); break;
+      case 'fin-add': expenseSheet(); break;
+      case 'fin-copy': copyText(el.dataset.link); break;
+      case 'fin-del': delExpense(+el.dataset.id); break;
       case 'go-gifts': A.gift = null; open('gifts'); break;
       case 'gift-user': A.gift = giftState(); A.gift.user = String(el.dataset.id); A.gift.pick = { id: +el.dataset.id, name: el.dataset.name }; open('gifts'); break;
       case 'g-find': giftFind(); break;

@@ -63,7 +63,9 @@ async def start(message: Message, command: CommandObject, svc: Service) -> None:
     user = message.from_user
     owner_id = _owner_from(command.args)
     referrer = owner_id if owner_id and await svc.db.get_tree(owner_id) else None
-    await svc.log_joined(user.id, await svc.db.upsert_user(user.id, user.full_name, user.username, referrer), "bot")
+    source = logic.ad_source(command.args)
+    status = await svc.db.upsert_user(user.id, user.full_name, user.username, referrer, source)
+    await svc.log_joined(user.id, status, f"bot · reklama #{source[2:]}" if source and status == "new" else "bot")
     missing = await svc.missing_channels(user.id, fresh=True)
     if missing:
         await message.answer(

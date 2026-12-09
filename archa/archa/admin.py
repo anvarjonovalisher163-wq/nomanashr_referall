@@ -116,6 +116,9 @@ class AdminApi:
         r.add_post("/api/admin/grant/{id:\\d+}/revoke", self.revoke_grant)
         r.add_post("/api/admin/music", self.upload_music)
         r.add_get("/api/admin/funnel", self.funnel)
+        r.add_get("/api/admin/finance", self.finance)
+        r.add_post("/api/admin/expense", self.add_expense)
+        r.add_post("/api/admin/expense/{id:\\d+}/delete", self.del_expense)
         r.add_post("/api/admin/music/delete", self.delete_music)
         r.add_post("/api/admin/theme", self.upload_theme)
         r.add_post("/api/admin/theme/delete", self.delete_theme)
@@ -190,6 +193,81 @@ class AdminApi:
         return ok(days=days, steps=steps, today={"uzs": uzs, "count": n},
                   top=[{"kind": r["kind"], "title": logic.PREMIUM_TITLES.get(r["kind"], r["kind"]), "n": r["n"]} for r in top_all])
 
+    # ------------------------------------------------------------ moliya
+    def _expense_row(self, e, stats: dict | None = None) -> dict:
+        out = {"id": e["id"], "amount": e["amount"], "cat": e["category"],
+               "catTitle": logic.EXPENSE_CATS.get(e["category"], e["category"]), "note": e["note"], "day": e["day"]}
+        if e["category"] in logic.AD_CATS:
+            st = (stats or {}).get(f"ad{e['id']}", {"joined": 0, "trees": 0, "paid": 0, "revenue": 0})
+            out.update(st, link=self.svc.gift_link(f"ad{e['id']}"), roi=logic.ad_roi(e["amount"], st["revenue"]),
+                       perUser=round(e["amount"] / st["joined"]) if st["joined"] else None,
+                       perTree=round(e["amount"] / st["trees"]) if st["trees"] else None)
+        return out
+
+    async def finance(self, request: web.Request) -> web.Response:
+        """Sof foyda: tushum (so'm) − rasxod; kunlik grafik; reklama havolalari samaradorligi."""
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        days = request.query.get("days", "0")
+        days = int(days) if days.isdigit() and int(days) <= 365 else 0
+        today = datetime.now(self.svc.config.tz).date()
+        since = (today - timedelta(days=days - 1)).isoformat() if days else ""
+        income, stars = await self.db.income_total(since)
+        expense = await self.db.expense_total(since)
+        span = 30 if days == 30 else 14 if days == 0 else 7
+        chart_from = today - timedelta(days=span - 1)
+        money = await self.db.daily_money(chart_from.isoformat())
+        daily = []
+        for i in range(span):
+            d = (chart_from + timedelta(days=i)).isoformat()
+            inc, exp = money.get(d, [0, 0])
+            daily.append({"day": d, "income": inc, "expense": exp})
+        stats = await self.db.source_stats()
+        rows = [self._expense_row(e, stats) for e in await self.db.expenses(since)]
+        cats: dict[str, int] = {}
+        for r in rows:
+            cats[r["cat"]] = cats.get(r["cat"], 0) + r["amount"]
+        return ok(days=days, income=income, stars=stars, expense=expense, profit=income - expense,
+                  margin=round((income - expense) * 100 / income) if income else None, daily=daily, today=today.isoformat(),
+                  ads=[r for r in rows if "link" in r], other=[r for r in rows if "link" not in r],
+                  cats=[{"cat": k, "title": logic.EXPENSE_CATS.get(k, k), "amount": v} for k, v in
+                        sorted(cats.items(), key=lambda x: -x[1])])
+
+    async def add_expense(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        b = await self.web._body(request)
+        try:
+            amount = int(str(b.get("amount", "")).replace(" ", ""))
+        except ValueError:
+            amount = 0
+        if not 0 < amount <= 10_000_000_000:
+            return fail("Summani kiriting.")
+        cat = str(b.get("cat") or "")
+        if cat not in logic.EXPENSE_CATS:
+            return fail("Rasxod turini tanlang.")
+        note = " ".join(str(b.get("note") or "").split())[:120]
+        today = datetime.now(self.svc.config.tz).date()
+        day = str(b.get("day") or today.isoformat())
+        try:
+            d = datetime.strptime(day, "%Y-%m-%d").date()
+        except ValueError:
+            return fail("Sana noto'g'ri.")
+        if d > today + timedelta(days=1) or d < today - timedelta(days=400):
+            return fail("Sana noto'g'ri.")
+        eid = await self.db.add_expense(amount, cat, note, d.isoformat(), me.id)
+        await self.svc.log(f"💸 <b>Rasxod:</b> {amount:,} so'm · {logic.EXPENSE_CATS[cat]}".replace(",", " ")
+                           + (f" · {html.escape(note)}" if note else "") + f" — {await self.svc.who(me.id)}")
+        return ok(expense=self._expense_row(await self.db.expense(eid)))
+
+    async def del_expense(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        if not await self.db.del_expense(int(request.match_info["id"])):
+            return fail("Rasxod topilmadi.", 404)
+        return ok()
+
     def _data_dir(self) -> Path:
         d = Path(self.svc.config.db_path).resolve().parent
         d.mkdir(parents=True, exist_ok=True)
@@ -201,7 +279,7 @@ class AdminApi:
             return fail("Faqat adminlar uchun.", 403)
         top = [{"name": r["full_name"] or str(r["user_id"]), "username": r["username"], "n": r["n"]}
                for r in await self.db.top_inviters()]
-        return ok(stats=await self.db.stats(), openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
+        return ok(stats=await self.db.stats(), expense=await self.db.expense_total(), openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
                   now=datetime.now(timezone.utc).isoformat(), accepting=self.svc.accepting,
                   card=self.web.can_pay(), top=top, bot=self.svc.bot_username)
 

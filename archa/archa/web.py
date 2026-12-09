@@ -285,7 +285,7 @@ class Api:
         if self.config.dev and header.startswith("dev "):
             uid, _, name = header[4:].partition(":")
             if uid.isdigit():
-                user = WebAppUser(int(uid), name or f"User {uid}", "", None, "")
+                user = WebAppUser(int(uid), name or f"User {uid}", "", None, request.headers.get("X-Dev-Start", ""))
         else:
             init_data = header[4:] if header.startswith("tma ") else ""
             user = validate_init_data(init_data, self.config.bot_token)
@@ -299,9 +299,10 @@ class Api:
         key = (user.full_name, user.username)
         if self.svc.seen.get(user.id) == key:
             return
-        status = await self.db.upsert_user(user.id, user.full_name, user.username, referrer)
+        source = logic.ad_source(user.start_param)
+        status = await self.db.upsert_user(user.id, user.full_name, user.username, referrer, source)
         if status:
-            await self.svc.log_joined(user.id, status, "ilova")
+            await self.svc.log_joined(user.id, status, f"ilova · reklama #{source[2:]}" if source and status == "new" else "ilova")
         if len(self.svc.seen) > 200_000:
             self.svc.seen.clear()
         self.svc.seen[user.id] = key

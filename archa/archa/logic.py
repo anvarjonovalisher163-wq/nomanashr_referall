@@ -419,3 +419,19 @@ def letter_deliver_at(open_at: datetime, now: datetime, tz) -> datetime:
     return datetime(year, 1, 1, tzinfo=tz) - timedelta(minutes=1)
 
 MONTHS = ("yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr")
+
+
+# ---------------------------------------------------------------- moliya
+EXPENSE_CATS = {"reklama": "Reklama", "bloger": "Bloger", "server": "Server", "dizayn": "Dizayn", "boshqa": "Boshqa"}
+AD_CATS = ("reklama", "bloger")   # kuzatish havolasi beriladi
+
+
+def ad_source(param: str | None) -> str | None:
+    """Reklama havolasining start parametri: "ad7" -> "ad7", boshqasi -> None."""
+    p = (param or "").strip()
+    return p if p.startswith("ad") and p[2:].isdigit() and 0 < len(p) <= 11 else None
+
+
+def ad_roi(spent: int, revenue: int) -> int | None:
+    """Reklama o'zini oqladimi: (tushum − sarf) / sarf, foizda."""
+    return round((revenue - spent) * 100 / spent) if spent > 0 else None
