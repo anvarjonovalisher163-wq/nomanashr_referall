@@ -2257,7 +2257,7 @@
   // To'lov: Click / Payme (avtomatik, admin kutilmaydi) va/yoki karta (chek rasmi → admin tasdiqlaydi)
   // ------------------------------------------------------------------ sovg'a qutilari
   // Do'st archa tagiga o'ralgan quti qo'yadi: rangi narxiga qarab, ichidagi sovg'a 1-yanvarda ochiladi
-  const BOXV = '?v=1';
+  const BOXV = '?v=2';
   const boxImg = (t, part) => `${IMG}box/${part || 'box'}-${t}.webp${BOXV}`;
   const giftImg = (id) => `${IMG}box/g${id}.webp${BOXV}`;
   // archa etagidagi joylar: chap%, past%, eni% — qimmat qutilar oldinroqda
