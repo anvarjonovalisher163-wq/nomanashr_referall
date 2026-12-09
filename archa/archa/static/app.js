@@ -753,15 +753,38 @@
     const r = await api('GET', '/api/contest');
     if (!document.body.contains(box)) return;
     box.innerHTML = r.ok ? `<div class="c-card">${contestHtml(r)}</div>` : '';
+    if (r.ok) bindContest(box, r);
   }
 
-  // Shaxslar bellashuvi: top-3 shohsupa, 4–10-o'rinlar, o'z o'rni
+  // Shaxslar bellashuvi: top-3 shohsupa, qolgan hamma o'rinlar (50 tadan), o'z o'rni
+  const lbRow = (x, max) => `<div class="${x.me ? 'me' : ''}"${x.me && x.name === 'Siz' ? ' data-pin' : ''}><span class="p">${x.place}</span><span class="nm">${esc(x.name)}</span><span class="bar"><i style="width:${Math.max(2, x.points / max * 100)}%"></i></span><span class="v">${Number(x.points).toLocaleString('ru-RU').replace(/,/g, ' ')}</span></div>`;
+  // Reyting: keyingi 50 tasi — «Yana ko'rsatish»; o'z o'rni yuklangach, pastdagi «Siz» qatori olib tashlanadi
+  function bindContest(root, r) {
+    const btn = root.querySelector('[data-more]');
+    if (!btn) return;
+    btn.onclick = async () => {
+      haptic();
+      btn.disabled = true;
+      const lb = root.querySelector('[data-lb]'), max = Number(lb.dataset.max) || 1;
+      const off = Number(btn.dataset.more);
+      const q = await api('GET', '/api/contest?offset=' + off);
+      btn.disabled = false;
+      if (!q.ok) return toast(q.message || 'Xatolik');
+      const first = lb.querySelector('[data-pin]');
+      first ? first.insertAdjacentHTML('beforebegin', q.top.map((x) => lbRow(x, max)).join('')) : lb.insertAdjacentHTML('beforeend', q.top.map((x) => lbRow(x, max)).join(''));
+      const loaded = off + q.top.length;
+      if (r.me && r.me.place <= loaded) lb.querySelectorAll('[data-pin]').forEach((x) => x.remove());
+      if (loaded >= q.total || !q.top.length) btn.remove();
+      else { btn.dataset.more = loaded; btn.textContent = `Yana ko'rsatish · yana ${(q.total - loaded).toLocaleString('ru-RU').replace(/,/g, ' ')} kishi`; }
+    };
+  }
   function contestHtml(r) {
     const fmt = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ');
     const T = r.top, top = T.slice(0, 3), max = Math.max(1, (T[0] || {}).points || 1);
     const days = Math.max(0, Math.ceil((new Date(r.openAt) - Date.now() - clockSkew) / 86400000));
     const me = r.me;
-    const rest = T.slice(3).concat(me && me.place > 10 ? [{ gap: true }, { ...me, me: true, name: 'Siz' }] : []);
+    const rest = T.slice(3);
+    const pin = me && me.place > T.length ? `<div class="gap" data-pin>···</div>${lbRow({ ...me, me: true, name: 'Siz' }, max)}` : '';
     const pod = (x, cls, h) => x ? `<div class="pod ${cls}${x.me ? ' me' : ''}">${cls === 'p1' ? `<img src="${IMG}ball-yulduz.png?v=3" alt="">` : ''}<b>${esc(x.name)}</b><small>${fmt(x.points)}</small><div class="blk" style="height:${h}px">${x.place}</div></div>` : '<div class="pod"></div>';
     const note = !me ? "Archangizga hali ochko yo'q. <b>Havolani do'stlaringizga yuboring</b> — har bir tilak ochko beradi."
       : me.place === 1 ? `Siz <b>1-o'rindasiz</b>, ${fmt(me.points)} ochko 🥇 O'rningizni saqlab qoling!`
@@ -770,7 +793,8 @@
     return `<h2 class="h2 center" style="margin:6px 0 2px">Kimning archasi eng yorqin?</h2>
       <p class="muted center" style="font-size:12.5px;margin:0">${days ? `G'oliblar 1-yanvar 00:00 da e'lon qilinadi · ${days} kun qoldi` : "G'oliblar aniqlandi 🎉"}</p>
       ${T.length ? `<div class="podium">${pod(top[1], 'p2', 70)}${pod(top[0], 'p1', 96)}${pod(top[2], 'p3', 54)}</div>` : '<p class="muted center" style="margin:16px 0">Hali hech kim ochko yig\'magan — birinchi bo\'ling!</p>'}
-      ${rest.length ? `<div class="lboard">${rest.map((x) => x.gap ? '<div class="gap">···</div>' : `<div class="${x.me ? 'me' : ''}"><span class="p">${x.place}</span><span class="nm">${esc(x.name)}</span><span class="bar"><i style="width:${Math.max(2, x.points / max * 100)}%"></i></span><span class="v">${fmt(x.points)}</span></div>`).join('')}</div>` : ''}
+      ${rest.length || pin ? `<div class="lboard" data-lb data-max="${max}">${rest.map((x) => lbRow(x, max)).join('')}${pin}</div>` : ''}
+      ${r.total > T.length ? `<button class="lb-more" data-more="${T.length}">Yana ko'rsatish · yana ${fmt(r.total - T.length)} kishi</button>` : ''}
       <div class="reg-you">${icon('trophy')}<div>${note}</div></div>
       ${r.prizes ? `<div class="reg-you" style="margin-top:8px"><span style="font-size:20px;line-height:1">🎁</span><div><b>Sovg'alar:</b> ${esc(r.prizes)}</div></div>` : ''}
       <div class="tiers"><small>O'yinchoq narxi → ochko</small>${tiers}</div>
@@ -780,6 +804,7 @@
     const r = await api('GET', '/api/contest');
     if (!r.ok) return toast(r.message || 'Xatolik');
     const bg = sheet(`<div class="center eyebrow">Bellashuv</div>${contestHtml(r)}<button class="btn gold" data-close>Yopish</button>`);
+    bindContest(bg, r);
     bg.querySelector('[data-close]').onclick = () => bg.remove();
   }
 

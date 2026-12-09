@@ -1456,6 +1456,8 @@ def test_referral_regions_letter(tmp_path, monkeypatch):
                 assert [(x["id"], x["points"]) for x in k["top"]] == [(100, 14), (1, 2)]
                 assert k["me"]["place"] == 2 and k["me"]["gap"] == 13 and k["top"][0]["name"] == "User100"
                 assert {"uzs": 25000, "pts": 13} in k["tiers"] and k["prizes"]
+                k2 = await (await c.get("/api/contest?offset=1", headers=H(1))).json()
+                assert k2["offset"] == 1 and [x["place"] for x in k2["top"]] == [2] and k2["top"][0]["me"]
                 assert logic.short_name("Dilnoza Rahimova") == "Dilnoza R." and logic.wish_points(29900) == 15
                 await svc._broadcast_open()
 

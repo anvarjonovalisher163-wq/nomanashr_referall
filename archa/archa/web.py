@@ -1002,7 +1002,7 @@ class Api:
                   premiumPts=logic.REGION_PREMIUM_PTS, openAt=self.svc.open_at.isoformat())
 
     async def contest(self, request: web.Request) -> web.Response:
-        """Shaxslar bellashuvi: top-10, o'z o'rni va keyingi o'ringacha qancha ochko yetmayapti."""
+        """Shaxslar bellashuvi: hamma o'rinlar (50 tadan), o'z o'rni va keyingi o'ringacha qancha ochko yetmayapti."""
         user = await self._user(request)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
@@ -1015,7 +1015,13 @@ class Api:
             me = {**board[i], "gap": board[i - 1]["points"] - board[i]["points"] + 1 if i else 0}
         tiers = sorted({(p.uzs, logic.wish_points(p.uzs)) for k, p in self.svc.prices.items()
                         if k in logic.PREMIUM_TITLES and ":" not in k})
-        return ok(top=[{**b, "me": b["id"] == user.id} for b in board[:10]], me=me, total=len(board),
+        # hamma o'rinlar: sahifalab (50 tadan) — «Yana ko'rsatish»
+        try:
+            offset = max(0, int(request.query.get("offset", 0)))
+        except ValueError:
+            offset = 0
+        page = board[offset:offset + 50]
+        return ok(top=[{**b, "me": b["id"] == user.id} for b in page], offset=offset, me=me, total=len(board),
                   tiers=[{"uzs": u, "pts": p} for u, p in tiers], free=logic.FREE_PTS,
                   prizes=self.svc.contest_prizes, openAt=self.svc.open_at.isoformat())
 
