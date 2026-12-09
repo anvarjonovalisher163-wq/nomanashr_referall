@@ -327,7 +327,7 @@
       tree.querySelectorAll('.orn').forEach((btn) => {
         const { o, slot } = placed[Number(btn.dataset.i)];
         const star = o.kind === 'yulduz', rom = isRom(o.kind);
-        const w = Math.max(22, slot.r * H * 2 * (star ? 1.3 : rom ? 1.35 : 1.0));
+        const w = Math.max(22 * Math.min(1, H / 470), slot.r * H * 2 * (star ? 1.3 : rom ? 1.35 : 1.0));   // kichik archada (bezash rejimi) sharlar ham kichrayadi
         const hgt = w * (star ? 1 : rom ? 2 : 175 / 150);
         // ip tepasi (ilmoq) archa konturi ichida bo'lsin — chekkada ip havoda osilib qolmasin
         let thread = w * (rom ? 0.2 + rand(o.id, 5) * 0.2 : 0.45 + rand(o.id, 5) * 0.3);
@@ -2065,8 +2065,7 @@
     const el = setMain(`<div class="screen home decor-mode">${sceneHtml(view(), S.opened, '', '<div data-panel></div>')}</div>`);
     const scene = el.querySelector('[data-scene]');
     scene.querySelector('.scene-top').innerHTML = `<div class="dm-top"><button class="dm-x" data-x aria-label="Yopish">✕</button>
-        <div class="dm-t"><div class="kicker">Mening archam</div><h2>Archani bezash</h2></div><i></i></div>
-        <span class="dm-pv" data-pv hidden><i></i>Ko'rinish — hali saqlanmagan</span>`;
+        <div class="dm-t"><h2>Archani bezash</h2><span class="dm-pv" data-pv hidden><i></i>Ko'rinish — hali saqlanmagan</span></div><i></i></div>`;
     const panel = scene.querySelector('footer.dock');
     panel.classList.add('dm-panel');
     scene.querySelector('[data-x]').onclick = () => { haptic(); myTreeScreen(); };
