@@ -935,3 +935,20 @@ body.tabs-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 .wn-boxes { display: flex; align-items: flex-end; justify-content: center; width: 300px; height: 190px; }
 .wn-boxes img { width: 104px; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .5)); }
 .wn-boxes img:nth-child(2) { width: 150px; margin: 0 -18px; position: relative; z-index: 1; filter: drop-shadow(0 0 16px rgba(255, 205, 110, .6)) drop-shadow(0 10px 12px rgba(0, 0, 0, .5)); }
+
+/* Yilda bir marta: do'st archasida kimga yozishga qarab takliflar */
+.dock-note b { color: var(--ink); font-weight: 800; }
+.sug-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 2px 0 10px; }
+.sug { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 7px; border-radius: 14px; text-align: center; min-width: 0; color: var(--ink);
+  background: rgba(255, 240, 215, .06); border: 1px solid rgba(241, 211, 145, .28); }
+.sug img { width: 28px; height: 28px; object-fit: contain; flex: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .4)); }
+.sug span { min-width: 0; }
+.sug small { display: block; font-size: 10px; color: var(--gold); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sug b { display: block; font-size: 11.5px; line-height: 1.15; }
+.sug:active { transform: scale(.97); }
+.free-nudge { display: block; text-align: left; cursor: default; }
+.free-nudge b { font-weight: 800; }
+.fn-row { display: flex; gap: 8px; margin-top: 10px; }
+.fn-row button { flex: 1; padding: 9px 8px; border-radius: 12px; font: 800 12.5px var(--sans); }
+.fn-play { background: rgba(0, 0, 0, .06); border: 1px solid rgba(0, 0, 0, .12); color: inherit; }
+.fn-go { background: var(--ruby, #b3122c); color: #fff; border: 0; }

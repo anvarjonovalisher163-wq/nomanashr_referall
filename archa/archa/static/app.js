@@ -700,21 +700,28 @@
 
   // Sovg'alar: archa o'yinchoqlari, bepul o'yinchoq, to'plamlar, bezaklar
   let shopFilter = 'all';
-  const SHOP_FILTERS = [['all', 'Hammasi'], ['free', 'Bepul'], ['rom', 'Romantik'], ['voice', 'Ovoz va surat'], ['magic', 'Sehrli']];
-  const shopKind = (p) => (isRom(p.kind) ? 'rom' : p.perks.some((x) => x === 'audio' || x === 'video' || x === 'album') ? 'voice' : 'magic');
+  const SHOP_FILTERS = [['all', 'Hammasi'], ['love', '❤️ Sevgan insonga'], ['family', '🤲 Oilaga'], ['friend', "🤫 Do'stga"], ['free', 'Bepul']];
+  // kimga yozilishiga qarab: bitta o'yinchoq bir nechta guruhda bo'lishi mumkin
+  const AUDIENCE = {
+    love: ['kaptar', 'atirgul', 'maktub', 'uzuk', 'ikkimiz', 'medalyon', 'yurak'],
+    family: ['medalyon', 'surat', 'musiqa', 'video', 'pochta', 'kapsula', 'yulduz'],
+    friend: ['sirli', 'jamoa', 'bashorat', 'salyut', 'qor', 'kristall', 'naqsh'],
+  };
+  const inAud = (p, f) => (AUDIENCE[f] ? AUDIENCE[f].includes(p.kind) : true);
   function shopScreen() {
     const cat = S.catalog, R = S.me.ref;
     const credits = S.me.credits || {};
     const waiting = (S.gifts || []).filter((g) => !g.claimed).length;
-    const list = cat.premium.filter((p) => shopFilter === 'all' || shopKind(p) === shopFilter);
+    const list = cat.premium.filter((p) => shopFilter === 'all' || inAud(p, shopFilter))
+      .sort((a, b) => (AUDIENCE[shopFilter] ? AUDIENCE[shopFilter].indexOf(a.kind) - AUDIENCE[shopFilter].indexOf(b.kind) : 0));
     const FREE_T = { red: "Qizil o'yinchoq", gold: "Oltinrang o'yinchoq", blue: "Ko'k o'yinchoq" };
     const frees = shopFilter === 'all' || shopFilter === 'free' ? cat.free : [];
     const price = (p) => (credits[p.kind] ? `<em class="own">Sizda ×${credits[p.kind]}</em>` : S.me.free ? '<em>tekin</em>'
       : salePct() ? `<em><s>${money(p.uzs)}</s> ${money(salePrice(p.uzs))} so'm</em>` : `<em>${money(p.uzs)} so'm</em>`);
     const cur = R ? R.count % R.goal : 0;
-    const el = tabScreen('shop', `<div class="eyebrow">Archa o'yinchoqlari</div>
+    const el = tabScreen('shop', `<div class="eyebrow">Yilda bir marta</div>
       <h1 class="h1">Sovg'alar</h1>
-      <p class="tab-sub">Do'stingiz archasiga o'yinchoq osib, tilak yozing — 1-yanvarda ochiladi</p>
+      <p class="tab-sub">Yilda bir marta aytiladigan tilak uchun — u faqat 1-yanvar 00:00 da ochiladi</p>
       ${salePct() && !S.me.free ? `<div class="sale-bar"><b>−${salePct()}%</b><span>${S.sale.first ? "Birinchi premium o'yinchoqqa chegirma" : "O'yinchoqlarga chegirma"}</span></div>` : ''}
       <div class="shop-chips">${SHOP_FILTERS.map(([k, l]) => `<button class="${k === shopFilter ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       ${R ? `<button class="free-card${R.avail ? ' ready' : ''}" data-ref><img src="${IMG}ball-kristall.png?v=3" alt=""><span class="fc-t"><b>${R.avail ? "Sovg'a tayyor — oling!" : "Bepul o'yinchoq oling"}</b>
@@ -935,7 +942,7 @@
 
   function storyShare(t, url) {
     haptic();
-    const text = "Archamga tilak yozib keting 🎄 1-yanvar 00:00 da o'qiyman ✨\n" + t.link;
+    const text = "Archamga sirli tilak yozib ket 🎄 1-yanvar 00:00 da o'qiyman — kimligingni bilmasligim ham mumkin 😉\n" + t.link;
     if (tg && tg.shareToStory && tg.isVersionAtLeast && tg.isVersionAtLeast('7.8')) {
       const opts = { text: text.length <= 200 ? text : t.link };
       const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
@@ -951,7 +958,7 @@
 
   async function sendTree(t) {
     haptic();
-    const text = S.shareText || "🎄 Archamga tilak yozib keting! 1-yanvar 00:00 da o'qiyman ✨";
+    const text = S.shareText || "🎄 Archamga sirli tilak yozib ket! 1-yanvar 00:00 da o'qiyman — kimligingni bilmasligim ham mumkin 😉";
     const plain = () => openLink('https://t.me/share/url?url=' + encodeURIComponent(t.link) + '&text=' + encodeURIComponent(text));
     // Yangi Telegram: archa rasmi + «Tilak yozish» tugmasi bilan; eski versiyada — oddiy havola
     if (t.isMine && tg && tg.shareMessage && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
@@ -964,9 +971,9 @@
   }
 
   // ------------------------------------------------------------ yangiliklar (bir marta, sahifalab)
-  const NEW_KEY = 'archa-new-v4';
+  const NEW_KEY = 'archa-new-v5';
   const NEW_KINDS = ['news', 'ref', 'regions', 'letter', 'packs', 'decor'];
-  const NEWS_HINT = "Yangi: sovg'a qutilari";   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
+  const NEWS_HINT = 'Yilda bir marta aytiladigan gap';   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
   const newsUnseen = () => !localStorage.getItem(NEW_KEY);
   // Pastki paneldagi «Yangiliklar» tugmasi (tilaklar soni yonida): yangilanishdan keyin 14 kun turadi, ko'rilmagan bo'lsa nuqta yonadi
   const newsPill = () => (newsUnseen() || isNew('news')
@@ -995,6 +1002,12 @@
     const pay = cat.card && !S.me.free;
     const rom = (cat.premium || []).filter((p) => isRom(p.kind));
     const dove = rom.find((p) => p.kind === 'kaptar');
+    const sug = suggestions();
+    if (pay && sug.length && !S.opened) {
+      slides.push({ vis: `<div class="wn-fan">${sug.map((x, i) => `<img src="${IMG}ball-${x.p.kind}.png?v=3" style="--i:${i - (sug.length - 1) / 2}" alt="">`).join('')}</div>`,
+        title: 'Yilda bir marta — aytolmagan gapingizni ayting', text: "Sevganingizga, ota-onangizga, do'stingizga premium o'yinchoqda tilak yozing: <b>surat, ovoz va 00:00 dagi chiroyli ochilish.</b> Ismingizni yashirsangiz — sir bo'lib qoladi.",
+        btn: "O'yinchoqlarni ko'rish", go: () => { shopFilter = 'love'; shopScreen(); } });
+    }
     if (pay && cat.boxes && S.myTree && !S.opened) {
       slides.push({ vis: `<div class="wn-boxes">${['t3', 't5', 't1'].map((t) => `<img src="${boxImg(t)}" alt="">`).join('')}</div>`,
         title: "Yangi: sovg'a qutilari", text: "Do'stlaringiz archangiz tagiga <b>o'ralgan quti</b> qo'yadi — ichida smartfon, mashina, hatto yaxta! Nima borligini <b>1-yanvarda</b> qutini ochib bilasiz.",
@@ -1472,6 +1485,19 @@
   }
 
   // ------------------------------------------------------------------ do'st archasi
+  // Do'st archasida: kimga yozayotganiga qarab tayyor taklif — bossa, shu o'yinchoq tanlangan holda forma ochiladi
+  const SUGGEST = [['❤️', 'Sevgiliga', ['kaptar', 'atirgul', 'maktub']], ['🤲', 'Ota-onaga', ['medalyon', 'surat', 'musiqa']], ['🤫', "Do'stga", ['sirli', 'bashorat', 'salyut']]];
+  function suggestions() {
+    const prem = (S.catalog && S.catalog.premium) || [];
+    if (!S.catalog || !S.catalog.card) return [];
+    return SUGGEST.map(([ic, who, kinds]) => ({ ic, who, p: kinds.map((k) => prem.find((x) => x.kind === k)).find(Boolean) })).filter((x) => x.p);
+  }
+  function suggestHtml() {
+    const list = suggestions();
+    return list.length ? `<div class="sug-row">${list.map((x) => `<button class="sug" data-sug="${x.p.kind}"><img src="${IMG}ball-${x.p.kind}.png?v=3" alt="">
+      <span><small>${x.ic} ${esc(x.who)}</small><b>${esc(x.p.title)}</b></span></button>`).join('')}</div>` : '';
+  }
+
   function friendScreen() {
     const v = S.view;
     const mine = v.ornaments.some((o) => o.mine);
@@ -1479,7 +1505,8 @@
       ${sceneHtml(v, S.opened, "Do'stingiz archasi", `
         <p class="dock-note">${S.opened ? "Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak!"
           : mine ? "Yorqin porlayotgan — sizning o'yinchog'ingiz. Bosib, tilakni ko'rish yoki o'chirish mumkin."
-          : `O'yinchoq tanlang va tilak yozing — ${esc(v.title)} uni 1-yanvar 00:00 da o'qiydi.`}</p>
+          : `<b>${esc(v.title)}ga yilda bir marta aytiladigan gapingizni yozing.</b> U faqat 1-yanvar 00:00 da ochiladi — unga qadar bu sir.`}</p>
+        ${!S.opened && !mine && !wantOf(v) ? suggestHtml() : ''}
         ${!S.opened && wantOf(v) ? `<button class="want-card" data-wantpick><img src="${IMG}ball-${wantOf(v).kind}.png?v=3" alt="">
           <span><small>${esc(v.title)} xohlaydi</small><b>${esc(wantOf(v).title)}</b></span><i>${salePct() ? `<s>${kSom(wantOf(v).uzs)}</s> ` : ''}${kSom(salePrice(wantOf(v).uzs))}</i></button>` : ''}
         ${(v.reviewing || []).length && !S.opened ? `<div class="review-note"><i></i><span><b>${v.reviewing.length > 1 ? v.reviewing.length + ' ta o\'yinchog\'ingiz' : esc(v.reviewing[0])}</b> to'lovi tekshirilmoqda — tez orada archaga osiladi</span></div>` : ''}
@@ -1509,6 +1536,7 @@
       if (can) wishForm();
     };
     if (w) w.onclick = () => go();
+    el.querySelectorAll('[data-sug]').forEach((b) => (b.onclick = () => { if (!w) return; haptic(); track('pick', b.dataset.sug); go(b.dataset.sug); }));
     const wp = el.querySelector('[data-wantpick]');
     if (wp && w) wp.onclick = () => { haptic(); go(wantOf(v).kind); };
     const mineBtn = el.querySelector('[data-mine]');
@@ -1713,15 +1741,6 @@
   const perk = (kind, p) => { const x = S.catalog.premium.find((q) => q.kind === kind); return !!x && x.perks.includes(p); };
   const limitOf = (kind) => (perk(kind, 'long') ? 600 : 300);
   // Bepul o'yinchoqni tanlaganda — hazil aralash premiumga undash
-  const NUDGES = [
-    "Bepul o'yinchoq ham chiroyli… lekin musiqali o'yinchoq 1-yanvarda ovozingizni yangratadi 🎵",
-    "Qizil o'yinchoq archada 40 ta o'yinchoq orasida yo'qolib qolishi mumkin. Oltin yulduz esa — eng tepada ⭐",
-    "Do'stingiz «buni kim yubordi?!» deb hayron qolsin desangiz — salyut o'yinchog'i 🎆",
-    "Bepul o'yinchoq = «Yangi yil muborak». Suratli o'yinchoq = «voy, bu biz-ku!» 📸",
-    "Oddiy o'yinchoq ochiladi. Premium o'yinchoq — o'zini ko'rsatib ochiladi 😎",
-    "Tejamkorlik yaxshi, lekin bir yilda bir marta-ku 🙂 Kristall o'yinchoq archada yaltirab turadi ✨",
-  ];
-  const nudge = () => NUDGES[Math.floor(Math.random() * NUDGES.length)];
 
   // «▶ Malika qanday ko'radi» — 1-yanvarda ochilish animatsiyasi
   function previewBtn(p) {
@@ -1844,8 +1863,11 @@
         }
         $send.innerHTML = price < p.uzs ? `💳 ${sum(price)} — to'lash<small class="save">${sum(p.uzs)} o'rniga · ${sum(p.uzs - price)} tejaysiz</small>` : `💳 ${sum(price)} — to'lash`;
       } else {
-        box.innerHTML = `<button class="nudge" data-upsell><span>${esc(nudge())}</span><i class="cta">Premium o'yinchoqlarni ko'rish →</i></button>`;
-        box.querySelector('[data-upsell]').onclick = () => { form.kind = 'musiqa'; haptic(); sync(); };
+        const best = cat.premium.find((x) => x.kind === 'atirgul') || cat.premium[0];
+        box.innerHTML = `<div class="nudge free-nudge"><span><b>Bepul tilak — faqat matn.</b> Premiumda surat, ovoz va chiroyli ochilish bor — ${esc(v.title)} 00:00 da aynan shuni ko'radi. Yilda bir marta-ku 🙂</span>
+          <div class="fn-row"><button class="fn-play" data-fnplay>▶ Qanday ochilishini ko'rish</button><button class="fn-go" data-upsell>Premium tanlash →</button></div></div>`;
+        box.querySelector('[data-upsell]').onclick = () => { form.kind = best.kind; haptic(); track('pick', best.kind); sync(); };
+        box.querySelector('[data-fnplay]').onclick = (e) => { e.preventDefault(); haptic(); track('preview', best.kind); try { ArchaFX.play(best.kind); } catch (_) {} };
         $send.textContent = '✍️ Tilakni yuborish';
       }
     };
