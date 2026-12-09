@@ -180,6 +180,22 @@ CREATE TABLE IF NOT EXISTS expenses (
     by_id      INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
 );
+
+-- Sovg'a qutilari: do'st archa tagiga qo'ygan quti, ichidagi sovg'a 1-yanvarda ochiladi
+CREATE TABLE IF NOT EXISTS boxes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id    INTEGER NOT NULL,       -- archa egasi
+    sender_id   INTEGER NOT NULL,
+    sender_name TEXT NOT NULL DEFAULT '',
+    gift        INTEGER NOT NULL,       -- logic.GIFTS id
+    tier        TEXT NOT NULL,          -- t1..t5
+    note        TEXT NOT NULL DEFAULT '',
+    order_id    INTEGER,
+    hidden      INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL,
+    opened_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_boxes_owner ON boxes (owner_id);
 """
 
 
@@ -940,13 +956,45 @@ class Database:
                 out[r[0]].update(paid=int(r[1] or 0), revenue=int(r[2] or 0), selfRev=own, treeRev=int(r[2] or 0) - own)
         return out
 
+    # ------------------------------------------------------------ sovg'a qutilari
+    async def add_box(self, owner_id: int, sender_id: int, sender_name: str, gift: int, tier: str,
+                      note: str, order_id: int | None = None) -> int:
+        cur = await self.conn.execute(
+            "INSERT INTO boxes (owner_id, sender_id, sender_name, gift, tier, note, order_id, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (owner_id, sender_id, sender_name, gift, tier, note, order_id, now_iso()))
+        await self.conn.commit()
+        return cur.lastrowid
+
+    async def boxes(self, owner_id: int) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM boxes WHERE owner_id = ? AND hidden = 0 ORDER BY id", owner_id)
+
+    async def box(self, box_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM boxes WHERE id = ?", box_id)
+
+    async def box_by_order(self, order_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM boxes WHERE order_id = ?", order_id)
+
+    async def open_box(self, box_id: int) -> bool:
+        cur = await self.conn.execute("UPDATE boxes SET opened_at = ? WHERE id = ? AND opened_at IS NULL",
+                                      (now_iso(), box_id))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def hide_box(self, box_id: int) -> None:
+        await self.conn.execute("UPDATE boxes SET hidden = 1 WHERE id = ?", (box_id,))
+        await self.conn.commit()
+
+    async def box_gifts(self) -> list[aiosqlite.Row]:
+        """Bellashuv uchun: har bir archa egasining qutilari (o'ziga o'zi qo'yganlari hisoblanmaydi)."""
+        return await self._all("SELECT owner_id, gift FROM boxes WHERE hidden = 0 AND sender_id != owner_id")
+
     async def wipe_wishes_and_revenue(self, premium_themes: set[str]) -> dict[str, int]:
         """Tabriklar va daromadni tozalaydi (foydalanuvchilar va archalar qoladi)."""
         counts = {
             "wishes": await self._scalar("SELECT COUNT(*) FROM wishes"),
             "orders": await self._scalar("SELECT COUNT(*) FROM orders"),
         }
-        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes", "gifts", "group_lines", "events", "grants"):
+        for table in ("wishes", "orders", "payme_tx", "credits", "owned_themes", "gifts", "group_lines", "events", "grants", "boxes"):
             await self.conn.execute(f"DELETE FROM {table}")
         # sotib olingan bezaklar o'chdi — premium fon/archa qo'yilgan archalar standartga qaytadi
         for part, col in (("bg", "bg"), ("tree", "style")):
@@ -954,7 +1002,7 @@ class Database:
             if ids:
                 marks = ",".join("?" * len(ids))
                 await self.conn.execute(f"UPDATE trees SET {col} = NULL WHERE {col} IN ({marks})", ids)
-        await self.conn.execute("DELETE FROM sqlite_sequence WHERE name IN ('wishes', 'orders')")
+        await self.conn.execute("DELETE FROM sqlite_sequence WHERE name IN ('wishes', 'orders', 'boxes')")
         await self.conn.commit()
         return counts
 

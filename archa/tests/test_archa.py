@@ -1648,3 +1648,55 @@ def test_finance_and_ad_links(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_gift_boxes(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "b.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+    assert logic.box_gift(20)[1] == "Sport mashina" and logic.box_gift(21) is None and logic.box_gift("x") is None
+    assert logic.box_price(25) == 79900 and logic.box_points(0) >= 2
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Malika"}, headers=H(5))
+                st = await (await c.get("/api/state", headers=H(6))).json()
+                assert len(st["catalog"]["boxes"]["gifts"]) == 30
+                assert (await (await c.post("/api/box", json={"owner": 5, "gift": 20}, headers=H(5))).json())["code"] == "self"
+                assert (await (await c.post("/api/box", json={"owner": 5, "gift": 21}, headers=H(6))).json())["code"] == "gift"
+                r = await (await c.post("/api/box", json={"owner": 5, "gift": 20, "note": "Orzularingga yet!"},
+                                        headers=H(6))).json()
+                assert r["ok"] and r["amount"] == 39900 and "Sport mashina" in r["title"]
+                assert await svc.approve_order(r["order"])
+                assert await svc.approve_order(r["order"]) is False
+                # yuboruvchi o'z qutisini ko'radi, begona — faqat rangini
+                v6 = (await (await c.get("/api/state?t=5", headers=H(6))).json())["view"]["boxes"]
+                assert v6[0]["mine"] and v6[0]["title"] == "Sport mashina" and v6[0]["tier"] == "t4"
+                v7 = (await (await c.get("/api/state?t=5", headers=H(7))).json())["view"]["boxes"]
+                assert "gift" not in v7[0] and "from" not in v7[0]
+                mine = (await (await c.get("/api/state", headers=H(5))).json())["myTree"]["boxes"]
+                assert mine[0]["from"] and "gift" not in mine[0] and not mine[0]["canOpen"]
+                # bellashuv: quti ochko beradi
+                board, _ = await svc.contest_board()
+                assert board[0]["id"] == 5 and board[0]["points"] == logic.box_points(20)
+                # 1-yanvargacha ochilmaydi
+                bid = mine[0]["id"]
+                assert (await (await c.post(f"/api/box/{bid}/open", headers=H(5))).json())["code"] == "early"
+                assert (await c.post(f"/api/box/{bid}/open", headers=H(6))).status == 404
+                from datetime import datetime, timezone
+                svc.open_at = datetime(2000, 1, 1, tzinfo=timezone.utc)
+                o = await (await c.post(f"/api/box/{bid}/open", headers=H(5))).json()
+                assert o["box"]["title"] == "Sport mashina" and o["box"]["note"] == "Orzularingga yet!"
+                mine = (await (await c.get("/api/state", headers=H(5))).json())["myTree"]["boxes"]
+                assert mine[0]["opened"] and mine[0]["gift"] == 20
+                assert (await (await c.post("/api/box", json={"owner": 5, "gift": 0}, headers=H(6))).json())["code"] == "closed"
+        finally:
+            await db.close()
+
+    asyncio.run(run())

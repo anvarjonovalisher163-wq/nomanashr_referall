@@ -435,3 +435,49 @@ def ad_source(param: str | None) -> str | None:
 def ad_roi(spent: int, revenue: int) -> int | None:
     """Reklama o'zini oqladimi: (tushum − sarf) / sarf, foizda."""
     return round((revenue - spent) * 100 / spent) if spent > 0 else None
+
+
+# ------------------------------------------------------------------ sovg'a qutilari
+# Do'st archa tagiga o'ralgan quti qo'yadi; ichidagi sovg'a (rasm) 1-yanvarda ochiladi.
+# Qutining rangi narxiga qarab: t1 oq-qizil lenta … t5 qora-oltin (porlaydi).
+BOX_TIERS = {   # daraja → (narx so'm, qutining ko'rinishi)
+    "t1": (4900, "Oq quti, qizil lenta"),
+    "t2": (9900, "Qizil quti, oltin lenta"),
+    "t3": (19900, "Yashil quti, oltin lenta"),
+    "t4": (39900, "To'q ko'k quti, kumush lenta"),
+    "t5": (79900, "Qora quti, oltin lenta"),
+}
+# (id, nomi, daraja, rasm bormi) — rasmi yo'qlari «tez kunda» bo'lib turadi
+GIFTS = [
+    (0, "Shokolad", "t1", True), (1, "Atirgul guldastasi", "t1", True), (2, "Qahva", "t1", True),
+    (3, "Tort", "t1", True), (4, "Ayiqcha", "t1", True), (5, "Sharf", "t1", True),
+    (6, "Atir", "t2", True), (7, "Krossovka", "t2", True), (8, "Quloqchin", "t2", True),
+    (9, "Sumka", "t2", True), (10, "Smartfon", "t2", True), (11, "Qo'l soati", "t2", True),
+    (12, "Oltin uzuk", "t3", True), (13, "Oltin marjon", "t3", True), (14, "Noutbuk", "t3", True),
+    (15, "O'yin pristavkasi", "t3", True), (16, "Fotoapparat", "t3", True), (17, "Elektr samokat", "t3", True),
+    (18, "Velosiped", "t4", True), (19, "Motosikl", "t4", True), (20, "Sport mashina", "t4", True),
+    (21, "Qora jip", "t4", False), (22, "Elektromobil", "t4", True), (23, "Kvartira kaliti", "t4", False),
+    (24, "Hovli-uy", "t5", True), (25, "Yaxta", "t5", True), (26, "Vertolyot", "t5", False),
+    (27, "Shaxsiy samolyot", "t5", False), (28, "Oltin quyma", "t5", False), (29, "Shaxsiy orol", "t5", False),
+]
+GIFT_BY_ID = {g[0]: g for g in GIFTS}
+BOX_NOTE_MAX = 200
+
+
+def box_gift(gift_id) -> tuple | None:
+    """Sotuvdagi sovg'a (rasmi bor) yoki None."""
+    try:
+        g = GIFT_BY_ID.get(int(gift_id))
+    except (TypeError, ValueError):
+        return None
+    return g if g and g[3] else None
+
+
+def box_price(gift_id) -> int:
+    g = GIFT_BY_ID.get(int(gift_id))
+    return BOX_TIERS[g[2]][0] if g else 0
+
+
+def box_points(gift_id) -> int:
+    """Bellashuv ochkosi: premium o'yinchoq bilan bir xil hisob (narxidan)."""
+    return wish_points(box_price(gift_id))

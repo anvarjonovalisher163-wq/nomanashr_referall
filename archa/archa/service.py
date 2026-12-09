@@ -688,8 +688,17 @@ class Service:
         if self._people and time.monotonic() - self._people[0] < 60:
             return self._people[1], self._people[2]
         rows = await self.db.people_points(self.kind_points(), logic.FREE_PTS)
-        board = [{"id": r["owner_id"], "name": logic.short_name(r["full_name"]), "points": int(r["points"]),
-                  "place": i + 1} for i, r in enumerate(rows)]
+        pts = {r["owner_id"]: [int(r["points"]), r["full_name"], r["created_at"]] for r in rows}
+        for b in await self.db.box_gifts():   # sovg'a qutilari ham ochko beradi (narxidan)
+            if b["owner_id"] not in pts:
+                tree, user = await self.db.get_tree(b["owner_id"]), await self.db.get_user(b["owner_id"])
+                if not tree:
+                    continue
+                pts[b["owner_id"]] = [0, user["full_name"] if user else "", tree["created_at"]]
+            pts[b["owner_id"]][0] += logic.box_points(b["gift"])
+        ranked = sorted(pts.items(), key=lambda kv: (-kv[1][0], kv[1][2] or ""))
+        board = [{"id": oid, "name": logic.short_name(v[1]), "points": v[0], "place": i + 1}
+                 for i, (oid, v) in enumerate(ranked) if v[0] > 0]
         rank = {b["id"]: i for i, b in enumerate(board)}
         self._people = (time.monotonic(), board, rank)
         return board, rank
@@ -1083,7 +1092,8 @@ class Service:
         """To'langan buyurtmani bajaradi (karta tasdig'i yoki Stars to'lovi)."""
         order = await self.db.order(order_id)
         try:
-            what = PREMIUM_TITLES.get(order["kind"]) or {"tbundle": "Bezaklar to'plami", "bundle": "To'plam"}.get(
+            what = PREMIUM_TITLES.get(order["kind"]) or {"tbundle": "Bezaklar to'plami", "bundle": "To'plam",
+                                                          "box": "Sovg'a qutisi"}.get(
                 order["kind"], order["kind"])
             amount = f"{order['amount']} ⭐" if order["method"] == "stars" else f"{format_uzs(order['amount'])} so'm"
             await self.log(f"💰 <b>To'lov:</b> {await self.who(order['buyer_id'])} · {html.escape(str(what))} · "
@@ -1125,6 +1135,9 @@ class Service:
                             "Endi u sizniki — xohlagan paytda almashtirishingiz mumkin.",
                             self.app_kb("🎄 Archamni ko'rish"))
             return
+        if order["kind"] == "box":
+            await self.place_box(order)
+            return
         if order["pack_qty"]:
             await self.db.add_credits(order["buyer_id"], order["kind"], order["pack_qty"])
             title = PREMIUM_TITLES.get(order["kind"], "premium o'yinchoq")
@@ -1138,6 +1151,32 @@ class Service:
         await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! O'yinchog'ingiz archaga osildi 🎄",
                         self.app_kb("🎄 Archani ko'rish", order["owner_id"]))
 
+    async def place_box(self, order) -> int:
+        """To'langan quti archa tagiga qo'yiladi: egasiga xabar, yuboruvchiga tasdiq, log."""
+        if box := await self.db.box_by_order(order["id"]):   # ikki marta bajarilmasin
+            return box["id"]
+        d = json.loads(order["draft"] or "{}")
+        gift = logic.GIFT_BY_ID[int(d["gift"])]
+        box_id = await self.db.add_box(order["owner_id"], order["buyer_id"], d.get("name") or "", gift[0], gift[2],
+                                       d.get("note") or "", order["id"])
+        tree = await self.db.get_tree(order["owner_id"])
+        title = html.escape(tree["title"]) if tree else "Do'stingiz"
+        await self.send(order["buyer_id"], f"✅ To'lov tasdiqlandi! Qutingiz <b>{title}</b> archasi tagiga qo'yildi 🎁\n"
+                        "U 1-yanvar 00:00 da ochiladi — ichida nima borligini hozircha hech kim bilmaydi.",
+                        self.app_kb("🎄 Archani ko'rish", order["owner_id"]))
+        if order["owner_id"] != order["buyer_id"]:
+            who = html.escape(d.get("name") or "Do'stingiz")
+            await self.send(order["owner_id"], f"🎁 <b>{who}</b> archangiz tagiga sovg'a qutisi qo'ydi!\n"
+                            "Ichida nima borligini 1-yanvar 00:00 da bilasiz ✨", self.app_kb("🎄 Archamni ko'rish"))
+        try:
+            await self.log(f"🎁 <b>Quti:</b> {await self.who(order['buyer_id'])} → {await self.who(order['owner_id'])} · "
+                           f"{html.escape(gift[1])} ({format_uzs(order['amount'])} so'm)"
+                           + (f"\n<blockquote>{html.escape(d['note'])}</blockquote>" if d.get("note") else ""))
+        except Exception:  # noqa: BLE001
+            log.exception("Quti logi yozilmadi")
+        self._people = None
+        return box_id
+
     REJECT_REASONS = ("money", "notreceipt", "unclear", "amount", "reused", "other")
 
     async def reject_order(self, order_id: int, reason: str = "money", note: str = "") -> bool:
@@ -1148,6 +1187,8 @@ class Service:
         order = await self.db.order(order_id)
         title = PREMIUM_TITLES.get(order["kind"], "Premium o'yinchoq")
         ball = f"{order['pack_qty']} ta {title.lower()} paketi" if order["pack_qty"] else title
+        if order["kind"] == "box":
+            ball = "Sovg'a qutisi"
         if order["kind"] in ("bundle", "tbundle"):
             ball = html.escape(json.loads(order["draft"] or "{}").get("title") or "To'plam", quote=False)
         tree_row = None if order["pack_qty"] or theme_item(order["kind"]) else await self.db.get_tree(order["owner_id"])

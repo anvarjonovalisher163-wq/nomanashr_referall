@@ -89,6 +89,12 @@ def fail(code: str, message: str, status: int = 400, **data) -> web.Response:
 
 
 def order_title(kind: str, pack_qty: int = 0, draft: str | None = None) -> str:
+    if kind == "box":
+        try:
+            g = logic.GIFT_BY_ID.get(int(json.loads(draft or "{}").get("gift")))
+        except (TypeError, ValueError):
+            g = None
+        return f"Sovg'a qutisi: {g[1]}" if g else "Sovg'a qutisi"
     if kind in ("bundle", "tbundle"):   # to'plam — nomi buyurtma ichida
         try:
             return json.loads(draft or "{}").get("title") or "To'plam"
@@ -128,6 +134,8 @@ class Api:
         app.router.add_post("/api/gift/delete", self.delete_gift)
         app.router.add_post("/api/pack", self.buy_pack)
         app.router.add_post("/api/theme", self.theme)
+        app.router.add_post("/api/box", self.send_box)
+        app.router.add_post("/api/box/{id:\\d+}/open", self.open_box)
         app.router.add_post("/api/wish/{id:\\d+}/riddle", self.riddle)
         app.router.add_post("/api/wish/{id:\\d+}/guess", self.guess)
         app.router.add_post("/api/wish/{id:\\d+}/reply", self.reply)
@@ -356,6 +364,11 @@ class Api:
                 for b in self.svc.get_bundles()
             ] if self.can_pay() else [],
             "themeBundles": self.svc.theme_bundle_pct() if self.can_pay() else {},
+            "boxes": {
+                "tiers": [{"id": t, "uzs": u, "look": look, "pts": logic.wish_points(u)}
+                          for t, (u, look) in logic.BOX_TIERS.items()],
+                "gifts": [{"id": i, "title": n, "tier": t, "ok": a} for i, n, t, a in logic.GIFTS],
+            } if self.can_pay() else None,
             "stars": False,   # Telegram Stars o'chirilgan — to'lov faqat karta orqali
             "themes": {
                 part: [{"id": tid, "title": title, "premium": paid, **self.svc.custom.catalog_extra(part, tid),
@@ -407,14 +420,29 @@ class Api:
         if not is_owner:   # ijtimoiy isbot: nechta premium o'yinchoq osilgan, oxirgisi qachon
             n, last = await self.db.premium_proof(owner_id)
             proof = {"premium": n, "last": last} if n else None
-        reviewing = [] if is_owner else [logic.PREMIUM_TITLES.get(k, k) for k in await self.db.reviewing(viewer_id, owner_id)]
+        reviewing = [] if is_owner else [logic.PREMIUM_TITLES.get(k, "Sovg'a qutingiz" if k == "box" else k)
+                                         for k in await self.db.reviewing(viewer_id, owner_id)]
+        boxes = [self._box_view(b, viewer_id, is_owner, preview) for b in await self.db.boxes(owner_id)]
         return {
             "reviewing": reviewing,
             "want": tree["want"] if tree["want"] in logic.PREMIUM_KINDS else None, "proof": proof,
             "owner": owner_id, "title": tree["title"], "isMine": is_owner, "count": len(items),
             "link": self.svc.tree_link(owner_id), "ornaments": items,
-            "theme": self._theme_of(tree),
+            "theme": self._theme_of(tree), "boxes": boxes,
         }
+
+    def _box_view(self, b, viewer_id: int, is_owner: bool, preview: bool = False) -> dict:
+        """Quti: hamma ko'radi (rangi — narxi); kimdan ekani — egasi va yuboruvchiga;
+        ichidagi sovg'a — yuboruvchiga darhol, egasiga ochilgandan keyin."""
+        mine = b["sender_id"] == viewer_id and not is_owner
+        item = {"id": b["id"], "tier": b["tier"], "mine": mine, "opened": bool(b["opened_at"]),
+                "canOpen": is_owner and not b["opened_at"] and (self.svc.opened() or preview)}
+        if is_owner or mine:
+            item["from"] = b["sender_name"] or "Do'stingiz"
+        if mine or (is_owner and b["opened_at"]):
+            g = logic.GIFT_BY_ID.get(b["gift"])
+            item.update(gift=b["gift"], title=g[1] if g else "Sovg'a", note=b["note"])
+        return item
 
     async def _extras(self, w, item: dict) -> None:
         """Ochilgan tilakning yangi o'yinchoq imkoniyatlari: sirli muallif, jamoa qatorlari, bashorat."""
@@ -1108,6 +1136,62 @@ class Api:
             return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
         price = self.svc.prices[item]
         return await self._checkout(user.id, user.id, item, price.uzs, logic.PREMIUM_TITLES[item], {})
+
+    async def send_box(self, request: web.Request) -> web.Response:
+        """Do'st archasi tagiga sovg'a qutisi: karta / Click / Payme orqali to'lov, tasdiqlangach qo'yiladi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        body = await self._body(request)
+        try:
+            owner_id = int(body.get("owner"))
+        except (TypeError, ValueError):
+            return fail("owner", "Archa topilmadi.")
+        if owner_id == user.id:
+            return fail("self", "O'z archangizga quti qo'ya olmaysiz — havolani do'stlaringizga yuboring.")
+        tree = await self.db.get_tree(owner_id)
+        if not tree:
+            return fail("owner", "Archa topilmadi.")
+        gift = logic.box_gift(body.get("gift"))
+        if not gift:
+            return fail("gift", "Bu sovg'a hozircha yo'q — boshqasini tanlang.")
+        if self.svc.opened():
+            return fail("closed", "Archalar ochildi — yangi qutilar qabul qilinmaydi.")
+        if not self.svc.accepting:
+            return fail("paused", "Vaqtincha to'xtatilgan. Birozdan keyin urinib ko'ring.")
+        if self._limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
+        note = logic.clean_text(body.get("note"), logic.BOX_NOTE_MAX)
+        draft = {"gift": gift[0], "note": note, "name": (user.first_name or user.full_name or "")[:40]}
+        price = logic.BOX_TIERS[gift[2]][0]
+        title = f"Sovg'a qutisi: {gift[1]}"
+        await self.db.track(user.id, "checkout", "box", self._day())
+        if self.svc.is_admin(user.id):   # admin uchun tekin — darhol qo'yiladi (sinov)
+            box_id = await self.db.add_box(owner_id, user.id, draft["name"], gift[0], gift[2], note)
+            self.svc._people = None
+            return ok(box=box_id, tree=await self._tree_view(owner_id, user.id))
+        return await self._checkout(user.id, owner_id, "box", price, title, draft)
+
+    async def open_box(self, request: web.Request) -> web.Response:
+        """Egasi qutini ochadi — faqat 1-yanvardan keyin (yoki sinov rejimida, ochilgan deb belgilanmaydi)."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        box = await self.db.box(int(request.match_info["id"]))
+        if not box or box["owner_id"] != user.id or box["hidden"]:
+            return fail("box", "Quti topilmadi.", status=404)
+        preview = request.query.get("preview") == "1" and self.svc.is_admin(user.id)
+        if not self.svc.opened() and not preview:
+            return fail("early", "Qutilar 1-yanvar 00:00 da ochiladi ✨")
+        if not preview and await self.db.open_box(box["id"]):
+            try:
+                await self.svc.log(f"🎉 <b>Quti ochildi:</b> {await self.svc.who(user.id)} · "
+                                   f"{html.escape(logic.GIFT_BY_ID[box['gift']][1])}")
+            except Exception:  # noqa: BLE001
+                pass
+        g = logic.GIFT_BY_ID.get(box["gift"])
+        return ok(box={"id": box["id"], "tier": box["tier"], "gift": box["gift"], "title": g[1] if g else "Sovg'a",
+                       "note": box["note"], "from": box["sender_name"] or "Do'stingiz", "opened": True})
 
     async def _theme_bundle(self, user: WebAppUser, which: str, apply) -> web.Response:
         """Bezak to'plami: barcha archalar / fonlar / hammasi — faqat odamda yo'qlari, chegirma bilan."""

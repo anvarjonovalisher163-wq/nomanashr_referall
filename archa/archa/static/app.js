@@ -308,6 +308,7 @@
         <img class="t-tree" src="${thImg('tree', th.tree)}" alt="">
         <div class="sparks" data-sparks></div>
         ${balls.join('')}
+        ${boxesHtml(view)}
       </div>
       ${extra > 0 && !view.isMine ? `<div class="more">+${extra} ta o'yinchoq</div>` : ''}
     </div>`;
@@ -630,6 +631,7 @@
             : `<div class="dock-stats"><span><b>${t.count}</b>tilak</span><i></i><span><b>${premium}</b>sovg'a</span>${waiting ? `<i></i><span><b>${waiting}</b>kutmoqda</span>` : ''}</div>`}${opened ? '' : newsPill()}</div>
           <div class="dock-row">${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
             <button class="decor-btn" data-decor>${icon('brush')}<span>Bezash</span>${localStorage.getItem('archa-decor-seen') ? '' : '<i>YANGI</i>'}</button></div>
+          ${boxChip(t, opened)}
           <button class="cap-chip${n > cap ? ' full' : ''}" data-decor>🎄 <b>${Math.min(n, cap)} / ${cap}</b><i><i style="width:${Math.min(100, n / cap * 100)}%"></i></i>${n > cap ? `+${n - cap} kutmoqda` : 'joy'}</button>`, '', tabNav('tree'))}
       ${opened ? `<div class="after" data-list>${openedListHtml(t)}</div>` : ''}
     </div>`);
@@ -639,6 +641,13 @@
     bindNav(el);
     el.querySelectorAll('.orn.ghost').forEach((b) => (b.onclick = () => { haptic(); shareTree(t); }));
     layoutTree(el, tv);
+    bindBoxes(el, t);
+    const bxc = el.querySelector('[data-boxchip]');
+    if (bxc) bxc.onclick = () => {
+      haptic();
+      const next = sortedBoxes(t).find((b) => b.canOpen && !b.opened);
+      return next ? openBox(t, next) : shelfSheet(t);
+    };
     tickCountdown(el);
     if (!opened && !localStorage.getItem(NEW_KEY)) setTimeout(() => { if (!document.querySelector('.sheet-bg')) whatsNew(); }, 900);
     const news = el.querySelector('[data-news]');
@@ -955,9 +964,9 @@
   }
 
   // ------------------------------------------------------------ yangiliklar (bir marta, sahifalab)
-  const NEW_KEY = 'archa-new-v3';
+  const NEW_KEY = 'archa-new-v4';
   const NEW_KINDS = ['news', 'ref', 'regions', 'letter', 'packs', 'decor'];
-  const NEWS_HINT = 'Yangi: Ikki kabutar';   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
+  const NEWS_HINT = "Yangi: sovg'a qutilari";   // yangi yangilanishda: NEW_KEY va shu matnni almashtiring
   const newsUnseen = () => !localStorage.getItem(NEW_KEY);
   // Pastki paneldagi «Yangiliklar» tugmasi (tilaklar soni yonida): yangilanishdan keyin 14 kun turadi, ko'rilmagan bo'lsa nuqta yonadi
   const newsPill = () => (newsUnseen() || isNew('news')
@@ -986,6 +995,11 @@
     const pay = cat.card && !S.me.free;
     const rom = (cat.premium || []).filter((p) => isRom(p.kind));
     const dove = rom.find((p) => p.kind === 'kaptar');
+    if (pay && cat.boxes && S.myTree && !S.opened) {
+      slides.push({ vis: `<div class="wn-boxes">${['t3', 't5', 't1'].map((t) => `<img src="${boxImg(t)}" alt="">`).join('')}</div>`,
+        title: "Yangi: sovg'a qutilari", text: "Do'stlaringiz archangiz tagiga <b>o'ralgan quti</b> qo'yadi — ichida smartfon, mashina, hatto yaxta! Nima borligini <b>1-yanvarda</b> qutini ochib bilasiz.",
+        btn: "Do'stlarimga yuborish", go: () => shareTree(S.myTree) });
+    }
     if (dove) {
       slides.push({ vis: `<div class="wn-dove"><img src="${IMG}ball-kaptar.png?v=3" alt=""></div>`,
         title: 'Yangi: «Ikki kabutar»', text: "Sevishganlar uchun. Uzun tilak va <b>ikki surat — «sen va men»</b>. Ochilganda ikki kabutar ikki chetdan uchib kelib uchrashadi.",
@@ -1471,11 +1485,14 @@
         ${(v.reviewing || []).length && !S.opened ? `<div class="review-note"><i></i><span><b>${v.reviewing.length > 1 ? v.reviewing.length + ' ta o\'yinchog\'ingiz' : esc(v.reviewing[0])}</b> to'lovi tekshirilmoqda — tez orada archaga osiladi</span></div>` : ''}
         <div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium o'yinchoq</span>` : ''}</div>
         ${v.proof && v.proof.last && !S.opened ? `<p class="proof-line">Oxirgi premium o'yinchoq ${agoText(v.proof.last)} osildi</p>` : ''}
-        ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>`}`, '', tabNav(null, false, ['tree', 'shop', 'more']))}
+        ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<div class="dock-row"><button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>${boxCat() ? `<button class="decor-btn" data-boxsend>${icon('gift')}<span>Quti</span>${localStorage.getItem('archa-box-seen') ? '' : '<i>YANGI</i>'}</button>` : ''}</div>`}`, '', tabNav(null, false, ['tree', 'shop', 'more']))}
     </div>`);
     sceneFit(el, v);
     layoutTree(el, v);
     tickCountdown(el);
+    bindBoxes(el, v);
+    const bs = el.querySelector('[data-boxsend]');
+    if (bs) bs.onclick = () => { haptic(); localStorage.setItem('archa-box-seen', '1'); boxSheet(v); };
     el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => {
       const o = v.ornaments.find((x) => x.id === Number(b.dataset.id));
       if (!o) return;
@@ -2187,7 +2204,7 @@
       const keep = panel.querySelector('[data-car]');
       const left = keep ? keep.scrollLeft : 0;
       panel.innerHTML = `<div class="dm-seg">${[['tree', '🎄 Archa'], ['bg', '🌌 Fon'], ['box', "🎁 Qutilar"]].map(([k, l]) =>
-          `<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${l}${k === 'box' ? '<em>TEZ</em>' : ''}</button>`).join('')}</div>
+          `<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
         <div class="dm-car" data-car>${cards}</div>
         <div class="dm-info">${info}</div>
         <div class="err" data-err></div>
@@ -2202,7 +2219,7 @@
         haptic(); pick[tab] = b.dataset.id; paintTree(); render();
       }));
       panel.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => {
-        if (b.dataset.tab === 'box') { haptic(); toast("Tez orada: archa ostidagi sovg'a qutilari 🎁"); return; }
+        if (b.dataset.tab === 'box') { haptic(); return shelfSheet(S.myTree); }
         if (b.dataset.tab === tab) return;
         haptic(); tab = b.dataset.tab; scrollTo = true; render();
       }));
@@ -2238,12 +2255,197 @@
   }
 
   // To'lov: Click / Payme (avtomatik, admin kutilmaydi) va/yoki karta (chek rasmi → admin tasdiqlaydi)
+  // ------------------------------------------------------------------ sovg'a qutilari
+  // Do'st archa tagiga o'ralgan quti qo'yadi: rangi narxiga qarab, ichidagi sovg'a 1-yanvarda ochiladi
+  const BOXV = '?v=1';
+  const boxImg = (t, part) => `${IMG}box/${part || 'box'}-${t}.webp${BOXV}`;
+  const giftImg = (id) => `${IMG}box/g${id}.webp${BOXV}`;
+  // archa etagidagi joylar: chap%, past%, eni% — qimmat qutilar oldinroqda
+  const BOX_SLOTS = [[33, 1.2, 17], [52, 1.8, 15.5], [17, 3.6, 14], [67, 4, 13.5], [43, -1.2, 14.5], [7, 6.5, 12], [79, 6.8, 11.5]];
+  const TIER_N = (t) => Number(String(t).slice(1)) || 1;
+  const boxCat = () => (S.catalog && S.catalog.boxes) || null;
+  const giftOf = (id) => ((boxCat() || { gifts: [] }).gifts.find((g) => g.id === id) || { title: "Sovg'a" });
+  const tierOf = (t) => ((boxCat() || { tiers: [] }).tiers.find((x) => x.id === t) || { uzs: 0, look: '' });
+  function boxChip(t, opened) {
+    const list = t.boxes || [];
+    if (!list.length) return '';
+    const ready = list.filter((b) => b.canOpen && !b.opened).length;
+    const top = sortedBoxes(t)[0];
+    return `<button class="box-chip${ready ? ' ready' : ''}" data-boxchip><img src="${boxImg(top.tier)}" alt="">
+      <span><b>${ready ? `${ready} ta qutini ochish` : `${list.length} ta sovg'a qutisi`}</b><small>${ready ? 'Ichida nima bor — hozir bilasiz!' : opened ? "Sovg'alarim javoni" : "1-yanvar 00:00 da ochasiz"}</small></span>${icon('chev')}</button>`;
+  }
+  function sortedBoxes(view) {
+    return (view.boxes || []).slice().sort((a, b) => TIER_N(b.tier) - TIER_N(a.tier) || a.id - b.id);
+  }
+  function boxesHtml(view) {
+    const list = sortedBoxes(view);
+    if (!list.length) return '';
+    const shown = list.slice(0, BOX_SLOTS.length);
+    const more = list.length - shown.length;
+    return `<div class="gboxes">${shown.map((b, i) => {
+      const [l, bt, w] = BOX_SLOTS[i];
+      const tag = b.mine ? 'Sizdan' : view.isMine && b.from && list.length <= 3 ? b.from.split(' ')[0] + 'dan' : '';
+      const img = b.opened && b.gift != null ? `<img class="gx" src="${giftImg(b.gift)}" alt="">` : `<img src="${boxImg(b.tier)}" alt="">`;
+      return `<button class="gbox t${TIER_N(b.tier)}${b.opened ? ' opened' : ''}${b.mine ? ' mine' : ''}${b.canOpen ? ' ready' : ''}" data-box="${b.id}"
+        style="left:${l}%;bottom:${bt}%;width:${w}%;z-index:${20 - i};animation-delay:-${(i * 0.7).toFixed(1)}s">${img}${tag ? `<span class="tag">${esc(tag)}</span>` : ''}</button>`;
+    }).join('')}${more > 0 ? `<span class="gbox-more">+${more}</span>` : ''}</div>`;
+  }
+  function bindBoxes(el, view) {
+    el.querySelectorAll('[data-box]').forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation();
+      haptic();
+      const box = (view.boxes || []).find((x) => x.id === Number(b.dataset.box));
+      if (!box) return;
+      if (!view.isMine) {
+        if (box.mine) return toast(`Sizning qutingiz: ${box.title} · 1-yanvarda ochiladi 🎁`);
+        return toast(`Sovg'a qutisi — ichida nima borligini faqat ${view.title} 1-yanvarda biladi`);
+      }
+      if (box.opened) return giftCard(view, box);
+      if (box.canOpen) return openBox(view, box);
+      toast(`🎁 ${box.from || "Do'stingiz"}dan quti · 1-yanvar 00:00 da ochasiz`);
+    }));
+  }
+
+  // Do'st tomoni: daraja (quti rangi) → sovg'a → tabrik → to'lov
+  function boxSheet(v, tier) {
+    const cat = boxCat();
+    if (!cat) return toast("To'lov hozircha yoqilmagan");
+    let t = tier || 't2', sel = null, note = '';
+    const bg = sheet(`<div class="eyebrow">${esc(v.title)}ga sovg'a</div>
+      <h2 class="h2" style="margin:4px 0 6px">Archa tagiga quti qo'ying</h2>
+      <p class="muted bx-lead">Sovg'a o'ralgan qutida turadi. ${esc(v.title)} uni faqat <b>1-yanvarda</b> ochadi va kimdan ekanini ko'radi.</p>
+      <div class="bx-tiers" data-tiers></div>
+      <div class="bx-grid" data-grid></div>
+      <textarea class="dark-input bx-note" data-note maxlength="200" rows="2" placeholder="Qisqa tabrik (ixtiyoriy) — sovg'a bilan birga ochiladi"></textarea>
+      <div class="bx-prev" data-prev></div>
+      <div class="err" data-err></div>
+      <button class="btn gold" data-buy disabled>Sovg'ani tanlang</button>
+      <p class="muted center bx-pts" data-pts></p>`);
+    bg.querySelector('.sheet').classList.add('bx-sheet');
+    const paint = () => {
+      const ti = tierOf(t);
+      bg.querySelector('[data-tiers]').innerHTML = cat.tiers.map((x) => `<button class="${x.id === t ? 'on' : ''}" data-t="${x.id}"><img src="${boxImg(x.id)}" alt=""><b>${money(x.uzs)}</b></button>`).join('');
+      bg.querySelector('[data-grid]').innerHTML = cat.gifts.filter((g) => g.tier === t).map((g) => g.ok
+        ? `<button class="bx-g${sel === g.id ? ' on' : ''}" data-g="${g.id}"><img src="${giftImg(g.id)}" alt="" loading="lazy"><b>${esc(g.title)}</b></button>`
+        : `<div class="bx-g soon"><span>🎁</span><b>${esc(g.title)}</b><em>tez kunda</em></div>`).join('');
+      bg.querySelector('[data-prev]').innerHTML = `<img src="${boxImg(t)}" alt=""><span><b>${esc(ti.look)}</b>Qutining rangi narxga qarab — qimmatini darhol bilishadi 😉</span>`;
+      const g = sel != null ? giftOf(sel) : null;
+      const buy = bg.querySelector('[data-buy]');
+      buy.disabled = !g;
+      buy.textContent = g ? `Qutiga solib yuborish · ${money(ti.uzs)} so'm` : "Sovg'ani tanlang";
+      bg.querySelector('[data-pts]').textContent = `Bellashuvda ${v.title}ga +${ti.pts} ochko`;
+      bg.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { if (b.dataset.t === t) return; haptic(); t = b.dataset.t; sel = null; paint(); }));
+      bg.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { haptic(); sel = Number(b.dataset.g); paint(); }));
+    };
+    paint();
+    bg.querySelector('[data-note]').oninput = (e) => { note = e.target.value; };
+    bg.querySelector('[data-buy]').onclick = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const r = await api('POST', '/api/box', { owner: v.owner, gift: sel, note });
+      btn.disabled = false;
+      if (!r.ok) { bg.querySelector('[data-err]').textContent = r.message; notify('error'); return; }
+      bg.remove();
+      if (r.tree) { S.view = r.tree; notify('success'); friendScreen(); toast("🎁 Quti archa tagiga qo'yildi (admin — tekin)"); return; }
+      paySheet({ ...r, box: true });
+    };
+  }
+
+  // 1-yanvar: quti ochilishi — titraydi → qopqoq uchadi → nur → sovg'a ko'tariladi
+  async function openBox(view, box) {
+    const ov = h(`<div class="bx-open t${TIER_N(box.tier)}">
+      <div class="bx-rays"></div><div class="bx-glow"></div>
+      <div class="bx-stage">
+        <img class="bx-gift" alt="">
+        <img class="bx-body" src="${boxImg(box.tier, 'body')}" alt="">
+        <img class="bx-lid" src="${boxImg(box.tier, 'lid')}" alt="">
+      </div>
+      <div class="bx-hint">Qutini bosing</div>
+      <div class="bx-info" hidden></div>
+    </div>`);
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add('in'));
+    const prev = sessionStorage.getItem('archa-preview') === '1' ? '?preview=1' : '';
+    const req = api('POST', `/api/box/${box.id}/open${prev}`);
+    const stage = ov.querySelector('.bx-stage');
+    let step = 0;
+    const go = async () => {
+      if (step) return;
+      step = 1;
+      haptic();
+      ov.querySelector('.bx-hint').hidden = true;
+      stage.classList.add('shake');
+      const r = await req;
+      if (!r.ok) { ov.remove(); return toast(r.message || 'Xatolik'); }
+      Object.assign(box, r.box);
+      ov.querySelector('.bx-gift').src = giftImg(r.box.gift);
+      await new Promise((ok) => setTimeout(ok, 1100));
+      stage.classList.remove('shake');
+      notify('success');
+      ov.classList.add('pop');
+      sparks(ov);
+      setTimeout(() => {
+        ov.classList.add('done');
+        const info = ov.querySelector('.bx-info');
+        const next = (view.boxes || []).filter((x) => x.canOpen && !x.opened && x.id !== box.id);
+        info.innerHTML = `<div class="eyebrow">${esc(box.from || "Do'stingiz")}dan sovg'a</div>
+          <h2 class="bx-title">${esc(r.box.title)}</h2>
+          ${r.box.note ? `<p class="bx-msg">«${esc(r.box.note)}»</p>` : ''}
+          <div class="bx-btns">${next.length ? `<button class="btn gold" data-next>🎁 Keyingi quti (${next.length})</button>` : ''}
+          <button class="btn ${next.length ? 'ghost' : 'gold'}" data-close>${next.length ? 'Yopish' : '🎄 Archaga qaytish'}</button></div>`;
+        info.hidden = false;
+        info.querySelector('[data-close]').onclick = () => { ov.remove(); myTreeScreen(); };
+        const n = info.querySelector('[data-next]');
+        if (n) n.onclick = () => { ov.remove(); openBox(view, next[0]); };
+      }, 900);
+    };
+    stage.onclick = go;
+    ov.querySelector('.bx-hint').onclick = go;
+  }
+  function sparks(root) {
+    for (let i = 0; i < 26; i++) {
+      const s = document.createElement('i');
+      s.className = 'bx-spark';
+      const a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 160;
+      s.style.cssText = `--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d - 40}px;animation-delay:${(Math.random() * 0.25).toFixed(2)}s`;
+      root.appendChild(s);
+      setTimeout(() => s.remove(), 1800);
+    }
+  }
+  function giftCard(view, box) {
+    const bg = sheet(`<div class="bx-card"><img src="${giftImg(box.gift)}" alt=""></div>
+      <div class="center eyebrow">${esc(box.from || "Do'stingiz")}dan sovg'a</div>
+      <h2 class="h2 center" style="margin:4px 0 6px">${esc(box.title)}</h2>
+      ${box.note ? `<p class="muted center">«${esc(box.note)}»</p>` : ''}
+      <button class="btn gold" data-shelf>🎁 Sovg'alarim javoni</button>`);
+    bg.querySelector('[data-shelf]').onclick = () => { bg.remove(); shelfSheet(view); };
+  }
+  // Kolleksiya: ochilgan sovg'alar javoni
+  function shelfSheet(view) {
+    const cat = boxCat();
+    const list = sortedBoxes(view);
+    const opened = list.filter((b) => b.opened);
+    const total = opened.reduce((a, b) => a + tierOf(b.tier).uzs, 0);
+    const all = cat ? cat.gifts.length : 30;
+    const pts = list.reduce((a, b) => a + tierOf(b.tier).pts, 0);
+    const bg = sheet(`<div class="eyebrow">Kolleksiya</div><h2 class="h2" style="margin:4px 0">Sovg'alarim</h2>
+      <p class="muted" style="margin:0">${list.length ? `${list.length} ta quti${opened.length ? ` · ochilgani ${opened.length} ta, jami ${money(total)} so'mlik` : ' · 1-yanvarda ochiladi'}` : "Hali quti yo'q — do'stlaringiz archangiz tagiga quti qo'yishi mumkin"}</p>
+      <div class="bx-bar"><i style="width:${Math.min(100, opened.length / all * 100).toFixed(1)}%"></i></div>
+      <div class="bx-shelf">${list.map((b) => b.opened
+        ? `<div class="sl"><small>${esc((b.from || '').split(' ')[0])}dan</small><img src="${giftImg(b.gift)}" alt=""></div>`
+        : `<div class="sl wrap"><small>${esc((b.from || '').split(' ')[0])}dan</small><img src="${boxImg(b.tier)}" alt=""></div>`).join('')}
+        ${Array.from({ length: Math.max(0, 6 - list.length) }, () => '<div class="sl lock">🔒</div>').join('')}</div>
+      ${pts ? `<div class="bx-pts-card">🏆<span><b>Bellashuvda +${pts} ochko</b><small>Qimmat quti — ko'p ochko</small></span></div>` : ''}
+      <button class="btn gold" data-ask>🎁 Do'stlarim quti qo'ysin</button>`);
+    bg.querySelector('[data-ask]').onclick = () => { bg.remove(); shareTree(S.myTree); };
+  }
+
   function paySheet(r) {
     const c = r.card;
     const links = r.links || {};
     const title = r.title || (c && c.title) || '';
     const amount = r.amount || (c && c.amount) || 0;
-    const what = r.theme ? "bezak archangizga qo'yiladi" : r.pack ? 'paketingiz faollashadi' : "o'yinchoq archaga osiladi";
+    const what = r.theme ? "bezak archangizga qo'yiladi" : r.pack ? 'paketingiz faollashadi' : r.box ? "quti archa tagiga qo'yiladi" : "o'yinchoq archaga osiladi";
     const online = Object.keys(links).length > 0;
     const brand = { click: ['Click', 'pay-click'], payme: ['Payme', 'pay-payme'] };
     const cb = c && c.brand;
@@ -2287,10 +2489,10 @@
       if (!r.pack && !r.theme) resetForm();
       if (paid) notify('success');
       await load();   // yangi o'yinchoq / bezak / paket yoki «tekshirilmoqda» belgisi darhol ko'rinadi
-      const last = r.theme ? "Bezak archangizga qo'yiladi" : r.pack ? 'Paketingiz faollashadi' : "O'yinchoq archaga osiladi";
+      const last = r.theme ? "Bezak archangizga qo'yiladi" : r.pack ? 'Paketingiz faollashadi' : r.box ? "Quti archa tagiga qo'yiladi" : "O'yinchoq archaga osiladi";
       const done = sheet(`${paid ? `<div class="center" style="font-size:44px">🎉</div>
         <h2 class="h2 center">To'lov o'tdi!</h2>
-        <p class="muted center">${r.theme ? "Yangi bezak archangizga qo'yildi." : r.pack ? "Paketingiz faollashdi — o'yinchoqlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : 'Sharingiz archaga osildi 🎄'}</p>`
+        <p class="muted center">${r.theme ? "Yangi bezak archangizga qo'yildi." : r.pack ? "Paketingiz faollashdi — o'yinchoqlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : r.box ? "Qutingiz archa tagiga qo'yildi 🎁 U 1-yanvarda ochiladi." : 'Sharingiz archaga osildi 🎄'}</p>`
         : `<div class="center" style="font-size:44px">⏳</div>
         <h2 class="h2 center">To'lov tez orada tasdiqlanadi</h2>
         <div class="pay-steps">
