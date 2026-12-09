@@ -1637,6 +1637,9 @@ def test_finance_and_ad_links(tmp_path, monkeypatch):
                 assert [x["id"] for x in f["other"]] == [srv["id"]] and len(f["daily"]) == 14
                 assert f["daily"][-1]["expense"] == 25000 and f["daily"][-1]["income"] == paid
                 assert (await (await c.get("/api/admin/overview", headers=H(1))).json())["expense"] == 25000
+                u = await (await c.get(f"/api/admin/users?src=ad{ad['id']}", headers=H(1))).json()
+                assert [x["id"] for x in u["items"]] == [9] and u["total"] == 1 and u["src"]["title"] == "@kanal"
+                assert u["items"][0]["treePaid"] == gift and u["items"][0]["paid"] == paid - gift and "daily" not in u
 
                 assert (await (await c.post(f"/api/admin/expense/{srv['id']}/delete", json={}, headers=H(1))).json())["ok"]
                 f = await (await c.get("/api/admin/finance?days=7", headers=H(1))).json()

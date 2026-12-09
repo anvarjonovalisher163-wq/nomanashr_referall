@@ -822,8 +822,11 @@ class Database:
 
     # ------------------------------------------------- foydalanuvchilar (kanal statistikasidek)
     @staticmethod
-    def _users_where(q: str = "", ref: int = 0, inv: bool = False) -> tuple[str, list]:
+    def _users_where(q: str = "", ref: int = 0, inv: bool = False, src: str = "") -> tuple[str, list]:
         conds, args = [], []
+        if src:
+            conds.append("u.source = ?")
+            args.append(src)
         if q:
             like = f"%{q.lstrip('@')}%"
             conds.append("(u.full_name LIKE ? OR u.username LIKE ? OR CAST(u.user_id AS TEXT) = ?)")
@@ -836,9 +839,9 @@ class Database:
         return ("WHERE " + " AND ".join(conds)) if conds else "", args
 
     async def users_page(self, offset: int = 0, limit: int = 50, q: str = "",
-                         ref: int = 0, inv: bool = False) -> list[aiosqlite.Row]:
-        """inv=True — eng ko'p odam taklif qilganlar tartibida; ref — shu odam taklif qilganlar."""
-        where, args = self._users_where(q, ref, inv)
+                         ref: int = 0, inv: bool = False, src: str = "") -> list[aiosqlite.Row]:
+        """inv=True — eng ko'p odam taklif qilganlar tartibida; ref — shu odam taklif qilganlar; src — shu reklamadan kelganlar."""
+        where, args = self._users_where(q, ref, inv, src)
         order = "invited DESC, joined_n DESC, u.user_id" if inv else "u.created_at DESC, u.user_id DESC"
         return await self._all(
             "SELECT u.user_id, u.full_name, u.username, u.created_at, u.blocked, u.subscribed, u.referrer_id, "
@@ -848,12 +851,16 @@ class Database:
             "(SELECT COUNT(*) FROM users i WHERE i.referrer_id = u.user_id) AS invited, "
             "(SELECT COUNT(*) FROM users i WHERE i.referrer_id = u.user_id AND i.subscribed = 1) AS joined_n, "
             "(SELECT COUNT(*) FROM users i JOIN trees it ON it.owner_id = i.user_id "
-            " WHERE i.referrer_id = u.user_id) AS inv_trees "
+            " WHERE i.referrer_id = u.user_id) AS inv_trees, "
+            "(SELECT COALESCE(SUM(amount), 0) FROM orders o WHERE o.buyer_id = u.user_id AND o.status = 'paid' "
+            " AND o.method != 'stars') AS paid, "
+            "(SELECT COALESCE(SUM(amount), 0) FROM orders o WHERE o.owner_id = u.user_id AND o.buyer_id != u.user_id "
+            " AND o.status = 'paid' AND o.method != 'stars') AS tree_paid "
             f"FROM users u LEFT JOIN users r ON r.user_id = u.referrer_id LEFT JOIN trees t ON t.owner_id = u.user_id "
             f"{where} ORDER BY {order} LIMIT ? OFFSET ?", *args, limit, offset)
 
-    async def users_count(self, q: str = "", ref: int = 0, inv: bool = False) -> int:
-        where, args = self._users_where(q, ref, inv)
+    async def users_count(self, q: str = "", ref: int = 0, inv: bool = False, src: str = "") -> int:
+        where, args = self._users_where(q, ref, inv, src)
         return await self._scalar(f"SELECT COUNT(*) FROM users u {where}", *args)
 
     async def users_daily(self, days: int = 30) -> dict[str, int]:

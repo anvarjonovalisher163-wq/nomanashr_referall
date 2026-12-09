@@ -662,17 +662,23 @@ class AdminApi:
         except ValueError:
             ref = 0
         inv = request.query.get("sort") == "inv"
-        rows = await self.db.users_page(offset, 50, q, ref, inv)
+        src = logic.ad_source(request.query.get("src")) or ""
+        rows = await self.db.users_page(offset, 50, q, ref, inv, src)
         items = [{"id": r["user_id"], "name": r["full_name"] or str(r["user_id"]), "username": r["username"],
                   "joined": r["created_at"], "blocked": bool(r["blocked"]), "tree": r["tree"],
                   "wishes": r["wishes"], "hung": r["hung"], "invited": r["invited"],
                   "joinedN": r["joined_n"], "invTrees": r["inv_trees"], "refId": r["referrer_id"],
+                  "paid": r["paid"], "treePaid": r["tree_paid"],
                   "ref": (r["ref_name"] or str(r["referrer_id"])) if r["referrer_id"] else None} for r in rows]
-        out = {"items": items, "total": await self.db.users_count(q, ref, inv), "offset": offset}
+        out = {"items": items, "total": await self.db.users_count(q, ref, inv, src), "offset": offset}
+        if src:
+            e = await self.db.expense(int(src[2:]))
+            out["src"] = {"id": int(src[2:]), "title": (e["note"] or logic.EXPENSE_CATS.get(e["category"], "")) if e else src,
+                          "amount": e["amount"] if e else 0, "day": e["day"] if e else ""}
         if ref:
             who = await self.db.get_user(ref)
             out["refName"] = (who["full_name"] if who else None) or str(ref)
-        if not offset and not q and not ref and not inv:
+        if not offset and not q and not ref and not inv and not src:
             daily = await self.db.users_daily(30)
             today = datetime.now(self.svc.config.tz).date()
             out["daily"] = [{"d": (today - timedelta(days=i)).isoformat(),

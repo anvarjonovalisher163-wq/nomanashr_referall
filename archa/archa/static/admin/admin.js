@@ -561,7 +561,7 @@
   function loadUsers(more) {
     var off = more && A.users ? A.users.items.length : 0;
     api('/api/admin/users?offset=' + off + (A.userQ ? '&q=' + encodeURIComponent(A.userQ) : '') +
-      (A.userRef ? '&ref=' + A.userRef : A.userTab === 'inv' ? '&sort=inv' : '')).then(function (r) {
+      (A.userSrc ? '&src=ad' + A.userSrc : A.userRef ? '&ref=' + A.userRef : A.userTab === 'inv' ? '&sort=inv' : '')).then(function (r) {
       if (!r.ok) { toast(r.message); return; }
       if (more && A.users) { A.users.items = A.users.items.concat(r.items); A.users.total = r.total; }
       else { if (A.users && A.users.daily && !r.daily) { r.daily = A.users.daily; r.summary = A.users.summary; } A.users = r; }
@@ -594,7 +594,13 @@
         '<div style="display:flex;gap:3px;align-items:flex-end;height:130px">' + bars + '</div>' +
         '<div class="between tiny muted"><span>' + d0 + '</span><span>bugun ' + d1 + '</span></div></div>';
     }
-    if (A.userRef) {
+    if (A.userSrc) {
+      var sc = U.src || {};
+      out += '<div class="card lilac" style="gap:6px"><div class="small sub">Reklama #' + A.userSrc + (sc.day ? ' · ' + esc(sc.day) : '') + '</div>' +
+        '<div style="font-size:22px;font-weight:600">' + esc(sc.title || '') + '</div>' +
+        '<div class="small">Havola orqali ' + num(U.total) + ' kishi kirdi' + (sc.amount ? ' · ' + num(sc.amount) + ' so\'m sarflangan' : '') + '</div>' +
+        '<button class="soft-btn" data-a="go-finance" style="background:#fff">← Moliyaga qaytish</button></div>';
+    } else if (A.userRef) {
       out += '<div class="card peach" style="gap:6px"><div class="small sub">Taklif qilgan odam</div>' +
         '<div style="font-size:22px;font-weight:600">' + esc(U.refName || '') + '</div>' +
         '<div class="small">' + num(U.total) + ' kishini olib kelgan</div>' +
@@ -611,6 +617,8 @@
       if (u.tree) tags.push('🎄 archa · ' + num(u.wishes) + ' tilak');
       if (u.hung) tags.push('✍️ ' + num(u.hung) + ' ta tilak yozgan');
       if (u.ref) tags.push('👥 ' + esc(u.ref) + ' orqali');
+      if (u.paid) tags.push('💳 o\'zi ' + num(u.paid) + ' so\'m to\'ladi');
+      if (u.treePaid) tags.push('🎁 archasiga ' + num(u.treePaid) + ' so\'mlik sovg\'a');
       var inv = u.invited ? '<button data-a="users-ref" data-id="' + u.id + '" style="all:unset;cursor:pointer;text-align:center;flex:0 0 auto;padding:6px 10px;border-radius:14px;background:var(--yellow)">' +
         '<span class="num-light" style="display:block;font-size:22px;line-height:1">' + num(u.invited) + '</span><span class="tiny" style="font-weight:600">taklif</span></button>' : '';
       if (u.invited) tags.push('📨 ' + num(u.invited) + ' kishi taklif qilgan' + (u.invTrees ? ', ' + num(u.invTrees) + ' tasi archa ochgan' : ''));
@@ -621,7 +629,7 @@
         ' · <button data-a="gift-user" data-id="' + u.id + '" data-name="' + esc(u.name) + '" style="all:unset;cursor:pointer;color:var(--ink);font-weight:600">🎁 sovg\'a</button></span>' +
         (tags.length ? '<span class="tiny" style="display:block;margin-top:2px">' + tags.join(' · ') + '</span>' : '') + '</span>' + inv + '</div>';
     }).join('');
-    out += '<div class="card white list"><div class="between" style="padding-top:12px"><span class="brand" style="font-size:11px;color:var(--muted)">' + (A.userQ ? 'Qidiruv natijasi' : A.userRef ? 'U taklif qilganlar' : A.userTab === 'inv' ? 'Eng ko\'p taklif qilganlar' : 'Oxirgi qo\'shilganlar') + '</span><span class="tiny muted">' + num(U.total) + ' kishi</span></div>' +
+    out += '<div class="card white list"><div class="between" style="padding-top:12px"><span class="brand" style="font-size:11px;color:var(--muted)">' + (A.userQ ? 'Qidiruv natijasi' : A.userSrc ? 'Reklamadan kelganlar' : A.userRef ? 'U taklif qilganlar' : A.userTab === 'inv' ? 'Eng ko\'p taklif qilganlar' : 'Oxirgi qo\'shilganlar') + '</span><span class="tiny muted">' + num(U.total) + ' kishi</span></div>' +
       (list || '<div class="small muted" style="padding:10px 0">Hech kim topilmadi.</div>') +
       (U.items.length < U.total ? '<button class="soft-btn" data-a="users-more" style="margin:10px 0">Yana ko\'rsatish (' + num(U.total - U.items.length) + ')</button>' : '') + '</div>';
     return out + '</div>';
@@ -814,7 +822,7 @@
       '<div class="ad-top"><span class="ad-ic ' + (e.cat === 'bloger' ? 'peach' : 'lilac') + '">' + catIcon(e.cat) + '</span>' +
       '<span class="ad-nm"><b>' + esc(e.note || e.catTitle) + '</b><small>' + esc(e.catTitle) + ' · ' + dayName(e.day, today) + ' · #' + e.id + '</small></span>' +
       '<span class="ad-sum">' + num(e.amount) + '</span></div>' +
-      '<div class="ad-kpi"><span><b>' + num(e.joined) + '</b>kirdi</span><span><b>' + (e.perUser == null ? '—' : num(e.perUser)) + '</b>so\'m/kishi</span>' +
+      '<div class="ad-kpi"><button class="kpi-btn" data-a="fin-users" data-id="' + e.id + '"><b>' + num(e.joined) + '</b>kirdi ›</button><span><b>' + (e.perUser == null ? '—' : num(e.perUser)) + '</b>so\'m/kishi</span>' +
       '<span><b>' + num(e.trees) + '</b>archa</span><span><b>' + num(e.revenue) + '</b>tushum</span></div>' +
       '<div class="between"><span class="tiny muted">' + (e.perTree ? '1 archa = ' + num(e.perTree) + ' so\'m' : e.paid ? num(e.paid) + ' kishi to\'ladi' : 'Hali archa ochilmadi') + '</span>' + roi + '</div>' +
       (e.treeRev ? '<div class="tiny muted">Tushum: o\'zlari <b>' + num(e.selfRev) + '</b> + archalariga do\'stlari <b>' + num(e.treeRev) + '</b></div>' : '') +
@@ -1293,7 +1301,7 @@
     if (screen === 'settings') { loadSettings(); }
     if (screen === 'wishes') { A.wishes = null; loadWishes(); }
     if (screen === 'admins') { loadAdmins(); }
-    if (screen === 'users') { A.users = null; A.userQ = ''; A.userRef = 0; A.userTab = A.nextUserTab || 'new'; A.nextUserTab = ''; loadUsers(); }
+    if (screen === 'users') { A.users = null; A.userQ = ''; A.userRef = 0; A.userSrc = A.nextUserSrc || 0; A.nextUserSrc = 0; A.userTab = A.nextUserTab || 'new'; A.nextUserTab = ''; loadUsers(); }
     if ((screen === 'texts' || screen === 'balls' || screen === 'sales') && !A.set) { loadSettings(); }
     if (screen === 'sales') { A.funnel = null; loadFunnel(); }
     if (screen === 'gifts') { A.grants = null; loadGrants(); }
@@ -1304,6 +1312,7 @@
     stopPreview();
     if (S.screen === 'text') { show('texts'); return; }
     if (S.screen === 'texts' || S.screen === 'admins' || S.screen === 'posts') { if (!S.poster) open('settings'); return; }
+    if (S.screen === 'users' && A.userSrc) { open('finance'); return; }
     open('home');
   }
   if (tg && tg.BackButton) tg.BackButton.onClick(back);
@@ -1403,6 +1412,7 @@
       case 'go-finance': open('finance'); break;
       case 'fin-days': A.finDays = +el.dataset.d; A.fin = null; rerender(); loadFinance(); break;
       case 'fin-add': expenseSheet(); break;
+      case 'fin-users': A.nextUserSrc = +el.dataset.id; open('users'); break;
       case 'fin-copy': copyText(el.dataset.link); break;
       case 'fin-del': delExpense(+el.dataset.id); break;
       case 'go-gifts': A.gift = null; open('gifts'); break;

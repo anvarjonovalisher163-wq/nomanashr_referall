@@ -228,3 +228,5 @@ svg { display: block; flex-shrink: 0; }
 .sheet .cat-date input { position: absolute; inset: 0; opacity: 0; padding: 0; cursor: pointer; }
 .track { background: var(--peach); border-radius: 22px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .track .small { color: var(--peach-ink); line-height: 1.4; }
+.ad-kpi .kpi-btn { background: var(--lilac); border: 0; border-radius: 12px; padding: 6px 4px; text-align: center; font-size: 10.5px; color: var(--lilac-ink); font-weight: 700; line-height: 1.25; cursor: pointer; font-family: inherit; }
+.ad-kpi .kpi-btn b { display: block; font-size: 14px; color: var(--ink); }
