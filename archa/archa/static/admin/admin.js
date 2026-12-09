@@ -627,12 +627,22 @@
         (u.username ? ' <span class="muted" style="font-weight:500">@' + esc(u.username) + '</span>' : '') + (u.blocked ? ' <span class="chip pink">bloklagan</span>' : '') + '</span>' +
         '<span class="tiny muted" style="display:block">' + esc(when(u.joined)) + ' · ID ' + u.id +
         ' · <button data-a="gift-user" data-id="' + u.id + '" data-name="' + esc(u.name) + '" style="all:unset;cursor:pointer;color:var(--ink);font-weight:600">🎁 sovg\'a</button></span>' +
-        (tags.length ? '<span class="tiny" style="display:block;margin-top:2px">' + tags.join(' · ') + '</span>' : '') + '</span>' + inv + '</div>';
+        (tags.length ? '<span class="tiny" style="display:block;margin-top:2px">' + tags.join(' · ') + '</span>' : '') + '</span>' +
+        (u.tree ? '<button class="tree-thumb" data-a="tree-view" data-id="' + u.id + '" data-t="' + esc(u.tree) + '" data-w="' + u.wishes + '" aria-label="Archasini ko\'rish">' +
+          '<img loading="lazy" src="/share/' + u.id + '.jpg?v=' + u.wishes + '" alt=""><span>ko\'rish</span></button>' : '') + inv + '</div>';
     }).join('');
     out += '<div class="card white list"><div class="between" style="padding-top:12px"><span class="brand" style="font-size:11px;color:var(--muted)">' + (A.userQ ? 'Qidiruv natijasi' : A.userSrc ? 'Reklamadan kelganlar' : A.userRef ? 'U taklif qilganlar' : A.userTab === 'inv' ? 'Eng ko\'p taklif qilganlar' : 'Oxirgi qo\'shilganlar') + '</span><span class="tiny muted">' + num(U.total) + ' kishi</span></div>' +
       (list || '<div class="small muted" style="padding:10px 0">Hech kim topilmadi.</div>') +
       (U.items.length < U.total ? '<button class="soft-btn" data-a="users-more" style="margin:10px 0">Yana ko\'rsatish (' + num(U.total - U.items.length) + ')</button>' : '') + '</div>';
     return out + '</div>';
+  }
+  function treeSheet(id, title, wishes) {
+    sheet('<div style="font-size:22px;font-weight:500">🎄 ' + esc(title) + '</div>' +
+      '<div class="small muted" style="margin-top:-6px">' + num(wishes) + ' ta tilak · ID ' + id + '</div>' +
+      '<img src="/share/' + id + '.jpg?v=' + wishes + '" alt="" style="width:100%;border-radius:20px;display:block;background:#0f2620;min-height:120px">' +
+      '<button class="pill-btn" data-open>Ilovada ochish<span class="arrow">' + I.arrow + '</span></button>' +
+      '<button class="soft-btn" data-cancel>Yopish</button>',
+    function (e) { if (e.target.closest('[data-open]')) { stopPreview(); location.href = '/?t=' + id + (qs.get('dev') ? '&dev=' + encodeURIComponent(qs.get('dev')) + '&name=' + encodeURIComponent(qs.get('name') || 'Admin') : ''); } });
   }
   // =================================================== PREMIUM SOVG'A
   function giftState() { return { user: '', pick: null, items: {}, note: '', notify: true, found: null }; }
@@ -1412,6 +1422,7 @@
       case 'go-finance': open('finance'); break;
       case 'fin-days': A.finDays = +el.dataset.d; A.fin = null; rerender(); loadFinance(); break;
       case 'fin-add': expenseSheet(); break;
+      case 'tree-view': treeSheet(+el.dataset.id, el.dataset.t, +el.dataset.w); break;
       case 'fin-users': A.nextUserSrc = +el.dataset.id; open('users'); break;
       case 'fin-copy': copyText(el.dataset.link); break;
       case 'fin-del': delExpense(+el.dataset.id); break;
