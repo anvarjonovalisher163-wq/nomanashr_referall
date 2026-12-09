@@ -575,6 +575,21 @@
         <footer class="dock">${dock}</footer>${nav || ''}
       </section>`;
   }
+  // Fon: archa polda tursin — fon rasmidagi pol chizig'i archa tagidan biroz yuqorida bo'ladi
+  // (pastki panel polni yopib qo'ymasin: kerak bo'lsa fon biroz kattalashadi)
+  const FLOOR = { xona: 0.79, oq: 0.72, kamin: 0.69, kutubxona: 0.74, mehmonxona: 0.72 };
+  function placeBg(scene, baseAbs, bgId) {
+    const img = scene.querySelector('.scene-bg');
+    if (!img) return;
+    const r = scene.getBoundingClientRect(), SW = r.width, SH = r.height;
+    const baseY = baseAbs - r.top;
+    const F = Math.min(0.92, (FLOOR[bgId] || 0.75) + 0.08);   // archa tagi — poldagi shu nuqtada
+    const s0 = Math.max(SW / 1080, SH / 1240);
+    const s = Math.min(s0 * 1.45, Math.max(s0, (SH - baseY) / (1240 * (1 - F))));
+    const bw = 1080 * s, bh = 1240 * s;
+    const top = Math.max(SH - bh, Math.min(0, baseY - F * bh));
+    img.style.cssText = `inset:auto;left:${(SW - bw) / 2}px;top:${top}px;width:${bw}px;height:${bh}px;object-fit:fill`;
+  }
   function sceneFit(el, view) {
     document.body.classList.add('home-on');
     const scene = el.querySelector('[data-scene]');
@@ -583,6 +598,7 @@
       const W = box.clientWidth, H = box.clientHeight;
       const w = Math.min(W * 1.06, H / TREE_RATIO);
       tree.style.cssText = `width:${w}px;height:${w * TREE_RATIO}px;left:${(W - w) / 2}px;top:${H - w * TREE_RATIO}px`;
+      placeBg(scene, box.getBoundingClientRect().top + H - w * TREE_RATIO * 0.025, themeOf(view).bg);
     };
     fit();
     // Telegram oynasi kattalashsa/kichraysa (expand, klaviatura) — window «resize» bo'lmasligi mumkin:
