@@ -109,7 +109,7 @@ def load_config() -> Config:
     }
     for item in ("bg:kamin", "bg:kutubxona", "bg:mehmonxona"):
         prices[item] = Price(50, 12000)
-    prices["tab:premium"] = Price(40, 9900)   # premium tabriknoma: 4 ta dizayn, bir marta
+    prices["tab:premium"] = Price(40, 9900)   # premium tabriknoma: 7 ta dizayn, bir marta
     # archalar: qimmatrog'i — kattaroq (logic.TREE_CAP)
     for tid, uzs in (("kumush", 9900), ("atlas", 14900), ("nurli", 19900), ("qorli", 24900), ("sehrli", 29900),
                      ("oltin", 39900), ("kristall", 59900), ("shoh", 99000)):

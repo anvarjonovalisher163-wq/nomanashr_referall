@@ -59,7 +59,7 @@ def _bg_kb(premium: bool, price: int) -> InlineKeyboardMarkup:
     mark = "" if premium else "⭐ "
     paid = [_btn(f"{mark}{i}. {t}", f"tab:bg:{tid}", "primary")
             for i, (tid, t) in enumerate(logic.TABRIK_PREMIUM, len(logic.TABRIK_FREE) + 1)]
-    rows = [free[:2], free[2:] + paid[:1], paid[1:3], paid[3:]]
+    rows = [free, paid[:2], paid[2:4], paid[4:6], paid[6:]]
     return InlineKeyboardMarkup(inline_keyboard=[r for r in rows if r])
 
 
@@ -74,8 +74,8 @@ async def begin(svc: Service, chat_id: int, state: FSMContext, keep: bool = Fals
     caption = ("🎁 <b>Tabriknoma yasash</b>\n\n"
                "Yaqinlaringizga Yangi yil tabriknomasini 1 daqiqada yasang — rasm tayyor bo'ladi, "
                "uni do'stingizga yuborasiz.\n\n"
-               + ("Barcha 7 ta dizayn siz uchun ochiq ✨" if premium else
-                  f"1–3 dizayn <b>bepul</b>, 4–7 — <b>premium</b> ({logic.format_uzs(price)} so'm, bir marta "
+               + ("Barcha 10 ta dizayn siz uchun ochiq ✨" if premium else
+                  f"1–3 oddiy dizayn <b>bepul</b>, 4–10 — <b>premium</b> ({logic.format_uzs(price)} so'm, bir marta "
                   "to'lanadi — keyin hammasi doim ochiq)")
                + "\n\nDizaynni tanlang 👇")
     await svc.bot.send_photo(chat_id, FSInputFile(TAB_DIR / "preview.jpg"), caption=caption,
@@ -122,8 +122,8 @@ async def _offer(svc: Service, user_id: int, bg: str) -> None:
     """Premium dizayn: to'lov usullari (Click/Payme — avtomatik, karta — chek bilan)."""
     price = svc.prices[logic.TABRIK_ITEM].uzs
     text = (f"⭐ <b>Premium tabriknoma</b> — {logic.format_uzs(price)} so'm\n\n"
-            "Bir marta to'laysiz — 4 ta premium dizayn (mushakbozlik, oltin konfetti, shimol yog'dusi, sovg'alar) "
-            "doim siz uchun ochiq, xohlagancha tabriknoma yasaysiz.")
+            "Bir marta to'laysiz — 7 ta premium dizayn (oltin archa, qizil baxmal, mushakbozlik, oltin konfetti, "
+            "shimol yog'dusi, sovg'alar va boshqalar) doim siz uchun ochiq, xohlagancha tabriknoma yasaysiz.")
     pay = getattr(svc, "payments", None)
     links = {}
     card_ok = bool(svc.card_number) and await svc.db.fake_receipts(user_id) < 2
@@ -241,9 +241,9 @@ async def not_text(message: Message) -> None:
 async def _render(svc: Service, user_id: int, state: FSMContext) -> None:
     data = await state.get_data()
     await state.set_state(None)   # ma'lumot qoladi — «Boshqa dizayn» uchun
-    bg = logic.tabrik_bg(data.get("bg", "")) or logic.tabrik_bg("yashil")
+    bg = logic.tabrik_bg(data.get("bg", "")) or logic.tabrik_bg("sodda_yashil")
     if bg[2] and not await has_premium(svc, user_id):
-        bg = logic.tabrik_bg("yashil")
+        bg = logic.tabrik_bg("sodda_yashil")
     try:
         jpg = await asyncio.to_thread(share.render_tabrik, TAB_DIR / f"{bg[0]}.jpg", bg[0], data.get("to", ""),
                                       data.get("text", ""), data.get("sign", ""), svc.bot_username,

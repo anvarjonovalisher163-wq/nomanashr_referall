@@ -1777,7 +1777,7 @@ def test_tabriknoma_in_bot(tmp_path, monkeypatch):
 
             await tap("tab:new")
             assert "Tabriknoma yasash" in last(SendPhoto).caption
-            await tap("tab:bg:krem")
+            await tap("tab:bg:sodda_krem")
             assert "kimga" in last(SendMessage).text
             await text("Onajon")
             await tap("tab:tx:ona")
@@ -1792,7 +1792,7 @@ def test_tabriknoma_in_bot(tmp_path, monkeypatch):
 
             # Boshqa dizayn: matn saqlanadi, darhol qayta chiziladi
             await tap("tab:re")
-            await tap("tab:bg:qizil")
+            await tap("tab:bg:sodda_kok")
             assert last(SendPhoto).caption.startswith("🎄 <b>Onajon")
 
             # Premium: to'lov taklifi, buyurtma; tasdiqlangach ochiladi
@@ -1809,7 +1809,7 @@ def test_tabriknoma_in_bot(tmp_path, monkeypatch):
             await text("/start tab")
             assert "Tabriknoma yasash" in last(SendPhoto).caption
             # holatda buyruq o'tib ketadi
-            await tap("tab:bg:yashil")
+            await tap("tab:bg:sodda_yashil")
             await text("/start")
             assert "Salom" in last(SendMessage).text
         finally:

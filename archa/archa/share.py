@@ -180,6 +180,9 @@ def render_card(tree_jpg: Path, count: int, bot: str) -> bytes:
 # ------------------------------------------------------------------ tabriknoma (botda yasaladi)
 # Har bir fonning matn uchun bo'sh joyi (yuqori va pastki chegara, ulushda) va ranglari.
 TABRIK_LAYOUT = {
+    "sodda_yashil": (0.10, 0.56, INK, GOLD, False),
+    "sodda_krem": (0.12, 0.70, (36, 52, 40), (160, 50, 50), False),
+    "sodda_kok": (0.18, 0.66, INK, (214, 222, 240), False),
     "yashil": (0.10, 0.60, INK, GOLD, True),
     "krem": (0.20, 0.74, (36, 52, 40), (150, 110, 40), False),
     "qizil": (0.17, 0.64, INK, GOLD, True),
@@ -216,7 +219,7 @@ def render_tabrik(bg_path: Path, layout: str, to: str, text: str, sign: str, bot
     """Tabriknoma rasmi: fon + «YANGI YIL · yil», «Ism,», tabrik matni, imzo va pastda bot nomi."""
     img = Image.open(bg_path).convert("RGBA")
     w, h = img.size
-    y0, y1, ink, accent, dark = TABRIK_LAYOUT.get(layout, TABRIK_LAYOUT["yashil"])
+    y0, y1, ink, accent, dark = TABRIK_LAYOUT.get(layout, TABRIK_LAYOUT["sodda_yashil"])
     top, bottom = y0 * h, y1 * h
     to, text, sign = _plain(to), _plain(text), _plain(sign)
     head = f"{to}," if to else "Yangi yilingiz bilan!"

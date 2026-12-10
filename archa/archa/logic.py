@@ -169,9 +169,10 @@ for _part, _items in THEMES.items():
         PREMIUM_TITLES[f"{_part}:{_tid}"] = ("Fon" if _part == "bg" else "Archa") + f": {_title}"
 
 
-# Tabriknoma (botning o'zida yasaladi): 3 ta bepul fon, premium — bir marta to'lanadi, 4 ta dizayn doim ochiq.
-TABRIK_FREE = (("yashil", "Yashil archa"), ("krem", "Oltin naqsh"), ("qizil", "Qizil baxmal"))
-TABRIK_PREMIUM = (("salyut", "Mushakbozlik"), ("oltin", "Oltin konfetti"), ("shimol", "Shimol yog'dusi"),
+# Tabriknoma (botning o'zida yasaladi): 3 ta oddiy bepul fon; premium — bir marta to'lanadi, 7 ta dizayn doim ochiq.
+TABRIK_FREE = (("sodda_yashil", "Oddiy yashil"), ("sodda_krem", "Oddiy krem"), ("sodda_kok", "Oddiy ko'k"))
+TABRIK_PREMIUM = (("yashil", "Oltin archa"), ("krem", "Oltin naqsh"), ("qizil", "Qizil baxmal"),
+                  ("salyut", "Mushakbozlik"), ("oltin", "Oltin konfetti"), ("shimol", "Shimol yog'dusi"),
                   ("sovga", "Sovg'alar"))
 TABRIK_ITEM = "tab:premium"
 PREMIUM_TITLES[TABRIK_ITEM] = "Premium tabriknoma"

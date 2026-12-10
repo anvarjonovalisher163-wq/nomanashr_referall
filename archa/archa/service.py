@@ -1156,7 +1156,7 @@ class Service:
         if order["kind"] == logic.TABRIK_ITEM:   # premium tabriknoma: 4 ta dizayn doim ochiq
             await self.db.own_theme(order["buyer_id"], logic.TABRIK_ITEM)
             await self.send(order["buyer_id"], "✅ To'lov tasdiqlandi! <b>Premium tabriknoma</b> ochildi ⭐\n"
-                            "Endi barcha 7 ta dizayn siz uchun — xohlagancha tabriknoma yasang.",
+                            "Endi barcha 10 ta dizayn siz uchun — xohlagancha tabriknoma yasang.",
                             InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
                                 text="🎁 Tabriknoma yasash", callback_data="tab:new", style="success")]]))
             return
