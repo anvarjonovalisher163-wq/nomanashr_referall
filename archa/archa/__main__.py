@@ -10,6 +10,7 @@ from aiogram.enums import ParseMode
 from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 
 from archa.bot import router
+from archa.tabrik import router as tabrik_router
 from archa.config import load_config
 from archa.db import Database
 from archa.service import Service
@@ -61,6 +62,7 @@ async def main() -> None:
 
     dp = Dispatcher()
     dp["svc"] = svc
+    dp.include_router(tabrik_router)   # holatli (FSM) qadamlar umumiy fallback'dan oldin
     dp.include_router(router)
 
     await bot.set_my_commands([BotCommand(command="start", description="Archani ochish")])

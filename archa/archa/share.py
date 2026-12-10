@@ -175,3 +175,98 @@ def render_card(tree_jpg: Path, count: int, bot: str) -> bytes:
     buf = io.BytesIO()
     img.convert("RGB").save(buf, "JPEG", quality=86, optimize=True, progressive=True)
     return buf.getvalue()
+
+
+# ------------------------------------------------------------------ tabriknoma (botda yasaladi)
+# Har bir fonning matn uchun bo'sh joyi (yuqori va pastki chegara, ulushda) va ranglari.
+TABRIK_LAYOUT = {
+    "yashil": (0.10, 0.60, INK, GOLD, True),
+    "krem": (0.20, 0.74, (36, 52, 40), (150, 110, 40), False),
+    "qizil": (0.17, 0.64, INK, GOLD, True),
+    "salyut": (0.25, 0.60, INK, GOLD, True),
+    "oltin": (0.22, 0.74, INK, GOLD, True),
+    "shimol": (0.13, 0.50, INK, GOLD, True),
+    "sovga": (0.08, 0.50, INK, GOLD, True),
+}
+
+
+def _wrap(d: ImageDraw.ImageDraw, text: str, font, width: float) -> list[str]:
+    lines: list[str] = []
+    for para in text.splitlines() or [""]:
+        cur = ""
+        for word in para.split():
+            test = f"{cur} {word}".strip()
+            if d.textlength(test, font=font) <= width or not cur:
+                cur = test
+            else:
+                lines.append(cur)
+                cur = word
+        lines.append(cur)
+    return [ln for ln in lines if ln.strip()] or [""]
+
+
+def _plain(s: str) -> str:
+    """Shriftda yo'q belgilar (emoji va h.k.) rasmda kvadrat bo'lib chiqmasin."""
+    import unicodedata
+    out = "".join(ch for ch in s if ord(ch) <= 0xFFFF and unicodedata.category(ch) not in ("So", "Sk", "Cs", "Co", "Mn", "Cf"))
+    return "\n".join(" ".join(line.split()) for line in out.splitlines()).strip()
+
+
+def render_tabrik(bg_path: Path, layout: str, to: str, text: str, sign: str, bot: str, year: int) -> bytes:
+    """Tabriknoma rasmi: fon + «YANGI YIL · yil», «Ism,», tabrik matni, imzo va pastda bot nomi."""
+    img = Image.open(bg_path).convert("RGBA")
+    w, h = img.size
+    y0, y1, ink, accent, dark = TABRIK_LAYOUT.get(layout, TABRIK_LAYOUT["yashil"])
+    top, bottom = y0 * h, y1 * h
+    to, text, sign = _plain(to), _plain(text), _plain(sign)
+    head = f"{to}," if to else "Yangi yilingiz bilan!"
+    body = text
+    # o'lchamni joyga sig'guncha kichraytiramiz
+    for hs, bs in ((104, 50), (96, 46), (88, 43), (80, 40), (72, 37), (64, 34), (58, 31), (52, 28)):
+        fh, fb = _font("Fraunces_600SemiBold.ttf", hs), _font("Manrope_700Bold.ttf", bs)
+        d = ImageDraw.Draw(img)
+        hl = _wrap(d, head, fh, w - 200)
+        bl = _wrap(d, body, fb, w - 220) if body else []
+        fs = _font("Fraunces_600SemiBold.ttf", round(bs * 1.15))
+        total = 40 + 34 + len(hl) * hs * 1.12 + (30 + len(bl) * bs * 1.45 if bl else 0) + (34 + bs * 1.3 if sign else 0)
+        if total <= bottom - top:
+            break
+    y = top + (bottom - top - total) / 2
+    if dark:   # matn ostiga yumshoq soya — har qanday fonda o'qiladi
+        sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rounded_rectangle((70, y - 50, w - 70, y + total + 50), 60, fill=(0, 0, 0, 120))
+        img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(50)))
+    d = ImageDraw.Draw(img)
+
+    def center(yy: float, s: str, font, fill) -> None:
+        d.text(((w - d.textlength(s, font=font)) / 2, yy), s, font=font, fill=fill)
+
+    fc = _font("Manrope_800ExtraBold.ttf", 30)
+    chip = f"YANGI YIL  ·  {year}"
+    center(y, chip, fc, accent)
+    cw = d.textlength(chip, font=fc)
+    d.line([((w - cw) / 2 - 90, y + 19), ((w - cw) / 2 - 24, y + 19)], fill=accent, width=2)
+    d.line([((w + cw) / 2 + 24, y + 19), ((w + cw) / 2 + 90, y + 19)], fill=accent, width=2)
+    y += 40 + 34
+    for ln in hl:
+        center(y, ln, fh, ink)
+        y += hs * 1.12
+    if bl:
+        y += 30
+        for ln in bl:
+            center(y, ln, fb, ink)
+            y += bs * 1.45
+    if sign:
+        y += 34
+        center(y, f"— {sign}", fs, accent)
+    if bot:
+        shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(shade)
+        for i in range(150):
+            sd.line([(0, h - 1 - i), (w, h - 1 - i)], fill=(4, 10, 9, int(150 * (1 - i / 150))))
+        img.alpha_composite(shade)
+        d = ImageDraw.Draw(img)
+        center(h - 70, f"Tabriknoma yasash: @{bot}", _font("Manrope_700Bold.ttf", 30), (232, 226, 210))
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=88, optimize=True, progressive=True)
+    return buf.getvalue()

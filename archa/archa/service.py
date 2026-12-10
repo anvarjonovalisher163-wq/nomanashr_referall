@@ -50,7 +50,8 @@ class Channel:
 DEFAULT_TEXTS = {
     "share": "🎄 Archamga sirli tilak yozib ket! 1-yanvar 00:00 da o'qiyman — kimligingni bilmasligim ham mumkin 😉",
     "welcome": ("Salom, {name}! 🎄\n\nO'z Yangi yil archangizni yarating va havolani do'stlaringizga yuboring. "
-                "Ular archangizga tilak osadi, siz esa ularni <b>1-yanvar soat 00:00</b> da o'qiysiz."),
+                "Ular archangizga tilak osadi, siz esa ularni <b>1-yanvar soat 00:00</b> da o'qiysiz.\n\n"
+                "🎁 Yaqinlaringizga <b>tabriknoma</b> ham yasang — shu yerning o'zida, bepul."),
     "opened": "🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi — sizni <b>{count}</b> ta tilak kutmoqda.",
     "nudge": ("🎈 Bepul o'yinchog'ingiz <b>{tree}</b> archasiga osildi!\n\n"
               "Ochig'ini aytsak, qizil o'yinchoq ham yaxshi… lekin u archada <b>{count}</b> ta o'yinchoq orasida turibdi 🙈\n"
@@ -118,6 +119,7 @@ class Service:
         self.writable: set[int] = set()    # bot shaxsiy xabar yubora oladiganlar (tekshirilgan)
         self._channels: list[Channel] | None = None
         # Admin panelidan o'zgaradigan sozlamalar (.env dagilar boshlang'ich qiymat)
+        self.payments = None   # web.py ulaydi (Click/Payme havolalari)
         self.card_number = config.card_number
         self.card_holder = config.card_holder
         self.card_type = "auto"      # auto | uzcard | humo — to'lov oynasidagi logo
@@ -522,7 +524,8 @@ class Service:
             return [InlineKeyboardButton(text=text, web_app=WebAppInfo(url=url), style=style)]
         return InlineKeyboardMarkup(inline_keyboard=[
             app("🎄 Archamni ochish" if mine else "🎄 Archa yaratish", style="success"),
-            app("💌 Sevganingga sirli tilak", "gift", "primary"),
+            [InlineKeyboardButton(text="🎁 Tabriknoma yasash", callback_data="tab:new", style="primary")],
+            app("💌 Sevganingga sirli tilak", "gift"),
             [InlineKeyboardButton(text="📢 Guruh yoki kanalga joylash", callback_data="menu:ch", style="danger")],
             app("✉️ O'zimga maktub", "letter"),
             app("🎁 10 do'st = premium o'yinchoq", "ref"),
@@ -1150,6 +1153,13 @@ class Service:
                             "Ularni istalgan do'stingiz archasiga osishingiz mumkin — to'lovsiz, darhol.",
                             self.app_kb("🎄 Archani ochish"))
             return
+        if order["kind"] == logic.TABRIK_ITEM:   # premium tabriknoma: 4 ta dizayn doim ochiq
+            await self.db.own_theme(order["buyer_id"], logic.TABRIK_ITEM)
+            await self.send(order["buyer_id"], "✅ To'lov tasdiqlandi! <b>Premium tabriknoma</b> ochildi ⭐\n"
+                            "Endi barcha 7 ta dizayn siz uchun — xohlagancha tabriknoma yasang.",
+                            InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+                                text="🎁 Tabriknoma yasash", callback_data="tab:new", style="success")]]))
+            return
         if theme := theme_item(order["kind"]):   # premium fon yoki archa: endi har doim uniki
             await self.db.own_theme(order["buyer_id"], order["kind"])
             if await self.db.get_tree(order["buyer_id"]):
@@ -1215,7 +1225,7 @@ class Service:
             ball = "Sovg'a qutisi"
         if order["kind"] in ("bundle", "tbundle"):
             ball = html.escape(json.loads(order["draft"] or "{}").get("title") or "To'plam", quote=False)
-        tree_row = None if order["pack_qty"] or theme_item(order["kind"]) else await self.db.get_tree(order["owner_id"])
+        tree_row = None if order["pack_qty"] or theme_item(order["kind"]) or order["kind"] == logic.TABRIK_ITEM else await self.db.get_tree(order["owner_id"])
         tree = html.escape(tree_row["title"]) if tree_row else "Do'stingiz"
         amount = format_uzs(order["amount"]) if order["method"] != "stars" else f"{order['amount']} ⭐"
         text = self.text("reject_" + reason, ball=ball, tree=tree, amount=amount, reason=html.escape(note.strip()[:300]))

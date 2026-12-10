@@ -116,6 +116,7 @@ class Api:
         self.config = svc.config
         self._rate: dict[int, deque[float]] = defaultdict(deque)
         self.pay = Payments(svc)
+        svc.payments = self.pay   # bot (tabriknoma) ham Click/Payme havolalarini oladi
         svc.share_file = self._share_file   # bot kanalga joylashda archa rasmini shu yerdan oladi
 
     def app(self) -> web.Application:

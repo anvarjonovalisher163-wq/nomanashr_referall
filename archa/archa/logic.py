@@ -169,6 +169,38 @@ for _part, _items in THEMES.items():
         PREMIUM_TITLES[f"{_part}:{_tid}"] = ("Fon" if _part == "bg" else "Archa") + f": {_title}"
 
 
+# Tabriknoma (botning o'zida yasaladi): 3 ta bepul fon, premium — bir marta to'lanadi, 4 ta dizayn doim ochiq.
+TABRIK_FREE = (("yashil", "Yashil archa"), ("krem", "Oltin naqsh"), ("qizil", "Qizil baxmal"))
+TABRIK_PREMIUM = (("salyut", "Mushakbozlik"), ("oltin", "Oltin konfetti"), ("shimol", "Shimol yog'dusi"),
+                  ("sovga", "Sovg'alar"))
+TABRIK_ITEM = "tab:premium"
+PREMIUM_TITLES[TABRIK_ITEM] = "Premium tabriknoma"
+TABRIK_NAME, TABRIK_TEXT, TABRIK_SIGN = 40, 350, 30
+TABRIK_READY = {
+    "ona": ("👩 Onamga", "Onajon, Yangi yil sizga sog'lik, xotirjamlik va cheksiz quvonch olib kelsin. Mehringiz, "
+                         "duolaringiz uchun rahmat — siz borsiz, uyimiz doim iliq."),
+    "ota": ("👨 Otamga", "Dadajon, Yangi yil muborak! Sizga mustahkam sog'lik, uzoq umr va har kuni xursandchilik "
+                         "tilayman. Siz bizning tayanchimizsiz."),
+    "dost": ("🤝 Do'stga", "Yangi yil muborak, do'stim! Yangi yil omad, yangi imkoniyatlar va ko'p kulgili kunlar "
+                           "olib kelsin. Bizning do'stligimiz yillar osha mustahkam bo'lsin!"),
+    "sevgi": ("❤️ Sevgilimga", "Jonim, Yangi yilni sen bilan kutib olish — eng katta baxt. Bu yil ham bir-birimizni "
+                              "asraylik, orzularimiz birga ushalsin. Seni sevaman!"),
+    "hamkasb": ("💼 Hamkasbga", "Yangi yil muborak! Yangi yilda katta yutuqlar, qiziqarli loyihalar va mustahkam "
+                               "sog'lik tilayman. Birga ishlash men uchun quvonch."),
+    "ustoz": ("📚 Ustozga", "Hurmatli ustoz, Yangi yil muborak! Bergan bilimingiz va sabringiz uchun rahmat. Sizga "
+                           "sog'lik, baxt va shogirdlaringiz yutuqlaridan quvonch tilayman."),
+}
+
+
+def tabrik_bg(bg: str) -> tuple[str, str, bool] | None:
+    """"salyut" -> ("salyut", "Mushakbozlik", premium) yoki None."""
+    for items, paid in ((TABRIK_FREE, False), (TABRIK_PREMIUM, True)):
+        for tid, title in items:
+            if tid == bg:
+                return tid, title, paid
+    return None
+
+
 CUSTOM_THEMES: dict[str, tuple] = {"bg": (), "tree": ()}   # admin panelidan yuklanganlar
 
 

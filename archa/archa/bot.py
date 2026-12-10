@@ -9,6 +9,7 @@ from aiogram import Bot, F, Router
 from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     CallbackQuery,
     ChatMemberUpdated,
@@ -20,7 +21,7 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-from archa import logic
+from archa import logic, tabrik
 from archa.db import now_iso
 from archa.service import Channel, Service
 
@@ -59,8 +60,9 @@ async def _welcome(svc: Service, user_id: int, name: str, owner_id: int | None) 
 
 
 @router.message(CommandStart())
-async def start(message: Message, command: CommandObject, svc: Service) -> None:
+async def start(message: Message, command: CommandObject, svc: Service, state: FSMContext) -> None:
     user = message.from_user
+    await state.clear()
     owner_id = _owner_from(command.args)
     referrer = owner_id if owner_id and await svc.db.get_tree(owner_id) else None
     source = logic.ad_source(command.args)
@@ -72,6 +74,9 @@ async def start(message: Message, command: CommandObject, svc: Service) -> None:
             "🎄 Archaga kirish uchun avval kanalimizga obuna bo'ling, so'ng «✅ Obuna bo'ldim» ni bosing:",
             reply_markup=_sub_kb(missing, owner_id),
         )
+        return
+    if (command.args or "").strip() == "tab":   # forward qilingan tabriknomadagi «Sen ham tabriknoma yasa»
+        await tabrik.begin(svc, user.id, state)
         return
     gift = (command.args or "").strip()
     if len(gift) == 13 and gift.startswith("g"):   # botda yo'q do'stga oldindan yozilgan tilak

@@ -1706,3 +1706,122 @@ def test_gift_boxes(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_tabriknoma_in_bot(tmp_path, monkeypatch):
+    """Tabriknoma botning o'zida: dizayn → ism → tayyor matn → imzo → rasm; premium — to'lovdan keyin."""
+    import datetime as dt
+
+    from aiogram import Bot, Dispatcher
+    from aiogram.client.session.base import BaseSession
+    from aiogram.methods import AnswerCallbackQuery, SendMessage, SendPhoto
+    from aiogram.types import CallbackQuery, Chat, Message, Update, User
+
+    from archa.bot import router
+    from archa.tabrik import router as tab_router
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+    monkeypatch.setenv("WEBAPP_URL", "https://archa.test")
+    sent = []
+
+    class Fake(BaseSession):
+        async def make_request(self, bot, method, timeout=None):
+            sent.append(method)
+            if isinstance(method, (SendMessage, SendPhoto)):
+                return Message(message_id=len(sent), date=dt.datetime.now(), chat=Chat(id=method.chat_id, type="private"))
+            return True
+
+        async def stream_content(self, *a, **k):
+            yield b""
+
+        async def close(self):
+            pass
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        bot = Bot("1:x", session=Fake())
+        svc = Service(bot, db, config, "test_bot")
+        Api(svc)   # svc.payments ulanadi
+        dp = Dispatcher()
+        dp["svc"] = svc
+        dp.include_router(tab_router)
+        dp.include_router(router)
+        n = [0]
+        user = User(id=7, is_bot=False, first_name="Alisher")
+        chat = Chat(id=7, type="private")
+
+        async def text(t):
+            n[0] += 1
+            msg = Message(message_id=n[0], date=dt.datetime.now(), chat=chat, from_user=user, text=t)
+            await dp.feed_update(bot, Update(update_id=n[0], message=msg))
+
+        async def tap(data):
+            n[0] += 1
+            msg = Message(message_id=n[0], date=dt.datetime.now(), chat=chat, from_user=user)
+            cq = CallbackQuery(id=str(n[0]), from_user=user, chat_instance="c", data=data, message=msg)
+            await dp.feed_update(bot, Update(update_id=n[0], callback_query=cq))
+
+        def last(kind):
+            return [m for m in sent if isinstance(m, kind)][-1]
+
+        try:
+            await text("/start")
+            kb = last(SendMessage).reply_markup.inline_keyboard
+            assert any(b.callback_data == "tab:new" for row in kb for b in row)
+            assert "tabriknoma" in last(SendMessage).text
+
+            await tap("tab:new")
+            assert "Tabriknoma yasash" in last(SendPhoto).caption
+            await tap("tab:bg:krem")
+            assert "kimga" in last(SendMessage).text
+            await text("Onajon")
+            await tap("tab:tx:ona")
+            assert "Imzo" in last(SendMessage).text
+            photos = len([m for m in sent if isinstance(m, SendPhoto)])
+            await tap("tab:sg:me")
+            card = last(SendPhoto)
+            assert len([m for m in sent if isinstance(m, SendPhoto)]) == photos + 1
+            assert "Onajon" in card.caption
+            assert card.reply_markup.inline_keyboard[0][0].url == "https://t.me/test_bot?start=tab"
+            assert "tayyor" in last(SendMessage).text
+
+            # Boshqa dizayn: matn saqlanadi, darhol qayta chiziladi
+            await tap("tab:re")
+            await tap("tab:bg:qizil")
+            assert last(SendPhoto).caption.startswith("🎄 <b>Onajon")
+
+            # Premium: to'lov taklifi, buyurtma; tasdiqlangach ochiladi
+            await tap("tab:bg:salyut")
+            assert "Premium tabriknoma" in last(SendMessage).text
+            order = await db.latest_card_order(7)
+            assert order and order["kind"] == logic.TABRIK_ITEM and order["amount"] == 9900
+            assert await svc.approve_order(order["id"])
+            assert logic.TABRIK_ITEM in await db.owned_themes(7)
+            await tap("tab:bg:salyut")
+            assert last(SendPhoto).caption.startswith("🎄 <b>Onajon")
+
+            # /start tab — forward qilingan rasmdagi tugma
+            await text("/start tab")
+            assert "Tabriknoma yasash" in last(SendPhoto).caption
+            # holatda buyruq o'tib ketadi
+            await tap("tab:bg:yashil")
+            await text("/start")
+            assert "Salom" in last(SendMessage).text
+        finally:
+            await db.close()
+            await bot.session.close()
+
+    asyncio.run(run())
+
+
+def test_render_tabrik():
+    from archa import share
+    for bg, _t in logic.TABRIK_FREE + logic.TABRIK_PREMIUM:
+        jpg = share.render_tabrik(share.STATIC / "tabrik" / f"{bg}.jpg", bg, "Onajon ✨", "Baxt 🎄" * 40, "Ali", "bot", 2027)
+        assert jpg[:2] == b"\xff\xd8"
+    assert share._plain("Salom ✨ oʻgʻil") == "Salom oʻgʻil"
