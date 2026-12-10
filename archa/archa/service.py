@@ -505,6 +505,24 @@ class Service:
             InlineKeyboardButton(text=text, web_app=WebAppInfo(url=self.app_url(owner_id, gift)))
         ]])
 
+    def menu_kb(self, mine: bool) -> InlineKeyboardMarkup | None:
+        """/start menyusi: rangli tugmalar (eski Telegram'da oddiy ko'rinadi)."""
+        if not self.config.webapp_url:
+            return None
+        base = self.config.webapp_url + "/"
+
+        def app(text: str, open_: str = "", style: str | None = None) -> list[InlineKeyboardButton]:
+            url = base + (f"?open={open_}" if open_ else "")
+            return [InlineKeyboardButton(text=text, web_app=WebAppInfo(url=url), style=style)]
+        return InlineKeyboardMarkup(inline_keyboard=[
+            app("🎄 Archamni ochish" if mine else "🎄 Archa yaratish", style="success"),
+            app("💌 Sevganingga sirli tilak", "gift", "primary"),
+            [InlineKeyboardButton(text="📢 Guruh yoki kanalga joylash", callback_data="menu:ch", style="danger")],
+            app("✉️ O'zimga maktub", "letter"),
+            app("🎁 10 do'st = premium o'yinchoq", "ref"),
+            app("🏆 Viloyatlar bellashuvi", "regions"),
+        ])
+
     async def can_write(self, user_id: int) -> bool:
         """Bot bu foydalanuvchiga yoza oladimi (botga /start bosgan yoki ilovada ruxsat bergan)."""
         if self.bot is None or user_id in self.writable:

@@ -55,7 +55,7 @@ async def _welcome(svc: Service, user_id: int, name: str, owner_id: int | None) 
             return
     mine = await svc.db.get_tree(user_id)
     text = svc.text("welcome", name=html.escape(name))
-    await svc.send(user_id, text, svc.app_kb("🎄 Archamni ochish" if mine else "🎄 Archa yaratish"))
+    await svc.send(user_id, text, svc.menu_kb(bool(mine)))
 
 
 @router.message(CommandStart())
@@ -141,6 +141,16 @@ async def check_sub(call: CallbackQuery, svc: Service) -> None:
     except TelegramAPIError:
         pass
     await _welcome(svc, call.from_user.id, call.from_user.first_name or "", owner_id)
+
+
+@router.callback_query(F.data == "menu:ch")
+async def menu_channel(call: CallbackQuery, svc: Service) -> None:
+    """/start menyusidan: archani guruh yoki kanalga joylash."""
+    if not await svc.db.get_tree(call.from_user.id):
+        await call.answer("Avval archangizni yarating 🎄", show_alert=True)
+        return
+    await call.answer()
+    await svc.ask_channel(call.from_user.id)
 
 
 # --------------------------------------------------------------------- Stars

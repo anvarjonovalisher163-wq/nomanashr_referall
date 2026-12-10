@@ -491,7 +491,18 @@
     if (S.view) return friendScreen();
     if (target && String(S.me.id) !== target) toast("Bu archa topilmadi — o'zingiznikini oching");
     if (!S.myTree) return createScreen();
-    return myTreeScreen();
+    myTreeScreen();
+    runOpen();
+  }
+
+  // Botdagi /start menyusidan kelgan bo'lim (?open=...) — archa ochilgach bir marta
+  let openWant = qs.get('open') || '', openDone = false;
+  function runOpen() {
+    const k = openWant;
+    openWant = '';
+    if (k) openDone = true;
+    const act = { gift: startGift, letter: letterSheet, ref: refSheet, regions: regionsSheet };
+    if (act[k]) setTimeout(() => act[k](), 350);
   }
 
   function errorScreen(msg) {
@@ -649,7 +660,7 @@
       return next ? openBox(t, next) : shelfSheet(t);
     };
     tickCountdown(el);
-    if (!opened && !localStorage.getItem(NEW_KEY)) setTimeout(() => { if (!document.querySelector('.sheet-bg')) whatsNew(); }, 900);
+    if (!opened && !openWant && !openDone && !localStorage.getItem(NEW_KEY)) setTimeout(() => { if (!document.querySelector('.sheet-bg')) whatsNew(); }, 900);
     const news = el.querySelector('[data-news]');
     if (news) news.onclick = () => { haptic(); whatsNew(); };
     const share = el.querySelector('[data-share]');
