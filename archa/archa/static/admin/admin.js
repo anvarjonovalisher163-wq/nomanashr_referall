@@ -400,6 +400,8 @@
       '<div class="card white list">' + head('Archa') +
       row('Ochilish vaqti', '<input type="datetime-local" data-s="openAt" value="' + esc(T.openAt) + '" style="' + timeCss + '">', 'Toshkent vaqti bilan · tilaklar shu payt ochiladi') +
       row('Tilak qabul qilish', toggle(T.accepting, 'accept-toggle'), T.accepting ? 'Do\'stlar tilak osa oladi' : 'Vaqtincha to\'xtatilgan') +
+      row('Kunlik eslatma', toggle(T.countdown, 'countdown-toggle'), T.countdown ? 'Har kuni ' + T.countdownHour + ":00 da hammaga «Yangi yilga N kun qoldi»" : "O'chirilgan") +
+      (T.countdown ? row('Eslatma soati', '<input type="number" min="0" max="23" data-s="countdownHour" value="' + T.countdownHour + '" style="' + timeCss + ';width:80px">', 'Toshkent vaqti, 0–23') : '') +
       '</div>' +
       onlineCard(T.online) +
       '<div class="card white list">' + head("To'lov kartasi (chek bilan)") +
@@ -1390,6 +1392,10 @@
   app.addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset.s === 'openAt' && t.value) saveSetting({ openAt: t.value }, 'Ochilish vaqti saqlandi');
+    if (t.dataset.s === 'countdownHour' && t.value !== '') {
+      var h = Math.max(0, Math.min(23, parseInt(t.value, 10) || 0));
+      saveSetting({ countdownHour: h }, 'Eslatma soati: ' + h + ':00');
+    }
   });
   app.addEventListener('input', function (e) {
     var k = e.target.dataset && e.target.dataset.g;
@@ -1521,6 +1527,12 @@
         var on = !T.accepting;
         confirmBox(on ? 'Tilak yozish qayta yoqilsinmi?' : "Tilak yozish vaqtincha to'xtatilsinmi? Do'stlar yangi tilak yoza olmaydi.").then(function (y) {
           if (y) saveSetting({ accepting: on }, on ? 'Tilak yozish yoqildi' : "Tilak yozish to'xtatildi");
+        });
+        break;
+      case 'countdown-toggle':
+        var cd = !T.countdown;
+        confirmBox(cd ? "Har kuni hammaga «Yangi yilga N kun qoldi» eslatmasi yuborilsinmi?" : "Kunlik eslatma o'chirilsinmi?").then(function (y) {
+          if (y) saveSetting({ countdown: cd }, cd ? 'Kunlik eslatma yoqildi' : "Kunlik eslatma o'chirildi");
         });
         break;
       case 'card':

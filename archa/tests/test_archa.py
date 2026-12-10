@@ -1825,3 +1825,62 @@ def test_render_tabrik():
         jpg = share.render_tabrik(share.STATIC / "tabrik" / f"{bg}.jpg", bg, "Onajon ✨", "Baxt 🎄" * 40, "Ali", "bot", 2027)
         assert jpg[:2] == b"\xff\xd8"
     assert share._plain("Salom ✨ oʻgʻil") == "Salom oʻgʻil"
+
+
+def test_daily_countdown(tmp_path, monkeypatch):
+    """Har kuni bir marta hammaga «Yangi yilga N kun qoldi» — tugmalar bilan; bloklaganlarga emas."""
+    import datetime as dt
+
+    from aiogram import Bot
+    from aiogram.client.session.base import BaseSession
+    from aiogram.methods import SendMessage
+    from aiogram.types import Chat, Message
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2027-01-01T00:00:00")
+    monkeypatch.setenv("WEBAPP_URL", "https://archa.test")
+    monkeypatch.setenv("BOT_MODE", "own")
+    sent = []
+
+    class Fake(BaseSession):
+        async def make_request(self, bot, method, timeout=None):
+            sent.append(method)
+            return Message(message_id=1, date=dt.datetime.now(), chat=Chat(id=method.chat_id, type="private"))
+
+        async def stream_content(self, *a, **k):
+            yield b""
+
+        async def close(self):
+            pass
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        bot = Bot("1:x", session=Fake())
+        svc = Service(bot, db, config, "test_bot")
+        try:
+            for uid in (11, 12, 13):
+                await db.upsert_user(uid, f"U{uid}", None)
+            await svc.mark_blocked(13)
+            tz = config.tz
+            early = dt.datetime(2026, 12, 21, 8, 0, tzinfo=tz)
+            assert await svc.countdown_tick(early) == 0          # soati kelmagan
+            at = dt.datetime(2026, 12, 21, 10, 5, tzinfo=tz)
+            assert svc.countdown_days(at) == 11
+            assert await svc.countdown_tick(at) == 2
+            await svc._countdown_task
+            msgs = [m for m in sent if isinstance(m, SendMessage) and m.chat_id in (11, 12)]
+            assert len(msgs) == 2 and "11 kun" in msgs[0].text
+            datas = [b.callback_data for row in msgs[0].reply_markup.inline_keyboard for b in row]
+            assert "tab:new" in datas
+            assert await svc.countdown_tick(at + dt.timedelta(hours=3)) == 0   # bugun yuborilgan
+            last = dt.datetime(2026, 12, 31, 10, 0, tzinfo=tz)
+            assert "Ertaga" in svc.countdown_message(svc.countdown_days(last))[0]
+            await svc.set_countdown(False)
+            assert await svc.countdown_tick(dt.datetime(2026, 12, 22, 11, 0, tzinfo=tz)) == 0
+        finally:
+            await db.close()
+            await bot.session.close()
+
+    asyncio.run(run())

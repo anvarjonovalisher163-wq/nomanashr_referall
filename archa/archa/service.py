@@ -134,6 +134,8 @@ class Service:
         self.accepting = True
         self.news_auto = False   # tayyor postlarni har kuni kanalga avtomatik joylash
         self.news_hour = 19
+        self.countdown_on = True   # har kuni hammaga «Yangi yilga N kun qoldi» eslatmasi
+        self.countdown_hour = 10
         self.news_channel = "archam_tilaklar"   # ilovadagi «Kanalimiz» (bo'sh — ko'rinmaydi)
         self.log_chat = 0          # log kanal: kim kirdi (kim orqali), archa, tilak, to'lov, blok (0 — o'chiq)
         self.log_title = ""
@@ -198,6 +200,8 @@ class Service:
         self.log_title = await g("log_title", "")
         self.news_auto = (await g("news_auto", "0")) == "1"
         self.news_hour = int(await g("news_hour", "19") or 19)
+        self.countdown_on = (await g("countdown_on", "1")) == "1"
+        self.countdown_hour = int(await g("countdown_hour", "10") or 10)
         if v := await g("sale", None):
             d = json.loads(v)
             self.sale_pct = int(d.get("pct", 0))
@@ -416,6 +420,69 @@ class Service:
         res = await self.news_post(nxt)
         if res != "ok":
             log.warning("Avtomatik kanal posti joylanmadi: %s", res)
+
+    async def set_countdown(self, on: bool, hour: int | None = None) -> None:
+        self.countdown_on = on
+        await self.db.set_setting("countdown_on", "1" if on else "0")
+        if hour is not None:
+            self.countdown_hour = hour
+            await self.db.set_setting("countdown_hour", str(hour))
+
+    COUNTDOWN_TIPS = (
+        "Yaqinlaringizga tilak yozib qo'ydingizmi? Ular uni aynan yarim tunda o'qiydi ✨",
+        "Archangiz havolasini do'stlaringizga yuboring — har bir tilak 1-yanvarda ochiladi 🎄",
+        "Onangizga, do'stingizga yoki sevganingizga chiroyli tabriknoma yasang — 1 daqiqa vaqt oladi 🎁",
+        "Kimdir sizni eslab, archangizga tilak osishini kutyapti — havolani ulashing 💌",
+        "Bu yil kimga eng ko'p rahmat aytmoqchisiz? Unga bir og'iz iliq so'z yozing ❤️",
+        "Yangi yil kechasi o'qiladigan tilaklar — eng kutilgan sovg'a. O'zingiznikini yozing 🎆",
+    )
+
+    def countdown_days(self, now: datetime | None = None) -> int:
+        """Yangi yilgacha qolgan kunlar (mahalliy sana bo'yicha)."""
+        local = (now or datetime.now(timezone.utc)).astimezone(self.config.tz).date()
+        return (self.open_at.astimezone(self.config.tz).date() - local).days
+
+    def countdown_message(self, days: int) -> tuple[str, InlineKeyboardMarkup | None]:
+        head = "🎆 <b>Ertaga Yangi yil!</b>" if days == 1 else f"⏳ Yangi yilga <b>{days} kun</b> qoldi!"
+        tip = self.COUNTDOWN_TIPS[days % len(self.COUNTDOWN_TIPS)]
+        text = f"{head}\n\n{tip}"
+        rows = []
+        if self.config.webapp_url:
+            base = self.config.webapp_url + "/"
+            rows.append([InlineKeyboardButton(text="✍️ Do'stga tilak yozish", web_app=WebAppInfo(url=base + "?open=gift"),
+                                              style="success")])
+            rows.append([InlineKeyboardButton(text="🎄 Archamni ochish", web_app=WebAppInfo(url=base))])
+        if not self.config.shared:   # tugma bosilishini bot o'zi qabul qiladi
+            rows.insert(1 if rows else 0, [InlineKeyboardButton(text="🎁 Tabriknoma yasash", callback_data="tab:new",
+                                                                style="primary")])
+        return text, InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
+
+    async def countdown_tick(self, now: datetime | None = None) -> int:
+        """Kuniga bir marta belgilangan soatda hammaga eslatma. Yuborilganlar soni (yoki 0)."""
+        if not self.countdown_on or self.bot is None or self.opened(now):
+            return 0
+        local = (now or datetime.now(timezone.utc)).astimezone(self.config.tz)
+        today = local.strftime("%Y-%m-%d")
+        days = self.countdown_days(now)
+        if local.hour < self.countdown_hour or days < 1 or days > 60 \
+                or await self.db.get_setting("countdown_day", "") == today:
+            return 0
+        await self.db.set_setting("countdown_day", today)   # qayta ishga tushsa ham ikki marta ketmaydi
+        text, markup = self.countdown_message(days)
+        ids = await self.db.segment_ids("all")
+
+        async def run() -> None:
+            sent = blocked = 0
+            for i, uid in enumerate(ids):
+                res = await self.deliver(uid, text, markup)
+                sent += res == "ok"
+                blocked += res == "blocked"
+                if i % 25 == 24:
+                    await asyncio.sleep(1.1)
+            await self.log(f"⏳ <b>Kunlik eslatma</b> ({days} kun): {sent} ta yuborildi, {blocked} ta bloklagan")
+
+        self._countdown_task = asyncio.create_task(run())
+        return len(ids)
 
     async def set_support(self, username: str) -> None:
         self.support = username
@@ -1294,6 +1361,10 @@ class Service:
                 await self._sweep_tick()
             except Exception:  # noqa: BLE001
                 log.exception("Blok tekshiruvi xatosi")
+            try:
+                await self.countdown_tick()
+            except Exception:  # noqa: BLE001
+                log.exception("Kunlik eslatma xatosi")
             try:
                 await self.news_auto_tick()
             except Exception:  # noqa: BLE001

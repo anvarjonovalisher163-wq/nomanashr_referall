@@ -340,7 +340,7 @@ class AdminApi:
             bundles=[{**b, "full": s.bundle_full(b["items"]),
                       "list": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
                      for b in s.get_bundles()],
-            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel, logChannel=s.log_title if s.log_chat else "", newsAuto=s.news_auto, newsHour=s.news_hour,
+            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel, logChannel=s.log_title if s.log_chat else "", newsAuto=s.news_auto, newsHour=s.news_hour, countdown=s.countdown_on, countdownHour=s.countdown_hour,
             lastBackup=await self.db.get_setting("last_backup", ""),
             themes=[{"part": p, "id": x["id"], "title": x["title"], "premium": x["premium"],
                      "uzs": s.prices[f"{p}:{x['id']}"].uzs if x["premium"] else 0,
@@ -433,6 +433,11 @@ class AdminApi:
             if hour is not None and not (isinstance(hour, int) and 0 <= hour <= 23):
                 return fail("Soat 0–23 oralig'ida bo'lsin.")
             await s.set_news_auto(bool(b.get("newsAuto", s.news_auto)), hour)
+        if "countdown" in b or "countdownHour" in b:
+            hour = b.get("countdownHour")
+            if hour is not None and not (isinstance(hour, int) and 0 <= hour <= 23):
+                return fail("Soat 0–23 oralig'ida bo'lsin.")
+            await s.set_countdown(bool(b.get("countdown", s.countdown_on)), hour)
         if "logChannel" in b:
             if err := await s.set_log_channel(str(b["logChannel"] or "")):
                 return fail(err)
