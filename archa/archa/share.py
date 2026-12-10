@@ -76,12 +76,12 @@ GOLD, INK = (241, 211, 145), (246, 240, 226)
 
 
 NOTO = {"Fraunces_600SemiBold.ttf": "NotoSerif_600SemiBold.ttf", "Manrope_700Bold.ttf": "NotoSans_700Bold.ttf",
-        "Manrope_800ExtraBold.ttf": "NotoSans_800ExtraBold.ttf"}   # kirill (rus, qozoq, qirg'iz, tojik) uchun
+        "Manrope_800ExtraBold.ttf": "NotoSans_800ExtraBold.ttf"}   # kirill va qoraqalpoqcha ǵ uchun
 
 
 def _cyr(*texts: str) -> bool:
-    """Fraunces kirillni umuman bilmaydi, Manrope — әғқңұӣӯҷҳ ni: bunday matnga Noto olinadi."""
-    return any(0x0370 <= ord(ch) <= 0x052F for t in texts for ch in t or "")
+    """Fraunces kirillni umuman bilmaydi, Manrope — әғқңұ ni, ikkalasi qoraqalpoqcha ǵ ni: bunday matnga Noto olinadi."""
+    return any(0x0370 <= ord(ch) <= 0x052F or ch in "ǴǵĞğ" for t in texts for ch in t or "")
 
 
 @lru_cache(maxsize=32)

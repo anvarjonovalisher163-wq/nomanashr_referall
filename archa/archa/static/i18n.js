@@ -1,8 +1,8 @@
-/* Ilova tili: o'zbek (asosiy), rus, qozoq, qirg'iz, tojik.
+/* Ilova tili: o'zbek (asosiy), rus, qozoq, qirg'iz, qoraqalpoq.
    app.js o'zbekcha yozilgan; bu qatlam ekranga chiqqan matnni lug'at (/static/i18n/<til>.js) bo'yicha
    almashtiradi — app.js'ni qayta yozish shart emas. Til bot bilan bitta (users.lang): /api/state me.lang. */
 (function () {
-  var LANGS = { uz: "O'zbekcha", ru: 'Русский', kk: 'Қазақша', ky: 'Кыргызча', tg: 'Тоҷикӣ' };
+  var LANGS = { uz: "O'zbekcha", ru: 'Русский', kk: 'Қазақша', ky: 'Кыргызча', kaa: 'Qaraqalpaqsha' };
   var LS = 'archa_lang';
   var tg = window.Telegram && window.Telegram.WebApp;
   function detect(c) {

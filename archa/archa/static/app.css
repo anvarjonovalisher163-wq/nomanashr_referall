@@ -1,6 +1,6 @@
-/* Kirill (rus, qozoq, qirg'iz, tojik): Fraunces'da kirill yo'q, Manrope'da qozoq/tojik harflari yo'q — Noto */
-@font-face { font-family: 'Fraunces'; src: url(/static/fonts/noto-serif-cyr.woff2) format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0400-052F; }
-@font-face { font-family: 'Manrope'; src: url(/static/fonts/noto-sans-cyr.woff2) format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0400-052F; }
+/* Kirill (rus, qozoq, qirg'iz) va qoraqalpoqcha ǵ: Fraunces/Manrope'da yo'q — Noto */
+@font-face { font-family: 'Fraunces'; src: url(/static/fonts/noto-serif-cyr.woff2) format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0400-052F, U+01F4-01F5; }
+@font-face { font-family: 'Manrope'; src: url(/static/fonts/noto-sans-cyr.woff2) format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0400-052F, U+01F4-01F5; }
 :root {
   --bg: #07151a;
   --ink: #f4eedf;
