@@ -205,6 +205,8 @@ async def _hang_paid(svc: Service, order_id: int) -> None:
 # ---------------------------------------------------------------------- karta
 def _after(order) -> str:
     """Chek tasdiqlangach nima bo'lishi — buyurtma turiga qarab."""
+    if order["kind"] == logic.TABRIK_ITEM:
+        return "premium tabriknoma dizaynlari ochiladi"
     if logic.theme_item(order["kind"]):
         return "yangi bezak archangizga qo'yiladi"
     if order["pack_qty"]:

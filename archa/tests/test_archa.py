@@ -1800,6 +1800,8 @@ def test_tabriknoma_in_bot(tmp_path, monkeypatch):
             assert "Premium tabriknoma" in last(SendMessage).text
             order = await db.latest_card_order(7)
             assert order and order["kind"] == logic.TABRIK_ITEM and order["amount"] == 9900
+            from archa.bot import _after
+            assert "tabriknoma" in _after(order)
             assert await svc.approve_order(order["id"])
             assert logic.TABRIK_ITEM in await db.owned_themes(7)
             await tap("tab:bg:salyut")
