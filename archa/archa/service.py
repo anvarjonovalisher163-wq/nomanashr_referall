@@ -449,10 +449,8 @@ class Service:
         text = f"{head}\n\n{tip}"
         rows = []
         if self.config.webapp_url:
-            base = self.config.webapp_url + "/"
-            rows.append([InlineKeyboardButton(text="✍️ Do'stga tilak yozish", web_app=WebAppInfo(url=base + "?open=gift"),
-                                              style="success")])
-            rows.append([InlineKeyboardButton(text="🎄 Archamni ochish", web_app=WebAppInfo(url=base))])
+            rows.append([self.app_button("✍️ Do'stga tilak yozish", "o_gift", "success")])
+            rows.append([self.app_button("🎄 Archamni ochish")])
         if not self.config.shared:   # tugma bosilishini bot o'zi qabul qiladi
             rows.insert(1 if rows else 0, [InlineKeyboardButton(text="🎁 Tabriknoma yasash", callback_data="tab:new",
                                                                 style="primary")])
@@ -590,22 +588,40 @@ class Service:
             return base + (f"?j={gift}" if gift.startswith("j") else f"?g={gift}")
         return base + (f"?t={owner_id}" if owner_id else "")
 
+    def app_button(self, text: str, param: str = "", style: str | None = None) -> InlineKeyboardButton:
+        """Ilovani ochadigan tugma. param: "" (bosh sahifa), t<id> (archa), g…/j… (tilak kodi),
+        o_<bo'lim> (gift, letter, ref, regions), admin.
+
+        ARCHA_APP_NAME bo'lsa — t.me/<bot>/<app>?startapp=… havolasi: Telegram ilovani bitta oynada ochadi
+        (web_app tugmasi har bosilganda yangi oyna ochib, ular ustma-ust yig'ilib qolardi)."""
+        if self.config.app_name:
+            url = f"https://t.me/{self.bot_username}/{self.config.app_name}" + (f"?startapp={param}" if param else "")
+            return InlineKeyboardButton(text=text, url=url, style=style)
+        base = self.config.webapp_url
+        if param == "admin":
+            url = base + "/admin"
+        elif param.startswith("o_"):
+            url = base + f"/?open={param[2:]}"
+        elif param.startswith("t") and param[1:].isdigit():
+            url = self.app_url(int(param[1:]))
+        elif param[:1] in ("g", "j"):
+            url = self.app_url(gift=param)
+        else:
+            url = base + "/"
+        return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=url), style=style)
+
     def app_kb(self, text: str, owner_id: int | None = None, gift: str | None = None) -> InlineKeyboardMarkup | None:
         if not self.config.webapp_url:
             return None
-        return InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text=text, web_app=WebAppInfo(url=self.app_url(owner_id, gift)))
-        ]])
+        param = gift or (f"t{owner_id}" if owner_id else "")
+        return InlineKeyboardMarkup(inline_keyboard=[[self.app_button(text, param)]])
 
     def menu_kb(self, mine: bool) -> InlineKeyboardMarkup | None:
         """/start menyusi: rangli tugmalar (eski Telegram'da oddiy ko'rinadi)."""
         if not self.config.webapp_url:
             return None
-        base = self.config.webapp_url + "/"
-
         def app(text: str, open_: str = "", style: str | None = None) -> list[InlineKeyboardButton]:
-            url = base + (f"?open={open_}" if open_ else "")
-            return [InlineKeyboardButton(text=text, web_app=WebAppInfo(url=url), style=style)]
+            return [self.app_button(text, f"o_{open_}" if open_ else "", style)]
         return InlineKeyboardMarkup(inline_keyboard=[
             app("🎄 Archamni ochish" if mine else "🎄 Archa yaratish", style="success"),
             [InlineKeyboardButton(text="🎁 Tabriknoma yasash", callback_data="tab:new", style="primary")],
@@ -1324,8 +1340,7 @@ class Service:
         text = self.text("reject_" + reason, ball=ball, tree=tree, amount=amount, reason=html.escape(note.strip()[:300]))
         row = []
         if self.config.webapp_url:
-            row.append(InlineKeyboardButton(text="🎄 Qayta urinish", web_app=WebAppInfo(
-                url=self.app_url(order["owner_id"] if tree_row else None))))
+            row.append(self.app_button("🎄 Qayta urinish", f"t{order['owner_id']}" if tree_row else ""))
         if self.support:
             row.append(InlineKeyboardButton(text="💬 Adminga yozish", url=f"https://t.me/{self.support}"))
         await self.send(order["buyer_id"], text, InlineKeyboardMarkup(inline_keyboard=[row]) if row else None)

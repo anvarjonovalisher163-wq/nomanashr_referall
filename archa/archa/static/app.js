@@ -496,7 +496,8 @@
   }
 
   // Botdagi /start menyusidan kelgan bo'lim (?open=...) — archa ochilgach bir marta
-  let openWant = qs.get('open') || '', openDone = false;
+  const spOpen = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
+  let openWant = qs.get('open') || (/^o_[a-z]+$/.test(spOpen) ? spOpen.slice(2) : ''), openDone = false;
   function runOpen() {
     const k = openWant;
     openWant = '';

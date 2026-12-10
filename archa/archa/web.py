@@ -1323,8 +1323,7 @@ class Api:
                    f"{who} · <code>{user.id}</code>\nSumma: <b>{logic.format_uzs(order['amount'])}</b>")
         kb = None
         if self.config.webapp_url:
-            kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-                text="🧾 Ko'rib chiqish", web_app=WebAppInfo(url=self.config.webapp_url + "/admin"))]])
+            kb = InlineKeyboardMarkup(inline_keyboard=[[self.svc.app_button("🧾 Ko'rib chiqish", "admin")]])
         for admin in self.svc.admin_ids():
             await self.svc.send_photo(admin, photo, caption, kb)
 

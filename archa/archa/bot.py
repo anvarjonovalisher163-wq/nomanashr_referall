@@ -290,7 +290,7 @@ async def admin_panel(message: Message, svc: Service) -> None:
     if not svc.is_admin(message.from_user.id) or not svc.config.webapp_url:
         return
     await message.answer("⚙️ Admin panel", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="⚙️ Admin panelni ochish", web_app=WebAppInfo(url=svc.config.webapp_url + "/admin"))
+        svc.app_button("⚙️ Admin panelni ochish", "admin")
     ]]))
 
 
