@@ -137,3 +137,41 @@ def render_story(tree_jpg: Path, title: str, count: int, bot: str, year: int) ->
     buf = io.BytesIO()
     back.convert("RGB").save(buf, "JPEG", quality=88, optimize=True, progressive=True)
     return buf.getvalue()
+
+
+# ------------------------------------------------------------------ do'stlarga yuboriladigan rasm
+def card_note(count: int) -> str:
+    return f"{count} ta tilak osildi — seniki qani?" if count else "Archam hali bo'sh — birinchi tilakni sen os!"
+
+
+def render_card(tree_jpg: Path, count: int, bot: str) -> bytes:
+    """«Do'stlarga yuborish» rasmi: archa + yuqorida belgi, pastda tilaklar soni va bot nomi."""
+    img = Image.open(tree_jpg).convert("RGBA")
+    w, h = img.size
+    shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shade)
+    for y in range(300):
+        sd.line([(0, h - 1 - y), (w, h - 1 - y)], fill=(4, 10, 9, int(225 * (1 - y / 300))))
+    for y in range(170):
+        sd.line([(0, y), (w, y)], fill=(4, 10, 9, int(120 * (1 - y / 170))))
+    img.alpha_composite(shade)
+    d = ImageDraw.Draw(img)
+
+    def center(y: float, text: str, font, fill) -> None:
+        d.text(((w - d.textlength(text, font=font)) / 2, y), text, font=font, fill=fill)
+
+    f = _font("Manrope_800ExtraBold.ttf", 28)
+    chip = "YILDA BIR MARTA  ·  1-YANVAR 00:00"
+    cw = d.textlength(chip, font=f) + 64
+    d.rounded_rectangle(((w - cw) / 2, 44, (w + cw) / 2, 100), 28, outline=GOLD, width=3, fill=(0, 0, 0, 110))
+    center(55, chip, f, GOLD)
+    note = card_note(count)
+    size = 54
+    while size > 34 and d.textlength(note, font=_font("Manrope_800ExtraBold.ttf", size)) > w - 120:
+        size -= 2
+    center(h - 150, note, _font("Manrope_800ExtraBold.ttf", size), INK)
+    if bot:
+        center(h - 76, f"@{bot}", _font("Manrope_700Bold.ttf", 32), (190, 205, 198))
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=86, optimize=True, progressive=True)
+    return buf.getvalue()

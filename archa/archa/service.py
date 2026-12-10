@@ -487,6 +487,12 @@ class Service:
             return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp=t{owner_id}"
         return f"https://t.me/{self.bot_username}?start=t{owner_id}"
 
+    def own_link(self) -> str:
+        """Do'stga kelgan xabardan: «o'zimga ham archa» — ilova to'g'ridan-to'g'ri ochiladi."""
+        if self.config.app_name:
+            return f"https://t.me/{self.bot_username}/{self.config.app_name}"
+        return f"https://t.me/{self.bot_username}?start=new"
+
     def gift_link(self, code: str) -> str:
         if self.config.app_name:
             return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp={code}"

@@ -1398,6 +1398,12 @@ def test_story_image(tmp_path, monkeypatch):
                 await c.get("/story/5.jpg")
                 assert list((tmp_path / "story").glob("5-*.jpg")) == files   # keshdan
                 assert (await (await c.post("/api/track", json={"event": "story"}, headers=H(5))).json())["ok"]
+                r = await c.get("/card/5.jpg")   # «Do'stlarga yuborish» rasmi
+                assert r.status == 200 and r.content_type == "image/jpeg"
+                assert Image.open(_io.BytesIO(await r.read())).size == (1080, 1240)
+                assert len(list((tmp_path / "card").glob("5-*.jpg"))) == 1
+                assert (await c.get("/card/7.jpg")).status == 404
+                assert svc.own_link() == "https://t.me/archam_bot?start=new" or svc.own_link().startswith("https://t.me/archam_bot/")
         finally:
             await db.close()
 

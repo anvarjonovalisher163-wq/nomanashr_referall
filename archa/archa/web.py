@@ -156,6 +156,7 @@ class Api:
         app.router.add_get("/themes/{name}", self.theme_file)
         app.router.add_get("/share/{owner:\\d+}.jpg", self.share_image)
         app.router.add_get("/story/{owner:\\d+}.jpg", self.story_image)
+        app.router.add_get("/card/{owner:\\d+}.jpg", self.card_image)
         app.router.add_post("/api/share", self.share_prepare)
         app.router.add_get("/api/ref", self.ref_state)
         app.router.add_post("/api/ref/claim", self.ref_claim)
@@ -247,6 +248,31 @@ class Api:
         path.write_bytes(data)
         return path
 
+    async def _card_file(self, owner_id: int) -> Path | None:
+        """«Do'stlarga yuborish» rasmi — archa rasmi + tilaklar soni; holat o'zgarmasa keshdan."""
+        from archa import share
+        base = await self._share_file(owner_id)
+        if not base:
+            return None
+        count = len([w for w in await self.db.wishes(owner_id) if not w["hidden"]])
+        tag = hashlib.sha1(f"c1|{base.stem}|{count}|{self.svc.bot_username}".encode()).hexdigest()[:10]
+        d = Path(self.config.db_path).resolve().parent / "card"
+        d.mkdir(parents=True, exist_ok=True)
+        path = d / f"{owner_id}-{tag}.jpg"
+        if path.is_file():
+            return path
+        data = await asyncio.to_thread(share.render_card, base, count, self.svc.bot_username)
+        for old in d.glob(f"{owner_id}-*.jpg"):
+            old.unlink(missing_ok=True)
+        path.write_bytes(data)
+        return path
+
+    async def card_image(self, request: web.Request) -> web.StreamResponse:
+        path = await self._card_file(int(request.match_info["owner"]))
+        if not path:
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=300"})
+
     async def story_image(self, request: web.Request) -> web.StreamResponse:
         path = await self._story_file(int(request.match_info["owner"]))
         if not path:
@@ -261,15 +287,21 @@ class Api:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         if self.svc.bot is None or not self.config.webapp_url:
             return fail("share", "Ulashish rasmi mavjud emas.")
-        path = await self._share_file(user.id)
-        if not path:
+        from archa import share
+        path = await self._card_file(user.id)
+        tree = await self.db.get_tree(user.id)
+        if not path or not tree:
             return fail("tree", "Avval archangizni yarating.")
-        url = f"{self.config.webapp_url}/share/{user.id}.jpg?v={path.stem.split('-')[-1]}"
-        link = self.svc.tree_link(user.id)
+        url = f"{self.config.webapp_url}/card/{user.id}.jpg?v={path.stem.split('-')[-1]}"
+        head = share.story_title(tree["title"] or user.first_name or "")
+        head = head.replace(" archasi", " Yangi yil archasi") if head.endswith(" archasi") else head
         result = InlineQueryResultPhoto(
             id=f"t{user.id}-{secrets.token_hex(3)}", photo_url=url, thumbnail_url=url,
-            caption=html.escape(self.svc.text("share")),
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="✍️ Tilak yozish", url=link)]]),
+            caption=f"<b>{html.escape(head)}</b> 🎄\n\n{html.escape(self.svc.text('share'))}", parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="✍️ Tilak yozish", url=self.svc.tree_link(user.id), style="success")],
+                [InlineKeyboardButton(text="🎄 O'zimga ham archa yaratish", url=self.svc.own_link(), style="primary")],
+            ]),
         )
         try:
             msg = await self.svc.bot.save_prepared_inline_message(
