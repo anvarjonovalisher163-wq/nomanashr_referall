@@ -273,3 +273,59 @@ def render_tabrik(bg_path: Path, layout: str, to: str, text: str, sign: str, bot
     buf = io.BytesIO()
     img.convert("RGB").save(buf, "JPEG", quality=88, optimize=True, progressive=True)
     return buf.getvalue()
+
+
+# ------------------------------------------------------------------ kunlik eslatma rasmi
+def render_countdown(bg_path: Path, layout: str, days: int, bot: str) -> bytes:
+    """«Yangi yilgacha · 11 · kun qoldi» — katta raqam, fon tabriknoma dizaynlaridan. 1080×1080."""
+    src = Image.open(bg_path).convert("RGBA")
+    y0, y1, _ink, _accent, _dark = TABRIK_LAYOUT.get(layout, TABRIK_LAYOUT["yashil"])
+    w, h = src.width, src.width   # kvadrat: fonning matn joyi markazga tushadi
+    mid = (y0 + y1) / 2 * src.height
+    top = int(min(max(0, mid - h * 0.42), src.height - h))
+    img = src.crop((0, top, w, top + h))
+    sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).ellipse((w * 0.12, h * 0.12, w * 0.88, h * 0.78), fill=(0, 0, 0, 150))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(70)))
+    d = ImageDraw.Draw(img)
+
+    def center(yy: float, s: str, font, fill) -> None:
+        d.text(((w - d.textlength(s, font=font)) / 2, yy), s, font=font, fill=fill)
+
+    fc = _font("Manrope_800ExtraBold.ttf", 40)
+    chip = "YANGI YILGACHA" if days > 1 else "YANGI YIL"
+    center(150, chip, fc, GOLD)
+    cw = d.textlength(chip, font=fc)
+    d.line([((w - cw) / 2 - 110, 175), ((w - cw) / 2 - 30, 175)], fill=GOLD, width=3)
+    d.line([((w + cw) / 2 + 30, 175), ((w + cw) / 2 + 110, 175)], fill=GOLD, width=3)
+    if days > 1:
+        num = str(days)
+        size = 400
+        while d.textlength(num, font=_font("Fraunces_600SemiBold.ttf", size)) > w - 200:
+            size -= 20
+        fn = _font("Fraunces_600SemiBold.ttf", size)
+        box = d.textbbox((0, 0), num, font=fn)
+        nh = box[3] - box[1]
+        ny = 250 + (400 - nh) / 2 - box[1]
+        glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.text(((w - gd.textlength(num, font=fn)) / 2, ny), num, font=fn, fill=(255, 210, 120, 170))
+        img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(28)))
+        d = ImageDraw.Draw(img)
+        center(ny, num, fn, (250, 228, 170))
+        center(690, "KUN QOLDI", _font("Manrope_800ExtraBold.ttf", 64), INK)
+    else:
+        fn = _font("Fraunces_600SemiBold.ttf", 190)
+        center(300, "Ertaga!", fn, (250, 228, 170))
+        center(560, "Tilaklar yarim tunda ochiladi", _font("Manrope_800ExtraBold.ttf", 48), INK)
+    shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shade)
+    for i in range(170):
+        sd.line([(0, h - 1 - i), (w, h - 1 - i)], fill=(4, 10, 9, int(185 * (1 - i / 170))))
+    img.alpha_composite(shade)
+    d = ImageDraw.Draw(img)
+    foot = "1-yanvar 00:00" + (f"  ·  @{bot}" if bot else "")
+    center(h - 90, foot, _font("Manrope_700Bold.ttf", 36), (232, 226, 210))
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=88, optimize=True, progressive=True)
+    return buf.getvalue()

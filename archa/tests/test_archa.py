@@ -1835,8 +1835,8 @@ def test_daily_countdown(tmp_path, monkeypatch):
 
     from aiogram import Bot
     from aiogram.client.session.base import BaseSession
-    from aiogram.methods import SendMessage
-    from aiogram.types import Chat, Message
+    from aiogram.methods import SendPhoto
+    from aiogram.types import Chat, Message, PhotoSize
 
     monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
     monkeypatch.setenv("OPEN_AT", "2027-01-01T00:00:00")
@@ -1847,7 +1847,8 @@ def test_daily_countdown(tmp_path, monkeypatch):
     class Fake(BaseSession):
         async def make_request(self, bot, method, timeout=None):
             sent.append(method)
-            return Message(message_id=1, date=dt.datetime.now(), chat=Chat(id=method.chat_id, type="private"))
+            return Message(message_id=1, date=dt.datetime.now(), chat=Chat(id=method.chat_id, type="private"),
+                           photo=[PhotoSize(file_id="PIC", file_unique_id="u", width=1, height=1)])
 
         async def stream_content(self, *a, **k):
             yield b""
@@ -1872,8 +1873,9 @@ def test_daily_countdown(tmp_path, monkeypatch):
             assert svc.countdown_days(at) == 11
             assert await svc.countdown_tick(at) == 2
             await svc._countdown_task
-            msgs = [m for m in sent if isinstance(m, SendMessage) and m.chat_id in (11, 12)]
-            assert len(msgs) == 2 and "11 kun" in msgs[0].text
+            msgs = [m for m in sent if isinstance(m, SendPhoto) and m.chat_id in (11, 12)]
+            assert len(msgs) == 2 and "11 kun" in msgs[0].caption
+            assert msgs[1].photo == "PIC"   # rasm bir marta yuklanadi, keyin file_id
             datas = [b.callback_data for row in msgs[0].reply_markup.inline_keyboard for b in row]
             assert "tab:new" in datas
             assert await svc.countdown_tick(at + dt.timedelta(hours=3)) == 0   # bugun yuborilgan

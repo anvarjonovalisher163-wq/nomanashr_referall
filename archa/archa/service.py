@@ -136,6 +136,7 @@ class Service:
         self.news_hour = 19
         self.countdown_on = True   # har kuni hammaga «Yangi yilga N kun qoldi» eslatmasi
         self.countdown_hour = 10
+        self.last_photo_id: str | None = None
         self.news_channel = "archam_tilaklar"   # ilovadagi «Kanalimiz» (bo'sh — ko'rinmaydi)
         self.log_chat = 0          # log kanal: kim kirdi (kim orqali), archa, tilak, to'lov, blok (0 — o'chiq)
         self.log_title = ""
@@ -457,6 +458,13 @@ class Service:
                                                                 style="primary")])
         return text, InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
+    COUNTDOWN_BGS = ("yashil", "salyut", "shimol", "oltin", "qizil", "sovga")
+
+    def countdown_image(self, days: int) -> bytes:
+        from archa import share
+        bg = self.COUNTDOWN_BGS[days % len(self.COUNTDOWN_BGS)]   # har kuni boshqa fon
+        return share.render_countdown(share.STATIC / "tabrik" / f"{bg}.jpg", bg, days, self.bot_username)
+
     async def countdown_tick(self, now: datetime | None = None) -> int:
         """Kuniga bir marta belgilangan soatda hammaga eslatma. Yuborilganlar soni (yoki 0)."""
         if not self.countdown_on or self.bot is None or self.opened(now):
@@ -470,11 +478,20 @@ class Service:
         await self.db.set_setting("countdown_day", today)   # qayta ishga tushsa ham ikki marta ketmaydi
         text, markup = self.countdown_message(days)
         ids = await self.db.segment_ids("all")
+        try:
+            pic: bytes | str | None = await asyncio.to_thread(self.countdown_image, days)
+        except Exception:  # noqa: BLE001
+            log.exception("Kunlik eslatma rasmi chizilmadi — matnning o'zi ketadi")
+            pic = None
 
         async def run() -> None:
+            nonlocal pic
             sent = blocked = 0
             for i, uid in enumerate(ids):
-                res = await self.deliver(uid, text, markup)
+                self.last_photo_id = None
+                res = await self.deliver(uid, text, markup, pic)
+                if res == "ok" and isinstance(pic, bytes) and self.last_photo_id:
+                    pic = self.last_photo_id
                 sent += res == "ok"
                 blocked += res == "blocked"
                 if i % 25 == 24:
@@ -621,16 +638,21 @@ class Service:
         return await self.deliver(user_id, text, markup) == "ok"
 
     async def deliver(self, user_id: int, text: str, markup: InlineKeyboardMarkup | None = None,
-                      photo: bytes | None = None) -> str:
-        """Xabar (ixtiyoriy rasm bilan) yuboradi: ok | blocked | fail."""
+                      photo: bytes | str | None = None) -> str:
+        """Xabar (ixtiyoriy rasm bilan) yuboradi: ok | blocked | fail.
+        photo — bayt yoki Telegram file_id; bayt yuborilganda file_id self.last_photo_id ga yoziladi
+        (ommaviy jo'natmada rasm bir marta yuklanadi, keyingilarga file_id ketadi)."""
         if self.bot is None:
             log.info("[dev] -> %s: %s", user_id, text)
             return "ok"
         for _ in range(3):
             try:
                 if photo:
-                    await self.bot.send_photo(user_id, BufferedInputFile(photo, "rasm.jpg"),
-                                              caption=text or None, reply_markup=markup)
+                    msg = await self.bot.send_photo(
+                        user_id, photo if isinstance(photo, str) else BufferedInputFile(photo, "rasm.jpg"),
+                        caption=text or None, reply_markup=markup)
+                    if not isinstance(photo, str) and getattr(msg, "photo", None):
+                        self.last_photo_id = msg.photo[-1].file_id
                 else:
                     await self.bot.send_message(user_id, text, reply_markup=markup)
                 return "ok"
@@ -655,8 +677,12 @@ class Service:
         markup = self.app_kb("🎄 Archani ochish") if button else None
 
         async def run() -> None:
+            pic = photo
             for i, uid in enumerate(ids):
-                res = await self.deliver(uid, text, markup, photo)
+                self.last_photo_id = None
+                res = await self.deliver(uid, text, markup, pic)
+                if res == "ok" and pic is not None and not isinstance(pic, str) and self.last_photo_id:
+                    pic = self.last_photo_id
                 job["sent" if res == "ok" else "blocked" if res == "blocked" else "failed"] += 1
                 if i % 25 == 24:
                     await asyncio.sleep(1.1)
