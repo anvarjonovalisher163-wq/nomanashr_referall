@@ -1876,6 +1876,8 @@ def test_daily_countdown(tmp_path, monkeypatch):
             msgs = [m for m in sent if isinstance(m, SendPhoto) and m.chat_id in (11, 12)]
             assert len(msgs) == 2 and "11 kun" in msgs[0].caption
             assert msgs[1].photo == "PIC"   # rasm bir marta yuklanadi, keyin file_id
+            last_run = json.loads(await db.get_setting("countdown_last", ""))
+            assert last_run["sent"] == 2 and last_run["total"] == 2 and last_run["days"] == 11
             datas = [b.callback_data for row in msgs[0].reply_markup.inline_keyboard for b in row]
             assert "tab:new" in datas
             assert await svc.countdown_tick(at + dt.timedelta(hours=3)) == 0   # bugun yuborilgan

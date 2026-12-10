@@ -491,10 +491,16 @@ class Service:
                 res = await self.deliver(uid, text, markup, pic)
                 if res == "ok" and isinstance(pic, bytes) and self.last_photo_id:
                     pic = self.last_photo_id
+                if i % 200 == 199:   # admin panelda jarayon ko'rinib tursin
+                    await self.db.set_setting("countdown_last", json.dumps(
+                        {"day": today, "days": days, "total": len(ids), "sent": sent + (res == "ok"),
+                         "blocked": blocked + (res == "blocked"), "running": True}))
                 sent += res == "ok"
                 blocked += res == "blocked"
                 if i % 25 == 24:
                     await asyncio.sleep(1.1)
+            await self.db.set_setting("countdown_last", json.dumps(
+                {"day": today, "days": days, "total": len(ids), "sent": sent, "blocked": blocked}))
             await self.log(f"⏳ <b>Kunlik eslatma</b> ({days} kun): {sent} ta yuborildi, {blocked} ta bloklagan")
 
         self._countdown_task = asyncio.create_task(run())
