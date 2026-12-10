@@ -106,6 +106,7 @@ class AdminApi:
         r.add_post("/api/admin/news/askadmin", self.news_askadmin)
         r.add_post("/api/admin/log/askadmin", self.log_askadmin)
         r.add_post("/api/admin/news/auto", self.news_auto)
+        r.add_post("/api/admin/countdown/now", self.countdown_now)
         r.add_get("/api/admin/role", self.role)
         r.add_post("/api/admin/posters", self.add_poster)
         r.add_post("/api/admin/posters/{id:\\d+}/delete", self.del_poster)
@@ -804,6 +805,17 @@ class AdminApi:
         if user and self.svc.is_poster(user.id):
             return ok(role="poster")
         return fail("Faqat adminlar uchun.", 403)
+
+    async def countdown_now(self, request: web.Request) -> web.Response:
+        """Bugungi kunlik eslatmani hozir yuborish (soati o'tib ketgan yoki server kech yangilangan bo'lsa)."""
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        if await self.db.get_setting("countdown_day", "") == self.svc.today():
+            return fail("Bugungi eslatma allaqachon yuborilgan.")
+        n = await self.svc.countdown_tick(force=True)
+        if not n:
+            return fail("Hozir yuborib bo'lmaydi (archalar ochilgan, Yangi yilga 60 kundan ko'p yoki bot ulanmagan).")
+        return ok(total=n)
 
     async def news_auto(self, request: web.Request) -> web.Response:
         if not await self._poster(request):

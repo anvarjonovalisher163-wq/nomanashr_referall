@@ -1881,6 +1881,9 @@ def test_daily_countdown(tmp_path, monkeypatch):
             assert await svc.countdown_tick(at + dt.timedelta(hours=3)) == 0   # bugun yuborilgan
             last = dt.datetime(2026, 12, 31, 10, 0, tzinfo=tz)
             assert "Ertaga" in svc.countdown_message(svc.countdown_days(last))[0]
+            # majburiy (admin «Hozir yuborish»): soat kutilmaydi, lekin kuniga bir marta
+            assert await svc.countdown_tick(dt.datetime(2026, 12, 22, 7, 0, tzinfo=tz), force=True) == 2
+            await svc._countdown_task
             await svc.set_countdown(False)
             assert await svc.countdown_tick(dt.datetime(2026, 12, 22, 11, 0, tzinfo=tz)) == 0
         finally:

@@ -401,6 +401,7 @@
       row('Ochilish vaqti', '<input type="datetime-local" data-s="openAt" value="' + esc(T.openAt) + '" style="' + timeCss + '">', 'Toshkent vaqti bilan · tilaklar shu payt ochiladi') +
       row('Tilak qabul qilish', toggle(T.accepting, 'accept-toggle'), T.accepting ? 'Do\'stlar tilak osa oladi' : 'Vaqtincha to\'xtatilgan') +
       row('Kunlik eslatma', toggle(T.countdown, 'countdown-toggle'), T.countdown ? 'Har kuni ' + T.countdownHour + ":00 da hammaga «Yangi yilga N kun qoldi»" : "O'chirilgan") +
+      linkRow('countdown-now', 'Bugungi eslatmani hozir yuborish', '', "Soati o'tib ketgan bo'lsa — hammaga darhol ketadi (kuniga bir marta)") +
       (T.countdown ? row('Eslatma soati', '<input type="number" min="0" max="23" data-s="countdownHour" value="' + T.countdownHour + '" style="' + timeCss + ';width:80px">', 'Toshkent vaqti, 0–23') : '') +
       '</div>' +
       onlineCard(T.online) +
@@ -1527,6 +1528,15 @@
         var on = !T.accepting;
         confirmBox(on ? 'Tilak yozish qayta yoqilsinmi?' : "Tilak yozish vaqtincha to'xtatilsinmi? Do'stlar yangi tilak yoza olmaydi.").then(function (y) {
           if (y) saveSetting({ accepting: on }, on ? 'Tilak yozish yoqildi' : "Tilak yozish to'xtatildi");
+        });
+        break;
+      case 'countdown-now':
+        confirmBox("Bugungi «Yangi yilga N kun qoldi» eslatmasi hozir hammaga yuborilsinmi?").then(function (y) {
+          if (!y) return;
+          api('/api/admin/countdown/now', {}).then(function (res) {
+            if (!res.ok) { toast(res.message); return; }
+            haptic('success'); toast('Yuborilmoqda: ' + res.total + ' kishiga');
+          });
         });
         break;
       case 'countdown-toggle':

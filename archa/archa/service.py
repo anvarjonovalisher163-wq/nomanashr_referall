@@ -463,14 +463,15 @@ class Service:
         bg = self.COUNTDOWN_BGS[days % len(self.COUNTDOWN_BGS)]   # har kuni boshqa fon
         return share.render_countdown(share.STATIC / "tabrik" / f"{bg}.jpg", bg, days, self.bot_username)
 
-    async def countdown_tick(self, now: datetime | None = None) -> int:
-        """Kuniga bir marta belgilangan soatda hammaga eslatma. Yuborilganlar soni (yoki 0)."""
-        if not self.countdown_on or self.bot is None or self.opened(now):
+    async def countdown_tick(self, now: datetime | None = None, force: bool = False) -> int:
+        """Kuniga bir marta belgilangan soatda hammaga eslatma. Yuborilganlar soni (yoki 0).
+        force — admin «Hozir yuborish»: soat kutilmaydi (bugun yuborilgan bo'lsa ham qayta ketmaydi)."""
+        if (not self.countdown_on and not force) or self.bot is None or self.opened(now):
             return 0
         local = (now or datetime.now(timezone.utc)).astimezone(self.config.tz)
         today = local.strftime("%Y-%m-%d")
         days = self.countdown_days(now)
-        if local.hour < self.countdown_hour or days < 1 or days > 60 \
+        if (local.hour < self.countdown_hour and not force) or days < 1 or days > 60 \
                 or await self.db.get_setting("countdown_day", "") == today:
             return 0
         await self.db.set_setting("countdown_day", today)   # qayta ishga tushsa ham ikki marta ketmaydi
