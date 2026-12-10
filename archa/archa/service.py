@@ -21,7 +21,7 @@ from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboar
 
 from archa.config import Config, Pack, Price, _packs
 from archa.db import Database, now_iso as _now
-from archa import channel_posts, logic
+from archa import channel_posts, i18n, logic
 from archa.logic import PERKS, PREMIUM_TITLES, format_uzs, theme_item
 
 log = logging.getLogger(__name__)
@@ -222,8 +222,12 @@ class Service:
         if v := await g("texts", None):
             self.texts = {k: t for k, t in json.loads(v).items() if k in DEFAULT_TEXTS}
 
-    def text(self, key: str, **values) -> str:
-        raw = self.texts.get(key) or DEFAULT_TEXTS[key]
+    def text(self, key: str, lang: str | None = None, **values) -> str:
+        """Admin tahrirlagan matn o'zbekchada; boshqa tillarda — i18n tarjimasi (bo'lsa)."""
+        if lang and lang != i18n.DEFAULT and key in i18n.T:
+            raw = i18n.t(lang, key)
+        else:
+            raw = self.texts.get(key) or DEFAULT_TEXTS[key]
         for k, v in values.items():
             raw = raw.replace("{" + k + "}", str(v))
         return raw
@@ -429,39 +433,33 @@ class Service:
             self.countdown_hour = hour
             await self.db.set_setting("countdown_hour", str(hour))
 
-    COUNTDOWN_TIPS = (
-        "Yaqinlaringizga tilak yozib qo'ydingizmi? Ular uni aynan yarim tunda o'qiydi ✨",
-        "Archangiz havolasini do'stlaringizga yuboring — har bir tilak 1-yanvarda ochiladi 🎄",
-        "Onangizga, do'stingizga yoki sevganingizga chiroyli tabriknoma yasang — 1 daqiqa vaqt oladi 🎁",
-        "Kimdir sizni eslab, archangizga tilak osishini kutyapti — havolani ulashing 💌",
-        "Bu yil kimga eng ko'p rahmat aytmoqchisiz? Unga bir og'iz iliq so'z yozing ❤️",
-        "Yangi yil kechasi o'qiladigan tilaklar — eng kutilgan sovg'a. O'zingiznikini yozing 🎆",
-    )
+    COUNTDOWN_TIPS = 6   # i18n: cd_tip0 … cd_tip5
 
     def countdown_days(self, now: datetime | None = None) -> int:
         """Yangi yilgacha qolgan kunlar (mahalliy sana bo'yicha)."""
         local = (now or datetime.now(timezone.utc)).astimezone(self.config.tz).date()
         return (self.open_at.astimezone(self.config.tz).date() - local).days
 
-    def countdown_message(self, days: int) -> tuple[str, InlineKeyboardMarkup | None]:
-        head = "🎆 <b>Ertaga Yangi yil!</b>" if days == 1 else f"⏳ Yangi yilga <b>{days} kun</b> qoldi!"
-        tip = self.COUNTDOWN_TIPS[days % len(self.COUNTDOWN_TIPS)]
+    def countdown_message(self, days: int, lang: str = "uz") -> tuple[str, InlineKeyboardMarkup | None]:
+        t = lambda k, **kw: i18n.t(lang, k, **kw)  # noqa: E731
+        head = t("cd_tomorrow") if days == 1 else t("cd_head", days=days)
+        tip = t(f"cd_tip{days % self.COUNTDOWN_TIPS}")
         text = f"{head}\n\n{tip}"
         rows = []
         if self.config.webapp_url:
-            rows.append([self.app_button("✍️ Do'stga tilak yozish", "o_gift", "success")])
-            rows.append([self.app_button("🎄 Archamni ochish")])
+            rows.append([self.app_button(t("cd_btn_write"), "o_gift", "success")])
+            rows.append([self.app_button(t("m_open"))])
         if not self.config.shared:   # tugma bosilishini bot o'zi qabul qiladi
-            rows.insert(1 if rows else 0, [InlineKeyboardButton(text="🎁 Tabriknoma yasash", callback_data="tab:new",
+            rows.insert(1 if rows else 0, [InlineKeyboardButton(text=t("m_tab"), callback_data="tab:new",
                                                                 style="primary")])
         return text, InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
     COUNTDOWN_BGS = ("yashil", "salyut", "shimol", "oltin", "qizil", "sovga")
 
-    def countdown_image(self, days: int) -> bytes:
+    def countdown_image(self, days: int, lang: str = "uz") -> bytes:
         from archa import share
         bg = self.COUNTDOWN_BGS[days % len(self.COUNTDOWN_BGS)]   # har kuni boshqa fon
-        return share.render_countdown(share.STATIC / "tabrik" / f"{bg}.jpg", bg, days, self.bot_username)
+        return share.render_countdown(share.STATIC / "tabrik" / f"{bg}.jpg", bg, days, self.bot_username, lang)
 
     async def countdown_tick(self, now: datetime | None = None, force: bool = False) -> int:
         """Kuniga bir marta belgilangan soatda hammaga eslatma. Yuborilganlar soni (yoki 0).
@@ -475,22 +473,27 @@ class Service:
                 or await self.db.get_setting("countdown_day", "") == today:
             return 0
         await self.db.set_setting("countdown_day", today)   # qayta ishga tushsa ham ikki marta ketmaydi
-        text, markup = self.countdown_message(days)
         ids = await self.db.segment_ids("all")
-        try:
-            pic: bytes | str | None = await asyncio.to_thread(self.countdown_image, days)
-        except Exception:  # noqa: BLE001
-            log.exception("Kunlik eslatma rasmi chizilmadi — matnning o'zi ketadi")
-            pic = None
+        langs = await self.db.langs_of(ids)
+        msgs: dict[str, tuple] = {}   # til -> (matn, tugmalar)
+        pics: dict[str, bytes | str | None] = {}   # til -> rasm (birinchi yuborilgach file_id)
 
         async def run() -> None:
-            nonlocal pic
             sent = blocked = 0
             for i, uid in enumerate(ids):
+                lang = i18n.norm(langs.get(uid))
+                if lang not in msgs:
+                    msgs[lang] = self.countdown_message(days, lang)
+                    try:
+                        pics[lang] = await asyncio.to_thread(self.countdown_image, days, lang)
+                    except Exception:  # noqa: BLE001
+                        log.exception("Kunlik eslatma rasmi chizilmadi — matnning o'zi ketadi")
+                        pics[lang] = None
+                text, markup = msgs[lang]
                 self.last_photo_id = None
-                res = await self.deliver(uid, text, markup, pic)
-                if res == "ok" and isinstance(pic, bytes) and self.last_photo_id:
-                    pic = self.last_photo_id
+                res = await self.deliver(uid, text, markup, pics[lang])
+                if res == "ok" and isinstance(pics[lang], bytes) and self.last_photo_id:
+                    pics[lang] = self.last_photo_id
                 if i % 200 == 199:   # admin panelda jarayon ko'rinib tursin
                     await self.db.set_setting("countdown_last", json.dumps(
                         {"day": today, "days": days, "total": len(ids), "sent": sent + (res == "ok"),
@@ -623,20 +626,25 @@ class Service:
         param = gift or (f"t{owner_id}" if owner_id else "")
         return InlineKeyboardMarkup(inline_keyboard=[[self.app_button(text, param)]])
 
-    def menu_kb(self, mine: bool) -> InlineKeyboardMarkup | None:
+    async def lang(self, user_id: int) -> str:
+        return i18n.norm(await self.db.get_lang(user_id))
+
+    def menu_kb(self, mine: bool, lang: str = "uz") -> InlineKeyboardMarkup | None:
         """/start menyusi: rangli tugmalar (eski Telegram'da oddiy ko'rinadi)."""
         if not self.config.webapp_url:
             return None
+        t = lambda k: i18n.t(lang, k)  # noqa: E731
         def app(text: str, open_: str = "", style: str | None = None) -> list[InlineKeyboardButton]:
             return [self.app_button(text, f"o_{open_}" if open_ else "", style)]
         return InlineKeyboardMarkup(inline_keyboard=[
-            app("🎄 Archamni ochish" if mine else "🎄 Archa yaratish", style="success"),
-            [InlineKeyboardButton(text="🎁 Tabriknoma yasash", callback_data="tab:new", style="primary")],
-            app("💌 Sevganingga sirli tilak", "gift"),
-            [InlineKeyboardButton(text="📢 Guruh yoki kanalga joylash", callback_data="menu:ch", style="danger")],
-            app("✉️ O'zimga maktub", "letter"),
-            app("🎁 10 do'st = premium o'yinchoq", "ref"),
-            app("🏆 Viloyatlar bellashuvi", "regions"),
+            app(t("m_open") if mine else t("m_create"), style="success"),
+            [InlineKeyboardButton(text=t("m_tab"), callback_data="tab:new", style="primary")],
+            app(t("m_gift"), "gift"),
+            [InlineKeyboardButton(text=t("m_ch"), callback_data="menu:ch", style="danger")],
+            app(t("m_letter"), "letter"),
+            app(t("m_ref"), "ref"),
+            app(t("m_regions"), "regions"),
+            [InlineKeyboardButton(text=f"🌐 {i18n.LANGS[lang]}", callback_data="lang:menu")],
         ])
 
     async def can_write(self, user_id: int) -> bool:
@@ -1466,12 +1474,14 @@ class Service:
                 lines = [f"{b['place']}. {await self.who(b['id'])} — {b['points']} ochko" for b in top]
                 await self.log("🏆 <b>Bellashuv g'oliblari:</b>\n" + "\n".join(lines))
         medals = ("🥇", "🥈", "🥉")
+        langs = await self.db.langs_of(list(owners))
         for i, owner in enumerate(owners):
             count = await self.db.wish_count(owner)
+            lang = i18n.norm(langs.get(owner))
             if count:
-                text = self.text("opened", count=count)
+                text = self.text("opened", lang, count=count)
             else:
-                text = "🎆 <b>Yangi yil muborak!</b>\n\nArchangiz ochildi. Yangi yilda barcha orzularingiz ushalsin!"
+                text = i18n.t(lang, "opened0")
             if top:
                 text += "\n\n🏆 <b>Bellashuv g'oliblari:</b>\n" + "\n".join(
                     f"{medals[b['place'] - 1]} {html.escape(b['name'])} — {b['points']} ochko" for b in top)
@@ -1479,6 +1489,6 @@ class Service:
                     place = rank[owner] + 1
                     text += ("\n\n🎉 <b>Tabriklaymiz — siz " + f"{place}-o'rinni oldingiz!</b> Sovg'angiz haqida admin yozadi."
                              if place <= 3 else f"\n\nSiz <b>{place}-o'rinni</b> egalladingiz.")
-            await self.send(owner, text, kb)
+            await self.send(owner, text, kb if lang == i18n.DEFAULT else self.app_kb(i18n.t(lang, "btn_read")))
             if i % 25 == 24:
                 await asyncio.sleep(1.1)  # Telegram cheklovi: ~30 xabar/soniya

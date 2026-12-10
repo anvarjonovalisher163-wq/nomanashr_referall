@@ -1893,3 +1893,102 @@ def test_daily_countdown(tmp_path, monkeypatch):
             await bot.session.close()
 
     asyncio.run(run())
+
+
+def test_i18n_tables():
+    """Har bir bot matni 5 tilda bor va {o'rinlar} bir xil; Telegram tilini aniqlash."""
+    import re
+    from archa import i18n
+    assert i18n.detect("ru") == "ru" and i18n.detect("uk") == "ru" and i18n.detect("en") == "uz" and i18n.detect(None) == "uz"
+    assert i18n.detect("kk-KZ") == "kk"
+    ph = lambda s: sorted(re.findall(r"\{(\w+)\}", s))  # noqa: E731
+    for key, row in i18n.T.items():
+        assert set(row) == set(i18n.LANGS), key
+        for lang, text in row.items():
+            assert ph(text) == ph(row["uz"]), (key, lang)
+    for item in i18n.READY.values():
+        assert set(item) - {"label"} == set(i18n.LANGS) and set(item["label"]) == set(i18n.LANGS)
+    assert i18n.t("ru", "cd_head", days=5).startswith("⏳ До Нового года")
+
+
+def test_bot_language(tmp_path, monkeypatch):
+    """/start: til Telegram'dan aniqlanadi; «🌐 Til» bilan almashadi va ilova /api/lang bilan bir xil qiymat."""
+    import datetime as dt
+
+    from aiogram import Bot, Dispatcher
+    from aiogram.client.session.base import BaseSession
+    from aiogram.methods import SendMessage, SendPhoto
+    from aiogram.types import CallbackQuery, Chat, Message, Update, User
+
+    from archa.bot import router
+    from archa.tabrik import router as tab_router
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("WEBAPP_URL", "https://archa.test")
+    sent = []
+
+    class Fake(BaseSession):
+        async def make_request(self, bot, method, timeout=None):
+            sent.append(method)
+            if isinstance(method, (SendMessage, SendPhoto)):
+                return Message(message_id=len(sent), date=dt.datetime.now(), chat=Chat(id=method.chat_id, type="private"))
+            return True
+
+        async def stream_content(self, *a, **k):
+            yield b""
+
+        async def close(self):
+            pass
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        bot = Bot("1:x", session=Fake())
+        svc = Service(bot, db, config, "test_bot")
+        dp = Dispatcher()
+        dp["svc"] = svc
+        dp.include_router(tab_router)
+        dp.include_router(router)
+        n = [0]
+        user = User(id=9, is_bot=False, first_name="Олег", language_code="ru")
+        chat = Chat(id=9, type="private")
+
+        async def text(t):
+            n[0] += 1
+            await dp.feed_update(bot, Update(update_id=n[0], message=Message(
+                message_id=n[0], date=dt.datetime.now(), chat=chat, from_user=user, text=t)))
+
+        async def tap(data):
+            n[0] += 1
+            msg = Message(message_id=n[0], date=dt.datetime.now(), chat=chat, from_user=user)
+            await dp.feed_update(bot, Update(update_id=n[0], callback_query=CallbackQuery(
+                id=str(n[0]), from_user=user, chat_instance="c", data=data, message=msg)))
+
+        def last_msg():
+            return [m for m in sent if isinstance(m, SendMessage)][-1]
+
+        await text("/start")
+        assert await db.get_lang(9) == "ru"
+        m = last_msg()
+        assert m.text.startswith("Привет, Олег!")
+        labels = [b.text for row in m.reply_markup.inline_keyboard for b in row]
+        assert "🎁 Сделать открытку" in labels and "🌐 Русский" in labels
+        await tap("lang:menu")
+        assert "Выберите язык" in last_msg().text
+        await tap("lang:set:kk")
+        assert await db.get_lang(9) == "kk" and last_msg().text.startswith("Сәлем")
+        await text("/start")   # qayta kirsa — tanlangan til saqlanadi (Telegram tili ru bo'lsa ham)
+        assert await db.get_lang(9) == "kk"
+        await tap("tab:new")
+        cap = [m for m in sent if isinstance(m, SendPhoto)][-1].caption
+        assert "Құттықтау" in cap
+        # kunlik eslatma ham o'z tilida
+        assert svc.countdown_message(5, "kk")[0].startswith("⏳ Жаңа жылға")
+        # ilova: avtomatik til tanlangan tilni bosib ketmaydi
+        await db.set_lang(9, "ru", only_empty=True)
+        assert await db.get_lang(9) == "kk"
+        await db.close()
+
+    asyncio.run(run())

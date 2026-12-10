@@ -563,6 +563,7 @@
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     envelope: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/>',
     mega: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>',
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="m12 8 1.4 2.6L16 12l-2.6 1.4L12 16l-1.4-2.6L8 12l2.6-1.4z"/>',
@@ -889,6 +890,7 @@
       ['letter', 'envelope', "O'zimga maktub", L ? (L.sent ? 'Xat yetib bordi ✉️' : 'Muhrlangan · ' + daysLeft(L.at) + ' kun qoldi') : "Kelasi yilgi o'zingizga xat · bepul"],
       ...(opened ? [] : [['want', 'gift', "Qanday o'yinchoq xohlayman", t.want ? ((S.catalog.premium.find((p) => p.kind === t.want) || {}).title || '') + " — do'stlar ko'radi" : "Do'stlaringizga ishora qiling"]]),
       ['copy', 'link', 'Havolani nusxalash', "Guruh yoki chatga o'zingiz joylang"],
+      ...(window.ArchaI18n ? [['lang', 'globe', 'Til · Language', ArchaI18n.langs[ArchaI18n.lang]]] : []),
       ...(S.me.support ? [['help', 'help', 'Yordam', "Savol bo'lsa — @" + S.me.support + ' ga yozing']] : []),
       ...(S.me.admin && !S.preview ? [['preview', 'eye', "Sinov: ochib ko'rish", "1-yanvardagidek — faqat sizga ko'rinadi"]] : []),
       ...(S.me.admin ? [['admin', 'gear', 'Admin panel', 'Cheklar, statistika, sozlamalar']] : []),
@@ -904,8 +906,18 @@
       channel: () => openLink('https://t.me/' + S.me.channel),
       preview: () => { sessionStorage.setItem('archa-preview', '1'); load(); },
       admin: () => { location.href = '/admin'; },
+      lang: langSheet,
     };
     el.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => act[b.dataset.m]()));
+  }
+
+  // Til tanlash: bot bilan bitta (bot menyusidagi «🌐 Til» ham shu qiymatni o'zgartiradi)
+  function langSheet() {
+    haptic();
+    const I = window.ArchaI18n;
+    const bg = sheet(`<h2 class="h2">🌐 Til · Language</h2>
+      <div class="menu" data-notr>${Object.entries(I.langs).map(([k, n]) => `<button class="menu-item" data-l="${k}"><span class="mt"><b>${n}</b></span>${k === I.lang ? '✓' : ''}</button>`).join('')}</div>`);
+    bg.querySelectorAll('[data-l]').forEach((b) => (b.onclick = () => { if (b.dataset.l !== I.lang) I.set(b.dataset.l); else bg.remove(); }));
   }
 
   function openedListHtml(t) {

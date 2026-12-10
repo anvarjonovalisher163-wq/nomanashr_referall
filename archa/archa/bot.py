@@ -21,7 +21,7 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-from archa import logic, tabrik
+from archa import i18n, logic, tabrik
 from archa.db import now_iso
 from archa.service import Channel, Service
 
@@ -37,26 +37,54 @@ def _owner_from(payload: str | None) -> int | None:
     return None
 
 
-def _sub_kb(channels: list[Channel], owner_id: int | None) -> InlineKeyboardMarkup:
+def _sub_kb(channels: list[Channel], owner_id: int | None, lang: str = "uz") -> InlineKeyboardMarkup:
     rows = [[InlineKeyboardButton(text=f"➕ {c.title}", url=c.url)] for c in channels if c.url]
-    rows.append([InlineKeyboardButton(text="✅ Obuna bo'ldim", callback_data=f"chk:{owner_id or 0}")])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "sub_btn"), callback_data=f"chk:{owner_id or 0}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 async def _welcome(svc: Service, user_id: int, name: str, owner_id: int | None) -> None:
+    lang = await svc.lang(user_id)
     if owner_id and owner_id != user_id:
         tree = await svc.db.get_tree(owner_id)
         if tree:
-            await svc.send(
-                user_id,
-                f"🎄 <b>{html.escape(tree['title'])}</b>ning archasi sizni kutmoqda!\n\n"
-                "Unga shisha o'yinchoq tanlab tilak osing. Tilaklar 1-yanvar soat 00:00 da ochiladi ✨",
-                svc.app_kb("✍️ Tilak yozish", owner_id),
-            )
+            await svc.send(user_id, i18n.t(lang, "invite", title=html.escape(tree["title"])),
+                           svc.app_kb(i18n.t(lang, "btn_write"), owner_id))
             return
     mine = await svc.db.get_tree(user_id)
-    text = svc.text("welcome", name=html.escape(name))
-    await svc.send(user_id, text, svc.menu_kb(bool(mine)))
+    text = svc.text("welcome", lang, name=html.escape(name))
+    await svc.send(user_id, text, svc.menu_kb(bool(mine), lang))
+
+
+def _lang_kb(cur: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=f"{i18n.FLAGS[k]} {name}" + (" ✓" if k == cur else ""), callback_data=f"lang:set:{k}")]
+        for k, name in i18n.LANGS.items()])
+
+
+@router.message(Command("lang", "til", "language"))
+async def lang_cmd(message: Message, svc: Service) -> None:
+    lang = await svc.lang(message.from_user.id)
+    await message.answer(i18n.t(lang, "lang_pick"), reply_markup=_lang_kb(lang))
+
+
+@router.callback_query(F.data == "lang:menu")
+async def lang_menu(call: CallbackQuery, svc: Service) -> None:
+    lang = await svc.lang(call.from_user.id)
+    await call.answer()
+    await svc.send(call.from_user.id, i18n.t(lang, "lang_pick"), _lang_kb(lang))
+
+
+@router.callback_query(F.data.startswith("lang:set:"))
+async def lang_set(call: CallbackQuery, svc: Service) -> None:
+    lang = i18n.norm(call.data.rsplit(":", 1)[1])
+    await svc.db.set_lang(call.from_user.id, lang)
+    await call.answer(i18n.t(lang, "lang_set"))
+    try:
+        await call.message.delete()
+    except TelegramAPIError:
+        pass
+    await _welcome(svc, call.from_user.id, call.from_user.first_name or "", None)
 
 
 @router.message(CommandStart())
@@ -67,25 +95,22 @@ async def start(message: Message, command: CommandObject, svc: Service, state: F
     referrer = owner_id if owner_id and await svc.db.get_tree(owner_id) else None
     source = logic.ad_source(command.args)
     status = await svc.db.upsert_user(user.id, user.full_name, user.username, referrer, source)
+    await svc.db.set_lang(user.id, i18n.detect(user.language_code), only_empty=True)   # birinchi marta — Telegram tilidan
+    lang = await svc.lang(user.id)
     await svc.log_joined(user.id, status, f"bot · reklama #{source[2:]}" if source and status == "new" else "bot")
     missing = await svc.missing_channels(user.id, fresh=True)
     if missing:
-        await message.answer(
-            "🎄 Archaga kirish uchun avval kanalimizga obuna bo'ling, so'ng «✅ Obuna bo'ldim» ni bosing:",
-            reply_markup=_sub_kb(missing, owner_id),
-        )
+        await message.answer(i18n.t(lang, "sub_need"), reply_markup=_sub_kb(missing, owner_id, lang))
         return
     if (command.args or "").strip() == "tab":   # forward qilingan tabriknomadagi «Sen ham tabriknoma yasa»
         await tabrik.begin(svc, user.id, state)
         return
     gift = (command.args or "").strip()
     if len(gift) == 13 and gift.startswith("g"):   # botda yo'q do'stga oldindan yozilgan tilak
-        await svc.send(user.id, "🎁 Sizga tilak yozishdi! Uni olish uchun archangizni yarating — tilak darhol osiladi "
-                                "va 1-yanvar 00:00 da ochiladi ✨", svc.app_kb("🎁 Tilakni olish", gift=gift))
+        await svc.send(user.id, i18n.t(lang, "gift_in"), svc.app_kb(i18n.t(lang, "gift_btn"), gift=gift))
         return
     if len(gift) == 13 and gift.startswith("j"):   # jamoaviy tilakka qo'shilish
-        await svc.send(user.id, "👥 Do'stlaringiz birgalikda tilak yozyapti — siz ham bir-ikki og'iz qo'shing!",
-                       svc.app_kb("✍️ Tilakka qo'shilish", gift=gift))
+        await svc.send(user.id, i18n.t(lang, "group_in"), svc.app_kb(i18n.t(lang, "group_btn"), gift=gift))
         return
     await _welcome(svc, user.id, user.first_name or user.full_name, owner_id)
 
@@ -137,10 +162,11 @@ async def check_sub(call: CallbackQuery, svc: Service) -> None:
     owner_raw = call.data.split(":", 1)[1]
     owner_id = int(owner_raw) if owner_raw.isdigit() and owner_raw != "0" else None
     missing = await svc.missing_channels(call.from_user.id, fresh=True)
+    lang = await svc.lang(call.from_user.id)
     if missing:
-        await call.answer("Siz hali kanalga obuna bo'lmadingiz!", show_alert=True)
+        await call.answer(i18n.t(lang, "sub_not"), show_alert=True)
         return
-    await call.answer("Rahmat! ✅")
+    await call.answer(i18n.t(lang, "sub_ok"))
     try:
         await call.message.delete()
     except TelegramAPIError:
@@ -152,7 +178,7 @@ async def check_sub(call: CallbackQuery, svc: Service) -> None:
 async def menu_channel(call: CallbackQuery, svc: Service) -> None:
     """/start menyusidan: archani guruh yoki kanalga joylash."""
     if not await svc.db.get_tree(call.from_user.id):
-        await call.answer("Avval archangizni yarating 🎄", show_alert=True)
+        await call.answer(i18n.t(await svc.lang(call.from_user.id), "need_tree"), show_alert=True)
         return
     await call.answer()
     await svc.ask_channel(call.from_user.id)

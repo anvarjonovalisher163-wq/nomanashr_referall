@@ -18,7 +18,7 @@ from pathlib import Path
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiohttp import web
 
-from archa import logic
+from archa import i18n, logic
 from archa.auth import WebAppUser, validate_init_data
 from archa.admin import AdminApi
 from archa.payments import Payments
@@ -128,6 +128,7 @@ class Api:
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/tree/want", self.set_want)
         app.router.add_post("/api/track", self.track)
+        app.router.add_post("/api/lang", self.set_lang)
         app.router.add_post("/api/wish", self.create_wish)
         app.router.add_post("/api/write-access", self.write_access)
         app.router.add_post("/api/gift", self.create_gift)
@@ -685,7 +686,8 @@ class Api:
             me={"id": user.id, "name": user.first_name or user.full_name, "admin": self.svc.is_admin(user.id),
                 "poster": user.id in self.svc.posters and not self.svc.is_admin(user.id),
                 "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id)),
-                "free": self.svc.is_admin(user.id), **await self._me_extra(user.id)},
+                "free": self.svc.is_admin(user.id), "lang": await self.db.get_lang(user.id),
+                **await self._me_extra(user.id)},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.svc.open_at.isoformat(), shareText=self.svc.text("share"),
             music={"tracks": ["/music?v=" + t["f"] for t in self.svc.music_tracks],
                    "volume": self.svc.music_volume} if self.svc.music_on else None,
@@ -1120,6 +1122,18 @@ class Api:
     @staticmethod
     def _day() -> str:
         return datetime.now(timezone.utc).date().isoformat()
+
+    async def set_lang(self, request: web.Request) -> web.Response:
+        """Ilova tili (bot bilan bitta). auto — birinchi ochilishda Telegram tilidan: tanlangan tilni bosib ketmaydi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        body = await self._body(request)
+        lang = str(body.get("lang", ""))
+        if lang not in i18n.LANGS:
+            return fail("lang", "Bunday til yo'q.")
+        await self.db.set_lang(user.id, lang, only_empty=bool(body.get("auto")))
+        return ok(lang=await self.db.get_lang(user.id))
 
     async def track(self, request: web.Request) -> web.Response:
         """Savdo voronkasi: forma ochildi / premium tanlandi / «qanday ko'radi» bosildi."""

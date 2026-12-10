@@ -246,6 +246,8 @@ class Database:
         if "source" not in ucols:   # qaysi reklama havolasi orqali kelgan: "ad7" (faqat birinchi kirishda yoziladi)
             await self._conn.execute("ALTER TABLE users ADD COLUMN source TEXT")
             await self._conn.execute("CREATE INDEX IF NOT EXISTS idx_users_source ON users (source)")
+        if "lang" not in ucols:   # interfeys tili (i18n.LANGS); NULL — hali tanlanmagan, o'zbekcha
+            await self._conn.execute("ALTER TABLE users ADD COLUMN lang TEXT")
         tcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(trees)")).fetchall()}
         for col in ("bg", "style", "want"):   # fon, archa ko'rinishi, egasi xohlagan shar (NULL — standart)
             if col not in tcols:
@@ -306,6 +308,25 @@ class Database:
             )
         await self.conn.commit()
         return "new" if created else "back" if back else ""
+
+    async def get_lang(self, user_id: int) -> str | None:
+        row = await self._one("SELECT lang FROM users WHERE user_id = ?", user_id)
+        return row[0] if row else None
+
+    async def set_lang(self, user_id: int, lang: str, only_empty: bool = False) -> None:
+        sql = "UPDATE users SET lang = ? WHERE user_id = ?" + (" AND lang IS NULL" if only_empty else "")
+        await self.conn.execute(sql, (lang, user_id))
+        await self.conn.commit()
+
+    async def langs_of(self, ids: list[int]) -> dict[int, str]:
+        """Tarqatma uchun: {user_id: til} (tanlamaganlar — ro'yxatda yo'q)."""
+        out: dict[int, str] = {}
+        for i in range(0, len(ids), 500):
+            part = ids[i:i + 500]
+            rows = await self._all(f"SELECT user_id, lang FROM users WHERE lang IS NOT NULL AND user_id IN "
+                                   f"({','.join('?' * len(part))})", *part)
+            out.update({r[0]: r[1] for r in rows})
+        return out
 
     async def get_user(self, user_id: int) -> aiosqlite.Row | None:
         return await self._one("SELECT * FROM users WHERE user_id = ?", user_id)

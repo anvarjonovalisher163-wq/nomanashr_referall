@@ -65,7 +65,8 @@ async def main() -> None:
     dp.include_router(tabrik_router)   # holatli (FSM) qadamlar umumiy fallback'dan oldin
     dp.include_router(router)
 
-    await bot.set_my_commands([BotCommand(command="start", description="Archani ochish")])
+    await bot.set_my_commands([BotCommand(command="start", description="Archani ochish"),
+                               BotCommand(command="lang", description="🌐 Til · Язык · Тіл")])
     if config.webapp_url:
         await bot.set_chat_menu_button(
             menu_button=MenuButtonWebApp(text="🎄 Archa", web_app=WebAppInfo(url=config.webapp_url + "/"))

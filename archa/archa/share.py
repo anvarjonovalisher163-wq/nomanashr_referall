@@ -75,9 +75,18 @@ SW, SH = 1080, 1920
 GOLD, INK = (241, 211, 145), (246, 240, 226)
 
 
-@lru_cache(maxsize=16)
-def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(FONTS / name), size)
+NOTO = {"Fraunces_600SemiBold.ttf": "NotoSerif_600SemiBold.ttf", "Manrope_700Bold.ttf": "NotoSans_700Bold.ttf",
+        "Manrope_800ExtraBold.ttf": "NotoSans_800ExtraBold.ttf"}   # kirill (rus, qozoq, qirg'iz, tojik) uchun
+
+
+def _cyr(*texts: str) -> bool:
+    """Fraunces kirillni umuman bilmaydi, Manrope — әғқңұӣӯҷҳ ni: bunday matnga Noto olinadi."""
+    return any(0x0370 <= ord(ch) <= 0x052F for t in texts for ch in t or "")
+
+
+@lru_cache(maxsize=32)
+def _font(name: str, size: int, cyr: bool = False) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(str(FONTS / (NOTO.get(name, name) if cyr else name)), size)
 
 
 def story_title(title: str) -> str:
@@ -122,9 +131,10 @@ def render_story(tree_jpg: Path, title: str, count: int, bot: str, year: int) ->
     center(160, chip, f, GOLD)
     head = story_title(title)
     size = 100
-    while size > 56 and d.textlength(head, font=_font("Fraunces_600SemiBold.ttf", size)) > SW - 260:
+    cyr = _cyr(head)   # kirillcha ism — Noto (Fraunces'da kirill yo'q)
+    while size > 56 and d.textlength(head, font=_font("Fraunces_600SemiBold.ttf", size, cyr)) > SW - 260:
         size -= 4
-    center(245, head, _font("Fraunces_600SemiBold.ttf", size), INK)
+    center(245, head, _font("Fraunces_600SemiBold.ttf", size, cyr), INK)
     center(245 + size + 30, "Archamda sening sharing qani?", _font("Manrope_800ExtraBold.ttf", 44), GOLD)
     note = f"{count} ta tilak osildi  ·  1-yanvarda ochiladi" if count else "Birinchi tilakni sen yoz!  ·  1-yanvarda ochiladi"
     center(1540, note, _font("Manrope_700Bold.ttf", 36), (214, 224, 220))
@@ -215,22 +225,28 @@ def _plain(s: str) -> str:
     return "\n".join(" ".join(line.split()) for line in out.splitlines()).strip()
 
 
-def render_tabrik(bg_path: Path, layout: str, to: str, text: str, sign: str, bot: str, year: int) -> bytes:
+def render_tabrik(bg_path: Path, layout: str, to: str, text: str, sign: str, bot: str, year: int,
+                  lang: str = "uz") -> bytes:
     """Tabriknoma rasmi: fon + «YANGI YIL · yil», «Ism,», tabrik matni, imzo va pastda bot nomi."""
+    from archa import i18n
     img = Image.open(bg_path).convert("RGBA")
     w, h = img.size
     y0, y1, ink, accent, dark = TABRIK_LAYOUT.get(layout, TABRIK_LAYOUT["sodda_yashil"])
     top, bottom = y0 * h, y1 * h
     to, text, sign = _plain(to), _plain(text), _plain(sign)
-    head = f"{to}," if to else "Yangi yilingiz bilan!"
+    head = f"{to}," if to else i18n.t(lang, "img_happy")
     body = text
+    chip = f"{i18n.t(lang, 'img_year')}  ·  {year}"
+    foot = i18n.t(lang, "img_foot", bot=bot)
+    cyr = _cyr(head, body, sign, chip, foot)
+    _f = lambda name, size: _font(name, size, cyr)  # noqa: E731
     # o'lchamni joyga sig'guncha kichraytiramiz
     for hs, bs in ((104, 50), (96, 46), (88, 43), (80, 40), (72, 37), (64, 34), (58, 31), (52, 28)):
-        fh, fb = _font("Fraunces_600SemiBold.ttf", hs), _font("Manrope_700Bold.ttf", bs)
+        fh, fb = _f("Fraunces_600SemiBold.ttf", hs), _f("Manrope_700Bold.ttf", bs)
         d = ImageDraw.Draw(img)
         hl = _wrap(d, head, fh, w - 200)
         bl = _wrap(d, body, fb, w - 220) if body else []
-        fs = _font("Fraunces_600SemiBold.ttf", round(bs * 1.15))
+        fs = _f("Fraunces_600SemiBold.ttf", round(bs * 1.15))
         total = 40 + 34 + len(hl) * hs * 1.12 + (30 + len(bl) * bs * 1.45 if bl else 0) + (34 + bs * 1.3 if sign else 0)
         if total <= bottom - top:
             break
@@ -244,8 +260,7 @@ def render_tabrik(bg_path: Path, layout: str, to: str, text: str, sign: str, bot
     def center(yy: float, s: str, font, fill) -> None:
         d.text(((w - d.textlength(s, font=font)) / 2, yy), s, font=font, fill=fill)
 
-    fc = _font("Manrope_800ExtraBold.ttf", 30)
-    chip = f"YANGI YIL  ·  {year}"
+    fc = _f("Manrope_800ExtraBold.ttf", 30)
     center(y, chip, fc, accent)
     cw = d.textlength(chip, font=fc)
     d.line([((w - cw) / 2 - 90, y + 19), ((w - cw) / 2 - 24, y + 19)], fill=accent, width=2)
@@ -269,15 +284,19 @@ def render_tabrik(bg_path: Path, layout: str, to: str, text: str, sign: str, bot
             sd.line([(0, h - 1 - i), (w, h - 1 - i)], fill=(4, 10, 9, int(150 * (1 - i / 150))))
         img.alpha_composite(shade)
         d = ImageDraw.Draw(img)
-        center(h - 70, f"Tabriknoma yasash: @{bot}", _font("Manrope_700Bold.ttf", 30), (232, 226, 210))
+        center(h - 70, foot, _f("Manrope_700Bold.ttf", 30), (232, 226, 210))
     buf = io.BytesIO()
     img.convert("RGB").save(buf, "JPEG", quality=88, optimize=True, progressive=True)
     return buf.getvalue()
 
 
 # ------------------------------------------------------------------ kunlik eslatma rasmi
-def render_countdown(bg_path: Path, layout: str, days: int, bot: str) -> bytes:
+def render_countdown(bg_path: Path, layout: str, days: int, bot: str, lang: str = "uz") -> bytes:
     """«Yangi yilgacha · 11 · kun qoldi» — katta raqam, fon tabriknoma dizaynlaridan. 1080×1080."""
+    from archa import i18n
+    t = lambda k: i18n.t(lang, k)  # noqa: E731
+    cyr = lang != "uz"
+    _f = lambda name, size: _font(name, size, cyr)  # noqa: E731
     src = Image.open(bg_path).convert("RGBA")
     y0, y1, _ink, _accent, _dark = TABRIK_LAYOUT.get(layout, TABRIK_LAYOUT["yashil"])
     w, h = src.width, src.width   # kvadrat: fonning matn joyi markazga tushadi
@@ -292,8 +311,8 @@ def render_countdown(bg_path: Path, layout: str, days: int, bot: str) -> bytes:
     def center(yy: float, s: str, font, fill) -> None:
         d.text(((w - d.textlength(s, font=font)) / 2, yy), s, font=font, fill=fill)
 
-    fc = _font("Manrope_800ExtraBold.ttf", 40)
-    chip = "YANGI YILGACHA" if days > 1 else "YANGI YIL"
+    fc = _f("Manrope_800ExtraBold.ttf", 40)
+    chip = t("cd_until") if days > 1 else t("img_year")
     center(150, chip, fc, GOLD)
     cw = d.textlength(chip, font=fc)
     d.line([((w - cw) / 2 - 110, 175), ((w - cw) / 2 - 30, 175)], fill=GOLD, width=3)
@@ -301,9 +320,9 @@ def render_countdown(bg_path: Path, layout: str, days: int, bot: str) -> bytes:
     if days > 1:
         num = str(days)
         size = 400
-        while d.textlength(num, font=_font("Fraunces_600SemiBold.ttf", size)) > w - 200:
+        while d.textlength(num, font=_f("Fraunces_600SemiBold.ttf", size)) > w - 200:
             size -= 20
-        fn = _font("Fraunces_600SemiBold.ttf", size)
+        fn = _f("Fraunces_600SemiBold.ttf", size)
         box = d.textbbox((0, 0), num, font=fn)
         nh = box[3] - box[1]
         ny = 250 + (400 - nh) / 2 - box[1]
@@ -313,19 +332,22 @@ def render_countdown(bg_path: Path, layout: str, days: int, bot: str) -> bytes:
         img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(28)))
         d = ImageDraw.Draw(img)
         center(ny, num, fn, (250, 228, 170))
-        center(690, "KUN QOLDI", _font("Manrope_800ExtraBold.ttf", 64), INK)
+        center(690, t("cd_left"), _f("Manrope_800ExtraBold.ttf", 64), INK)
     else:
-        fn = _font("Fraunces_600SemiBold.ttf", 190)
-        center(300, "Ertaga!", fn, (250, 228, 170))
-        center(560, "Tilaklar yarim tunda ochiladi", _font("Manrope_800ExtraBold.ttf", 48), INK)
+        fn = _f("Fraunces_600SemiBold.ttf", 190)
+        center(300, t("cd_big"), fn, (250, 228, 170))
+        size = 48
+        while size > 30 and d.textlength(t("cd_sub"), font=_f("Manrope_800ExtraBold.ttf", size)) > w - 180:
+            size -= 2
+        center(560, t("cd_sub"), _f("Manrope_800ExtraBold.ttf", size), INK)
     shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     sd = ImageDraw.Draw(shade)
     for i in range(170):
         sd.line([(0, h - 1 - i), (w, h - 1 - i)], fill=(4, 10, 9, int(185 * (1 - i / 170))))
     img.alpha_composite(shade)
     d = ImageDraw.Draw(img)
-    foot = "1-yanvar 00:00" + (f"  ·  @{bot}" if bot else "")
-    center(h - 90, foot, _font("Manrope_700Bold.ttf", 36), (232, 226, 210))
+    foot = t("cd_date") + (f"  ·  @{bot}" if bot else "")
+    center(h - 90, foot, _f("Manrope_700Bold.ttf", 36), (232, 226, 210))
     buf = io.BytesIO()
     img.convert("RGB").save(buf, "JPEG", quality=88, optimize=True, progressive=True)
     return buf.getvalue()

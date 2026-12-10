@@ -177,20 +177,7 @@ TABRIK_PREMIUM = (("yashil", "Oltin archa"), ("krem", "Oltin naqsh"), ("qizil", 
 TABRIK_ITEM = "tab:premium"
 PREMIUM_TITLES[TABRIK_ITEM] = "Premium tabriknoma"
 TABRIK_NAME, TABRIK_TEXT, TABRIK_SIGN = 40, 350, 30
-TABRIK_READY = {   # murojaat (ism) sarlavhada turadi — matn u bilan boshlanmaydi
-    "ona": ("👩 Onamga", "Yangi yil sizga sog'lik, xotirjamlik va cheksiz quvonch olib kelsin. Mehringiz, "
-                         "duolaringiz uchun rahmat — siz borsiz, uyimiz doim iliq."),
-    "ota": ("👨 Otamga", "Yangi yil muborak! Sizga mustahkam sog'lik, uzoq umr va har kuni xursandchilik "
-                         "tilayman. Siz bizning tayanchimizsiz."),
-    "dost": ("🤝 Do'stga", "Yangi yil muborak, do'stim! Yangi yil omad, yangi imkoniyatlar va ko'p kulgili kunlar "
-                           "olib kelsin. Bizning do'stligimiz yillar osha mustahkam bo'lsin!"),
-    "sevgi": ("❤️ Sevgilimga", "Yangi yilni sen bilan kutib olish — eng katta baxt. Bu yil ham bir-birimizni "
-                              "asraylik, orzularimiz birga ushalsin. Seni sevaman!"),
-    "hamkasb": ("💼 Hamkasbga", "Yangi yil muborak! Yangi yilda katta yutuqlar, qiziqarli loyihalar va mustahkam "
-                               "sog'lik tilayman. Birga ishlash men uchun quvonch."),
-    "ustoz": ("📚 Ustozga", "Yangi yil muborak! Bergan bilimingiz va sabringiz uchun rahmat. Sizga "
-                           "sog'lik, baxt va shogirdlaringiz yutuqlaridan quvonch tilayman."),
-}
+# tayyor tabrik matnlari va dizayn nomlari tarjimalari — i18n.READY, i18n.BG_TITLES
 
 
 def tabrik_bg(bg: str) -> tuple[str, str, bool] | None:
