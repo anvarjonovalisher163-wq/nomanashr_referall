@@ -40,13 +40,49 @@
         if (synced || !d || !d.me) return;
         synced = true;
         var srv = d.me.lang;
-        if (LANGS[srv] && srv !== lang) { remember(srv); location.reload(); }
-        else if (!srv) ofetch('/api/lang', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: auth() },
+        if (LANGS[srv] && srv !== lang) { remember(srv); location.reload(); return; }
+        if (!srv) ofetch('/api/lang', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: auth() },
           body: JSON.stringify({ lang: lang, auto: true }) }).catch(function () {});
+        if (!d.me.langAsked) ask();
       }).catch(function () {});
     }
     return p;
   };
+  // Birinchi kirishda bir marta: «Tilni tanlang» (tanlov serverga yoziladi — keyin so'ralmaydi)
+  var FLAG = { uz: '🇺🇿', ru: '🇷🇺', kk: '🇰🇿', ky: '🇰🇬', kaa: '🇺🇿' };
+  function ask() {
+    if (document.getElementById('lang-ask')) return;
+    var bg = document.createElement('div');
+    bg.id = 'lang-ask';
+    bg.setAttribute('data-notr', '');
+    bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;' +
+      'background:rgba(4,12,10,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)';
+    var box = '<div style="width:100%;max-width:440px;background:linear-gradient(#173a31,#0f2620);border-radius:26px 26px 0 0;' +
+      'padding:26px 20px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.4);font-family:Manrope,system-ui,sans-serif">' +
+      '<div style="text-align:center;font:600 28px/1.15 Fraunces,Georgia,serif;color:#E9CC88">Tilni tanlang</div>' +
+      '<div style="text-align:center;margin:6px 0 18px;font-size:14px;color:#c9d6cf">Выберите язык · Тілді таңдаңыз · Тилди тандаңыз · Tildi tańlań</div>';
+    Object.keys(LANGS).forEach(function (k) {
+      var on = k === lang;
+      box += '<button data-al="' + k + '" style="display:flex;align-items:center;gap:14px;width:100%;margin:0 0 10px;padding:15px 18px;' +
+        'border-radius:16px;border:1.5px solid ' + (on ? '#E9CC88' : 'rgba(233,204,136,.22)') + ';background:' + (on ? 'rgba(233,204,136,.14)' : 'rgba(255,255,255,.04)') +
+        ';color:#f3e9dc;font:700 17px Manrope,system-ui,sans-serif;text-align:left;cursor:pointer">' +
+        '<span style="font-size:24px">' + FLAG[k] + '</span><span style="flex:1">' + LANGS[k] + '</span>' + (on ? '<span style="color:#E9CC88">✓</span>' : '') + '</button>';
+    });
+    bg.innerHTML = box + '</div>';
+    bg.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-al]');
+      if (!b) return;
+      var l = b.getAttribute('data-al');
+      try { tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (_) { /* */ }
+      if (l !== lang) return I.set(l);   // yozadi va qayta ochadi
+      remember(l);
+      ofetch('/api/lang', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: auth() },
+        body: JSON.stringify({ lang: l }) }).catch(function () {});
+      bg.remove();
+    });
+    (document.body || document.documentElement).appendChild(bg);
+  }
+
   if (lang === 'uz') { I.t = function (s) { return s; }; return; }
 
   // ---------------------------------------------------------------- tarjima

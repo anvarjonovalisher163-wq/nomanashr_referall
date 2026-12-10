@@ -1990,6 +1990,13 @@ def test_bot_language(tmp_path, monkeypatch):
         # ilova: avtomatik til tanlangan tilni bosib ketmaydi
         await db.set_lang(9, "ru", only_empty=True)
         assert await db.get_lang(9) == "kk"
+        # botda o'zi tanlagan — ilova qayta so'ramaydi; faqat avtomatik til bo'lsa so'raydi
+        assert await db.lang_asked(9)
+        await db.upsert_user(77, "Yangi", None)
+        await db.set_lang(77, "ru", only_empty=True)
+        assert not await db.lang_asked(77)
+        await db.set_lang(77, "ru")
+        assert await db.lang_asked(77)
         await db.close()
 
     asyncio.run(run())

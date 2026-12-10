@@ -687,6 +687,7 @@ class Api:
                 "poster": user.id in self.svc.posters and not self.svc.is_admin(user.id),
                 "credits": await self.db.credits(user.id), "themes": sorted(await self.db.owned_themes(user.id)),
                 "free": self.svc.is_admin(user.id), "lang": await self.db.get_lang(user.id),
+                "langAsked": await self.db.lang_asked(user.id),
                 **await self._me_extra(user.id)},
             now=datetime.now(timezone.utc).isoformat(), openAt=self.svc.open_at.isoformat(), shareText=self.svc.text("share"),
             music={"tracks": ["/music?v=" + t["f"] for t in self.svc.music_tracks],

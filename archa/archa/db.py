@@ -248,6 +248,8 @@ class Database:
             await self._conn.execute("CREATE INDEX IF NOT EXISTS idx_users_source ON users (source)")
         if "lang" not in ucols:   # interfeys tili (i18n.LANGS); NULL — hali tanlanmagan, o'zbekcha
             await self._conn.execute("ALTER TABLE users ADD COLUMN lang TEXT")
+        if "lang_asked" not in ucols:   # 1 — tilni o'zi tanlagan (ilova bir marta so'raydi)
+            await self._conn.execute("ALTER TABLE users ADD COLUMN lang_asked INTEGER NOT NULL DEFAULT 0")
         tcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(trees)")).fetchall()}
         for col in ("bg", "style", "want"):   # fon, archa ko'rinishi, egasi xohlagan shar (NULL — standart)
             if col not in tcols:
@@ -313,9 +315,16 @@ class Database:
         row = await self._one("SELECT lang FROM users WHERE user_id = ?", user_id)
         return row[0] if row else None
 
+    async def lang_asked(self, user_id: int) -> bool:
+        row = await self._one("SELECT lang_asked FROM users WHERE user_id = ?", user_id)
+        return bool(row and row[0])
+
     async def set_lang(self, user_id: int, lang: str, only_empty: bool = False) -> None:
-        sql = "UPDATE users SET lang = ? WHERE user_id = ?" + (" AND lang IS NULL" if only_empty else "")
-        await self.conn.execute(sql, (lang, user_id))
+        """only_empty — Telegram tilidan avtomatik (tanlangan tilni bosmaydi); aks holda odam o'zi tanladi."""
+        if only_empty:
+            await self.conn.execute("UPDATE users SET lang = ? WHERE user_id = ? AND lang IS NULL", (lang, user_id))
+        else:
+            await self.conn.execute("UPDATE users SET lang = ?, lang_asked = 1 WHERE user_id = ?", (lang, user_id))
         await self.conn.commit()
 
     async def langs_of(self, ids: list[int]) -> dict[int, str]:
