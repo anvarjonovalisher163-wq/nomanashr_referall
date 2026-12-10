@@ -1949,6 +1949,7 @@ def test_bot_language(tmp_path, monkeypatch):
         svc = Service(bot, db, config, "test_bot")
         dp = Dispatcher()
         dp["svc"] = svc
+        router._parent_router = tab_router._parent_router = None   # oldingi testdagi Dispatcher'dan uzamiz
         dp.include_router(tab_router)
         dp.include_router(router)
         n = [0]

@@ -403,7 +403,10 @@
       row('Kunlik eslatma', toggle(T.countdown, 'countdown-toggle'), T.countdown ? 'Har kuni ' + T.countdownHour + ":00 da hammaga «Yangi yilga N kun qoldi»" : "O'chirilgan") +
       (T.countdownLast ? row('Oxirgi eslatma', '<span class="chip bg">' + (T.countdownLast.running ? '⏳ ' : '✅ ') + T.countdownLast.sent + ' ta</span>',
         T.countdownLast.day.split('-').reverse().slice(0, 2).join('.') + ' · ' + T.countdownLast.days + ' kun qolgandagi · ' + T.countdownLast.total + ' kishidan ' +
-        T.countdownLast.sent + ' tasiga yetdi, ' + T.countdownLast.blocked + ' tasi botni bloklagan' + (T.countdownLast.running ? ' · hali yuborilmoqda' : '')) : '') +
+        T.countdownLast.sent + ' tasiga yetdi, ' + T.countdownLast.blocked + ' tasi botni bloklagan' + (T.countdownLast.running ? ' · hali yuborilmoqda' : ''))
+        : row('Oxirgi eslatma', '<span class="chip">—</span>', T.countdownDay
+          ? T.countdownDay.split('-').reverse().slice(0, 2).join('.') + " kuni yuborilgan, lekin soni yangilanishdan oldin yozilmagan — keyingi eslatmadan boshlab shu yerda ko'rinadi"
+          : "Hali eslatma yuborilmagan — birinchisidan keyin nechta odamga yetgani shu yerda ko'rinadi")) +
       linkRow('countdown-now', 'Bugungi eslatmani hozir yuborish', '', "Soati o'tib ketgan bo'lsa — hammaga darhol ketadi (kuniga bir marta)") +
       (T.countdown ? row('Eslatma soati', '<input type="number" min="0" max="23" data-s="countdownHour" value="' + T.countdownHour + '" style="' + timeCss + ';width:80px">', 'Toshkent vaqti, 0–23') : '') +
       '</div>' +
