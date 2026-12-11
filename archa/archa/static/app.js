@@ -604,10 +604,14 @@
     const baseY = baseAbs - r.top;
     const F = Math.min(0.92, (FLOOR[bgId] || 0.75) + 0.08);   // archa tagi — poldagi shu nuqtada
     const s0 = Math.max(SW / 1080, SH / 1240);
-    const s = Math.min(s0 * 1.45, Math.max(s0, (SH - baseY) / (1240 * (1 - F))));
+    // pol archa tagiga yetishi shart (aks holda archa devorda «osilib» turadi): kerak bo'lsa rasm kattaroq,
+    // pastida bo'shliq qolsa — sahna rangiga silliq o'tadi (u yer panel ostida)
+    const s = Math.max(s0, Math.min(s0 * 2.1, (SH - baseY) / (1240 * (1 - F))));
     const bw = 1080 * s, bh = 1240 * s;
-    const top = Math.max(SH - bh, Math.min(0, baseY - F * bh));
-    img.style.cssText = `inset:auto;left:${(SW - bw) / 2}px;top:${top}px;width:${bw}px;height:${bh}px;object-fit:fill`;
+    const top = Math.min(0, baseY - F * bh);
+    const gap = SH - (top + bh);
+    const fade = gap > 0 ? `;-webkit-mask-image:linear-gradient(180deg,#000 ${bh - 160}px,transparent ${bh}px);mask-image:linear-gradient(180deg,#000 ${bh - 160}px,transparent ${bh}px)` : '';
+    img.style.cssText = `inset:auto;left:${(SW - bw) / 2}px;top:${top}px;width:${bw}px;height:${bh}px;object-fit:fill${fade}`;
   }
   function sceneFit(el, view) {
     document.body.classList.add('home-on');
@@ -704,6 +708,10 @@
     const dots = { shop: !!(S.me.ref && S.me.ref.avail), more: !S.opened && newsUnseen() };
     return `<nav class="tabbar${fixed ? ' fixed' : ''}">${TABS.filter(([k]) => !only || only.includes(k)).map(([k, ic, t]) =>
       `<button class="tb${k === active ? ' on' : ''}" data-tab="${k}" aria-label="${t}">${icon(ic)}<em>${t}</em>${dots[k] ? '<i class="nd"></i>' : ''}</button>`).join('')}</nav>`;
+  }
+  // Do'st archasida: menyu o'rniga bitta tugma — o'z archasiga (archasi yo'q bo'lsa — yaratishga)
+  function backBar() {
+    return `<nav class="tabbar back-bar"><button class="tb" data-back><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><em>${S.myTree ? 'Mening archamga qaytish' : "O'z archamni yaratish"}</em></button></nav>`;
   }
   function bindNav(el) {
     const go = { tree: () => (target ? goMine() : myTreeScreen()), shop: shopScreen, contest: contestScreen, more: moreScreen };
@@ -1553,18 +1561,23 @@
     const shelf = premShelf(v);
     const el = setMain(`<div class="screen home">
       ${sceneHtml(v, S.opened, "Do'stingiz archasi", `
-        ${shelf && !mine && !S.opened ? '' : `<p class="dock-note">${S.opened ? "Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak!"
-          : mine ? "Yorqin porlayotgan — sizning o'yinchog'ingiz. Bosib, tilakni ko'rish yoki o'chirish mumkin."
+        ${(shelf && !mine && !S.opened) || (mine && !S.opened) ? '' : `<p class="dock-note">${S.opened ? "Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak!"
           : `<b>${esc(v.title)}ga yilda bir marta aytiladigan gapingizni yozing.</b> U faqat 1-yanvar 00:00 da ochiladi — unga qadar bu sir.`}</p>`}
         ${!S.opened && !mine && !wantOf(v) && !shelf ? suggestHtml() : ''}
         ${!S.opened && wantOf(v) ? `<button class="want-card" data-wantpick><img src="${IMG}ball-${wantOf(v).kind}.png?v=3" alt="">
           <span><small>${esc(v.title)} xohlaydi</small><b>${esc(wantOf(v).title)}</b></span><i>${salePct() ? `<s>${kSom(wantOf(v).uzs)}</s> ` : ''}${kSom(salePrice(wantOf(v).uzs))}</i></button>` : ''}
         ${(v.reviewing || []).length && !S.opened ? `<div class="review-note"><i></i><span><b>${v.reviewing.length > 1 ? v.reviewing.length + ' ta o\'yinchog\'ingiz' : esc(v.reviewing[0])}</b> to'lovi tekshirilmoqda — tez orada archaga osiladi</span></div>` : ''}
         ${shelf || `<div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium o'yinchoq</span>` : ''}</div>
-        ${v.proof && v.proof.last && !S.opened ? `<p class="proof-line">Oxirgi premium o'yinchoq ${agoText(v.proof.last)} osildi</p>` : ''}`}
-        ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<div class="dock-row"><button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>${boxCat() ? `<button class="decor-btn" data-boxsend>${icon('gift')}<span>Quti</span>${localStorage.getItem('archa-box-seen') ? '' : '<i>YANGI</i>'}</button>` : ''}</div>`}`, '', tabNav(null, false, ['tree', 'shop', 'more']))}
+`}
+        ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<div class="dock-row"><button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>${boxCat() ? `<button class="decor-btn" data-boxsend>${icon('gift')}<span>Quti</span>${localStorage.getItem('archa-box-seen') ? '' : '<i>YANGI</i>'}</button>` : ''}</div>`}`, '', backBar())}
     </div>`);
     sceneFit(el, v);
+    const bb = el.querySelector('[data-back]');
+    if (bb) bb.onclick = () => { haptic(); goMine(); };
+    if (mine && !S.opened && !localStorage.getItem('archa-mine-tip')) {
+      localStorage.setItem('archa-mine-tip', '1');
+      setTimeout(() => toast("Yorqin porlayotgan — sizning o'yinchog'ingiz. Bosib, tilakni ko'rish mumkin"), 700);
+    }
     layoutTree(el, v);
     tickCountdown(el);
     bindBoxes(el, v);
