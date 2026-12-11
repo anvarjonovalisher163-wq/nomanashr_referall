@@ -535,7 +535,7 @@
       '<div class="card white" style="gap:10px"><div class="between"><span style="font-size:15px;font-weight:600">Bir kun</span><span class="chip bg">har kuni</span></div>' +
       '<div class="grid3" style="gap:6px">' + day + '</div></div>' +
       '<div class="tiny muted center">Kommentdagi javobga ball berilmaydi. ' + st.days + '-kuni yarim tunda turnir yopiladi.</div>' +
-      '<button class="dev-sign" data-act="dev">Developed by <b>Alisher Anvarov</b> ↗</button>' +
+      '<button class="dev-sign" data-act="dev"><span>Developed by</span><b>Alisher Anvarov</b><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 7.5l5-5M3.5 2.5h4v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
       '</div>' + nav('rules');
   }
 
