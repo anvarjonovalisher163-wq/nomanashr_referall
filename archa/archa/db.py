@@ -916,6 +916,14 @@ class Database:
             "WHERE created_at >= datetime('now', ?) GROUP BY d", f"-{days + 1} days")
         return {r["d"]: r["n"] for r in rows}
 
+    async def growth_daily(self, what: str, days: int = 30) -> dict[str, list[int]]:
+        """Archalar yoki tilaklar, Toshkent sanasi bo'yicha: {kun: [jami, premium]}."""
+        table, prem = ("wishes", "SUM(premium)") if what == "wishes" else ("trees", "0")
+        rows = await self._all(
+            f"SELECT date(created_at, '+5 hours') AS d, COUNT(*), {prem} FROM {table} "
+            "WHERE created_at >= datetime('now', ?) GROUP BY d", f"-{days + 1} days")
+        return {r[0]: [int(r[1] or 0), int(r[2] or 0)] for r in rows}
+
     async def users_summary(self) -> dict[str, int]:
         return {
             "total": await self._scalar("SELECT COUNT(*) FROM users"),

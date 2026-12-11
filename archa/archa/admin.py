@@ -86,6 +86,7 @@ class AdminApi:
         r.add_get("/api/admin/overview", self.overview)
         r.add_get("/api/admin/online", self.online)
         r.add_get("/api/admin/finance/day", self.finance_day)
+        r.add_get("/api/admin/growth", self.growth)
         r.add_get("/api/admin/orders", self.orders)
         r.add_get("/api/admin/wishes", self.wishes)
         r.add_get("/api/admin/settings", self.settings)
@@ -237,6 +238,24 @@ class AdminApi:
                   ads=[r for r in rows if "link" in r], other=[r for r in rows if "link" not in r],
                   cats=[{"cat": k, "title": logic.EXPENSE_CATS.get(k, k), "amount": v} for k, v in
                         sorted(cats.items(), key=lambda x: -x[1])])
+
+    async def growth(self, request: web.Request) -> web.Response:
+        """Archalar / tilaklar: oxirgi 30 kun, har kuni nechta (tilaklarda — nechtasi premium)."""
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        what = "wishes" if request.query.get("what") == "wishes" else "trees"
+        daily = await self.db.growth_daily(what, 30)
+        today = datetime.now(self.svc.config.tz).date()
+        rows = []
+        for i in range(29, -1, -1):
+            d = (today - timedelta(days=i)).isoformat()
+            n, p = daily.get(d, [0, 0])
+            rows.append({"d": d, "n": n, "p": p})
+        st = await self.db.stats()
+        week = sum(r["n"] for r in rows[-7:])
+        return ok(what=what, daily=rows, today=today.isoformat(), week=week, best=max(rows, key=lambda r: r["n"]),
+                  total=st[what], todayN=rows[-1]["n"], premium=st["premium"] if what == "wishes" else None,
+                  premiumToday=rows[-1]["p"])
 
     async def finance_day(self, request: web.Request) -> web.Response:
         """Bitta kun: tushum nimalardan (nom bo'yicha guruh) va rasxodlar ro'yxati."""

@@ -133,6 +133,7 @@
       case 'balls': html = screenBalls(); break;
       case 'sales': html = screenSales(); break;
       case 'finance': html = screenFinance(); break;
+      case 'growth': html = screenGrowth(); break;
       case 'gifts': html = screenGifts(); break;
       case 'posts': html = screenPosts(); break;
       default: html = screenHome();
@@ -143,7 +144,7 @@
     loadReceipts();
     loadWishMedia();
     if (tg && tg.BackButton) {
-      if (['wishes', 'texts', 'text', 'admins', 'users', 'gifts', 'finance'].indexOf(S.screen) >= 0 || (S.screen === 'posts' && !S.poster)) tg.BackButton.show(); else tg.BackButton.hide();
+      if (['wishes', 'texts', 'text', 'admins', 'users', 'gifts', 'finance', 'growth'].indexOf(S.screen) >= 0 || (S.screen === 'posts' && !S.poster)) tg.BackButton.show(); else tg.BackButton.hide();
     }
   }
   function loading() { return '<div class="loader" style="min-height:50vh"><span></span></div>'; }
@@ -243,8 +244,8 @@
       '<h1 class="h-light" style="margin-top:6px">Boshqaruv</h1>' + hero + liveCard(o.online) +
       '<div class="grid2">' +
       '<button data-a="go-users" style="all:unset;display:block;cursor:pointer">' + stat('mint', 'Foydalanuvchilar →', num(st.users), '+' + num(st.users_today) + ' bugun') + '</button>' +
-      stat('peach', 'Archalar', num(st.trees), '+' + num(st.trees_today) + ' bugun') +
-      stat('lilac', 'Tilaklar', num(st.wishes), '+' + num(st.wishes_today) + ' bugun · ' + num(st.premium) + ' premium') +
+      '<button data-a="go-growth" data-w="trees" style="all:unset;display:block;cursor:pointer">' + stat('peach', 'Archalar →', num(st.trees), '+' + num(st.trees_today) + ' bugun') + '</button>' +
+      '<button data-a="go-growth" data-w="wishes" style="all:unset;display:block;cursor:pointer">' + stat('lilac', 'Tilaklar →', num(st.wishes), '+' + num(st.wishes_today) + ' bugun · ' + num(st.premium) + ' premium') + '</button>' +
       '<button data-a="go-finance" style="all:unset;display:block;cursor:pointer">' +
       (o.expense ? stat('pink', 'Sof foyda →', num(st.uzs - o.expense), num(st.uzs) + ' tushum<br>− ' + num(o.expense) + ' rasxod')
         : stat('pink', 'Daromad →', num(st.uzs), "so'm · " + num(st.packs) + ' paket')) + '</button>' +
@@ -960,6 +961,54 @@
       box.innerHTML = h;
     });
   }
+  // =================================================== ARCHALAR / TILAKLAR — kunlar bo'yicha
+  function loadGrowth() {
+    var what = A.grWhat === 'wishes' ? 'wishes' : 'trees';
+    api('/api/admin/growth?what=' + what).then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      if (r.what !== (A.grWhat === 'wishes' ? 'wishes' : 'trees')) return;
+      A.gr = r;
+      if (S.screen === 'growth') rerender();
+    });
+  }
+  function screenGrowth() {
+    var W = A.grWhat === 'wishes', G = A.gr;
+    var out = '<div class="screen">' + top() + '<h1 class="h-light" style="margin-top:6px">' + (W ? 'Tilaklar' : 'Archalar') + '</h1>' +
+      '<div class="row" style="gap:6px">' + [['trees', 'Archalar'], ['wishes', 'Tilaklar']].map(function (t) {
+        return '<button class="tab' + ((t[0] === 'wishes') === W ? ' on' : '') + '" data-a="gr-tab" data-w="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div>';
+    if (!G || (G.what === 'wishes') !== W) return out + loading() + '</div>';
+    var avg = Math.round(G.week / 7);
+    function tile(cls, label, v, sub) {
+      return '<div class="card ' + cls + '" style="gap:8px"><div class="small sub">' + label + '</div><div class="num-light" style="font-size:32px">' + v + '</div><div class="tiny sub">' + sub + '</div></div>';
+    }
+    out += '<div class="grid2">' +
+      tile(W ? 'lilac' : 'peach', 'Jami', num(G.total), W ? num(G.premium) + ' premium' : 'ochilgan archalar') +
+      tile('mint', 'Bugun', '+' + num(G.todayN), W ? num(G.premiumToday) + ' premium' : 'yangi archa') +
+      tile('yellow', '7 kunda', '+' + num(G.week), 'kuniga ~' + num(avg)) +
+      tile('pink', 'Eng ko\'p kun', num(G.best.n), G.best.n ? dayTitle(G.best.d) : '—') +
+      '</div>';
+    var sel = A.grSel || G.today, max = 1;
+    G.daily.forEach(function (x) { max = Math.max(max, x.n); });
+    var bars = G.daily.map(function (x) {
+      var h = Math.max(3, Math.round(x.n / max * 100)), ph = x.n ? Math.round(x.p / x.n * h) : 0, on = x.d === sel;
+      var col = on ? 'var(--ink)' : x.n ? (W ? '#B9AEDA' : '#E9B97A') : 'var(--bg)';
+      return '<div data-a="gr-day" data-d="' + x.d + '" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;cursor:pointer">' +
+        '<span style="display:flex;flex-direction:column;justify-content:flex-end;width:100%;height:' + h + '%;border-radius:5px;overflow:hidden;background:' + col + '">' +
+        (W && ph ? '<i style="display:block;height:' + Math.round(ph / h * 100) + '%;background:' + (on ? '#f2c94c' : '#8E7FC2') + '"></i>' : '') + '</span></div>';
+    }).join('');
+    var S0 = G.daily.filter(function (x) { return x.d === sel; })[0] || G.daily[G.daily.length - 1];
+    var d0 = G.daily[0].d.slice(5).split('-').reverse().join('.');
+    out += '<div class="card white" style="gap:10px"><div class="between"><span style="font-weight:600">Kunlar bo\'yicha · 30 kun</span>' +
+      (W ? '<span class="legend"><span><i style="background:#B9AEDA"></i>bepul</span><span><i style="background:#8E7FC2"></i>premium</span></span>' : '<span class="tiny muted">kunni bosing</span>') + '</div>' +
+      '<div style="display:flex;gap:3px;align-items:flex-end;height:130px">' + bars + '</div>' +
+      '<div class="between tiny muted"><span>' + d0 + '</span><span>bugun</span></div>' +
+      '<div class="between" style="border-top:1px solid var(--line);padding-top:10px"><span style="font-weight:600">' + esc(dayTitle(S0.d)) + (S0.d === G.today ? ' · bugun' : '') + '</span>' +
+      '<span><b class="num-light" style="font-size:22px">' + num(S0.n) + '</b> <span class="small muted">' + (W ? 'tilak' : 'archa') + '</span></span></div>' +
+      (W ? '<div class="between small"><span class="muted">bepul ' + num(S0.n - S0.p) + '</span><span class="muted">premium <b style="color:var(--ink)">' + num(S0.p) + '</b></span></div>' : '') +
+      '</div>';
+    return out + '</div>';
+  }
   function expenseSheet() {
     var st = { cat: 'reklama', when: 'today' };
     var today = new Date(), yest = new Date(Date.now() - 864e5);
@@ -1406,6 +1455,7 @@
     if (screen === 'sales') { A.funnel = null; loadFunnel(); }
     if (screen === 'gifts') { A.grants = null; loadGrants(); }
     if (screen === 'finance') { A.fin = null; loadFinance(); }
+    if (screen === 'growth') { A.gr = null; A.grSel = ''; loadGrowth(); }
     show(screen);
   }
   function back() {
@@ -1507,6 +1557,9 @@
       case 'go-texts': open('texts'); break;
       case 'go-admins': open('admins'); break;
       case 'go-users': open('users'); break;
+      case 'go-growth': A.grWhat = el.dataset.w; open('growth'); break;
+      case 'gr-tab': A.grWhat = el.dataset.w; open('growth'); break;
+      case 'gr-day': A.grSel = el.dataset.d; rerender(); break;
       case 'go-balls': open('balls'); break;
       case 'go-sales': open('sales'); break;
       case 'go-finance': open('finance'); break;
