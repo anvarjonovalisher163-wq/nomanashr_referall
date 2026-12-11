@@ -711,7 +711,7 @@
   }
   // Do'st archasida: menyu o'rniga bitta tugma — o'z archasiga (archasi yo'q bo'lsa — yaratishga)
   function backBar() {
-    return `<nav class="tabbar back-bar"><button class="tb" data-back><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><em>${S.myTree ? 'Mening archamga qaytish' : "O'z archamni yaratish"}</em></button></nav>`;
+    return `<nav class="tabbar back-bar"><button class="tb" data-back><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><em>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</em></button></nav>`;
   }
   function bindNav(el) {
     const go = { tree: () => (target ? goMine() : myTreeScreen()), shop: shopScreen, contest: contestScreen, more: moreScreen };

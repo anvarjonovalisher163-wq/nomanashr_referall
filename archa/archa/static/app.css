@@ -1002,6 +1002,7 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .fr-go { flex: none; font: 700 12px var(--sans); padding: 7px 11px; border-radius: 12px; background: linear-gradient(135deg, var(--gold), var(--gold2)); color: #2a1d10; }
 
 /* Do'st archasida pastki menyu o'rniga — o'z archasiga qaytish */
-.back-bar { justify-content: center; }
-.back-bar .tb { flex: 1; color: #fbf3e4; gap: 10px; }
-.back-bar .tb em { display: inline; }
+.tabbar.back-bar { width: max-content; height: 42px; padding: 0; margin: 0 auto calc(12px + var(--safe-b)); border-radius: 21px; }
+.back-bar .tb { flex: none; height: 40px; padding: 0 16px 0 11px; border-radius: 20px; color: rgba(251, 243, 228, .9); gap: 6px; }
+.back-bar .tb .ic { width: 17px; height: 17px; }
+.back-bar .tb em { display: inline; font-size: 13px; font-weight: 700; }
