@@ -2011,3 +2011,25 @@ def test_bot_language(tmp_path, monkeypatch):
         await db.close()
 
     asyncio.run(run())
+
+
+def test_online_now():
+    """«Hozir onlayn»: ilova signali va bot xabari, ikkalasida bo'lgan bir marta sanaladi; eskisi tushib qoladi."""
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            svc.touch(1, "app"); svc.touch(2, "app"); svc.touch(2, "bot"); svc.touch(3, "bot")
+            on = svc.online_now()
+            assert on["total"] == 3 and on["app"] == 2
+            assert on["bot"] == (None if config.shared else 2)
+            svc.on_app[1] -= svc.ONLINE_WINDOW + 1          # 2 daqiqadan oldin ko'ringan
+            await svc.online_tick()
+            assert svc.online_now()["total"] == 2 and svc.on_hist[-1] == 2
+            peak = json.loads(await db.get_setting("online_peak", ""))
+            assert peak["n"] == 2 and peak["day"] == svc.today()
+        finally:
+            await db.close()
+    asyncio.run(run())
