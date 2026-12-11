@@ -251,15 +251,10 @@
         : stat('pink', 'Daromad →', num(st.uzs), "so'm · " + num(st.packs) + ' paket')) + '</button>' +
       '</div>' +
       '<div class="card white list">' +
-      action('yellow', I.receipt, 'Cheklarni tekshirish', st.review ? 'To\'lov cheklari tasdiq kutmoqda' : 'Yangi chek yo\'q', 'data-a="tab" data-to="orders"', st.review ? num(st.review) : '') +
-      action('mint', I.mega, "E'lon yuborish", 'Foydalanuvchilarga xabar', 'data-a="tab" data-to="send"') +
-      action('peach', I.ball, 'Tilaklar', 'Ko\'rish va shikoyat bo\'lsa yashirish', 'data-a="go-wishes"') +
-      action('pink', I.coins, 'Moliya va reklama', 'Rasxodlar, sof foyda, qaysi reklama o\'zini oqladi', 'data-a="go-finance"') +
+      (st.review ? action('yellow', I.receipt, 'Cheklarni tekshirish', 'To\'lov cheklari tasdiq kutmoqda', 'data-a="tab" data-to="orders"', num(st.review)) : '') +
       action('pink', I.receipt, 'Savdo', 'Kim qayerda to\'xtayapti, chegirma va taymer', 'data-a="go-sales"') +
       action('yellow', I.ball, "O'yinchoqlar", 'Har birining funksiyasi va animatsiyasi', 'data-a="go-balls"') +
       action('peach', I.gift, 'Premium sovg\'a', 'Bloggerlarga o\'yinchoq berish — ular video qiladi', 'data-a="go-gifts"') +
-      action('mint', I.grid, 'Kimlar kirdi', 'Ro\'yxat, kunlik o\'sish, kim orqali kelgan', 'data-a="go-users"') +
-      action('lilac', I.file, 'Foydalanuvchilar (Excel)', 'CSV fayl botga yuboriladi', 'data-a="export"') +
       '</div>' +
       '<div class="card white" style="gap:6px"><div class="between"><span style="font-weight:600">Eng ko\'p do\'st chaqirganlar</span><span class="tiny muted">' + num(st.blocked) + ' kishi botni bloklagan</span></div>' + top10 +
       '<button class="soft-btn" data-a="go-inviters" style="margin-top:6px">Hammasini ko\'rish — kim nechta taklif qilgan</button></div>' +
@@ -641,7 +636,8 @@
         '</div>' +
         '<div class="card white" style="gap:10px"><div class="between"><span style="font-weight:600">Yangi foydalanuvchilar · 30 kun</span><span class="tiny muted">kunlik</span></div>' +
         '<div style="display:flex;gap:3px;align-items:flex-end;height:130px">' + bars + '</div>' +
-        '<div class="between tiny muted"><span>' + d0 + '</span><span>bugun ' + d1 + '</span></div></div>';
+        '<div class="between tiny muted"><span>' + d0 + '</span><span>bugun ' + d1 + '</span></div></div>' +
+        '<button class="soft-btn" data-a="export" style="gap:8px">' + I.file + ' Excel (CSV) — botga yuborish</button>';
     }
     if (A.userSrc) {
       var sc = U.src || {};
@@ -1007,6 +1003,7 @@
       '<span><b class="num-light" style="font-size:22px">' + num(S0.n) + '</b> <span class="small muted">' + (W ? 'tilak' : 'archa') + '</span></span></div>' +
       (W ? '<div class="between small"><span class="muted">bepul ' + num(S0.n - S0.p) + '</span><span class="muted">premium <b style="color:var(--ink)">' + num(S0.p) + '</b></span></div>' : '') +
       '</div>';
+    if (W) out += '<button class="soft-btn" data-a="go-wishes">Tilaklarni ko\'rish va yashirish</button>';
     return out + '</div>';
   }
   function expenseSheet() {
