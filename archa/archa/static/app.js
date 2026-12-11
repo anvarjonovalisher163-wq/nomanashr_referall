@@ -72,6 +72,11 @@
     }
   }
 
+  // «Hozir onlayn»: ilova ko'rinib turganda daqiqasiga bitta yengil signal (orqa fonda — jim)
+  const ping = () => { if (!document.hidden && authHeader()) api('POST', '/api/ping'); };
+  setInterval(ping, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+
   function startParam() {
     const fromQuery = qs.get('t');
     if (fromQuery && /^\d+$/.test(fromQuery)) return fromQuery;

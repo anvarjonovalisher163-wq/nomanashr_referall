@@ -117,6 +117,11 @@ class Service:
         self._sub_cache: dict[int, float] = {}
         self.seen: dict[int, tuple] = {}   # bazaga yozilgan foydalanuvchilar (ism, username) — web keshi
         self.writable: set[int] = set()    # bot shaxsiy xabar yubora oladiganlar (tekshirilgan)
+        # «Hozir onlayn»: faqat xotirada — oxirgi ko'rilgan vaqt (ilovada signal, botda xabar)
+        self.on_app: dict[int, float] = {}
+        self.on_bot: dict[int, float] = {}
+        self.on_hist: list[int] = []        # oxirgi 60 daqiqa, har daqiqada bitta qiymat
+        self.on_peak: dict = {}             # {day, n, at} — bugungi eng yuqori (bazada ham)
         self._channels: list[Channel] | None = None
         # Admin panelidan o'zgaradigan sozlamalar (.env dagilar boshlang'ich qiymat)
         self.payments = None   # web.py ulaydi (Click/Payme havolalari)
@@ -1110,6 +1115,49 @@ class Service:
                 finally:
                     self._sweeping = False
             asyncio.create_task(go())
+
+    # ---------------------------------------------------------------- onlayn
+    ONLINE_WINDOW = 120   # oxirgi 2 daqiqada ko'ringanlar «hozir onlayn»
+
+    def touch(self, uid: int, where: str = "app") -> None:
+        (self.on_app if where == "app" else self.on_bot)[uid] = time.monotonic()
+
+    def _online_counts(self) -> tuple[int, int, int]:
+        edge = time.monotonic() - self.ONLINE_WINDOW
+        for d in (self.on_app, self.on_bot):
+            for uid in [u for u, t in d.items() if t < edge]:
+                d.pop(uid, None)
+        return len(self.on_app.keys() | self.on_bot.keys()), len(self.on_app), len(self.on_bot)
+
+    async def online_tick(self) -> None:
+        """Har daqiqada: eskilarni tozalaydi, grafikka nuqta qo'shadi, bugungi rekordni saqlaydi."""
+        total, _, _ = self._online_counts()
+        self.on_hist = (self.on_hist + [total])[-60:]
+        today = self.today()
+        if not self.on_peak:
+            self.on_peak = json.loads(await self.db.get_setting("online_peak", "") or "{}")
+        if self.on_peak.get("day") != today:
+            self.on_peak = {"day": today, "n": 0, "at": ""}
+        if total > self.on_peak["n"]:
+            at = datetime.now(timezone.utc).astimezone(self.config.tz).strftime("%H:%M")
+            self.on_peak = {"day": today, "n": total, "at": at}
+            await self.db.set_setting("online_peak", json.dumps(self.on_peak))
+
+    async def online_loop(self) -> None:
+        while True:
+            try:
+                await self.online_tick()
+            except Exception:  # noqa: BLE001
+                log.exception("online_tick")
+            await asyncio.sleep(60)
+
+    def online_now(self) -> dict:
+        total, app, bot = self._online_counts()
+        peak = self.on_peak if self.on_peak.get("day") == self.today() else {"n": 0, "at": ""}
+        if total > peak.get("n", 0):
+            peak = {"n": total, "at": datetime.now(timezone.utc).astimezone(self.config.tz).strftime("%H:%M")}
+        return {"total": total, "app": app, "bot": None if self.config.shared else bot, "hist": self.on_hist[-59:] + [total],
+                "peak": peak.get("n", 0), "peakAt": peak.get("at", "")}
 
     async def log_loop(self) -> None:
         """Navbatdagi log qatorlarini bitta xabarga yig'ib yuboradi (Telegram limitiga tushmaslik uchun)."""

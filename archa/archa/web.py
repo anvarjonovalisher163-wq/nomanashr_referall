@@ -128,6 +128,7 @@ class Api:
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/tree/want", self.set_want)
         app.router.add_post("/api/track", self.track)
+        app.router.add_post("/api/ping", self.ping)
         app.router.add_post("/api/lang", self.set_lang)
         app.router.add_post("/api/wish", self.create_wish)
         app.router.add_post("/api/write-access", self.write_access)
@@ -332,6 +333,7 @@ class Api:
             init_data = header[4:] if header.startswith("tma ") else ""
             user = validate_init_data(init_data, self.config.bot_token)
         if user:
+            self.svc.touch(user.id, "app")
             await self._remember(user, referrer)
         return user
 
@@ -1135,6 +1137,11 @@ class Api:
             return fail("lang", "Bunday til yo'q.")
         await self.db.set_lang(user.id, lang, only_empty=bool(body.get("auto")))
         return ok(lang=await self.db.get_lang(user.id))
+
+    async def ping(self, request: web.Request) -> web.Response:
+        """Ilova ochiq turganda har daqiqada — «hozir onlayn» hisobi uchun (bazaga yozmaydi)."""
+        user = await self._user(request)
+        return ok() if user else fail("auth", "Ilovani Telegram ichidan oching.", status=401)
 
     async def track(self, request: web.Request) -> web.Response:
         """Savdo voronkasi: forma ochildi / premium tanlandi / «qanday ko'radi» bosildi."""

@@ -84,6 +84,7 @@ class AdminApi:
         r.add_get("/admin", self.page)
         r.add_get("/music", self.music_file)
         r.add_get("/api/admin/overview", self.overview)
+        r.add_get("/api/admin/online", self.online)
         r.add_get("/api/admin/orders", self.orders)
         r.add_get("/api/admin/wishes", self.wishes)
         r.add_get("/api/admin/settings", self.settings)
@@ -284,7 +285,13 @@ class AdminApi:
                for r in await self.db.top_inviters()]
         return ok(stats=await self.db.stats(), expense=await self.db.expense_total(), openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
                   now=datetime.now(timezone.utc).isoformat(), accepting=self.svc.accepting,
-                  card=self.web.can_pay(), top=top, bot=self.svc.bot_username)
+                  card=self.web.can_pay(), top=top, bot=self.svc.bot_username,
+                  online=self.svc.online_now())
+
+    async def online(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        return ok(**self.svc.online_now())
 
     async def orders(self, request: web.Request) -> web.Response:
         if not await self._who(request):

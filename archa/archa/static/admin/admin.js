@@ -191,6 +191,26 @@
   var fieldCss = 'width:100%;border:0;outline:none;background:#fff;border-radius:18px;padding:13px 16px;font-size:16px;resize:vertical';
 
   // =================================================== BOSHQARUV
+  // «Hozir onlayn» — oxirgi 2 daqiqada ilovada signal bergan yoki botga yozganlar; har 10 soniyada yangilanadi
+  function liveCard(on) {
+    if (!on) return '';
+    var pts = on.hist && on.hist.length > 1 ? on.hist : [on.total, on.total];
+    var mx = Math.max.apply(null, pts.concat([4])) * 1.1, w = 300, h = 46;
+    var d = pts.map(function (v, i) { return (i ? 'L' : 'M') + (i * w / (pts.length - 1)).toFixed(1) + ' ' + (h - 2 - v / mx * (h - 4)).toFixed(1); }).join(' ');
+    var split = on.bot === null || on.bot === undefined ? '' : (function () {
+      var sum = Math.max(1, on.app + on.bot), a = Math.round(on.app / sum * 100);
+      return '<div style="display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--bg)"><span style="width:' + a + '%;background:var(--ink)"></span><span style="width:' + (100 - a) + '%;background:var(--yellow)"></span></div>' +
+        '<div class="between small"><span><b>' + num(on.app) + '</b> <span class="muted">ilovada</span></span><span><b>' + num(on.bot) + '</b> <span class="muted">botda</span></span></div>';
+    })();
+    return '<div class="card lg" style="background:#fff;gap:12px" id="online-card">' +
+      '<div class="between"><span style="display:flex;align-items:center;gap:8px;font-weight:600"><span class="odot"></span>Hozir onlayn</span><span class="tiny muted">oxirgi 2 daqiqa · jonli</span></div>' +
+      '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px"><div class="num-light" style="font-size:52px;line-height:1">' + num(on.total) + '</div>' +
+      '<svg width="170" height="46" viewBox="0 0 300 46" preserveAspectRatio="none" style="margin-bottom:6px"><path d="' + d + ' L300 46 L0 46Z" fill="rgba(52,168,83,.12)"/><path d="' + d + '" fill="none" stroke="#34A853" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div>' +
+      split +
+      '<div class="between small" style="border-top:1px solid var(--line);padding-top:10px"><span class="muted">Bugungi eng yuqori</span><span><b>' + num(on.peak) + '</b>' + (on.peakAt ? ' <span class="muted">· ' + esc(on.peakAt) + ' da</span>' : '') + '</span></div>' +
+      '</div>';
+  }
+
   function screenHome() {
     var o = A.ov;
     if (!o) return '<div class="screen with-nav">' + top() + loading() + '</div>' + nav('home');
@@ -220,7 +240,7 @@
     }).join('') : '<div class="small muted" style="padding:6px 0">Hali hech kim do\'st taklif qilmagan.</div>';
 
     return '<div class="screen with-nav">' + top() +
-      '<h1 class="h-light" style="margin-top:6px">Boshqaruv</h1>' + hero +
+      '<h1 class="h-light" style="margin-top:6px">Boshqaruv</h1>' + hero + liveCard(o.online) +
       '<div class="grid2">' +
       '<button data-a="go-users" style="all:unset;display:block;cursor:pointer">' + stat('mint', 'Foydalanuvchilar →', num(st.users), '+' + num(st.users_today) + ' bugun') + '</button>' +
       stat('peach', 'Archalar', num(st.trees), '+' + num(st.trees_today) + ' bugun') +
@@ -1739,6 +1759,17 @@
         break;
     }
   });
+
+  // Bosh sahifa ochiq tursa — «Hozir onlayn» har 10 soniyada (faqat shu karta yangilanadi)
+  setInterval(function () {
+    if (S.screen !== 'home' || !A.ov || document.hidden) return;
+    api('/api/admin/online').then(function (r) {
+      if (!r.ok || !A.ov) return;
+      A.ov.online = r;
+      var el = document.getElementById('online-card');
+      if (el) el.outerHTML = liveCard(r);
+    });
+  }, 10000);
 
   // Ochilishgacha qolgan vaqt har soniyada yangilanadi
   setInterval(function () {

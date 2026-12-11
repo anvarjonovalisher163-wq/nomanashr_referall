@@ -27,6 +27,7 @@ async def main() -> None:
         # Telegram'siz: faqat Mini App serveri (lokal sinov uchun)
         svc = Service(None, db, config, "archa_dev_bot")
         runner = await start_web(svc)
+        asyncio.create_task(svc.online_loop())
         logging.warning("DEV rejim: bot ishga tushmadi, obuna va to'lovlar soxta.")
         try:
             await asyncio.Event().wait()
@@ -48,6 +49,7 @@ async def main() -> None:
         opener = asyncio.create_task(svc.opener_loop())
         backups = asyncio.create_task(svc.backup_loop())
         logger = asyncio.create_task(svc.log_loop())
+        online = asyncio.create_task(svc.online_loop())
         logging.info("Archa (umumiy bot rejimi) ishga tushdi: @%s/%s", me.username, config.app_name)
         try:
             await asyncio.Event().wait()
@@ -55,6 +57,7 @@ async def main() -> None:
             opener.cancel()
             backups.cancel()
             logger.cancel()
+            online.cancel()
             await runner.cleanup()
             await db.close()
             await bot.session.close()
@@ -62,6 +65,14 @@ async def main() -> None:
 
     dp = Dispatcher()
     dp["svc"] = svc
+
+    @dp.update.outer_middleware()
+    async def _online(handler, event, data):   # «hozir onlayn»: botga yozgan / tugma bosgan
+        user = data.get("event_from_user")
+        if user:
+            svc.touch(user.id, "bot")
+        return await handler(event, data)
+
     dp.include_router(tabrik_router)   # holatli (FSM) qadamlar umumiy fallback'dan oldin
     dp.include_router(router)
 
@@ -75,6 +86,7 @@ async def main() -> None:
     opener = asyncio.create_task(svc.opener_loop())
     backups = asyncio.create_task(svc.backup_loop())
     logger = asyncio.create_task(svc.log_loop())
+    online = asyncio.create_task(svc.online_loop())
     logging.info("Archa boti ishga tushdi: @%s", me.username)
     try:
         await bot.delete_webhook(drop_pending_updates=False)
@@ -83,6 +95,7 @@ async def main() -> None:
         opener.cancel()
         backups.cancel()
         logger.cancel()
+        online.cancel()
         await runner.cleanup()
         await db.close()
         await bot.session.close()
