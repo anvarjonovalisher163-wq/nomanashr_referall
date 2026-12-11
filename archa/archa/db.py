@@ -196,6 +196,14 @@ CREATE TABLE IF NOT EXISTS boxes (
     opened_at   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_boxes_owner ON boxes (owner_id);
+
+-- Ko'rilgan do'st archalari: ilovada «Do'stlarim archalari» ro'yxati (oxirgi ko'rilgan vaqt)
+CREATE TABLE IF NOT EXISTS visits (
+    viewer_id  INTEGER NOT NULL,
+    owner_id   INTEGER NOT NULL,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (viewer_id, owner_id)
+);
 """
 
 
@@ -418,6 +426,23 @@ class Database:
 
     async def free_wish_count(self, author_id: int) -> int:
         return await self._scalar("SELECT COUNT(*) FROM wishes WHERE author_id = ? AND premium = 0", author_id)
+
+    async def visit(self, viewer_id: int, owner_id: int) -> None:
+        await self.conn.execute(
+            "INSERT INTO visits (viewer_id, owner_id, at) VALUES (?, ?, ?) "
+            "ON CONFLICT(viewer_id, owner_id) DO UPDATE SET at = excluded.at", (viewer_id, owner_id, now_iso()))
+        await self.conn.commit()
+
+    async def visited_trees(self, viewer_id: int, limit: int = 40) -> list[aiosqlite.Row]:
+        """Ko'rgan yoki tilak qoldirgan do'st archalari — oxirgi ko'rilgani birinchi."""
+        return await self._all(
+            "SELECT t.owner_id, t.title, MAX(x.at) AS at, "
+            "(SELECT COUNT(*) FROM wishes w WHERE w.owner_id = t.owner_id AND w.hidden = 0) AS n, "
+            "EXISTS(SELECT 1 FROM wishes w WHERE w.owner_id = t.owner_id AND w.author_id = ?) AS mine "
+            "FROM (SELECT owner_id, at FROM visits WHERE viewer_id = ? "
+            "      UNION ALL SELECT owner_id, created_at FROM wishes WHERE author_id = ?) x "
+            "JOIN trees t ON t.owner_id = x.owner_id WHERE x.owner_id != ? "
+            "GROUP BY t.owner_id ORDER BY at DESC LIMIT ?", viewer_id, viewer_id, viewer_id, viewer_id, limit)
 
     async def free_wish_exists(self, owner_id: int, author_id: int) -> bool:
         return bool(await self._scalar(

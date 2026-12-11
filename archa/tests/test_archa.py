@@ -2033,3 +2033,28 @@ def test_online_now():
         finally:
             await db.close()
     asyncio.run(run())
+
+
+def test_visited_trees():
+    """Do'stlarim archalari: ko'rilgan va tilak qoldirilgan archalar, o'ziniki emas, oxirgisi birinchi."""
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        try:
+            for u in (1, 2, 3, 4):
+                await db.upsert_user(u, f"U{u}", None)
+                await db.create_tree(u, f"T{u}")
+            await db.conn.execute("INSERT INTO wishes (owner_id, author_id, kind, premium, text, created_at) "
+                                  "VALUES (3, 1, 'red', 0, 'x', '2026-12-01T10:00:00')")
+            await db.conn.commit()
+            await db.visit(1, 2)
+            await db.visit(1, 1)
+            await db.visit(1, 2)   # takror — bitta qator
+            rows = await db.visited_trees(1)
+            assert [r["owner_id"] for r in rows] == [2, 3]
+            assert not rows[0]["mine"] and rows[1]["mine"] and rows[1]["n"] == 1
+            assert await db.visited_trees(4) == []
+        finally:
+            await db.close()
+    asyncio.run(run())

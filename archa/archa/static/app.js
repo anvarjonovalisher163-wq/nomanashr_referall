@@ -650,6 +650,7 @@
           <div class="dock-row">${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
             <button class="decor-btn" data-decor>${icon('brush')}<span>Bezash</span>${localStorage.getItem('archa-decor-seen') ? '' : '<i>YANGI</i>'}</button></div>
           ${boxChip(t, opened)}
+          ${friendsChip()}
           <button class="cap-chip${n > cap ? ' full' : ''}" data-decor>🎄 <b>${Math.min(n, cap)} / ${cap}</b><i><i style="width:${Math.min(100, n / cap * 100)}%"></i></i>${n > cap ? `+${n - cap} kutmoqda` : 'joy'}</button>`, '', tabNav('tree'))}
       ${opened ? `<div class="after" data-list>${openedListHtml(t)}</div>` : ''}
     </div>`);
@@ -688,6 +689,8 @@
     }));
     const adm = el.querySelector('[data-admin]');
     if (adm) adm.onclick = () => { location.href = '/admin'; };
+    const fr = el.querySelector('[data-friends]');
+    if (fr) fr.onclick = friendsSheet;
     el.querySelectorAll('.orn:not(.ghost)').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
     el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.wish))));
     if (fresh) setTimeout(() => toast('Archa tayyor! Endi havolani yuboring 🎁'), 300);
@@ -1320,6 +1323,23 @@
     bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
     document.body.appendChild(bg);
     return bg;
+  }
+
+  // Do'stlarim archalari: ko'rgan yoki tilak qoldirgan archalar — bir bosishda qayta ochiladi
+  function friendsChip() {
+    const f = S.friends || [];
+    if (!f.length) return '';
+    return `<button class="fr-chip" data-friends><span class="fr-av">${f.slice(0, 3).map((x) => `<i>${initials(x.title)}</i>`).join('')}</span>Do'stlar <b>${f.length}</b></button>`;
+  }
+  function friendsSheet() {
+    haptic();
+    const f = S.friends || [];
+    const bg = sheet(`<h2 class="h2">Do'stlarim archalari</h2><p class="muted" style="margin:-4px 0 0;font-size:13px">Ko'rgan archalaringiz shu yerda saqlanadi — bir bosishda qayta oching</p>
+      <div class="fr-list">${f.map((x) => `<button data-open="${x.id}"><span class="fr-a">${initials(x.title)}</span>
+        <span class="fr-t"><b>${esc(x.title)}</b><small>${x.n} tilak${x.mine ? ' · <em>✓ tilagingiz bor</em>' : ''}</small></span>
+        ${x.mine ? icon('chev') : '<span class="fr-go">Tilak yozish</span>'}</button>`).join('')}</div>`);
+    bg.querySelector('.sheet').classList.add('warm');
+    bg.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openTree(b.dataset.open)));
   }
 
   function ornamentTap(t, id) {

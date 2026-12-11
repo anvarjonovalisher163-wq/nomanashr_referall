@@ -675,6 +675,8 @@ class Api:
         preview = request.query.get("preview") == "1" and self.svc.is_admin(user.id)
         my_tree = await self._tree_view(user.id, user.id, preview)
         view = await self._tree_view(target_id, user.id) if target_id and target_id != user.id else None
+        if view:
+            await self.db.visit(user.id, target_id)
         free_used = bool(view) and await self.db.free_wish_exists(target_id, user.id)
         gift = await self._gift_info(request.query.get("g", ""), user.id) if request.query.get("g") else None
         group = await self._group_info(request.query.get("j", ""), user.id) if request.query.get("j") else None
@@ -696,6 +698,8 @@ class Api:
                    "volume": self.svc.music_volume} if self.svc.music_on else None,
             opened=self.svc.opened() or (preview and not view), preview=preview, myTree=my_tree, view=view, freeUsed=free_used,
             catalog=self._catalog(), bot=self.svc.bot_username,
+            friends=[{"id": r["owner_id"], "title": r["title"], "n": r["n"], "mine": bool(r["mine"])}
+                     for r in await self.db.visited_trees(user.id)],
         )
 
     async def check_sub(self, request: web.Request) -> web.Response:
