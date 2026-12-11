@@ -535,6 +535,7 @@
       '<div class="card white" style="gap:10px"><div class="between"><span style="font-size:15px;font-weight:600">Bir kun</span><span class="chip bg">har kuni</span></div>' +
       '<div class="grid3" style="gap:6px">' + day + '</div></div>' +
       '<div class="tiny muted center">Kommentdagi javobga ball berilmaydi. ' + st.days + '-kuni yarim tunda turnir yopiladi.</div>' +
+      '<button class="dev-sign" data-act="dev">Developed by <b>Alisher Anvarov</b> ↗</button>' +
       '</div>' + nav('rules');
   }
 
@@ -687,6 +688,7 @@
       case 'phone': requestPhone(); break;
       case 'share': share(); break;
       case 'open-channel': openLink(S.state.me.missing[0].url); break;
+      case 'dev': openLink('https://t.me/alisherdanblog'); break;
       case 'check-sub':
         api('/api/check-sub', {}).then(function (r) {
           if (!r.ok) { toast(r.message); return; }
