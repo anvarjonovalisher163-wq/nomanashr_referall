@@ -907,11 +907,11 @@
     out += '<div class="card white" style="gap:8px"><div class="between"><span style="font-weight:600">Kunlar bo\'yicha</span>' +
       '<span class="legend"><span><i style="background:var(--mint)"></i>tushum</span><span><i style="background:var(--pink)"></i>rasxod</span></span></div>' +
       '<div class="dbars" style="grid-template-columns:repeat(' + n + ',1fr)">' + F.daily.map(function (x) {
-        return '<div title="' + esc(x.day) + ': +' + num(x.income) + ' / −' + num(x.expense) + '"><i class="t" style="height:' + Math.round(x.income / max * 96) + 'px"></i>' +
+        return '<div data-a="fin-day" data-d="' + esc(x.day) + '"><i class="t" style="height:' + Math.round(x.income / max * 96) + 'px"></i>' +
           '<i class="r" style="height:' + Math.round(x.expense / max * 96) + 'px"></i></div>';
       }).join('') + '</div><div class="dlab" style="grid-template-columns:repeat(' + n + ',1fr)">' + F.daily.map(function (x, i) {
         return '<span>' + ((n - 1 - i) % step === 0 ? (x.day === F.today ? 'bugun' : +x.day.slice(8)) : '') + '</span>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div><div class="tiny muted" style="text-align:center">Kunni bosing — o\'sha kungi tushum va rasxod</div></div>';
     out += '<div class="card white" style="gap:0;padding:6px 16px"><div class="between" style="padding:10px 0 4px"><span style="font-weight:600">Reklama samaradorligi</span><span class="tiny muted">havola orqali kuzatiladi</span></div>' +
       (F.ads.length ? F.ads.map(function (e) { return adCard(e, F.today); }).join('')
         : '<div class="small muted" style="padding:6px 0 12px;line-height:1.45">Hali reklama yo\'q. «Rasxod qo\'shish» → «Reklama» yoki «Bloger» tanlang — sizga kuzatish havolasi beriladi. Uni postga qo\'ysangiz, kim kirdi, nechta archa ochdi, qancha to\'ladi — hammasi shu yerda ko\'rinadi.</div>') + '</div>';
@@ -927,6 +927,38 @@
       }).join('') + '</div>';
     }
     return out + '<div style="height:70px"></div><button class="fab" data-a="fin-add">' + I.plus + 'Rasxod qo\'shish</button></div>';
+  }
+  // Grafikdagi bitta kun: tushum nimalardan, rasxod nimalarga
+  var PAY_NAMES = { click: 'Click', payme: 'Payme', card: 'Karta (chek)' };
+  function dayTitle(d) {
+    var p = d.split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2]);
+    return (+p[2]) + '-' + MONTHS[+p[1] - 1] + ', ' + ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'][dt.getDay()];
+  }
+  function finDaySheet(day) {
+    var bg = sheet('<div style="font-size:24px;font-weight:500">' + esc(dayTitle(day)) + '</div>' + loading(), function () {});
+    api('/api/admin/finance/day?d=' + encodeURIComponent(day)).then(function (r) {
+      var box = bg.querySelector('.sheet');
+      if (!box) return;
+      if (!r.ok) { box.innerHTML = '<div class="small muted">' + esc(r.message) + '</div>'; return; }
+      function tile(cls, label, v, neg) {
+        return '<div class="card ' + cls + '" style="gap:4px;padding:12px"><span class="tiny sub" style="font-weight:600">' + label + '</span>' +
+          '<span class="num-light" style="font-size:22px;white-space:nowrap">' + (neg ? '−' : '') + num(Math.abs(v)) + '</span></div>';
+      }
+      var h = '<div class="between"><div style="font-size:24px;font-weight:500">' + esc(dayTitle(day)) + '</div><button class="ico" data-cancel aria-label="Yopish" style="border:0;cursor:pointer">' + I.cross + '</button></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
+        tile('mint', 'Tushum', r.income) + tile('pink', 'Rasxod', r.expense) + tile(r.profit < 0 ? 'pink' : 'peach', 'Foyda', r.profit, r.profit < 0) + '</div>';
+      h += '<div class="card white list" style="gap:0">' + head('Tushum · ' + num(r.count) + ' ta to\'lov') +
+        (r.items.length ? r.items.map(function (it) {
+          return '<div class="lrow"><span class="grow small" style="font-weight:600;min-width:0">' + esc(it.title) + '</span><span class="tiny muted">' + num(it.n) + ' ta</span><b style="white-space:nowrap">' + num(it.amount) + '</b></div>';
+        }).join('') : '<div class="small muted" style="padding:6px 0 12px">Bu kuni to\'lov bo\'lmagan.</div>') +
+        (r.methods.length > 1 || (r.methods[0] && r.methods[0].method !== 'card') ? '<div class="tiny muted" style="padding:8px 0 12px">' + r.methods.map(function (m) { return esc(PAY_NAMES[m.method] || m.method) + ' ' + num(m.amount); }).join(' · ') + '</div>' : '') +
+        '</div>';
+      h += '<div class="card white list" style="gap:0">' + head('Rasxod') +
+        (r.expenses.length ? r.expenses.map(function (e) {
+          return '<div class="lrow"><span style="font-size:18px">' + catIcon(e.cat) + '</span><span class="grow small" style="min-width:0"><b style="display:block">' + esc(e.note || e.catTitle) + '</b><span class="tiny muted">' + esc(e.catTitle) + '</span></span><b style="white-space:nowrap">' + num(e.amount) + '</b></div>';
+        }).join('') : '<div class="small muted" style="padding:6px 0 12px">Bu kuni rasxod yozilmagan.</div>') + '</div>';
+      box.innerHTML = h;
+    });
   }
   function expenseSheet() {
     var st = { cat: 'reklama', when: 'today' };
@@ -1484,6 +1516,7 @@
       case 'fin-users': A.nextUserSrc = +el.dataset.id; open('users'); break;
       case 'fin-copy': copyText(el.dataset.link); break;
       case 'fin-del': delExpense(+el.dataset.id); break;
+      case 'fin-day': finDaySheet(el.dataset.d); break;
       case 'go-gifts': A.gift = null; open('gifts'); break;
       case 'gift-user': A.gift = giftState(); A.gift.user = String(el.dataset.id); A.gift.pick = { id: +el.dataset.id, name: el.dataset.name }; open('gifts'); break;
       case 'g-find': giftFind(); break;

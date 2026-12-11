@@ -967,6 +967,11 @@ class Database:
             out.setdefault(r[0], [0, 0])[1] = int(r[1] or 0)
         return out
 
+    async def day_orders(self, day: str) -> list[aiosqlite.Row]:
+        """Bir kunlik tasdiqlangan so'm to'lovlari (Toshkent sanasi) — moliya kun tafsiloti."""
+        return await self._all(f"SELECT kind, method, amount, pack_qty, draft FROM orders WHERE status = 'paid' "
+                               f"AND method != 'stars' AND {self._PAID_DAY} = ?", day)
+
     async def source_stats(self) -> dict[str, dict[str, int]]:
         """Reklama havolalari: {"ad7": {joined, trees, paid, revenue}}."""
         out: dict[str, dict[str, int]] = {}

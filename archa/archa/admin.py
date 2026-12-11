@@ -85,6 +85,7 @@ class AdminApi:
         r.add_get("/music", self.music_file)
         r.add_get("/api/admin/overview", self.overview)
         r.add_get("/api/admin/online", self.online)
+        r.add_get("/api/admin/finance/day", self.finance_day)
         r.add_get("/api/admin/orders", self.orders)
         r.add_get("/api/admin/wishes", self.wishes)
         r.add_get("/api/admin/settings", self.settings)
@@ -236,6 +237,33 @@ class AdminApi:
                   ads=[r for r in rows if "link" in r], other=[r for r in rows if "link" not in r],
                   cats=[{"cat": k, "title": logic.EXPENSE_CATS.get(k, k), "amount": v} for k, v in
                         sorted(cats.items(), key=lambda x: -x[1])])
+
+    async def finance_day(self, request: web.Request) -> web.Response:
+        """Bitta kun: tushum nimalardan (nom bo'yicha guruh) va rasxodlar ro'yxati."""
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        from archa.web import order_title
+        day = request.query.get("d", "")
+        try:
+            datetime.strptime(day, "%Y-%m-%d")
+        except ValueError:
+            return fail("Sana noto'g'ri.")
+        groups: dict[str, dict] = {}
+        methods: dict[str, int] = {}
+        for o in await self.db.day_orders(day):
+            title = order_title(o["kind"], o["pack_qty"], o["draft"])
+            g = groups.setdefault(title, {"title": title, "n": 0, "amount": 0})
+            g["n"] += 1
+            g["amount"] += o["amount"]
+            methods[o["method"]] = methods.get(o["method"], 0) + o["amount"]
+        exp = [self._expense_row(e) for e in await self.db.expenses(day) if e["day"] == day]
+        income = sum(g["amount"] for g in groups.values())
+        expense = sum(e["amount"] for e in exp)
+        return ok(day=day, income=income, expense=expense, profit=income - expense,
+                  count=sum(g["n"] for g in groups.values()),
+                  items=sorted(groups.values(), key=lambda g: -g["amount"]),
+                  methods=[{"method": k, "amount": v} for k, v in sorted(methods.items(), key=lambda x: -x[1])],
+                  expenses=exp)
 
     async def add_expense(self, request: web.Request) -> web.Response:
         me = await self._who(request)
