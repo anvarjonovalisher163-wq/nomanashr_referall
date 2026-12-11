@@ -2042,6 +2042,8 @@ def test_visited_trees():
         db = Database(config.db_path)
         await db.connect()
         try:
+            for t in ("wishes WHERE owner_id", "visits WHERE viewer_id", "trees WHERE owner_id"):
+                await db.conn.execute(f"DELETE FROM {t} BETWEEN 9101 AND 9104")   # sinov bazasi ishga tushirishlar orasida saqlanadi
             for u in (9101, 9102, 9103, 9104):
                 await db.upsert_user(u, f"U{u}", None)
                 await db.create_tree(u, f"T{u}")
