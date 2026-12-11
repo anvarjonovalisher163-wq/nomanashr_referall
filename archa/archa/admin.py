@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import csv
 import html
 import io
@@ -106,7 +107,8 @@ class AdminApi:
         r.add_post("/api/admin/news/askadmin", self.news_askadmin)
         r.add_post("/api/admin/log/askadmin", self.log_askadmin)
         r.add_post("/api/admin/news/auto", self.news_auto)
-        r.add_post("/api/admin/countdown/now", self.countdown_now)
+        r.add_get("/api/admin/countdown", self.countdown)
+        r.add_post("/api/admin/countdown/send", self.countdown_send)
         r.add_get("/api/admin/role", self.role)
         r.add_post("/api/admin/posters", self.add_poster)
         r.add_post("/api/admin/posters/{id:\\d+}/delete", self.del_poster)
@@ -341,7 +343,7 @@ class AdminApi:
             bundles=[{**b, "full": s.bundle_full(b["items"]),
                       "list": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
                      for b in s.get_bundles()],
-            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel, logChannel=s.log_title if s.log_chat else "", newsAuto=s.news_auto, newsHour=s.news_hour, countdown=s.countdown_on, countdownHour=s.countdown_hour, countdownLast=json.loads(await self.db.get_setting("countdown_last", "") or "null"), countdownDay=await self.db.get_setting("countdown_day", ""),
+            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel, logChannel=s.log_title if s.log_chat else "", newsAuto=s.news_auto, newsHour=s.news_hour,
             lastBackup=await self.db.get_setting("last_backup", ""),
             themes=[{"part": p, "id": x["id"], "title": x["title"], "premium": x["premium"],
                      "uzs": s.prices[f"{p}:{x['id']}"].uzs if x["premium"] else 0,
@@ -434,11 +436,6 @@ class AdminApi:
             if hour is not None and not (isinstance(hour, int) and 0 <= hour <= 23):
                 return fail("Soat 0–23 oralig'ida bo'lsin.")
             await s.set_news_auto(bool(b.get("newsAuto", s.news_auto)), hour)
-        if "countdown" in b or "countdownHour" in b:
-            hour = b.get("countdownHour")
-            if hour is not None and not (isinstance(hour, int) and 0 <= hour <= 23):
-                return fail("Soat 0–23 oralig'ida bo'lsin.")
-            await s.set_countdown(bool(b.get("countdown", s.countdown_on)), hour)
         if "logChannel" in b:
             if err := await s.set_log_channel(str(b["logChannel"] or "")):
                 return fail(err)
@@ -806,16 +803,33 @@ class AdminApi:
             return ok(role="poster")
         return fail("Faqat adminlar uchun.", 403)
 
-    async def countdown_now(self, request: web.Request) -> web.Response:
-        """Bugungi kunlik eslatmani hozir yuborish (soati o'tib ketgan yoki server kech yangilangan bo'lsa)."""
+    async def countdown(self, request: web.Request) -> web.Response:
+        """E'lon bo'limi: bugungi tayyor eslatma — rasm, matn va holat."""
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
-        if await self.db.get_setting("countdown_day", "") == self.svc.today():
-            return fail("Bugungi eslatma allaqachon yuborilgan.")
-        n = await self.svc.countdown_tick(force=True)
-        if not n:
-            return fail("Hozir yuborib bo'lmaydi (archalar ochilgan, Yangi yilga 60 kundan ko'p yoki bot ulanmagan).")
-        return ok(total=n)
+        s = self.svc
+        days = s.countdown_days()
+        st = await s.countdown_status()
+        if s.opened() or days < 1:
+            return ok(days=days, available=False, **st)
+        text, _ = s.countdown_message(days)
+        try:
+            pic = await asyncio.to_thread(s.countdown_image, days)
+            image = "data:image/jpeg;base64," + base64.b64encode(pic).decode()
+        except Exception:  # noqa: BLE001
+            image = ""
+        return ok(days=days, available=True, text=text, image=image,
+                  people=await self.db.segment_count("all"), **st)
+
+    async def countdown_send(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        b = await self.web._body(request)
+        res = await self.svc.start_countdown(me.id if b.get("test") else None)
+        if isinstance(res, str):
+            return fail(res)
+        return ok(job=res)
 
     async def news_auto(self, request: web.Request) -> web.Response:
         if not await self._poster(request):

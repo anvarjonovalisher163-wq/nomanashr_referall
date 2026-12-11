@@ -1866,28 +1866,39 @@ def test_daily_countdown(tmp_path, monkeypatch):
             for uid in (11, 12, 13):
                 await db.upsert_user(uid, f"U{uid}", None)
             await svc.mark_blocked(13)
-            tz = config.tz
-            early = dt.datetime(2026, 12, 21, 8, 0, tzinfo=tz)
-            assert await svc.countdown_tick(early) == 0          # soati kelmagan
-            at = dt.datetime(2026, 12, 21, 10, 5, tzinfo=tz)
-            assert svc.countdown_days(at) == 11
-            assert await svc.countdown_tick(at) == 2
+            days = svc.countdown_days()
+            svc.backup_loop  # avtomatik yuborilmaydi: faqat admin bosadi
+            job = await svc.start_countdown(test_uid=11)          # sinov — faqat o'ziga
+            await svc._countdown_task
+            assert job["total"] == 1 and job["sent"] == 1 and job["done"]
+            assert await db.get_setting("countdown_last", "") == ""   # sinov holatni yozmaydi
+            sent.clear()
+            job = await svc.start_countdown()
             await svc._countdown_task
             msgs = [m for m in sent if isinstance(m, SendPhoto) and m.chat_id in (11, 12)]
-            assert len(msgs) == 2 and "11 kun" in msgs[0].caption
-            assert msgs[1].photo == "PIC"   # rasm bir marta yuklanadi, keyin file_id
+            assert len(msgs) == 2 and f"{days} kun" in msgs[0].caption
+            assert [m.photo for m in msgs].count("PIC") == 1   # rasm bir marta yuklanadi, keyin file_id
             last_run = json.loads(await db.get_setting("countdown_last", ""))
-            assert last_run["sent"] == 2 and last_run["total"] == 2 and last_run["days"] == 11
+            assert last_run["sent"] == 2 and last_run["total"] == 2 and last_run["days"] == days
+            assert last_run["idx"] == 2 and not last_run["running"]
             datas = [b.callback_data for row in msgs[0].reply_markup.inline_keyboard for b in row]
             assert "tab:new" in datas
-            assert await svc.countdown_tick(at + dt.timedelta(hours=3)) == 0   # bugun yuborilgan
-            last = dt.datetime(2026, 12, 31, 10, 0, tzinfo=tz)
-            assert "Ertaga" in svc.countdown_message(svc.countdown_days(last))[0]
-            # majburiy (admin «Hozir yuborish»): soat kutilmaydi, lekin kuniga bir marta
-            assert await svc.countdown_tick(dt.datetime(2026, 12, 22, 7, 0, tzinfo=tz), force=True) == 2
+            assert await svc.start_countdown() == "Bugungi eslatma hammaga yuborib bo'lingan."
+            st = await svc.countdown_status()
+            assert not st["stalled"] and not st["running"]
+            # server o'rtada qayta ishga tushgan: to'xtagan joyidan davom etadi
+            today = svc.today()
+            await db.set_setting("countdown_ids", json.dumps({"day": today, "ids": [11, 12]}))
+            await db.set_setting("countdown_last", json.dumps(
+                {"day": today, "days": days, "total": 2, "sent": 1, "blocked": 0, "failed": 0, "idx": 1, "running": True}))
+            assert (await svc.countdown_status())["stalled"]
+            sent.clear()
+            job = await svc.start_countdown()
             await svc._countdown_task
-            await svc.set_countdown(False)
-            assert await svc.countdown_tick(dt.datetime(2026, 12, 22, 11, 0, tzinfo=tz)) == 0
+            assert [m.chat_id for m in sent if isinstance(m, SendPhoto)] == [12]
+            assert job["sent"] == 2 and job["total"] == 2
+            last = dt.datetime(2026, 12, 31, 10, 0, tzinfo=config.tz)
+            assert "Ertaga" in svc.countdown_message(svc.countdown_days(last))[0]
         finally:
             await db.close()
             await bot.session.close()

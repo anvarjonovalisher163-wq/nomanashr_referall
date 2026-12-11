@@ -461,53 +461,140 @@ class Service:
         bg = self.COUNTDOWN_BGS[days % len(self.COUNTDOWN_BGS)]   # har kuni boshqa fon
         return share.render_countdown(share.STATIC / "tabrik" / f"{bg}.jpg", bg, days, self.bot_username, lang)
 
-    async def countdown_tick(self, now: datetime | None = None, force: bool = False) -> int:
-        """Kuniga bir marta belgilangan soatda hammaga eslatma. Yuborilganlar soni (yoki 0).
-        force — admin «Hozir yuborish»: soat kutilmaydi (bugun yuborilgan bo'lsa ham qayta ketmaydi)."""
-        if (not self.countdown_on and not force) or self.bot is None or self.opened(now):
-            return 0
-        local = (now or datetime.now(timezone.utc)).astimezone(self.config.tz)
-        today = local.strftime("%Y-%m-%d")
-        days = self.countdown_days(now)
-        if (local.hour < self.countdown_hour and not force) or days < 1 or days > 60 \
-                or await self.db.get_setting("countdown_day", "") == today:
-            return 0
-        await self.db.set_setting("countdown_day", today)   # qayta ishga tushsa ham ikki marta ketmaydi
-        ids = await self.db.segment_ids("all")
-        langs = await self.db.langs_of(ids)
-        msgs: dict[str, tuple] = {}   # til -> (matn, tugmalar)
-        pics: dict[str, bytes | str | None] = {}   # til -> rasm (birinchi yuborilgach file_id)
+    # ------------------------------------------------- yuborish tezligi
+    SEND_RATE = 20   # xabar/soniya: Telegram ~30 beradi, token Aql boti bilan umumiy — joy qoldiramiz
+
+    async def _pump(self, ids: list[int], one, progress=None, start: int = 0) -> None:
+        """ids ni soniyasiga SEND_RATE tadan parallel yuboradi. one(uid) -> ok|blocked|fail.
+        progress(i, natijalar) har to'plamdan keyin chaqiriladi (i — keyingi indeks)."""
+        loop = asyncio.get_running_loop()
+        i = start
+        while i < len(ids):
+            t0 = loop.time()
+            batch = ids[i:i + self.SEND_RATE]
+            res = await asyncio.gather(*(one(u) for u in batch), return_exceptions=True)
+            i += len(batch)
+            if progress:
+                await progress(i, [r if isinstance(r, str) else "fail" for r in res])
+            wait = 1.0 - (loop.time() - t0)
+            if wait > 0:
+                await asyncio.sleep(wait)
+
+    # ------------------------------------------------- kunlik eslatma (qo'lda)
+    async def countdown_status(self) -> dict:
+        """Admin panel uchun: bugungi eslatma holati. running — shu jarayonda hozir ketyapti;
+        stalled — bugun boshlangan-u, oxiriga yetmagan (server qayta ishga tushgan)."""
+        last = json.loads(await self.db.get_setting("countdown_last", "") or "null")
+        running = bool(self.job and not self.job["done"] and self.job.get("kind") == "countdown")
+        today = self.today()
+        stalled = bool(last and last.get("day") == today and not running
+                       and last.get("idx", last.get("sent", 0) + last.get("blocked", 0)) < last.get("total", 0))
+        return {"last": last, "running": running, "stalled": stalled, "today": today}
+
+    async def start_countdown(self, test_uid: int | None = None) -> dict | str:
+        """«Yangi yilga N kun qoldi» — rasm va tugmalar bilan, har kim o'z tilida. Admin o'zi bosadi.
+        Bugun to'xtab qolgan bo'lsa — o'sha ro'yxatdan, to'xtagan joyidan davom etadi.
+        -> job yoki xato matni."""
+        if self.bot is None:
+            return "Bot ulanmagan."
+        if self.opened():
+            return "Archalar allaqachon ochilgan."
+        days = self.countdown_days()
+        if days < 1:
+            return "Yangi yil keldi — eslatma kerak emas."
+        if self.job and not self.job["done"]:
+            return "Boshqa yuborish hali tugamagan."
+        today = self.today()
+        start = 0
+        if test_uid:
+            ids = [test_uid]
+        else:
+            st = await self.countdown_status()
+            last = st["last"]
+            snap = json.loads(await self.db.get_setting("countdown_ids", "") or "null")
+            if st["stalled"] and snap and snap.get("day") == today:
+                ids, start = snap["ids"], last.get("idx", 0)
+            elif st["stalled"]:   # eski (avtomatik) yuborish yarim qolgan: o'sha tartib, taxminiy joydan
+                ids = await self.db.segment_ids("all")
+                start = min(len(ids), last.get("sent", 0) + last.get("blocked", 0))
+            elif last and last.get("day") == today:
+                return "Bugungi eslatma hammaga yuborib bo'lingan."
+            else:
+                ids = await self.db.segment_ids("all")
+            if start == 0 or not (snap and snap.get("day") == today):
+                await self.db.set_setting("countdown_ids", json.dumps({"day": today, "ids": ids}))
+        langs = await self.db.langs_of(ids[start:])
+        msgs: dict[str, tuple] = {}
+        pics: dict[str, bytes | str | None] = {}
+        locks: dict[str, asyncio.Lock] = {}
+        prev = (await self.countdown_status())["last"] if start else None
+        job = {"total": len(ids), "sent": (prev or {}).get("sent", 0), "blocked": (prev or {}).get("blocked", 0),
+               "failed": (prev or {}).get("failed", 0) if start else 0, "done": False, "kind": "countdown",
+               "segment": f"⏳ Kunlik eslatma · {days} kun", "test": bool(test_uid)}
+        if start:   # ro'yxat yangidan sanalmaydi: qolganlar shundan keyin
+            job["failed"] = max(job["failed"], start - job["sent"] - job["blocked"])
+        self.job = job
+
+        prep_lock = asyncio.Lock()
+
+        async def prep(lang: str) -> None:
+            if lang in pics:
+                return
+            async with prep_lock:   # parallel yuborishda rasm bir marta chiziladi
+                if lang in pics:
+                    return
+                msgs[lang] = self.countdown_message(days, lang)
+                locks[lang] = asyncio.Lock()
+                try:
+                    pic = await asyncio.to_thread(self.countdown_image, days, lang)
+                except Exception:  # noqa: BLE001
+                    log.exception("Kunlik eslatma rasmi chizilmadi — matnning o'zi ketadi")
+                    pic = None
+                pics[lang] = pic
+
+        async def one(uid: int) -> str:
+            lang = i18n.norm(langs.get(uid))
+            await prep(lang)
+            text, markup = msgs[lang]
+            if isinstance(pics[lang], bytes):   # rasm bir marta yuklanadi, qolganlarga file_id
+                async with locks[lang]:
+                    if isinstance(pics[lang], bytes):
+                        self.last_photo_id = None
+                        res = await self.deliver(uid, text, markup, pics[lang])
+                        if res == "ok" and self.last_photo_id:
+                            pics[lang] = self.last_photo_id
+                        return res
+            return await self.deliver(uid, text, markup, pics[lang])
+
+        async def save(idx: int, running: bool) -> None:
+            if test_uid:
+                return
+            await self.db.set_setting("countdown_last", json.dumps(
+                {"day": today, "days": days, "total": job["total"], "sent": job["sent"], "blocked": job["blocked"],
+                 "failed": job["failed"], "idx": idx, "running": running}))
+            await self.db.set_setting("countdown_day", today)
+
+        async def progress(idx: int, res: list[str]) -> None:
+            for r in res:
+                job["sent" if r == "ok" else "blocked" if r == "blocked" else "failed"] += 1
+            if idx % (self.SEND_RATE * 5) < self.SEND_RATE or idx >= len(ids):
+                await save(idx, idx < len(ids))
 
         async def run() -> None:
-            sent = blocked = 0
-            for i, uid in enumerate(ids):
-                lang = i18n.norm(langs.get(uid))
-                if lang not in msgs:
-                    msgs[lang] = self.countdown_message(days, lang)
-                    try:
-                        pics[lang] = await asyncio.to_thread(self.countdown_image, days, lang)
-                    except Exception:  # noqa: BLE001
-                        log.exception("Kunlik eslatma rasmi chizilmadi — matnning o'zi ketadi")
-                        pics[lang] = None
-                text, markup = msgs[lang]
-                self.last_photo_id = None
-                res = await self.deliver(uid, text, markup, pics[lang])
-                if res == "ok" and isinstance(pics[lang], bytes) and self.last_photo_id:
-                    pics[lang] = self.last_photo_id
-                if i % 200 == 199:   # admin panelda jarayon ko'rinib tursin
-                    await self.db.set_setting("countdown_last", json.dumps(
-                        {"day": today, "days": days, "total": len(ids), "sent": sent + (res == "ok"),
-                         "blocked": blocked + (res == "blocked"), "running": True}))
-                sent += res == "ok"
-                blocked += res == "blocked"
-                if i % 25 == 24:
-                    await asyncio.sleep(1.1)
-            await self.db.set_setting("countdown_last", json.dumps(
-                {"day": today, "days": days, "total": len(ids), "sent": sent, "blocked": blocked}))
-            await self.log(f"⏳ <b>Kunlik eslatma</b> ({days} kun): {sent} ta yuborildi, {blocked} ta bloklagan")
+            try:
+                await save(start, True)
+                await self._pump(ids, one, progress, start)
+                await save(len(ids), False)
+                if not test_uid:
+                    await self.log(f"⏳ <b>Kunlik eslatma</b> ({days} kun): {job['sent']} ta yuborildi, "
+                                   f"{job['blocked']} ta bloklagan")
+            except Exception:  # noqa: BLE001
+                log.exception("Kunlik eslatma yuborilmadi")
+            finally:
+                job["done"] = True
 
         self._countdown_task = asyncio.create_task(run())
-        return len(ids)
+        return job
 
     async def set_support(self, username: str) -> None:
         self.support = username
@@ -707,17 +794,31 @@ class Service:
         self.job = job
         markup = self.app_kb("🎄 Archani ochish") if button else None
 
+        pic: list = [photo]
+        lock = asyncio.Lock()
+
+        async def one(uid: int) -> str:
+            if isinstance(pic[0], bytes):   # rasm bir marta yuklanadi, qolganlarga file_id
+                async with lock:
+                    if isinstance(pic[0], bytes):
+                        self.last_photo_id = None
+                        res = await self.deliver(uid, text, markup, pic[0])
+                        if res == "ok" and self.last_photo_id:
+                            pic[0] = self.last_photo_id
+                        return res
+            return await self.deliver(uid, text, markup, pic[0])
+
+        async def progress(_i: int, res: list[str]) -> None:
+            for r in res:
+                job["sent" if r == "ok" else "blocked" if r == "blocked" else "failed"] += 1
+
         async def run() -> None:
-            pic = photo
-            for i, uid in enumerate(ids):
-                self.last_photo_id = None
-                res = await self.deliver(uid, text, markup, pic)
-                if res == "ok" and pic is not None and not isinstance(pic, str) and self.last_photo_id:
-                    pic = self.last_photo_id
-                job["sent" if res == "ok" else "blocked" if res == "blocked" else "failed"] += 1
-                if i % 25 == 24:
-                    await asyncio.sleep(1.1)
-            job["done"] = True
+            try:
+                await self._pump(ids, one, progress)
+            except Exception:  # noqa: BLE001
+                log.exception("E'lon yuborishda xato")
+            finally:
+                job["done"] = True
 
         self._job_task = asyncio.create_task(run())
         return job
@@ -1417,10 +1518,6 @@ class Service:
                 await self._sweep_tick()
             except Exception:  # noqa: BLE001
                 log.exception("Blok tekshiruvi xatosi")
-            try:
-                await self.countdown_tick()
-            except Exception:  # noqa: BLE001
-                log.exception("Kunlik eslatma xatosi")
             try:
                 await self.news_auto_tick()
             except Exception:  # noqa: BLE001

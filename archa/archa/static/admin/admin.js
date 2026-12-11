@@ -312,6 +312,33 @@
 
   // =================================================== E'LON
   var SEGMENTS_HELP = { all: 'Botni ochgan hamma', owners: "O'z archasini yaratganlar", no_tree: 'Kirgan, lekin archa yaratmaganlar', empty: 'Archasiga hali hech kim tilak osmagan' };
+  function countdownCard(busy) {
+    var C = A.cd;
+    if (!C) return '';
+    if (!C.available) return '';
+    var L = C.last && C.last.day === C.today ? C.last : null;
+    var status, btn;
+    if (C.running) { status = 'Hozir yuborilmoqda — yuqorida ko\'rinib turibdi'; btn = ''; }
+    else if (C.stalled) {
+      var left = L.total - (L.idx != null ? L.idx : L.sent + L.blocked);
+      status = 'To\'xtab qolgan: ' + num(L.sent) + ' kishiga yetdi, ' + num(left) + ' kishi qoldi';
+      btn = '<button class="pill-btn" data-a="cd-send"' + (busy ? ' disabled' : '') + '>Davom ettirish · ' + num(left) + ' kishi<span class="arrow">' + I.arrow + '</span></button>';
+    } else if (L) { status = '✅ Bugun yuborilgan: ' + num(L.sent) + ' kishiga yetdi, ' + num(L.blocked) + ' bloklagan'; btn = ''; }
+    else {
+      status = 'Bugun hali yuborilmagan · ' + num(C.people) + ' kishi · ~' + Math.max(1, Math.ceil(C.people / 20 / 60)) + ' daqiqa';
+      btn = '<button class="pill-btn" data-a="cd-send"' + (busy ? ' disabled' : '') + '>Hammaga yuborish<span class="arrow">' + I.arrow + '</span></button>';
+    }
+    var plain = esc(String(C.text || '').replace(/<[^>]+>/g, '')).replace(/\n/g, '<br>');
+    return '<div class="card white" style="gap:12px">' +
+      '<div class="between"><span style="font-weight:600">⏳ Bugungi eslatma</span><span class="chip yellow">' + C.days + ' kun qoldi</span></div>' +
+      '<div class="row" style="gap:12px;align-items:flex-start">' +
+      (C.image ? '<img src="' + C.image + '" alt="" style="width:96px;height:96px;border-radius:14px;object-fit:cover;flex:none">' : '') +
+      '<div class="small" style="line-height:1.35;max-height:96px;overflow:hidden">' + plain + '</div></div>' +
+      '<div class="tiny muted">Har kim o\'z tilida oladi, rasm va «Tilak yozish» tugmalari bilan. Avtomatik ketmaydi — faqat shu yerdan.</div>' +
+      '<div class="small sub" style="font-weight:600">' + status + '</div>' + btn +
+      '<button class="soft-btn" data-a="cd-test"' + (busy ? ' disabled' : '') + '>O\'zimga sinab ko\'rish</button></div>';
+  }
+
   function screenSend() {
     var m = A.msg, job = A.job;
     var aud = A.aud ? A.aud.map(function (a) {
@@ -324,7 +351,7 @@
     }).join('') : '';
     var count = 0;
     (A.aud || []).forEach(function (a) { if (a.key === m.segment) count = a.count; });
-    var minutes = Math.max(1, Math.ceil(count / 25 / 60));
+    var minutes = Math.max(1, Math.ceil(count / 20 / 60));
     var progress = '';
     if (job) {
       var done = job.sent + job.failed + job.blocked;
@@ -337,6 +364,7 @@
     var busy = job && !job.done;
     return '<div class="screen with-nav">' + top() +
       '<h1 class="h-light" style="margin-top:6px">E\'lon</h1>' + progress +
+      countdownCard(busy) +
       '<div class="label">Kimga?</div>' + (A.aud ? '<div class="grid2">' + aud + '</div>' : loading()) +
       '<div class="label">Xabar</div>' +
       '<textarea data-m="text" rows="6" maxlength="3800" placeholder="Archangizga hali tilak osilmadimi? Havolani do\'stlaringizga yuboring…" style="' + fieldCss + '">' + esc(m.text) + '</textarea>' +
@@ -400,15 +428,6 @@
       '<div class="card white list">' + head('Archa') +
       row('Ochilish vaqti', '<input type="datetime-local" data-s="openAt" value="' + esc(T.openAt) + '" style="' + timeCss + '">', 'Toshkent vaqti bilan · tilaklar shu payt ochiladi') +
       row('Tilak qabul qilish', toggle(T.accepting, 'accept-toggle'), T.accepting ? 'Do\'stlar tilak osa oladi' : 'Vaqtincha to\'xtatilgan') +
-      row('Kunlik eslatma', toggle(T.countdown, 'countdown-toggle'), T.countdown ? 'Har kuni ' + T.countdownHour + ":00 da hammaga «Yangi yilga N kun qoldi»" : "O'chirilgan") +
-      (T.countdownLast ? row('Oxirgi eslatma', '<span class="chip bg">' + (T.countdownLast.running ? '⏳ ' : '✅ ') + T.countdownLast.sent + ' ta</span>',
-        T.countdownLast.day.split('-').reverse().slice(0, 2).join('.') + ' · ' + T.countdownLast.days + ' kun qolgandagi · ' + T.countdownLast.total + ' kishidan ' +
-        T.countdownLast.sent + ' tasiga yetdi, ' + T.countdownLast.blocked + ' tasi botni bloklagan' + (T.countdownLast.running ? ' · hali yuborilmoqda' : ''))
-        : row('Oxirgi eslatma', '<span class="chip">—</span>', T.countdownDay
-          ? T.countdownDay.split('-').reverse().slice(0, 2).join('.') + " kuni yuborilgan, lekin soni yangilanishdan oldin yozilmagan — keyingi eslatmadan boshlab shu yerda ko'rinadi"
-          : "Hali eslatma yuborilmagan — birinchisidan keyin nechta odamga yetgani shu yerda ko'rinadi")) +
-      linkRow('countdown-now', 'Bugungi eslatmani hozir yuborish', '', "Soati o'tib ketgan bo'lsa — hammaga darhol ketadi (kuniga bir marta)") +
-      (T.countdown ? row('Eslatma soati', '<input type="number" min="0" max="23" data-s="countdownHour" value="' + T.countdownHour + '" style="' + timeCss + ';width:80px">', 'Toshkent vaqti, 0–23') : '') +
       '</div>' +
       onlineCard(T.online) +
       '<div class="card white list">' + head("To'lov kartasi (chek bilan)") +
@@ -1289,6 +1308,15 @@
   function loadSettings(cb) { api('/api/admin/settings').then(function (r) { if (!r.ok) { toast(r.message); return; } A.set = r; if (cb) cb(); else rerender(); }); }
   function loadAudiences() { api('/api/admin/audiences').then(function (r) { if (r.ok) { A.aud = r.items; rerender(); } }); }
   function loadAdmins() { api('/api/admin/admins').then(function (r) { if (r.ok) { A.admins = r; rerender(); } else toast(r.message); }); }
+  function loadCountdown() { api('/api/admin/countdown').then(function (r) { if (r.ok) { A.cd = r; if (S.screen === 'send') rerender(); } }); }
+  function sendCountdown(test) {
+    api('/api/admin/countdown/send', { test: !!test }).then(function (r) {
+      if (!r.ok) { haptic('error'); toast(r.message); return; }
+      haptic('success');
+      if (test) toast("Sinov sizga yuborildi");
+      A.job = r.job; rerender(); pollJob();
+    });
+  }
   function pollJob() {
     clearTimeout(A.jobTimer);
     api('/api/admin/broadcast').then(function (r) {
@@ -1296,6 +1324,7 @@
       A.job = r.job;
       if (S.screen === 'send') rerender();
       if (r.job && !r.job.done) A.jobTimer = setTimeout(pollJob, 1500);
+      else if (r.job && r.job.kind === 'countdown' && S.screen === 'send') loadCountdown();
     });
   }
   function saveSetting(data, note) {
@@ -1316,7 +1345,7 @@
   function open(screen) {
     if (screen === 'home') { loadOverview(); }
     if (screen === 'orders') { loadOrders(); }
-    if (screen === 'send') { loadAudiences(); pollJob(); }
+    if (screen === 'send') { loadAudiences(); loadCountdown(); pollJob(); }
     if (screen === 'settings') { loadSettings(); }
     if (screen === 'wishes') { A.wishes = null; loadWishes(); }
     if (screen === 'admins') { loadAdmins(); }
@@ -1399,10 +1428,6 @@
   app.addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset.s === 'openAt' && t.value) saveSetting({ openAt: t.value }, 'Ochilish vaqti saqlandi');
-    if (t.dataset.s === 'countdownHour' && t.value !== '') {
-      var h = Math.max(0, Math.min(23, parseInt(t.value, 10) || 0));
-      saveSetting({ countdownHour: h }, 'Eslatma soati: ' + h + ':00');
-    }
   });
   app.addEventListener('input', function (e) {
     var k = e.target.dataset && e.target.dataset.g;
@@ -1536,20 +1561,12 @@
           if (y) saveSetting({ accepting: on }, on ? 'Tilak yozish yoqildi' : "Tilak yozish to'xtatildi");
         });
         break;
-      case 'countdown-now':
-        confirmBox("Bugungi «Yangi yilga N kun qoldi» eslatmasi hozir hammaga yuborilsinmi?").then(function (y) {
-          if (!y) return;
-          api('/api/admin/countdown/now', {}).then(function (res) {
-            if (!res.ok) { toast(res.message); return; }
-            haptic('success'); toast('Yuborilmoqda: ' + res.total + ' kishiga');
-          });
-        });
+      case 'cd-test':
+        sendCountdown(true);
         break;
-      case 'countdown-toggle':
-        var cd = !T.countdown;
-        confirmBox(cd ? "Har kuni hammaga «Yangi yilga N kun qoldi» eslatmasi yuborilsinmi?" : "Kunlik eslatma o'chirilsinmi?").then(function (y) {
-          if (y) saveSetting({ countdown: cd }, cd ? 'Kunlik eslatma yoqildi' : "Kunlik eslatma o'chirildi");
-        });
+      case 'cd-send':
+        var C = A.cd || {};
+        confirmBox(C.stalled ? "Bugungi eslatma to'xtagan joyidan davom ettirilsinmi?" : num(C.people || 0) + " kishiga bugungi eslatma yuborilsinmi?").then(function (y) { if (y) sendCountdown(false); });
         break;
       case 'card':
         textSheet('Karta raqami', '8600 0000 0000 0000', T.card, function (v, close) {
