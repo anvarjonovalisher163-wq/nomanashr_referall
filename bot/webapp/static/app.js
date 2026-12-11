@@ -688,7 +688,7 @@
       case 'phone': requestPhone(); break;
       case 'share': share(); break;
       case 'open-channel': openLink(S.state.me.missing[0].url); break;
-      case 'dev': openLink('https://t.me/alisherdanblog'); break;
+      case 'dev': openLink('https://t.me/alisheranvar'); break;
       case 'check-sub':
         api('/api/check-sub', {}).then(function (r) {
           if (!r.ok) { toast(r.message); return; }
