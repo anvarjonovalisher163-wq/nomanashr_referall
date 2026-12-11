@@ -292,7 +292,7 @@
         const amp = (1.6 + rand(o.id, 2) * 1.6).toFixed(2);
         const dur = (3.2 + rand(o.id, 3) * 2.2).toFixed(2);
         const ice = !o.ghost && !isRom(o.kind) && frosted(o, opened);
-        return `<button class="orn ${o.ghost ? 'ghost' : ''} ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''} ${o.premium && !view.isMine && !isRom(o.kind) ? 'prem' : ''} ${isRom(o.kind) ? 'rom k-' + o.kind : ''}" data-i="${i}" data-id="${o.id}">
+        return `<button class="orn ${o.ghost ? 'ghost' : ''} ${o.mine ? 'mine' : ''} ${justHung === o.id ? 'new' : ''} ${o.kind === 'yulduz' ? 'star' : ''} ${(o.perks || []).includes('shine') ? 'shine' : ''} ${o.premium && !view.isMine && !isRom(o.kind) ? 'prem' : ''} ${isRom(o.kind) ? 'rom k-' + o.kind : ''} ${o.premium && !o.ghost && !view.isMine ? 'big' : ''}" data-i="${i}" data-id="${o.id}">
           <span class="hang" style="--m:${(0.8 + rand(o.id, 7) * 0.4).toFixed(2)}"><span class="swing" style="--a:${amp}deg;animation-duration:${dur}s;animation-delay:-${(rand(o.id, 4) * 4).toFixed(2)}s">
             <i class="thread"></i>
             <span class="ball ${ice ? 'ice' : ''}"><img src="${IMG}ball-${o.kind}.png?v=3" alt="">${ice ? `<img class="frost" src="${IMG}ball-frost.png?v=3" alt="">` : ''}${isRom(o.kind) && !o.ghost ? romFx(o) : ''}
@@ -1525,23 +1525,25 @@
   function friendScreen() {
     const v = S.view;
     const mine = v.ornaments.some((o) => o.mine);
+    const shelf = premShelf(v);
     const el = setMain(`<div class="screen home">
       ${sceneHtml(v, S.opened, "Do'stingiz archasi", `
-        <p class="dock-note">${S.opened ? "Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak!"
+        ${shelf && !mine && !S.opened ? '' : `<p class="dock-note">${S.opened ? "Archalar ochildi — yangi tilaklar qabul qilinmaydi. Yangi yil muborak!"
           : mine ? "Yorqin porlayotgan — sizning o'yinchog'ingiz. Bosib, tilakni ko'rish yoki o'chirish mumkin."
-          : `<b>${esc(v.title)}ga yilda bir marta aytiladigan gapingizni yozing.</b> U faqat 1-yanvar 00:00 da ochiladi — unga qadar bu sir.`}</p>
-        ${!S.opened && !mine && !wantOf(v) ? suggestHtml() : ''}
+          : `<b>${esc(v.title)}ga yilda bir marta aytiladigan gapingizni yozing.</b> U faqat 1-yanvar 00:00 da ochiladi — unga qadar bu sir.`}</p>`}
+        ${!S.opened && !mine && !wantOf(v) && !shelf ? suggestHtml() : ''}
         ${!S.opened && wantOf(v) ? `<button class="want-card" data-wantpick><img src="${IMG}ball-${wantOf(v).kind}.png?v=3" alt="">
           <span><small>${esc(v.title)} xohlaydi</small><b>${esc(wantOf(v).title)}</b></span><i>${salePct() ? `<s>${kSom(wantOf(v).uzs)}</s> ` : ''}${kSom(salePrice(wantOf(v).uzs))}</i></button>` : ''}
         ${(v.reviewing || []).length && !S.opened ? `<div class="review-note"><i></i><span><b>${v.reviewing.length > 1 ? v.reviewing.length + ' ta o\'yinchog\'ingiz' : esc(v.reviewing[0])}</b> to'lovi tekshirilmoqda — tez orada archaga osiladi</span></div>` : ''}
-        <div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium o'yinchoq</span>` : ''}</div>
-        ${v.proof && v.proof.last && !S.opened ? `<p class="proof-line">Oxirgi premium o'yinchoq ${agoText(v.proof.last)} osildi</p>` : ''}
+        ${shelf || `<div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium o'yinchoq</span>` : ''}</div>
+        ${v.proof && v.proof.last && !S.opened ? `<p class="proof-line">Oxirgi premium o'yinchoq ${agoText(v.proof.last)} osildi</p>` : ''}`}
         ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<div class="dock-row"><button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>${boxCat() ? `<button class="decor-btn" data-boxsend>${icon('gift')}<span>Quti</span>${localStorage.getItem('archa-box-seen') ? '' : '<i>YANGI</i>'}</button>` : ''}</div>`}`, '', tabNav(null, false, ['tree', 'shop', 'more']))}
     </div>`);
     sceneFit(el, v);
     layoutTree(el, v);
     tickCountdown(el);
     bindBoxes(el, v);
+    bindZoom(el);
     const bs = el.querySelector('[data-boxsend]');
     if (bs) bs.onclick = () => { haptic(); localStorage.setItem('archa-box-seen', '1'); boxSheet(v); };
     el.querySelectorAll('.orn').forEach((b) => (b.onclick = () => {
@@ -1549,6 +1551,8 @@
       if (!o) return;
       haptic();
       if (o.mine && !S.opened) return myWishSheet(o);
+      const pk = o.premium && !o.mine && premOf(o.kind);
+      if (pk) return premSheet(v, pk, go);
       toast(o.mine ? 'Bu sizning o\'yinchog\'ingiz' : 'Bu tilakni faqat ' + v.title + ' o\'qiydi');
     }));
     const w = el.querySelector('[data-wish]');
@@ -1560,12 +1564,59 @@
       if (can) wishForm();
     };
     if (w) w.onclick = () => go();
+    el.querySelectorAll('[data-prem]').forEach((b) => (b.onclick = () => { const p = premOf(b.dataset.prem); if (p) premSheet(v, p, go); }));
     el.querySelectorAll('[data-sug]').forEach((b) => (b.onclick = () => { if (!w) return; haptic(); track('pick', b.dataset.sug); go(b.dataset.sug); }));
     const wp = el.querySelector('[data-wantpick]');
     if (wp && w) wp.onclick = () => { haptic(); go(wantOf(v).kind); };
     const mineBtn = el.querySelector('[data-mine]');
     if (mineBtn) mineBtn.onclick = goMine;
     bindNav(el);
+  }
+
+  // Do'st archasidagi premium o'yinchoqlar «tokchasi»: nima osilganini ko'rsatadi (kim osgani va matn — sir)
+  const premOf = (k) => ((S.catalog && S.catalog.premium) || []).find((p) => p.kind === k) || null;
+  function premCounts(v) {
+    const n = {};
+    v.ornaments.forEach((o) => { if (o.premium && !o.ghost && !o.mine && premOf(o.kind)) n[o.kind] = (n[o.kind] || 0) + 1; });
+    return n;
+  }
+  function premShelf(v) {
+    const n = premCounts(v), ks = Object.keys(n).sort((a, b) => n[b] - n[a]);
+    if (!ks.length) return '';
+    const tot = ks.reduce((x, k) => x + n[k], 0);
+    return `<div class="shelf"><div class="shelf-h"><span>✨ Bu archada <b>${tot}</b> ta premium o'yinchoq</span><em><b>${v.count}</b> tilak</em></div>
+      <div class="shelf-row">${ks.map((k) => `<button class="chip" data-prem="${k}"><img src="${IMG}ball-${k}.png?v=3" alt=""><span><small>Premium${n[k] > 1 ? ' ×' + n[k] : ''}</small><b>${esc(premOf(k).title)}</b></span></button>`).join('')}</div></div>`;
+  }
+  function premSheet(v, p, go) {
+    haptic();
+    track('shelf', p.kind);
+    const cnt = premCounts(v)[p.kind] || 0;
+    const own = (S.me.credits || {})[p.kind];
+    const cost = S.me.free ? 'tekin' : own ? `sizda bor ×${own}` : money(salePrice(p.uzs)) + " so'm";
+    const bg = sheet(`<img class="ball-big" src="${IMG}ball-${p.kind}.png?v=3" alt="">
+      <div class="center eyebrow">Premium · bu archada${cnt > 1 ? ' ×' + cnt : ''}</div>
+      <h2 class="h2 center" style="margin:4px 0 6px">${esc(p.title)}</h2>
+      <p class="muted center" style="margin:0 0 12px">${esc(p.about)}</p>
+      <p class="shelf-priv">🔒 Kim osgani va tilak matni — sir. Faqat 1-yanvar 00:00 da ${esc(v.title)} o'qiydi.</p>
+      ${window.ArchaFX ? `<button class="btn ghost small" data-fx>▶ Qanday ochilishini ko'rish</button>` : ''}
+      ${S.opened ? '' : `<button class="btn gold" style="margin-top:8px" data-hang>Men ham shuni osaman · ${cost}</button>`}`);
+    const fx = bg.querySelector('[data-fx]');
+    if (fx) fx.onclick = () => { track('preview', p.kind); const stop = ArchaFX.play(p.kind); if (stop) setTimeout(stop, 7000); };
+    const hb = bg.querySelector('[data-hang]');
+    if (hb) hb.onclick = () => { bg.remove(); track('pick', p.kind); go(p.kind); };
+  }
+  // «⤢» — archani yaqindan ko'rish: panel va menyu yashirinadi, archa butun ekranni egallaydi
+  function bindZoom(el) {
+    const sc = el.querySelector('[data-scene]');
+    if (!sc) return;
+    const b = h('<button class="zoom-btn" aria-label="Yaqindan ko\'rish">⤢</button>');
+    sc.appendChild(b);
+    b.onclick = () => {
+      haptic();
+      const on = sc.classList.toggle('full');
+      b.textContent = on ? '✕' : '⤢';
+      if (on) track('zoom');
+    };
   }
 
   function wantOf(v) {

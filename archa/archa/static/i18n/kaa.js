@@ -836,5 +836,15 @@ window.ARCHA_DICT={
 "@# · yangiliklar": "@# · jańalıqlar",
 "Savol bo'lsa — @# ga yozing": "Soraw bolsa — @# ǵa jazıń",
 "1-o'rin — barcha bezaklar, 2–3-o'rin — premium o'yinchoq": "1-orın — barlıq bezewler, 2–3-orın — premium oyınshıq",
-". Ochilganda ikki kabutar ikki chetdan uchib kelib uchrashadi.": ". Ashılǵanda eki kepter eki tárepten ushıp kelip ushırasadı."
+". Ochilganda ikki kabutar ikki chetdan uchib kelib uchrashadi.": ". Ashılǵanda eki kepter eki tárepten ushıp kelip ushırasadı.",
+"✨ Bu archada": "✨ Bul shırshada",
+"ta premium o'yinchoq": "premium oyınshıq",
+"Premium": "Premium",
+"Premium ×#": "Premium ×#",
+"Premium · bu archada": "Premium · usı shırshada",
+"Premium · bu archada ×#": "Premium · usı shırshada ×#",
+"🔒 Kim osgani va tilak matni — sir. Faqat 1-yanvar 00:00 da # o'qiydi.": "🔒 Kim ilgeni hám tilek teksti — sır. Tek # 1-yanvar 00:00 de oqıydı.",
+"Men ham shuni osaman · # so'm": "Men de usını ilemen · # som",
+"Men ham shuni osaman · tekin": "Men de usını ilemen · biypul",
+"Men ham shuni osaman · sizda bor ×#": "Men de usını ilemen · sizde bar ×#"
 };

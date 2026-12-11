@@ -1143,7 +1143,7 @@ class Api:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         body = await self._body(request)
         ev, kind = str(body.get("event", "")), str(body.get("kind", ""))
-        if ev in ("form", "pick", "preview", "story") and (not kind or kind in logic.PREMIUM_KINDS):
+        if ev in ("form", "pick", "preview", "story", "shelf", "zoom") and (not kind or kind in logic.PREMIUM_KINDS):
             await self.db.track(user.id, ev, kind, self._day())
         return ok()
 

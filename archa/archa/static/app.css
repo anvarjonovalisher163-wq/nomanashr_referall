@@ -955,3 +955,26 @@ body.tabs-on .music-btn { top: 14px; bottom: auto; right: 14px; width: 36px; hei
 .fn-row button { flex: 1; padding: 9px 8px; border-radius: 12px; font: 800 12.5px var(--sans); }
 .fn-play { background: rgba(0, 0, 0, .06); border: 1px solid rgba(0, 0, 0, .12); color: inherit; }
 .fn-go { background: var(--ruby, #b3122c); color: #fff; border: 0; }
+/* Do'st archasi: premium o'yinchoqlar biroz kattaroq va mayin nurli (qo'pol emas) */
+.orn.big .ball { scale: 1.16; transform-origin: 50% 0; }
+.orn.big .ball::before { content: ''; position: absolute; left: 50%; top: 58%; width: 140%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 224, 160, .38), rgba(255, 200, 120, .12) 45%, transparent 70%); animation: bigHalo 3.2s ease-in-out infinite; }
+@keyframes bigHalo { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .orn.big .ball::before { animation: none; } }
+/* Tokcha: bu archadagi premium o'yinchoqlar */
+.shelf { margin: 0 0 12px; }
+.shelf-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 8px; font-size: 13px; font-weight: 700; color: #fbf3e4; }
+.shelf-h b { color: #ffe39a; }
+.shelf-h em { font-style: normal; font-weight: 500; font-size: 12px; color: rgba(255, 240, 215, .6); white-space: nowrap; }
+.shelf-h em b { color: #fbf3e4; }
+.shelf-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+.shelf-row::-webkit-scrollbar { display: none; }
+.shelf .chip { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 14px; background: rgba(255, 220, 150, .09); border: 1px solid rgba(255, 220, 150, .3); color: #fbf3e4; font: inherit; text-align: left; cursor: pointer; }
+.shelf .chip img { width: 28px; height: 32px; object-fit: contain; filter: drop-shadow(0 0 5px rgba(255, 210, 140, .6)); }
+.shelf .chip span { display: flex; flex-direction: column; }
+.shelf .chip small { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #ffe39a; }
+.shelf .chip b { font-size: 13px; white-space: nowrap; }
+.shelf-priv { margin: 0 0 12px; font-size: 12.5px; line-height: 1.4; color: var(--muted, #7a6a55); text-align: center; }
+/* «⤢» yaqindan ko'rish */
+.scene > .zoom-btn { position: absolute; right: 12px; top: 12px; z-index: 30; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 220, 150, .35); background: rgba(20, 14, 10, .5); color: #fbf3e4; font-size: 19px; line-height: 1; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); cursor: pointer; }
+.scene.full .dock, .scene.full .tabbar, .scene.full .clock, .scene.full .total-pill { display: none !important; }

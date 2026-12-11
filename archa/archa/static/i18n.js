@@ -16,7 +16,7 @@
   var lang = LANGS[saved] ? saved : detect(tgCode);
   var I = (window.ArchaI18n = { lang: lang, langs: LANGS, dict: null });
   document.documentElement.lang = lang;
-  if (lang !== 'uz') document.write('<script src="/static/i18n/' + lang + '.js?v=1"><\/script>');
+  if (lang !== 'uz') document.write('<script src="/static/i18n/' + lang + '.js?v=4"><\/script>');
 
   function remember(l) { try { localStorage.setItem(LS, l); } catch (e) { /* */ } }
   function auth() {

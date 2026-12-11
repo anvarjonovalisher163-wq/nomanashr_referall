@@ -836,5 +836,15 @@ window.ARCHA_DICT={
 "@# · yangiliklar": "@# · новости",
 "Savol bo'lsa — @# ga yozing": "Есть вопрос — пишите @#",
 "1-o'rin — barcha bezaklar, 2–3-o'rin — premium o'yinchoq": "1-е место — все украшения, 2–3-е — премиум-игрушка",
-". Ochilganda ikki kabutar ikki chetdan uchib kelib uchrashadi.": ". При открытии два голубя прилетают с двух сторон и встречаются."
+". Ochilganda ikki kabutar ikki chetdan uchib kelib uchrashadi.": ". При открытии два голубя прилетают с двух сторон и встречаются.",
+"✨ Bu archada": "✨ На этой ёлке",
+"ta premium o'yinchoq": "премиум-игрушек",
+"Premium": "Премиум",
+"Premium ×#": "Премиум ×#",
+"Premium · bu archada": "Премиум · на этой ёлке",
+"Premium · bu archada ×#": "Премиум · на этой ёлке ×#",
+"🔒 Kim osgani va tilak matni — sir. Faqat 1-yanvar 00:00 da # o'qiydi.": "🔒 Кто повесил и текст пожелания — секрет. Прочитает только #, 1 января в 00:00.",
+"Men ham shuni osaman · # so'm": "Я тоже повешу такую · # сум",
+"Men ham shuni osaman · tekin": "Я тоже повешу такую · бесплатно",
+"Men ham shuni osaman · sizda bor ×#": "Я тоже повешу такую · у вас есть ×#"
 };

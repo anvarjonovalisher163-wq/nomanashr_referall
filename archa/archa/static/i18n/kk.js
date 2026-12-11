@@ -836,5 +836,15 @@ window.ARCHA_DICT={
 "@# · yangiliklar": "@# · жаңалықтар",
 "Savol bo'lsa — @# ga yozing": "Сұрақ болса — @# жазыңыз",
 "1-o'rin — barcha bezaklar, 2–3-o'rin — premium o'yinchoq": "1-орын — барлық безендірулер, 2–3-орын — премиум ойыншық",
-". Ochilganda ikki kabutar ikki chetdan uchib kelib uchrashadi.": ". Ашылғанда екі көгершін екі жақтан ұшып келіп кездеседі."
+". Ochilganda ikki kabutar ikki chetdan uchib kelib uchrashadi.": ". Ашылғанда екі көгершін екі жақтан ұшып келіп кездеседі.",
+"✨ Bu archada": "✨ Бұл шыршада",
+"ta premium o'yinchoq": "премиум ойыншық",
+"Premium": "Премиум",
+"Premium ×#": "Премиум ×#",
+"Premium · bu archada": "Премиум · осы шыршада",
+"Premium · bu archada ×#": "Премиум · осы шыршада ×#",
+"🔒 Kim osgani va tilak matni — sir. Faqat 1-yanvar 00:00 da # o'qiydi.": "🔒 Кім ілгені және тілек мәтіні — құпия. Тек # 1 қаңтар 00:00-де оқиды.",
+"Men ham shuni osaman · # so'm": "Мен де осыны ілемін · # сум",
+"Men ham shuni osaman · tekin": "Мен де осыны ілемін · тегін",
+"Men ham shuni osaman · sizda bor ×#": "Мен де осыны ілемін · сізде бар ×#"
 };
