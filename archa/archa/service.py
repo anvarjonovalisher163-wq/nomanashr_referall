@@ -436,13 +436,13 @@ class Service:
     COUNTDOWN_TIPS = 6   # i18n: cd_tip0 … cd_tip5
 
     def countdown_days(self, now: datetime | None = None) -> int:
-        """Yangi yilgacha qolgan kunlar (mahalliy sana bo'yicha)."""
+        """Yangi yilgacha qolgan to'liq kunlar, bugungisiz (11-dekabr -> 20, 31-dekabr -> 0)."""
         local = (now or datetime.now(timezone.utc)).astimezone(self.config.tz).date()
-        return (self.open_at.astimezone(self.config.tz).date() - local).days
+        return (self.open_at.astimezone(self.config.tz).date() - local).days - 1
 
     def countdown_message(self, days: int, lang: str = "uz") -> tuple[str, InlineKeyboardMarkup | None]:
         t = lambda k, **kw: i18n.t(lang, k, **kw)  # noqa: E731
-        head = t("cd_tomorrow") if days == 1 else t("cd_head", days=days)
+        head = t("cd_tomorrow") if days < 1 else t("cd_head", days=days)
         tip = t(f"cd_tip{days % self.COUNTDOWN_TIPS}")
         text = f"{head}\n\n{tip}"
         rows = []
@@ -500,7 +500,7 @@ class Service:
         if self.opened():
             return "Archalar allaqachon ochilgan."
         days = self.countdown_days()
-        if days < 1:
+        if days < 0:
             return "Yangi yil keldi — eslatma kerak emas."
         if self.job and not self.job["done"]:
             return "Boshqa yuborish hali tugamagan."

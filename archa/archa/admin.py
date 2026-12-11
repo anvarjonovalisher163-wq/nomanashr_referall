@@ -810,7 +810,7 @@ class AdminApi:
         s = self.svc
         days = s.countdown_days()
         st = await s.countdown_status()
-        if s.opened() or days < 1:
+        if s.opened() or days < 0:
             return ok(days=days, available=False, **st)
         text, _ = s.countdown_message(days)
         try:

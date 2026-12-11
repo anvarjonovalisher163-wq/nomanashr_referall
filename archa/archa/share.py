@@ -312,12 +312,12 @@ def render_countdown(bg_path: Path, layout: str, days: int, bot: str, lang: str 
         d.text(((w - d.textlength(s, font=font)) / 2, yy), s, font=font, fill=fill)
 
     fc = _f("Manrope_800ExtraBold.ttf", 40)
-    chip = t("cd_until") if days > 1 else t("img_year")
+    chip = t("cd_until") if days >= 1 else t("img_year")
     center(150, chip, fc, GOLD)
     cw = d.textlength(chip, font=fc)
     d.line([((w - cw) / 2 - 110, 175), ((w - cw) / 2 - 30, 175)], fill=GOLD, width=3)
     d.line([((w + cw) / 2 + 30, 175), ((w + cw) / 2 + 110, 175)], fill=GOLD, width=3)
-    if days > 1:
+    if days >= 1:
         num = str(days)
         size = 400
         while d.textlength(num, font=_f("Fraunces_600SemiBold.ttf", size)) > w - 200:
