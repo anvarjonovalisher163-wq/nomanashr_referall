@@ -2060,3 +2060,51 @@ def test_visited_trees():
         finally:
             await db.close()
     asyncio.run(run())
+
+
+def test_channel_gate_limit():
+    """Majburiy kanal: a'zo bo'lmagan → a'zo bo'lgan odam bir marta sanaladi; limitga yetsa kanal chiqadi."""
+    from types import SimpleNamespace
+
+    class FakeBot:
+        def __init__(self):
+            self.members: set[int] = set()
+
+        async def get_chat_member(self, ref, uid):
+            return SimpleNamespace(status="member" if uid in self.members else "left")
+
+        async def get_chat(self, ref):
+            return SimpleNamespace(title="Kanal", username=ref.lstrip("@"), invite_link=None)
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        try:
+            bot = FakeBot()
+            svc = Service(bot, db, config, "test_bot")
+            ref = "@gate_test"
+            await svc.channel_added(ref)
+            await svc.set_channels((ref,))
+            await svc.set_channel_limit(ref, 2)
+            bot.members.add(9201)                       # oldindan a'zo — sanalmaydi
+            assert await svc.missing_channels(9201, fresh=True) == []
+            assert len(await svc.missing_channels(9202, fresh=True)) == 1
+            bot.members.add(9202)
+            assert await svc.missing_channels(9202, fresh=True) == []
+            assert await svc.missing_channels(9202, fresh=True) == []   # ikkinchi marta sanalmaydi
+            st = await svc.channel_stats(ref)
+            assert st["passed"] == 1 and st["today"] == 1 and st["limit"] == 2
+            await svc.missing_channels(9203, fresh=True)
+            bot.members.add(9203)
+            await svc.missing_channels(9203, fresh=True)
+            assert ref not in svc.channel_refs
+            assert svc.ch_stopped[0]["ref"] == ref and svc.ch_stopped[0]["n"] == 2
+            await svc.channel_added(ref)                # qayta qo'shilsa noldan
+            assert (await svc.channel_stats(ref))["passed"] == 0
+        finally:
+            await db.set_setting("channels", "")
+            await db.set_setting("ch_meta", "{}")
+            await db.set_setting("ch_stopped", "[]")
+            await db.close()
+    asyncio.run(run())

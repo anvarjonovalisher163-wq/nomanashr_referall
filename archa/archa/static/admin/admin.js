@@ -416,12 +416,28 @@
         '<span class="tiny" style="display:block;font-weight:700">' + som(b.uzs) + (save > 0 ? ' · ' + som(save) + ' tejaladi' : '') + '</span></button>' + delBtn('bundle-del', 'data-i="' + i + '"') + '</div>';
     }).join('');
     var channels = T.channels.length ? T.channels.map(function (c) {
-      return '<div class="lrow"><span class="ico lg mint">' + I.speaker + '</span>' +
+      var lim = c.limit || 0, done = c.passed || 0;
+      var sd = new Date(new Date(c.since).getTime() + 5 * 3600000);
+      var since = isNaN(sd) ? '' : sd.getUTCDate() + '-' + MONTHS[sd.getUTCMonth()] + 'dan beri';
+      return '<div class="chrow">' +
+        '<div class="lrow"><span class="ico lg mint">' + I.speaker + '</span>' +
         '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.title) + '</span>' +
         '<span class="tiny muted">' + esc(c.ref) + '</span></span>' +
         (c.admin === false ? '<span class="chip pink">Bot admin emas</span>' : c.admin ? '<span class="chip mint">Bot admin</span>' : '') +
-        delBtn('ch-del', 'data-ref="' + esc(c.ref) + '"') + '</div>';
+        delBtn('ch-del', 'data-ref="' + esc(c.ref) + '"') + '</div>' +
+        (lim ? '<div class="chbar"><i style="width:' + Math.min(100, pct(done, lim)) + '%"></i></div>' : '') +
+        '<div class="between" style="gap:8px;flex-wrap:wrap"><span><b class="num-light" style="font-size:22px">' + num(done) + '</b> <span class="muted small">' +
+        (lim ? '/ ' + num(lim) + " o'tdi" : "kishi o'tdi") + '</span></span>' +
+        '<span class="tiny muted">bugun <b style="color:var(--ink)">+' + num(c.today || 0) + '</b>' + (since ? ' · ' + since : '') + '</span></div>' +
+        '<div><button class="chlim" data-a="ch-limit" data-ref="' + esc(c.ref) + '" data-limit="' + lim + '" data-done="' + done + '">🎯 ' +
+        (lim ? 'Limit: ' + num(lim) + ' · ' + num(Math.max(0, lim - done)) + ' qoldi' : "Limit qo'yish") + '</button></div></div>';
     }).join('') : '<div class="small muted" style="padding:10px 0">Majburiy kanal yo\'q — hamma darhol foydalana oladi.</div>';
+    if (T.chStopped && T.chStopped.length) {
+      channels += '<div style="padding:12px 0 4px"><div class="tiny muted" style="font-weight:700;letter-spacing:.06em;margin-bottom:6px">LIMITGA YETIB TO\'XTAGANLAR</div>' +
+        T.chStopped.map(function (x) {
+          return '<div class="between small" style="gap:8px;padding:3px 0"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>' + esc(x.ref) + '</b> <span class="muted">· ' + num(x.n) + ' / ' + num(x.limit) + '</span></span><span class="tiny muted" style="flex:none">' + when(x.at) + '</span></div>';
+        }).join('') + '</div>';
+    }
     var mu = T.music;
     var music = '<div class="card white list">' + head('Fon musiqasi') +
       row('Musiqa', toggle(mu.on, 'music-toggle'), mu.file ? (mu.on ? (mu.tracks.length > 1 ? "Har ochilganda boshqa qo'shiq yangraydi" : "Har ochilganda boshqa joyidan boshlanadi") : "O'chirilgan") : 'Fayl yuklanmagan') +
@@ -1005,6 +1021,45 @@
       '</div>';
     if (W) out += '<button class="soft-btn" data-a="go-wishes">Tilaklarni ko\'rish va yashirish</button>';
     return out + '</div>';
+  }
+  function limitSheet(ref, cur, done) {
+    var PRE = [1000, 2000, 5000, 10000];
+    var bg = sheet('<div style="font-size:24px;font-weight:500">Stop-limit</div>' +
+      '<div class="small muted" style="margin-top:-6px">' + esc(ref) + ' — shuncha odam o\'tgach, majburiy obuna o\'zi to\'xtaydi. Hozir: ' + num(done) + ' kishi o\'tgan.</div>' +
+      '<div class="lbl">Necha kishi</div><div class="inp-big"><input data-f="limit" inputmode="numeric" placeholder="Masalan 3 500" autocomplete="off" value="' + (cur ? num(cur) : '') + '"><small>kishi</small></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap">' + PRE.map(function (v) { return '<button class="tab" data-v="' + v + '">' + num(v) + '</button>'; }).join('') +
+      '<button class="tab" data-v="0">Limitsiz</button></div>' + saveBtns,
+    function (e, el, close) {
+      var inp = el.querySelector('[data-f="limit"]');
+      var b = e.target.closest('[data-v]');
+      if (b) { inp.value = +b.dataset.v ? num(b.dataset.v) : ''; sync(); return; }
+      if (!e.target.closest('[data-save]')) return;
+      var v = +(inp.value || '').replace(/\D/g, '') || 0;
+      if (v && v <= done) {
+        confirmBox(num(done) + ' kishi allaqachon o\'tgan — kanal hozir majburiydan chiqadi. Davom etilsinmi?').then(function (y) { if (y) save(v); });
+        return;
+      }
+      save(v);
+    });
+    function save(v) {
+      api('/api/admin/channel/limit', { ref: ref, limit: v }).then(function (r) {
+        if (!r.ok) { haptic('error'); toast(r.message); return; }
+        haptic('success'); bg.remove();
+        toast(r.stopped ? "Limitga yetgan — kanal majburiydan chiqarildi" : v ? 'Limit: ' + num(v) + ' kishi' : 'Limit olib tashlandi');
+        loadSettings();
+      });
+    }
+    var inp = bg.querySelector('[data-f="limit"]');
+    function sync() {
+      var v = +(inp.value || '').replace(/\D/g, '') || 0;
+      bg.querySelectorAll('[data-v]').forEach(function (x) { x.classList.toggle('on', +x.dataset.v === v); });
+    }
+    inp.addEventListener('input', function () {
+      var d = inp.value.replace(/\D/g, '').slice(0, 8);
+      inp.value = d ? num(+d) : '';
+      sync();
+    });
+    sync();
   }
   function expenseSheet() {
     var st = { cat: 'reklama', when: 'today' };
@@ -1750,6 +1805,9 @@
             close(); toast("Qo'shildi: " + r.title); loadSettings();
           });
         });
+        break;
+      case 'ch-limit':
+        limitSheet(el.dataset.ref, +el.dataset.limit, +el.dataset.done);
         break;
       case 'ch-del':
         confirmBox('Kanal majburiy obunadan olib tashlansinmi?').then(function (y) {

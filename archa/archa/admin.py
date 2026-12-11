@@ -93,6 +93,7 @@ class AdminApi:
         r.add_post("/api/admin/settings", self.save_settings)
         r.add_post("/api/admin/channel", self.add_channel)
         r.add_post("/api/admin/channel/delete", self.del_channel)
+        r.add_post("/api/admin/channel/limit", self.channel_limit)
         r.add_post("/api/admin/pack", self.add_pack)
         r.add_post("/api/admin/pack/delete", self.del_pack)
         r.add_post("/api/admin/bundles", self.save_bundles)
@@ -375,11 +376,12 @@ class AdminApi:
         s = self.svc
         channels = []
         for ch in await s.channels():
-            channels.append({"ref": ch.ref, "title": ch.title, "url": ch.url, "admin": await self._bot_admin(ch.ref)})
+            channels.append({"ref": ch.ref, "title": ch.title, "url": ch.url, "admin": await self._bot_admin(ch.ref),
+                             **await s.channel_stats(ch.ref)})
         local = s.open_at.astimezone(s.config.tz)
         return ok(
             card=s.card_number, holder=s.card_holder, cardType=s.card_type, cardBrand=s.card_brand(),
-            channels=channels,
+            channels=channels, chStopped=s.ch_stopped,
             online={"click": self.web.pay.click_on, "payme": self.web.pay.payme_on,
                     "test": s.config.payme_test, "base": s.config.webapp_url},
             prices=[{"kind": k, "title": logic.PREMIUM_TITLES[k], "stars": s.prices[k].stars, "uzs": s.prices[k].uzs}
@@ -572,8 +574,31 @@ class AdminApi:
                 return fail("Kanal topilmadi. Botni kanalga admin qilib qo'shing va qayta urining.")
             if not await self._bot_admin(ref):
                 return fail("Bot kanalda admin emas — obunani tekshirib bo'lmaydi. Avval botni admin qiling.")
+        await self.svc.channel_added(ref)
         await self.svc.set_channels(self.svc.channel_refs + (ref,))
         return ok(title=title)
+
+    async def channel_limit(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        b = await self.web._body(request)
+        ref = str(b.get("ref", ""))
+        if ref not in self.svc.channel_refs:
+            return fail("Kanal topilmadi.")
+        try:
+            limit = int(str(b.get("limit") or 0).replace(" ", ""))
+        except ValueError:
+            return fail("Limit son bo'lsin.")
+        if not 0 <= limit <= 10_000_000:
+            return fail("Limit 0 dan 10 000 000 gacha bo'lsin.")
+        await self.svc.set_channel_limit(ref, limit)
+        st = await self.svc.channel_stats(ref)
+        if limit and st["passed"] >= limit:
+            ch = next((c for c in await self.svc.channels() if c.ref == ref), None)
+            if ch:
+                await self.svc.stop_channel(ch, st["passed"], limit)
+                return ok(stopped=True)
+        return ok()
 
     async def del_channel(self, request: web.Request) -> web.Response:
         if not await self._who(request):

@@ -238,3 +238,8 @@ svg { display: block; flex-shrink: 0; }
 /* «Hozir onlayn» nuqtasi */
 @keyframes odot { 0% { box-shadow: 0 0 0 0 rgba(52,168,83,.55); } 70% { box-shadow: 0 0 0 9px rgba(52,168,83,0); } 100% { box-shadow: 0 0 0 0 rgba(52,168,83,0); } }
 .odot { width: 9px; height: 9px; border-radius: 50%; background: #34A853; animation: odot 1.8s infinite; display: inline-block; flex: none; }
+.chrow { display:flex; flex-direction:column; gap:9px; padding:4px 0 12px; border-bottom:1px solid var(--line, rgba(0,0,0,.06)); }
+.chrow .lrow { border-bottom:0; }
+.chbar { height:10px; border-radius:99px; background:var(--bg); overflow:hidden; }
+.chbar i { display:block; height:100%; background:linear-gradient(90deg,#9cc98a,#5f9c52); border-radius:99px; }
+.chlim { border:0; background:var(--bg); color:var(--ink); padding:8px 12px; border-radius:99px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }

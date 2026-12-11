@@ -204,6 +204,16 @@ CREATE TABLE IF NOT EXISTS visits (
     at         TEXT NOT NULL,
     PRIMARY KEY (viewer_id, owner_id)
 );
+
+-- Majburiy kanal: tekshiruvda a'zo bo'lmagan (passed=0) va keyin a'zo bo'lgan (passed=1) foydalanuvchilar
+CREATE TABLE IF NOT EXISTS gate (
+    ref        TEXT NOT NULL,
+    user_id    INTEGER NOT NULL,
+    passed     INTEGER NOT NULL DEFAULT 0,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (ref, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_gate_passed ON gate (ref, passed, at);
 """
 
 
@@ -431,6 +441,29 @@ class Database:
         await self.conn.execute(
             "INSERT INTO visits (viewer_id, owner_id, at) VALUES (?, ?, ?) "
             "ON CONFLICT(viewer_id, owner_id) DO UPDATE SET at = excluded.at", (viewer_id, owner_id, now_iso()))
+        await self.conn.commit()
+
+    # ------------------------------------------------------- majburiy kanal hisobi
+    async def gate_missing(self, ref: str, user_id: int) -> None:
+        await self.conn.execute("INSERT OR IGNORE INTO gate (ref, user_id, passed, at) VALUES (?, ?, 0, ?)",
+                                (ref, user_id, now_iso()))
+        await self.conn.commit()
+
+    async def gate_pass(self, ref: str, user_id: int) -> bool:
+        """Oldin a'zo bo'lmagan foydalanuvchi endi a'zo — True (bir marta sanaladi)."""
+        cur = await self.conn.execute("UPDATE gate SET passed = 1, at = ? WHERE ref = ? AND user_id = ? AND passed = 0",
+                                      (now_iso(), ref, user_id))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def gate_pending(self) -> list[aiosqlite.Row]:
+        return await self._all("SELECT ref, user_id FROM gate WHERE passed = 0")
+
+    async def gate_count(self, ref: str, since: str = "") -> int:
+        return await self._scalar("SELECT COUNT(*) FROM gate WHERE ref = ? AND passed = 1 AND at >= ?", ref, since)
+
+    async def gate_reset(self, ref: str) -> None:
+        await self.conn.execute("DELETE FROM gate WHERE ref = ?", (ref,))
         await self.conn.commit()
 
     async def visited_trees(self, viewer_id: int, limit: int = 40) -> list[aiosqlite.Row]:

@@ -123,6 +123,10 @@ class Service:
         self.on_hist: list[int] = []        # oxirgi 60 daqiqa, har daqiqada bitta qiymat
         self.on_peak: dict = {}             # {day, n, at} — bugungi eng yuqori (bazada ham)
         self._channels: list[Channel] | None = None
+        # Majburiy kanal hisobi: {ref: {"limit": n, "since": iso}}; to'xtaganlar ro'yxati
+        self.ch_meta: dict[str, dict] = {}
+        self.ch_stopped: list[dict] = []
+        self._gate: set[tuple[str, int]] | None = None   # a'zo bo'lmagani ko'rilgan (ref, user) — xotirada
         # Admin panelidan o'zgaradigan sozlamalar (.env dagilar boshlang'ich qiymat)
         self.payments = None   # web.py ulaydi (Click/Payme havolalari)
         self.card_number = config.card_number
@@ -181,6 +185,10 @@ class Service:
             self.theme_pct = {k: int(x) for k, x in json.loads(v).items() if k in ("tree", "bg", "all")}
         if (v := await g("channels", None)) is not None:
             self.channel_refs = _split_channels(v)
+        if v := await g("ch_meta", None):
+            self.ch_meta = json.loads(v)
+        if v := await g("ch_stopped", None):
+            self.ch_stopped = json.loads(v)
         # archa narxlari sig'im bilan birga yangilandi (2-avlod): eski saqlangan archa narxlari bir marta tashlanadi
         trees_v2 = await g("tree_prices", "") == "2"
         if v := await g("prices", None):
@@ -878,6 +886,9 @@ class Service:
                 member.status == ChatMemberStatus.RESTRICTED and not getattr(member, "is_member", True)
             ):
                 missing.append(ch)
+                await self._gate_missing(ch.ref, user_id)
+            else:
+                await self._gate_pass(ch, user_id)
         if missing:
             self._sub_cache.pop(user_id, None)
         else:
@@ -889,6 +900,82 @@ class Service:
                 await self.db.set_subscribed(user_id, True)
                 await self._notify_referrer(user)
         return missing
+
+    # ------------------------------------------------- majburiy kanal hisobi
+    async def _gate_load(self) -> set[tuple[str, int]]:
+        if self._gate is None:
+            self._gate = {(r["ref"], r["user_id"]) for r in await self.db.gate_pending()}
+            # eski kanallar: hisob shu yangilanishdan boshlanadi
+            new = [r for r in self.channel_refs if not self.ch_meta.get(r, {}).get("since")]
+            for r in new:
+                self.ch_meta.setdefault(r, {"limit": 0})["since"] = _now()
+            if new:
+                await self._save_ch_meta()
+        return self._gate
+
+    async def _gate_missing(self, ref: str, user_id: int) -> None:
+        gate = await self._gate_load()
+        if (ref, user_id) not in gate:
+            gate.add((ref, user_id))
+            await self.db.gate_missing(ref, user_id)
+
+    async def _gate_pass(self, ch: Channel, user_id: int) -> None:
+        """Oldin a'zo bo'lmagan odam endi a'zo — «o'tdi» +1; limitga yetsa kanal majburiydan chiqadi."""
+        gate = await self._gate_load()
+        if (ch.ref, user_id) not in gate:
+            return
+        gate.discard((ch.ref, user_id))
+        if not await self.db.gate_pass(ch.ref, user_id):
+            return
+        limit = int(self.ch_meta.get(ch.ref, {}).get("limit") or 0)
+        if limit and ch.ref in self.channel_refs:
+            n = await self.db.gate_count(ch.ref, self.ch_since(ch.ref))
+            if n >= limit:
+                await self.stop_channel(ch, n, limit)
+
+    def ch_since(self, ref: str) -> str:
+        return self.ch_meta.get(ref, {}).get("since") or ""
+
+    async def _save_ch_meta(self) -> None:
+        await self.db.set_setting("ch_meta", json.dumps(self.ch_meta))
+
+    async def channel_added(self, ref: str) -> None:
+        """Yangi qo'shilgan kanal hisobi noldan boshlanadi."""
+        self.ch_meta[ref] = {"limit": int(self.ch_meta.get(ref, {}).get("limit") or 0), "since": _now()}
+        await self.db.gate_reset(ref)
+        if self._gate is not None:
+            self._gate = {k for k in self._gate if k[0] != ref}
+        await self._save_ch_meta()
+
+    async def set_channel_limit(self, ref: str, limit: int) -> None:
+        meta = self.ch_meta.setdefault(ref, {})
+        meta["limit"] = max(0, int(limit))
+        meta.setdefault("since", _now())
+        await self._save_ch_meta()
+
+    async def channel_stats(self, ref: str) -> dict:
+        meta = self.ch_meta.get(ref)
+        if meta is None or not meta.get("since"):
+            # eski kanal: hisob shu yangilanishdan boshlanadi
+            meta = self.ch_meta.setdefault(ref, {})
+            meta["since"] = _now()
+            meta.setdefault("limit", 0)
+            await self._save_ch_meta()
+        from archa.db import _day_start
+        since = meta["since"]
+        return {"passed": await self.db.gate_count(ref, since),
+                "today": await self.db.gate_count(ref, max(since, _day_start())),
+                "limit": int(meta.get("limit") or 0), "since": since}
+
+    async def stop_channel(self, ch: Channel, n: int, limit: int) -> None:
+        await self.set_channels(tuple(c for c in self.channel_refs if c != ch.ref))
+        self.ch_stopped = [x for x in self.ch_stopped if x.get("ref") != ch.ref]
+        self.ch_stopped.insert(0, {"ref": ch.ref, "title": ch.title, "n": n, "limit": limit, "at": _now()})
+        self.ch_stopped = self.ch_stopped[:10]
+        await self.db.set_setting("ch_stopped", json.dumps(self.ch_stopped))
+        log.info("Majburiy kanal limitga yetdi: %s (%s/%s)", ch.ref, n, limit)
+        await self.log(f"📢 {html.escape(ch.title)} ({html.escape(ch.ref)}) — {n} kishi o'tdi, "
+                       f"limit {limit}. Majburiy obuna to'xtatildi.")
 
     # -------------------------------------------------------- do'st chaqirish
     async def set_ref_goal(self, goal: int) -> None:
