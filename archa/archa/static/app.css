@@ -1212,3 +1212,36 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .ref-strip > svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
 .ref-strip.ready { border-color: rgba(241,211,145,.45); background: rgba(241,211,145,.1); }
 .ref-strip.ready .rs-t b { color: var(--gold); }
+
+/* tabrik qutisi ichida: surat va ovozli tabrik */
+.tq-chips .tq-pick { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 99px; background: rgba(255, 255, 255, .07);
+  color: #f3e9dc; font: 700 12.5px Manrope, system-ui, sans-serif; cursor: pointer; }
+.tq-media { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.tq-mph { position: relative; }
+.tq-mph img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; display: block; border: 2px solid #E9CC88; }
+.tq-mau { position: relative; flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 4px; }
+.tq-mau span { font: 700 12px Manrope, system-ui, sans-serif; color: #E9CC88; }
+.tq-mau audio { width: 100%; height: 36px; }
+.tq-media .x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #2a1d08; color: #E9CC88; font-size: 11px; cursor: pointer; }
+.tq-inside { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 12px 0; }
+.tq-photo { width: 86px; height: 96px; flex: none; padding: 5px 5px 14px; background: #fbf6ec; border-radius: 4px; transform: rotate(-4deg);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: center; cursor: zoom-in; box-sizing: border-box; }
+.tq-photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 2px; }
+.tq-photo .spinner { width: 20px; height: 20px; }
+.tq-photo.big { position: fixed; z-index: 30; left: 50%; top: 50%; width: min(86vw, 360px); height: auto; aspect-ratio: auto; padding: 8px 8px 26px;
+  transform: translate(-50%, -50%) rotate(-2deg); cursor: zoom-out; box-shadow: 0 0 0 100vmax rgba(10, 10, 20, .6), 0 20px 50px rgba(0, 0, 0, .5); }
+.tq-photo.big img { height: auto; max-height: 70vh; }
+.tq-voice { display: flex; align-items: center; gap: 10px; padding: 9px 14px 9px 9px; border-radius: 99px; border: 1px solid rgba(233, 204, 136, .5);
+  background: rgba(233, 204, 136, .14); color: #f3e9dc; cursor: pointer; text-align: left; min-width: 0; }
+.tq-voice:disabled { opacity: .6; }
+.tq-voice i { width: 34px; height: 34px; flex: none; border-radius: 50%; background: linear-gradient(#f6dc9a, #d9a94a); color: #3a2508;
+  font: 800 12px Manrope, system-ui, sans-serif; font-style: normal; display: flex; align-items: center; justify-content: center; }
+.tq-voice b { display: block; font: 700 13px Manrope, system-ui, sans-serif; }
+.tq-voice small { display: block; font-size: 11px; color: #e3cfa2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.tq-wave { display: flex; gap: 2px; align-items: center; height: 22px; font-style: normal; }
+.tq-wave u { width: 3px; height: 30%; border-radius: 2px; background: #E9CC88; opacity: .7; }
+.tq-wave u:nth-child(3n) { height: 70%; } .tq-wave u:nth-child(4n+1) { height: 50%; } .tq-wave u:nth-child(5n+2) { height: 90%; }
+.tq-voice.play .tq-wave u { animation: tq-wave .7s ease-in-out infinite alternate; }
+.tq-voice.play .tq-wave u:nth-child(2n) { animation-delay: -.35s; } .tq-voice.play .tq-wave u:nth-child(3n) { animation-delay: -.2s; }
+@keyframes tq-wave { from { transform: scaleY(.35); } to { transform: scaleY(1.15); } }
+@media (prefers-reduced-motion: reduce) { .tq-voice.play .tq-wave u { animation: none; } }

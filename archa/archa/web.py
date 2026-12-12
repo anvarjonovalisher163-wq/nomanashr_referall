@@ -131,6 +131,7 @@ class Api:
         app.router.add_post("/api/card", self.card_create)
         app.router.add_post("/api/card/open", self.card_open)
         app.router.add_post("/api/card/toy", self.card_toy)
+        app.router.add_get("/api/card/media/{what:audio|photo}", self.card_media)
         app.router.add_get("/api/cards", self.cards_mine)
         app.router.add_get("/api/promo", self.promo_state)
         app.router.add_post("/api/promo", self.promo_claim)
@@ -971,14 +972,22 @@ class Api:
             box = logic.CARD_BOXES[0]
         if box not in logic.CARD_FREE_BOXES and not await self._frames_open(user.id):
             return fail("locked", "Bu quti premium.")
+        audio, photo = str(body.get("audio") or "") or None, str(body.get("photo") or "") or None
+        if audio or photo:   # ovozli tabrik va surat — premium
+            if not await self._frames_open(user.id):
+                return fail("locked", "Ovozli tabrik va surat — premium.")
+            if (audio and not (self._media_ok(audio, user.id) and audio.rsplit(".", 1)[1] in ("mp3", "m4a", "ogg", "webm"))) \
+                    or (photo and not (self._media_ok(photo, user.id) and photo.rsplit(".", 1)[1] in ("jpg", "png", "webp"))):
+                return fail("media", "Fayl topilmadi — qayta yuklang.")
         toy = str(body.get("toy") or "") or None
         if toy and (mode != "one" or not await self.db.use_credit(user.id, toy)):
             return fail("toy", "Hisobingizda bunday o'yinchoq yo'q.")
         code = "q" + secrets.token_hex(4)
-        await self.db.card_create(code, user.id, mode, to_name, tpl, text, box, toy)
+        await self.db.card_create(code, user.id, mode, to_name, tpl, text, box, toy, audio, photo)
         await self.svc.log(f"🎁 <b>Tabrik qutisi:</b> {await self.svc.who(user.id)} — "
                            + (f"«{html.escape(to_name)}» uchun" if mode == "one" else "hammaga")
-                           + (f" · ichida {logic.PREMIUM_TITLES.get(toy, toy)}" if toy else ""))
+                           + (f" · ichida {logic.PREMIUM_TITLES.get(toy, toy)}" if toy else "")
+                           + (" · 🎙 ovoz" if audio else "") + (" · 📸 surat" if photo else ""))
         return ok(code=code, link=self.svc.gift_link(code), credits=await self.db.credits(user.id))
 
     async def card_state(self, request: web.Request) -> web.Response:
@@ -994,7 +1003,8 @@ class Api:
                     to=card["to_name"], tpl=card["tpl"], text=card["text"], box=card["box"], mine=mine,
                     opened=await self.db.card_opened(code, user.id), toy=card["toy_kind"],
                     toyFree=bool(card["toy_kind"]) and card["toy_taken_by"] is None,
-                    toyMine=card["toy_taken_by"] == user.id, tree=bool(await self.db.get_tree(user.id)))
+                    toyMine=card["toy_taken_by"] == user.id, tree=bool(await self.db.get_tree(user.id)),
+                    audio=bool(card["audio"]), photo=bool(card["photo"]))
         if mine:
             data["stats"] = await self.db.card_totals(code)
             data["link"] = self.svc.gift_link(code)
@@ -1017,6 +1027,27 @@ class Api:
         if card["owner_id"] != user.id:
             await self.db.card_open(code, user.id, name)
         return ok(name=name)
+
+    async def card_media(self, request: web.Request) -> web.StreamResponse:
+        """Quti ichidagi ovozli tabrik / surat: egasi yoki qutini ochgan odam ko'radi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        code = self._card_code(request.query.get("code"))
+        card = await self.db.card(code) if code else None
+        what = request.match_info["what"]
+        name = card[what] if card else None
+        if not name or not (card["owner_id"] == user.id or await self.db.card_opened(code, user.id)
+                            or self.svc.is_admin(user.id)):
+            return fail("file", "Topilmadi.", status=404)
+        path = self._media_dir() / name
+        if not path.is_file():
+            return fail("file", "Topilmadi.", status=404)
+        headers = {"Cache-Control": "private, max-age=3600"}
+        if what == "audio":
+            path = await to_mp3(path)
+            headers["Content-Type"] = AUDIO_TYPES.get(path.suffix, "audio/mpeg")
+        return web.FileResponse(path, headers=headers)
 
     async def card_toy(self, request: web.Request) -> web.Response:
         user = await self._user(request)

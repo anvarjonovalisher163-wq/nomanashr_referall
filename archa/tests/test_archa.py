@@ -2280,6 +2280,28 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 assert (await (await post(8, "/api/card/open", {"code": code2})).json())["ok"]
                 assert (await (await post(8, "/api/card/toy", {"code": code2})).json())["code"] == "taken"
                 assert (await (await c.get("/api/card?code=zz", headers=H(8))).json())["code"] == "none"
+                # quti ichida ovozli tabrik va surat — premium; faqat egasi va ochgan odam oladi
+                f = FormData()
+                f.add_field("type", "photo")
+                f.add_field("file", b"\xff\xd8\xff" + b"\0" * 200, filename="s.jpg", content_type="image/jpeg")
+                ph = (await (await c.post("/api/media", data=f, headers=H(7))).json())["id"]
+                f = FormData()
+                f.add_field("type", "audio")
+                f.add_field("file", b"ID3" + b"\0" * 300, filename="o.mp3")
+                au = (await (await c.post("/api/media", data=f, headers=H(7))).json())["id"]
+                cm = {"mode": "all", "tpl": "oila", "box": "konvert", "photo": ph, "audio": au}
+                assert (await (await post(7, "/api/card", cm)).json())["code"] == "locked"
+                await db.conn.execute("INSERT INTO orders (buyer_id,owner_id,kind,method,amount,status,draft,created_at) "
+                                      "VALUES (7,7,'kristall','card',5000,'paid','{}',datetime('now'))")
+                await db.conn.commit()
+                assert (await (await post(7, "/api/card", {**cm, "photo": au})).json())["code"] == "media"
+                code3 = (await (await post(7, "/api/card", cm)).json())["code"]
+                st = await (await c.get(f"/api/card?code={code3}", headers=H(8))).json()
+                assert st["photo"] and st["audio"]
+                assert (await c.get(f"/api/card/media/photo?code={code3}", headers=H(8))).status == 404
+                await post(8, "/api/card/open", {"code": code3, "name": "Dilnoza"})
+                assert (await c.get(f"/api/card/media/photo?code={code3}", headers=H(8))).status == 200
+                assert (await c.get(f"/api/card/media/audio?code={code3}", headers=H(7))).status == 200
         finally:
             await db.close()
 

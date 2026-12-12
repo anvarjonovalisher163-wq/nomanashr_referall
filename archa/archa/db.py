@@ -297,6 +297,10 @@ class Database:
         for col in ("guess_tries", "guessed", "notified", "pick", "reply_of"):
             if col not in wcols:
                 await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
+        ccols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(cards)")).fetchall()}
+        for col in ("audio", "photo"):   # tabrik qutisi ichidagi ovozli tabrik / surat (media fayl nomi)
+            if col not in ccols:
+                await self._conn.execute(f"ALTER TABLE cards ADD COLUMN {col} TEXT")
         ucols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(users)")).fetchall()}
         if "region" not in ucols:   # viloyatlar bellashuvi (logic.REGIONS kaliti)
             await self._conn.execute("ALTER TABLE users ADD COLUMN region TEXT")
@@ -860,10 +864,11 @@ class Database:
 
     # ------------------------------------------------------------ tabrik qutisi
     async def card_create(self, code: str, owner_id: int, mode: str, to_name: str, tpl: str, text: str,
-                          box: str, toy_kind: str | None) -> None:
+                          box: str, toy_kind: str | None, audio: str | None = None, photo: str | None = None) -> None:
         await self.conn.execute(
-            "INSERT INTO cards (code, owner_id, mode, to_name, tpl, text, box, toy_kind, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (code, owner_id, mode, to_name, tpl, text, box, toy_kind, now_iso()))
+            "INSERT INTO cards (code, owner_id, mode, to_name, tpl, text, box, toy_kind, audio, photo, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (code, owner_id, mode, to_name, tpl, text, box, toy_kind, audio, photo, now_iso()))
         await self.conn.commit()
 
     async def card(self, code: str) -> aiosqlite.Row | None:

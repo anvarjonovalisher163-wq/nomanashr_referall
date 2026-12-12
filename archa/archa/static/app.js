@@ -1378,6 +1378,7 @@
         <p class="tq-msg" data-msg data-notr></p>
         <div class="tq-from" data-from><span data-notr>— ${esc(r.sender)}</span></div>
         <div data-toy></div>
+        ${r.photo || r.audio ? '<div class="tq-inside" data-inside></div>' : ''}
       </section>
       ${ask ? `<div class="tq-sheet" data-ask>
         ${r.mode === 'all' ? `<h2 class="tq-h">Ismingizni yozing</h2>
@@ -1395,6 +1396,7 @@
       const text = r.tpl ? tr(r.text) : r.text;
       q('[data-msg]').innerHTML = text.split(/\s+/).filter(Boolean).map((w) => `<span class="w">${esc(w)}</span>`).join(' ');
       q('[data-toy]').innerHTML = toyHtml(r);
+      if (q('[data-inside]')) cardInside(q('[data-inside]'), r, code);
       q('[data-acts]').innerHTML = actsHtml(r);
       bindActs(el, r, code);
     };
@@ -1415,6 +1417,39 @@
     q('[data-go]').onclick = go;
     if (q('[data-nm]')) q('[data-nm]').onkeydown = (e) => { if (e.key === 'Enter') go(); };
     if (r.mode === 'one') q('[data-box]').onclick = go;
+  }
+
+  // Quti ichidagi surat va ovozli tabrik (faqat ochgan odam va egasiga beriladi)
+  function cardInside(box, r, code) {
+    box.innerHTML = `${r.photo ? '<div class="tq-photo" data-cph><span class="spinner"></span></div>' : ''}
+      ${r.audio ? `<button class="tq-voice" data-cvo disabled><i>▶</i><span><b>Ovozli tabrik</b><small>${esc(r.sender)}ning ovozi</small></span><em class="tq-wave">${'<u></u>'.repeat(14)}</em></button>` : ''}`;
+    const load = async (what) => {
+      try {
+        const res = await fetch(`/api/card/media/${what}?code=${encodeURIComponent(code)}`, { headers: { Authorization: authHeader() } });
+        return res.ok ? URL.createObjectURL(await res.blob()) : null;
+      } catch (_) { return null; }
+    };
+    if (r.photo) load('photo').then((u) => { const el = box.querySelector('[data-cph]'); if (!u) { el.remove(); return; } el.innerHTML = `<img src="${u}" alt="">`; el.onclick = () => el.classList.toggle('big'); refit(); });
+    if (r.audio) load('audio').then((u) => {
+      const b = box.querySelector('[data-cvo]');
+      if (!u) { b.remove(); return; }
+      const au = new Audio(u);
+      b.disabled = false;
+      const set = (on) => { b.classList.toggle('play', on); b.querySelector('i').textContent = on ? '❚❚' : '▶'; };
+      au.onended = () => set(false);
+      au.onpause = () => set(false);
+      au.onplay = () => { set(true); if (music) music.pause(); };
+      b.onclick = () => (au.paused ? au.play().catch(() => {}) : au.pause());
+      const stop = new MutationObserver(() => { if (!box.isConnected) { stop.disconnect(); au.pause(); } });
+      stop.observe(document.getElementById('app'), { childList: true });
+    });
+    // surat yuklangach plashka balandligi o'zgaradi — sovg'a joyini qayta hisoblash
+    function refit() {
+      const tq = box.closest('.tq-x.done');
+      if (!tq) return;
+      const f = giftFit(tq), sg = tq.querySelector('[data-stage]');
+      sg.style.transform = `translateY(${f.y}px) scale(${f.scale})`; sg.style.opacity = f.hide ? 0 : '';
+    }
   }
 
   function toyHtml(r) {
@@ -1483,8 +1518,8 @@
     const top = q('[data-reveal]').getBoundingClientRect().bottom - base + 8;
     const bot = ac.getBoundingClientRect().top - base - extra - 4;
     const h = st.offsetHeight || 260;
-    const scale = Math.max(0.28, Math.min(0.62, (bot - top) / h));
-    return { y: Math.round((top + bot) / 2 - (st.offsetTop + h / 2)), scale };
+    const scale = Math.max(0.2, Math.min(0.62, (bot - top) / h));
+    return { y: Math.round((top + bot) / 2 - (st.offsetTop + h / 2)), scale, hide: scale < 0.3 };   // juda tor joyda sovg'a yashiriladi
   }
 
   function giftReveal(el, gs, instant, id) {
@@ -1496,7 +1531,7 @@
     const moveClock = () => { const slot = q('[data-clockslot]'), c = q('[data-head] .tq-clock'); if (slot && c) slot.appendChild(c); };
     if (!gs || !window.gsap || instant || reduce) {
       if (ask) ask.remove(); el.classList.add('done'); moveClock();
-      const f = giftFit(el); q('[data-stage]').style.transform = `translateY(${f.y}px) scale(${f.scale})`; return;
+      const f = giftFit(el), sg = q('[data-stage]'); sg.style.transform = `translateY(${f.y}px) scale(${f.scale})`; sg.style.opacity = f.hide ? 0 : ''; return;
     }
     const stage = q('[data-stage]'), box = q('[data-box]'), body = q('[data-body]'), seal = q('[data-seal]');
     const fx = window.BoxFX ? BoxFX.create(q('[data-fx]')) : null;
@@ -1555,14 +1590,14 @@
         }, null, 'pop');
       if (id === 'quti') tl.set(q('[data-lid]'), { autoAlpha: 1 }, 'pop')
         .to(q('[data-lid]'), { keyframes: { x: [0, 110, 200, 280, 360], y: [0, -70, -95, -60, 40], rotation: [0, 30, 60, 95, 130], opacity: [1, 1, 1, 0.8, 0] }, duration: 1.3, ease: 'none' }, 'pop');
-      tl.to(stage, { y: fit.y, scale: fit.scale, duration: 0.8, ease: 'power2.inOut' }, 'pop+=0.5');
+      tl.to(stage, { y: fit.y, scale: fit.scale, rotation: 0, autoAlpha: fit.hide ? 0 : 1, transformOrigin: '50% 50%', duration: 0.8, ease: 'power2.inOut' }, 'pop+=0.5');
     }
     tl.call(() => { if (fx) for (let i = 0; i < 60; i++) fx.add({ kind: 'glit', x: Math.random() * innerWidth, y: -10 - Math.random() * 60, vx: (Math.random() - 0.5) * 20, vy: 40 + Math.random() * 50, k: 0.3, g: 20, life: 2.6 + Math.random() * 1.4, size: 3 + Math.random() * 3, col: ['#f1d391', '#f1d391', '#fff'], delay: 0.3 + Math.random() * 2.6 }); }, null, 'pop');
     // matn: oltin ism → so'zlar → tugmalar (avvalgi ketma-ketlik)
     tl.fromTo(q('[data-reveal]'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 }, 'pop+=0.35')
       .fromTo(q('[data-name]'), { autoAlpha: 0, scale: 0.82, letterSpacing: '0.12em' }, { autoAlpha: 1, scale: 1, letterSpacing: '0em', duration: 0.9 }, 'pop+=0.4')
       .fromTo(words, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: { amount: 0.9, ease: 'power2.out' } }, 'pop+=0.9')
-      .fromTo([q('[data-from]'), q('[data-toy]')], { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.4 }, '>-0.25')
+      .fromTo([q('[data-from]'), q('[data-toy]'), q('[data-inside]')].filter(Boolean), { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.4 }, '>-0.25')
       .call(moveClock, null, 'pop+=1.5')
       .fromTo(q('[data-acts]'), { yPercent: 105, autoAlpha: 1 }, { yPercent: 0, autoAlpha: 1, duration: 0.55 }, 'pop+=1.5');
     tl.play();
@@ -1595,7 +1630,7 @@
       .fromTo(q('[data-reveal]'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01 }, 'pop+=0.3')
       .fromTo(q('[data-name]'), { autoAlpha: 0, scale: 0.82, letterSpacing: '0.12em' }, { autoAlpha: 1, scale: 1, letterSpacing: '0em', duration: 0.9 }, 'pop+=0.3')
       .fromTo(words, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: { amount: 0.9, ease: 'power2.out' } }, 'pop+=0.8')
-      .fromTo([q('[data-from]'), q('[data-toy]')], { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.4 }, '>-0.25')
+      .fromTo([q('[data-from]'), q('[data-toy]'), q('[data-inside]')].filter(Boolean), { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.4 }, '>-0.25')
       .call(moveClock, null, 'pop+=1.4')
       .fromTo(q('[data-acts]'), { yPercent: 105, autoAlpha: 1 }, { yPercent: 0, autoAlpha: 1, duration: 0.55 }, 'pop+=1.4');
     if (instant || reduce) { tl.progress(1, true); moveClock(); } else tl.play();
@@ -1613,7 +1648,7 @@
     bg.querySelector('.sheet').classList.add('tq-make');
     const r = await api('GET', '/api/cards');
     if (!r.ok) { bg.remove(); return toast(r.message || 'Xatolik'); }
-    const st = { mode: 'all', to: '', tpl: 'oila', text: '', box: r.boxes[0], toy: '' };
+    const st = { mode: 'all', to: '', tpl: 'oila', text: '', box: r.boxes[0], toy: '', audio: null, photo: null };
     const credKinds = Object.keys(r.credits || {}).filter((k) => r.credits[k] > 0 && (S.catalog.premium || []).some((p) => p.kind === k));
     const render = () => {
       const locked = (b) => !r.open && !r.free.includes(b);
@@ -1630,10 +1665,15 @@
         <div class="tq-boxes">${r.boxes.map((b) => `<button class="${st.box === b ? 'on' : ''}" data-bx="${b}"><img src="${GIFTS[b] ? giftSrc('box', b) : `${IMG}box/box-${b}.webp`}" alt=""><small>${GIFTS[b] ? GIFTS[b].name : ''}</small>${locked(b) ? '<em>🔒</em>' : ''}</button>`).join('')}</div>
         <div class="tq-lbl">QUTI ICHIGA <span class="tq-tag">PREMIUM</span></div>
         <div class="tq-chips">
-          <button class="soon" data-soon>🎵 Ovozli tabrik<i>tez kunda</i></button><button class="soon" data-soon>📸 Surat<i>tez kunda</i></button>
+          ${st.audio ? '' : `<button data-voice>🎙 Ovozli tabrik${r.open ? '' : ' 🔒'}</button>`}
+          ${st.photo ? '' : (r.open ? `<label class="tq-pick">📸 Surat<input type="file" accept="image/*" hidden data-photo></label>` : `<button data-photolock>📸 Surat 🔒</button>`)}
           ${credKinds.length && st.mode === 'one' ? credKinds.map((k) => `<button class="${st.toy === k ? 'on' : ''}" data-toy="${k}"><img src="${IMG}ball-${k}.png?v=3" alt="">${esc((S.catalog.premium.find((p) => p.kind === k) || {}).title || k)}</button>`).join('')
             : `<button data-toyhint>🎁 Premium o'yinchoq</button>`}
         </div>
+        ${st.audio || st.photo ? `<div class="tq-media">
+          ${st.photo ? `<div class="tq-mph"><img src="${st.photo.url}" alt=""><button class="x" data-rmphoto>✕</button></div>` : ''}
+          ${st.audio ? `<div class="tq-mau"><span>🎙 Ovozli tabrik</span><audio controls src="${st.audio.url}"></audio><button class="x" data-rmaudio>✕</button></div>` : ''}
+        </div>` : ''}
         <div class="err" data-err></div>
         <button class="btn gold" data-make>Havolani olish</button>
         ${r.items.length ? `<button class="btn ghost small tq-minebtn" data-mine>Mening qutilarim · ${r.items.length}</button>` : ''}`;
@@ -1646,7 +1686,30 @@
         haptic(); st.box = b.dataset.bx; render();
       }));
       bg.querySelectorAll('[data-toy]').forEach((b) => (b.onclick = () => { haptic(); st.toy = st.toy === b.dataset.toy ? '' : b.dataset.toy; render(); }));
-      bg.querySelectorAll('[data-soon]').forEach((b) => (b.onclick = () => toast('Tez kunda ✨')));
+      const premiumToast = () => toast("🔒 Ovozli tabrik va surat — istalgan pullik narsa olganlarga ochiladi");
+      if (q('[data-photolock]')) q('[data-photolock]').onclick = premiumToast;
+      if (q('[data-rmphoto]')) q('[data-rmphoto]').onclick = () => { haptic(); st.photo = null; render(); };
+      if (q('[data-rmaudio]')) q('[data-rmaudio]').onclick = () => { haptic(); st.audio = null; render(); };
+      if (q('[data-voice]')) q('[data-voice]').onclick = (e) => {
+        if (!r.open) return premiumToast();
+        const err = (m) => { q('[data-err]').textContent = m; };
+        recordAudio(e.currentTarget, err, (res, blob) => {
+          if (res && res.ok) { st.audio = { id: res.id, url: URL.createObjectURL(blob) }; notify('success'); }
+          render();
+          if (res && !res.ok) q('[data-err]').textContent = res.message;
+        });
+      };
+      if (q('[data-photo]')) q('[data-photo]').onchange = async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const lbl = e.target.parentElement;
+        lbl.firstChild.textContent = '⏳ Yuklanmoqda…';
+        const small = await shrink(f);
+        const res = await uploadMedia('photo', small, 'surat.jpg');
+        if (!res.ok) { lbl.firstChild.textContent = '📸 Surat'; q('[data-err]').textContent = res.message; notify('error'); return; }
+        st.photo = { id: res.id, url: URL.createObjectURL(small) };
+        notify('success'); render();
+      };
       if (q('[data-toyhint]')) q('[data-toyhint]').onclick = () => toast(st.mode !== 'one' ? "O'yinchoq faqat «Bitta odamga» qutisiga solinadi"
         : "Hisobingizda premium o'yinchoq yo'q — do'kondan oling");
       if (q('[data-to]')) q('[data-to]').oninput = (e) => { st.to = e.target.value; };
@@ -1655,7 +1718,8 @@
       q('[data-make]').onclick = async (e) => {
         const btn = e.currentTarget;
         btn.disabled = true;
-        const res = await api('POST', '/api/card', st);
+        if (recorder) return toast("Avval ovoz yozishni to'xtating");
+        const res = await api('POST', '/api/card', { ...st, audio: st.audio && st.audio.id, photo: st.photo && st.photo.id });
         btn.disabled = false;
         if (!res.ok) { q('[data-err]').textContent = res.message || 'Xatolik'; return; }
         notify('success');
@@ -2796,12 +2860,22 @@
     if (rec) rec.onclick = () => recordVoice(rec, merr, box);
   }
 
-  async function recordVoice(btn, merr, box) {
+  function recordVoice(btn, merr, box) {
+    return recordAudio(btn, (m) => { merr.textContent = m; }, (r, blob) => {
+      if (!r) { mediaBox(box); return; }
+      if (!r.ok) { mediaBox(box); box.querySelector('[data-merr]').textContent = r.message; return; }
+      form.audio = { id: r.id, url: URL.createObjectURL(blob), voice: true };
+      notify('success'); mediaBox(box);
+    });
+  }
+
+  // Ovoz yozish (60 soniyagacha) va yuklash: onDone(javob, blob) yoki onDone(null) — juda qisqa bo'lsa
+  async function recordAudio(btn, onErr, onDone) {
     if (recorder) { recorder.stop(); return; }
-    if (!navigator.mediaDevices || !window.MediaRecorder) { merr.textContent = "Bu qurilmada ovoz yozib bo'lmaydi — qo'shiq faylini yuklang."; return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { onErr("Bu qurilmada ovoz yozib bo'lmaydi."); return; }
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch (_) { merr.textContent = 'Mikrofonga ruxsat bering.'; return; }
+    catch (_) { onErr('Mikrofonga ruxsat bering.'); return; }
     const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
     const chunks = [];
     recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
@@ -2816,13 +2890,10 @@
       stream.getTracks().forEach((t) => t.stop());
       recorder = null;
       const blob = new Blob(chunks, { type: (chunks[0] && chunks[0].type) || type || 'audio/webm' });
-      if (blob.size < 2000) { mediaBox(box); return; }
+      if (blob.size < 2000) { onDone(null); return; }
       btn.textContent = '⏳ Saqlanmoqda…';
       const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
-      const r = await uploadMedia('audio', blob, 'ovoz.' + ext);
-      if (!r.ok) { mediaBox(box); box.querySelector('[data-merr]').textContent = r.message; return; }
-      form.audio = { id: r.id, url: URL.createObjectURL(blob), voice: true };
-      notify('success'); mediaBox(box);
+      onDone(await uploadMedia('audio', blob, 'ovoz.' + ext), blob);
     };
     recorder.start(250);
     haptic('medium');
