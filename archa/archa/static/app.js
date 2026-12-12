@@ -1357,7 +1357,8 @@
     if (!r.ok) { toast(r.message || 'Xatolik'); return S.myTree ? myTreeScreen() : createScreen(); }
     const gs = await loadGsap();
     const ask = !r.mine && !r.opened;
-    const el = setMain(`<div class="tq" data-tq>
+    const gift = GIFTS[r.box];
+    const el = setMain(`<div class="tq${gift ? ` tq-x tq-${r.box}` : ''}" data-tq${gift ? ` style="background-image:url(${IMG}box/bg-${gift.bg}.webp${GIFTV})"` : ''}>
       <div class="tq-snow">${snowHtml()}</div>
       <div class="tq-glow" data-glow></div>
       <header class="tq-head" data-head>
@@ -1365,10 +1366,11 @@
         <h1 class="tq-title">Yangi yil sovg'asi</h1>
         ${clockHtml()}
       </header>
-      <div class="tq-stage" data-stage>
+      ${gift ? `<canvas class="tq-fx" data-fx></canvas><div class="tq-flash" data-flash></div>` : ''}
+      <div class="tq-stage" data-stage>${gift ? giftStage(r.box) : `
         <img class="tq-box" data-box src="${IMG}box/box-${r.box}.webp" alt="">
         <img class="tq-body" data-body src="${IMG}box/body-${r.box}.webp" alt="">
-        <img class="tq-lid" data-lid src="${IMG}box/lid-${r.box}.webp" alt="">
+        <img class="tq-lid" data-lid src="${IMG}box/lid-${r.box}.webp" alt="">`}
       </div>
       <section class="tq-reveal" data-reveal>
         <div class="tq-eb">Yangi yil muborak</div>
@@ -1382,7 +1384,7 @@
           <p class="tq-sub">Quti faqat siz uchun ochiladi</p>
           <input class="tq-in" data-nm maxlength="40" autocomplete="given-name" value="${esc((S.me && S.me.name) || '')}">
           <div class="err" data-err></div>`
-          : `<h2 class="tq-h">${esc(r.to)}, sizga sovg'a bor</h2><p class="tq-sub">Qutini oching</p><div class="err" data-err></div>`}
+          : `<h2 class="tq-h">${esc(r.to)}, sizga sovg'a bor</h2><p class="tq-sub">${gift ? gift.hint : 'Qutini oching'}</p><div class="err" data-err></div>`}
         <button class="btn gold" data-go>🎁 Sovg'ani ochish</button></div>` : ''}
       <div class="tq-sheet tq-acts" data-acts></div>
     </div>`);
@@ -1455,9 +1457,105 @@
     };
   }
 
+  // Yangi yil sovg'alari: har birining o'z ochilish animatsiyasi (boxfx.js zarrachalari bilan)
+  const GIFTV = '?v=1';
+  const GIFTS = {
+    konvert: { name: 'Konvert', bg: 'muz', hint: 'Konvertni oching' },
+    quti: { name: "Sovg'a qutisi", bg: 'krem', hint: 'Qutini oching' },
+    shar: { name: 'Archa shari', bg: 'krem', hint: 'Sharni oching' },
+    raketa: { name: 'Salyut', bg: 'qizil', hint: 'Raketani uchiring' },
+  };
+  const giftSrc = (part, id) => `${IMG}box/${part}-${id}.webp${GIFTV}`;
+  function giftStage(id) {
+    return `<img class="tq-box" data-box src="${giftSrc('box', id)}" alt="">`
+      + (id === 'raketa' ? '<i class="tq-flame" data-flame></i>' : `<img class="tq-body" data-body src="${giftSrc('open', id)}" alt="">`)
+      + (id === 'quti' ? `<img class="tq-lid" data-lid src="${giftSrc('lid', id)}" alt="">` : '')
+      + '<i class="tq-seal" data-seal></i>';
+  }
+
+  function giftReveal(el, gs, instant, id) {
+    const q = (k) => el.querySelector(k);
+    el.classList.add('opened');
+    const ask = q('[data-ask]');
+    const words = el.querySelectorAll('.tq-msg .w');
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const moveClock = () => { const slot = q('[data-clockslot]'), c = q('[data-head] .tq-clock'); if (slot && c) slot.appendChild(c); };
+    if (!gs || !window.gsap || instant || reduce) { if (ask) ask.remove(); el.classList.add('done'); moveClock(); return; }
+    const stage = q('[data-stage]'), box = q('[data-box]'), body = q('[data-body]'), seal = q('[data-seal]');
+    const fx = window.BoxFX ? BoxFX.create(q('[data-fx]')) : null;
+    const leave = new MutationObserver(() => { if (!el.isConnected) { leave.disconnect(); if (fx) fx.stop(); } });
+    leave.observe(document.getElementById('app'), { childList: true });
+    const at = (fy = 0.5) => { const b = box.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * fy]; };
+    const GOLD = ['#fff3c9', '#f1d391', '#e3b55a'], CONF = ['#e2283b', '#f1c75a', '#2e9a52', '#ffffff', '#ff8fa3'];
+    const drop = Math.round(window.innerHeight * 0.15);
+    const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true });
+    if (ask) tl.to(ask, { yPercent: 110, duration: 0.3, ease: 'power2.in', onComplete: () => ask.remove() }, 0);
+    const T = ask ? 0.15 : 0;
+    stage.classList.add('still');
+    // tayyorgarlik (≈1.2s): har sovg'a o'zicha hayajonlanadi, ichidan nur yig'iladi
+    tl.to(q('[data-head]'), { autoAlpha: 0, duration: 0.4, ease: 'power1.out' }, T + 0.1)
+      .fromTo(q('[data-glow]'), { autoAlpha: 0, scale: 0.5 }, { autoAlpha: 0.8, scale: 0.9, duration: 1.2, ease: 'power1.in' }, T)
+      .fromTo(seal, { autoAlpha: 0, scale: 0.4 }, { autoAlpha: 1, scale: 1.2, duration: 1.15, ease: 'power2.in' }, T);
+    const pull = () => { if (!fx) return; const [x, y] = at(id === 'shar' ? 0.62 : 0.5); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, r = 140 + Math.random() * 80; fx.add({ kind: 'dot', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, k: 0, g: 0, life: 0.4, size: 1.6 + Math.random() * 1.6, col: GOLD, delay: Math.random() * 0.8 }); } };
+    tl.call(pull, null, T + 0.2);
+    if (id === 'konvert') {
+      tl.to(box, { keyframes: { rotation: [0, -3, 3, -5, 5, -7, 6, 0], scale: [1, 1.02, 1, 1.04, 1.02, 1.07, 1.05, 1.08] }, duration: 1.2, ease: 'none', transformOrigin: '50% 60%' }, T);
+    } else if (id === 'shar') {
+      tl.to(stage, { keyframes: { rotation: [0, -6, 7, -10, 11, -14, 12, -5, 0] }, duration: 1.2, ease: 'none', transformOrigin: '50% -60px' }, T);
+    } else if (id === 'quti') {
+      tl.to(box, { keyframes: [{ y: -18, scaleY: 1.04, scaleX: 0.97, duration: 0.15, ease: 'power2.out' }, { y: 0, scaleY: 0.93, scaleX: 1.06, duration: 0.12, ease: 'power2.in' },
+        { y: 0, scaleY: 1, scaleX: 1, duration: 0.12 }, { y: -28, scaleY: 1.05, scaleX: 0.96, duration: 0.17, ease: 'power2.out' }, { y: 0, scaleY: 0.92, scaleX: 1.07, duration: 0.13, ease: 'power2.in' },
+        { rotation: 2, scaleY: 1, scaleX: 1, duration: 0.06 }, { rotation: -2, duration: 0.06 }, { rotation: 2.5, duration: 0.06 }, { rotation: -2.5, duration: 0.06 }, { rotation: 0, scaleY: 0.9, scaleX: 1.08, duration: 0.15 }], transformOrigin: '50% 100%' }, T);
+    } else {
+      tl.to(stage, { keyframes: { x: [0, -1, 1.5, -2, 2, -2.5, 2.5, -3, 3, 0] }, duration: 1.2, ease: 'none' }, T)
+        .fromTo(q('[data-flame]'), { autoAlpha: 0, scale: 0.3 }, { autoAlpha: 1, scale: 1, duration: 0.9, ease: 'power1.in' }, T + 0.3)
+        .call(() => { if (!fx) return; const [x, y] = at(1); for (let i = 0; i < 18; i++) fx.add({ kind: 'smoke', x: x + (Math.random() - 0.5) * 40, y: y + 10, vx: (Math.random() - 0.5) * 80, vy: -10 - Math.random() * 30, k: 1.2, g: 0, life: 1.4, size: 16 + Math.random() * 10, col: 'rgba(255,255,255,.9)', delay: Math.random() * 0.8 }); fx.burst(x, y + 6, 30, { kind: 'spark', sp: [80, 220], a0: Math.PI / 2, spread: 1.6, k: 3, g: 200, life: 0.6, size: 1.8, col: GOLD }); }, null, T + 0.4);
+    }
+    // ochilish lahzasi
+    const pop = T + 1.2;
+    tl.addLabel('pop', pop)
+      .fromTo(q('[data-flash]'), { autoAlpha: 0.85 }, { autoAlpha: 0, duration: 0.45, ease: 'power2.out', immediateRender: false }, 'pop')
+      .to(seal, { autoAlpha: 0, scale: 2, duration: 0.35 }, 'pop')
+      .to(q('[data-glow]'), { autoAlpha: 1, scale: 1.15, duration: 0.5 }, 'pop')
+      .to(el, { keyframes: { x: [0, -7, 6, -4, 3, -1, 0], y: [0, 5, -4, 3, -2, 1, 0] }, duration: 0.45, ease: 'none' }, 'pop')
+      .call(() => haptic('success'), null, 'pop');
+    if (id === 'raketa') {
+      const fly = -(stage.getBoundingClientRect().bottom + 40);
+      let lastY = 0;
+      tl.to(stage, { y: fly, duration: 0.85, ease: 'power2.in', onUpdate() { if (!fx) return; const [x, y] = at(1); if (Math.abs(y - lastY) > 4) { lastY = y; fx.add({ kind: 'spark', x, y, vx: (Math.random() - 0.5) * 60, vy: 120, k: 2, g: 120, life: 0.6, size: 2.2, col: GOLD }); fx.add({ kind: 'smoke', x, y: y + 8, vx: 0, vy: 20, k: 1, g: 0, life: 0.9, size: 9, col: 'rgba(255,240,220,.8)' }); } } }, 'pop')
+        .call(() => fx && fx.peony(innerWidth / 2, innerHeight * 0.5, ['#ffffff', '#fff3c9', '#f1d391']), null, 'pop+=0.8')
+        .call(() => fx && fx.peony(innerWidth * 0.26, innerHeight * 0.42, ['#c8f5d0', '#ffffff'], 46, 170), null, 'pop+=1.15')
+        .call(() => fx && fx.peony(innerWidth * 0.75, innerHeight * 0.58, ['#ffffff', '#f1d391'], 46, 170), null, 'pop+=1.4');
+    } else {
+      tl.set(box, { autoAlpha: 0 }, 'pop')
+        .fromTo(body, { autoAlpha: 1, scale: 0.82 }, { autoAlpha: 1, scale: 1, duration: 0.9, ease: 'elastic.out(1, 0.45)', transformOrigin: '50% 80%', immediateRender: false }, 'pop')
+        .call(() => {
+          if (!fx) return;
+          const [x, y] = at(id === 'shar' ? 0.62 : 0.4);
+          fx.burst(x, y, 44, { kind: 'spark', sp: [220, 460], k: 2.6, g: 120, life: 1.1, size: 2.4, col: GOLD });
+          fx.burst(x, y, id === 'konvert' ? 50 : 80, { kind: 'conf', sp: [260, 560], a0: -Math.PI / 2, spread: Math.PI * (id === 'shar' ? 2 : 0.8), k: 1.5, g: 260, life: 2.6, size: 4, col: id === 'konvert' ? ['#e2283b', '#f1c75a', '#ffffff'] : CONF });
+          if (id === 'quti') for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.2, sp = 420 + Math.random() * 220; fx.add({ kind: 'box', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, k: 0.8, g: 700, life: 2.2, size: 8 + Math.random() * 6, vr: (Math.random() - 0.5) * 8, col: ['#2e8b57', '#d81f34', '#2a5bd7', '#c9a13a'][i % 4], delay: i * 0.05 }); }
+        }, null, 'pop');
+      if (id === 'quti') tl.set(q('[data-lid]'), { autoAlpha: 1 }, 'pop')
+        .to(q('[data-lid]'), { keyframes: { x: [0, 110, 200, 280, 360], y: [0, -70, -95, -60, 40], rotation: [0, 30, 60, 95, 130], opacity: [1, 1, 1, 0.8, 0] }, duration: 1.3, ease: 'none' }, 'pop');
+      tl.to(stage, { y: drop, scale: 0.58, duration: 0.8, ease: 'power2.inOut' }, 'pop+=0.5');
+    }
+    tl.call(() => { if (fx) for (let i = 0; i < 60; i++) fx.add({ kind: 'glit', x: Math.random() * innerWidth, y: -10 - Math.random() * 60, vx: (Math.random() - 0.5) * 20, vy: 40 + Math.random() * 50, k: 0.3, g: 20, life: 2.6 + Math.random() * 1.4, size: 3 + Math.random() * 3, col: ['#f1d391', '#f1d391', '#fff'], delay: 0.3 + Math.random() * 2.6 }); }, null, 'pop');
+    // matn: oltin ism → so'zlar → tugmalar (avvalgi ketma-ketlik)
+    tl.fromTo(q('[data-reveal]'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 }, 'pop+=0.35')
+      .fromTo(q('[data-name]'), { autoAlpha: 0, scale: 0.82, letterSpacing: '0.12em' }, { autoAlpha: 1, scale: 1, letterSpacing: '0em', duration: 0.9 }, 'pop+=0.4')
+      .fromTo(words, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: { amount: 0.9, ease: 'power2.out' } }, 'pop+=0.9')
+      .fromTo([q('[data-from]'), q('[data-toy]')], { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.4 }, '>-0.25')
+      .call(moveClock, null, 'pop+=1.5')
+      .fromTo(q('[data-acts]'), { yPercent: 105, autoAlpha: 1 }, { yPercent: 0, autoAlpha: 1, duration: 0.55 }, 'pop+=1.5');
+    tl.play();
+  }
+
   // Ochilish lahzasi: silkinish → qopqoq uchadi (nur + otashin bilan birga) → oltin ism → so'zlar → tugmalar
   function reveal(el, gs, instant) {
     const q = (k) => el.querySelector(k);
+    const gid = [...el.classList].map((c) => c.slice(3)).find((c) => GIFTS[c]);
+    if (gid) return giftReveal(el, gs, instant, gid);
     el.classList.add('opened');
     const ask = q('[data-ask]');
     const words = el.querySelectorAll('.tq-msg .w');
@@ -1498,7 +1596,7 @@
     bg.querySelector('.sheet').classList.add('tq-make');
     const r = await api('GET', '/api/cards');
     if (!r.ok) { bg.remove(); return toast(r.message || 'Xatolik'); }
-    const st = { mode: 'all', to: '', tpl: 'oila', text: '', box: 't1', toy: '' };
+    const st = { mode: 'all', to: '', tpl: 'oila', text: '', box: r.boxes[0], toy: '' };
     const credKinds = Object.keys(r.credits || {}).filter((k) => r.credits[k] > 0 && (S.catalog.premium || []).some((p) => p.kind === k));
     const render = () => {
       const locked = (b) => !r.open && !r.free.includes(b);
@@ -1511,8 +1609,8 @@
         <div class="tq-lbl">TABRIK MATNI</div>
         <div class="tq-chips">${Object.entries(CARD_TPL).map(([k, l]) => `<button class="${st.tpl === k ? 'on' : ''}" data-tpl="${k}">${l}</button>`).join('')}<button class="${st.tpl === '' ? 'on' : ''}" data-tpl="">✍️ O'zim yozaman</button></div>
         ${st.tpl ? `<p class="tq-prev">${CARD_TEXT[st.tpl]}</p>` : `<textarea class="dark-input tq-ta" data-text maxlength="400" placeholder="Tabrigingiz…">${esc(st.text)}</textarea>`}
-        <div class="tq-lbl">QUTI</div>
-        <div class="tq-boxes">${r.boxes.map((b) => `<button class="${st.box === b ? 'on' : ''}" data-bx="${b}"><img src="${IMG}box/box-${b}.webp" alt="">${locked(b) ? '<em>🔒</em>' : ''}</button>`).join('')}</div>
+        <div class="tq-lbl">SOVG'A</div>
+        <div class="tq-boxes">${r.boxes.map((b) => `<button class="${st.box === b ? 'on' : ''}" data-bx="${b}"><img src="${GIFTS[b] ? giftSrc('box', b) : `${IMG}box/box-${b}.webp`}" alt=""><small>${GIFTS[b] ? GIFTS[b].name : ''}</small>${locked(b) ? '<em>🔒</em>' : ''}</button>`).join('')}</div>
         <div class="tq-lbl">QUTI ICHIGA <span class="tq-tag">PREMIUM</span></div>
         <div class="tq-chips">
           <button class="soon" data-soon>🎵 Ovozli tabrik<i>tez kunda</i></button><button class="soon" data-soon>📸 Surat<i>tez kunda</i></button>

@@ -2246,9 +2246,9 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 assert r["code"] == "notree"
                 await db.upsert_user(7, "Ali", None)
                 await db.create_tree(7, "Alisher")
-                r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "t5"})).json()
+                r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "raketa"})).json()
                 assert r["code"] == "locked"
-                r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "t2"})).json()
+                r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "quti"})).json()
                 code = r["code"]
                 assert r["ok"] and code.startswith("q") and code in r["link"]
                 st = await (await c.get(f"/api/card?code={code}", headers=H(8))).json()

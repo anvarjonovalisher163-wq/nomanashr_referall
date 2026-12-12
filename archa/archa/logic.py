@@ -524,6 +524,6 @@ CARD_TPLS = {
     "hamkasb": "Birga ishlagan bir yil uchun rahmat. Yangi yil yangi g'oyalar, katta natijalar va tinch dam olish kunlari olib kelsin.",
     "mijoz": "Bizni tanlaganingiz uchun rahmat. Yangi yilda ishlaringiz rivoj topsin, xonadoningizdan baraka arimasin.",
 }
-CARD_BOXES = ("t1", "t2", "t3", "t5")
-CARD_FREE_BOXES = ("t1", "t2")
+CARD_BOXES = ("konvert", "quti", "shar", "raketa")  # eski t1–t5 qutilar bazadagi tabriklarda ochilaveradi
+CARD_FREE_BOXES = ("konvert", "quti")
 MAX_CARD_TEXT = 400

@@ -1100,6 +1100,42 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .tq.done .tq-stage { transform: translateY(20vh) scale(.58); }
 .tq.done .tq-lid { transform: translate(-70px, -150px) rotate(-28deg); }
 .tq.done .tq-acts { visibility: visible; }
+/* yangi yil sovg'alari: yorqin fon, o'qiladigan matn plashkalari */
+.tq-x { background-size: cover; background-position: center; background-color: #e9eef5; }
+.tq-x .tq-glow { background: radial-gradient(circle, rgba(255, 236, 170, .75), rgba(255, 215, 130, .25) 40%, transparent 65%); }
+.tq-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.tq-flash { position: absolute; inset: 0; background: #fffaf0; pointer-events: none; z-index: 3; visibility: hidden; opacity: 0; }
+.tq-x .tq-reveal, .tq-x .tq-head { z-index: 4; }
+.tq-x .tq-sheet { z-index: 5; }
+.tq-x .tq-head, .tq-x .tq-reveal { left: 14px; right: 14px; padding: 14px 10px 16px; border-radius: 24px;
+  background: rgba(14, 24, 44, .62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(233, 204, 136, .45); box-shadow: 0 10px 30px rgba(10, 20, 40, .25); }
+.tq-x .tq-title { font-size: 26px; }
+.tq-x .tq-name { font-size: 46px; padding-top: 4px; }
+.tq-x .tq-stage { left: calc(50% - 120px); width: 240px; height: 260px; aspect-ratio: auto; top: calc(30% + env(safe-area-inset-top)); }
+.tq-x .tq-stage img { object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 16px 26px rgba(40, 20, 10, .35)); }
+.tq-x .tq-stage:not(.still) .tq-box { animation: tq-bob 2.6s ease-in-out infinite; }
+@keyframes tq-bob { 50% { transform: translateY(-7px); } }
+.tq-seal { position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 248, 220, .95), rgba(255, 214, 120, .5) 35%, transparent 68%); mix-blend-mode: screen; visibility: hidden; opacity: 0; }
+.tq-shar .tq-stage img { object-position: 50% 0; }
+.tq-shar .tq-seal { top: 62%; }
+.tq-shar .tq-stage::before { content: ""; position: absolute; left: calc(50% - 1px); bottom: 100%; width: 2px; height: 60vh;
+  background: linear-gradient(transparent, #d8b25a 40%, #b8862e); }
+.tq-shar .tq-stage:not(.still) { animation: tq-swing 3.2s ease-in-out infinite; transform-origin: 50% -60px; }
+@keyframes tq-swing { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.tq-quti .tq-body { top: auto; bottom: 0; height: auto; }
+.tq-quti .tq-lid { inset: auto; left: 5px; top: -11px; width: 230px; height: auto; }
+.tq-raketa .tq-seal { top: 92%; }
+.tq-flame { position: absolute; left: calc(50% - 14px); bottom: -34px; width: 28px; height: 46px; border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%;
+  background: radial-gradient(ellipse at 50% 25%, #fff, #ffd76a 35%, #ff7a2a 70%, transparent 72%); filter: blur(1px); visibility: hidden; opacity: 0;
+  animation: tq-flick .12s ease-in-out infinite alternate; }
+@keyframes tq-flick { to { transform: scaleY(1.25) scaleX(.9); } }
+.tq-x .tq-acts { background: linear-gradient(#173a31, #0f2620); }
+.tq-x.done .tq-lid, .tq-x.done .tq-seal { display: none; }
+.tq-raketa.done .tq-stage { display: none; }
+.tq-x.done .tq-stage { animation: none; transform: translateY(15vh) scale(.58); }
+.tq-boxes small { display: block; font: 700 10.5px Manrope, system-ui, sans-serif; color: #d8dfd9; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .tq-snow i { animation: none; top: auto; } }
 
 /* yaratish oynasi */

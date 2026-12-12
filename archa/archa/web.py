@@ -966,9 +966,9 @@ class Api:
             return fail("text", "Tabrik matnini yozing.")
         if logic.has_bad_words(text + " " + to_name):
             return fail("bad", "Matnda nojo'ya so'z bor.")
-        box = str(body.get("box") or "t1")
+        box = str(body.get("box") or "")
         if box not in logic.CARD_BOXES:
-            box = "t1"
+            box = logic.CARD_BOXES[0]
         if box not in logic.CARD_FREE_BOXES and not await self._frames_open(user.id):
             return fail("locked", "Bu quti premium.")
         toy = str(body.get("toy") or "") or None
