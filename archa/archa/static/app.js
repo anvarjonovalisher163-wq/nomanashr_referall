@@ -735,7 +735,7 @@
   }
 
   // ------------------------------------------------------------------ pastki menyu: Archam · Sovg'alar · Bellashuv · Yana
-  const TABS = [['tree', 'tree', 'Archam'], ['shop', 'gift', "Sovg'alar"], ['contest', 'trophy', 'Bellashuv'], ['more', 'grid', 'Yana']];
+  const TABS = [['tree', 'tree', 'Archam'], ['shop', 'gift', "Sovg'alar"], ['contest', 'trophy', 'Konkurs'], ['more', 'grid', 'Yana']];
   // do'st archasida faqat kerakligi: o'z archasi, sovg'alar, yana
   function tabNav(active, fixed, only) {
     const dots = { shop: !!(S.me.ref && S.me.ref.avail), more: !S.opened && newsUnseen() };
@@ -848,11 +848,9 @@
     const R = S.me.ref;
     const cur = R ? R.count % R.goal : 0;
     const el = tabScreen('contest', `<div class="eyebrow">Do'stlar va reyting</div>
-      <h1 class="h1">Bellashuv</h1>
+      <h1 class="h1">Yangi yil konkursi</h1>
       <p class="tab-sub">Archangizga eng ko'p tilak yig'ing — g'oliblar 1-yanvarda e'lon qilinadi</p>
-      ${R ? `<div class="c-card"><div class="c-head"><span class="mi">${icon('users')}</span><div><b>${R.goal} do'st — 1 o'yinchoq bepul</b><small>Havolangiz orqali kirib archa ochganlar hisoblanadi</small></div></div>
-        <div class="ref-bar"><i style="width:${Math.round(cur / R.goal * 100)}%"></i></div>
-        <div class="c-row"><span>${R.avail ? "<b>Sovg'a tayyor!</b>" : `<b>${cur}/${R.goal}</b> do'st`}</span><button class="btn gold small" data-ref>${R.avail ? "Sovg'ani olish" : 'Batafsil'}</button></div></div>` : ''}
+      ${R ? `<button class="ref-strip${R.avail ? ' ready' : ''}" data-ref><span class="mi">${icon(R.avail ? 'gift' : 'users')}</span><span class="rs-t"><b>${R.avail ? "Sovg'a tayyor — oling!" : `${R.goal} do'st — 1 o'yinchoq bepul`}</b>${R.avail ? '' : `<span class="rs-bar"><i style="width:${Math.round(cur / R.goal * 100)}%"></i></span>`}</span>${R.avail ? '' : `<span class="rs-n"><b>${cur}</b>/${R.goal}</span>`}${icon('chev')}</button>` : ''}
       <div data-regions>${S.me.contest ? '<div class="c-card c-load">Yuklanmoqda…</div>' : ''}</div>
       <button class="btn prime" style="margin-top:4px" data-share>${icon('send')}Do'stlarga yuborish</button>`);
     const ref = el.querySelector('[data-ref]');
@@ -958,7 +956,7 @@
   async function contestSheet() {
     const r = await api('GET', '/api/contest');
     if (!r.ok) return toast(r.message || 'Xatolik');
-    const bg = sheet(`<div class="center eyebrow">Bellashuv</div>${contestHtml(r)}<button class="btn gold" data-close>Yopish</button>`);
+    const bg = sheet(`<div class="center eyebrow">Yangi yil konkursi</div>${contestHtml(r)}<button class="btn gold" data-close>Yopish</button>`);
     bindContest(bg, r);
     bg.querySelector('[data-close]').onclick = () => bg.remove();
   }
@@ -1193,7 +1191,7 @@
     }
     if (S.me.contest) {
       slides.push({ vis: `<div class="wn-pod"><div><span>2</span></div><div><img src="${IMG}ball-yulduz.png?v=3" alt=""><span>1</span></div><div><span>3</span></div></div>`,
-        title: 'Bellashuv: kimning archasi yorqinroq?', text: "Archangizga osilgan <b>har bir o'yinchoq — sizga ochko</b>, qimmatrog'i ko'proq. G'oliblar 1-yanvar kechasi e'lon qilinadi.",
+        title: 'Yangi yil konkursi: kimning archasi yorqinroq?', text: "Archangizga osilgan <b>har bir o'yinchoq — sizga ochko</b>, qimmatrog'i ko'proq. G'oliblar 1-yanvar kechasi e'lon qilinadi.",
         btn: "Reytingni ko'rish", go: contestSheet });
     }
     if (S.myTree) {
@@ -2957,7 +2955,7 @@
       const buy = bg.querySelector('[data-buy]');
       buy.disabled = !g;
       buy.textContent = g ? `Qutiga solib yuborish · ${money(ti.uzs)} so'm` : "Sovg'ani tanlang";
-      bg.querySelector('[data-pts]').textContent = `Bellashuvda ${v.title}ga +${ti.pts} ochko`;
+      bg.querySelector('[data-pts]').textContent = `Konkursda ${v.title}ga +${ti.pts} ochko`;
       bg.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { if (b.dataset.t === t) return; haptic(); t = b.dataset.t; sel = null; paint(); }));
       bg.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { haptic(); sel = Number(b.dataset.g); paint(); }));
     };
@@ -3059,7 +3057,7 @@
         ? `<div class="sl"><small>${esc((b.from || '').split(' ')[0])}dan</small><img src="${giftImg(b.gift)}" alt=""></div>`
         : `<div class="sl wrap"><small>${esc((b.from || '').split(' ')[0])}dan</small><img src="${boxImg(b.tier)}" alt=""></div>`).join('')}
         ${Array.from({ length: Math.max(0, 6 - list.length) }, () => '<div class="sl lock">🔒</div>').join('')}</div>
-      ${pts ? `<div class="bx-pts-card">🏆<span><b>Bellashuvda +${pts} ochko</b><small>Qimmat quti — ko'p ochko</small></span></div>` : ''}
+      ${pts ? `<div class="bx-pts-card">🏆<span><b>Konkursda +${pts} ochko</b><small>Qimmat quti — ko'p ochko</small></span></div>` : ''}
       <button class="btn gold" data-ask>🎁 Do'stlarim quti qo'ysin</button>`);
     bg.querySelector('[data-ask]').onclick = () => { bg.remove(); shareTree(S.myTree); };
   }

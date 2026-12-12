@@ -1395,7 +1395,7 @@ class Api:
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         if not self.svc.regions_on:
-            return fail("off", "Bellashuv o'chirilgan.")
+            return fail("off", "Konkurs o'chirilgan.")
         row = await self.db.get_user(user.id)
         return ok(board=await self.svc.region_board(), region=row["region"] if row else None,
                   mine=await self.db.tree_points(user.id, logic.REGION_PREMIUM_PTS),
@@ -1407,7 +1407,7 @@ class Api:
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         if not self.svc.regions_on:
-            return fail("off", "Bellashuv o'chirilgan.")
+            return fail("off", "Konkurs o'chirilgan.")
         board, rank = await self.svc.contest_board()
         me = None
         if user.id in rank:

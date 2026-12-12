@@ -1000,5 +1000,11 @@ window.ARCHA_DICT={
 "oy": "ай",
 "Telegram Premium": "Telegram Premium",
 "Bo'sh o'rin": "Бос орын",
-"Sovg'a —": "Сыйлық —"
+"Sovg'a —": "Сыйлық —",
+"Konkurs": "Байқау",
+"Yangi yil konkursi": "Жаңа жыл байқауы",
+"Yangi yil konkursi: kimning archasi yorqinroq?": "Жаңа жыл байқауы: кімнің шыршасы жарқынырақ?",
+"Konkursda #ga +# ochko": "Байқауда #-ға +# ұпай",
+"Konkursda +# ochko": "Байқауда +# ұпай",
+"Konkurs o'chirilgan.": "Байқау өшірілген."
 };

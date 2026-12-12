@@ -1748,7 +1748,7 @@ class Service:
             top = board[:3]
             if top:
                 lines = [f"{b['place']}. {await self.who(b['id'])} — {b['points']} ochko" for b in top]
-                await self.log("🏆 <b>Bellashuv g'oliblari:</b>\n" + "\n".join(lines))
+                await self.log("🏆 <b>Konkurs g'oliblari:</b>\n" + "\n".join(lines))
         medals = ("🥇", "🥈", "🥉")
         langs = await self.db.langs_of(list(owners))
         for i, owner in enumerate(owners):
@@ -1759,7 +1759,7 @@ class Service:
             else:
                 text = i18n.t(lang, "opened0")
             if top:
-                text += "\n\n🏆 <b>Bellashuv g'oliblari:</b>\n" + "\n".join(
+                text += "\n\n🏆 <b>Konkurs g'oliblari:</b>\n" + "\n".join(
                     f"{medals[b['place'] - 1]} {html.escape(b['name'])} — {b['points']} ochko" for b in top)
                 if owner in rank:
                     place = rank[owner] + 1
