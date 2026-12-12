@@ -341,9 +341,18 @@ class Api:
     async def _frames_open(self, user_id: int) -> bool:
         return self.svc.is_admin(user_id) or await self.db.has_paid_premium(user_id)
 
-    def _bio(self, user_id: int) -> str:
+    BIO_HEADS = {
+        "uz": ("🎄 Archamga tilak yozing: ", "🎄 Archamga tilak: "),
+        "ru": ("🎄 Напишите пожелание на мою ёлку: ", "🎄 Пожелание на мою ёлку: "),
+        "kk": ("🎄 Шыршама тілек жазыңыз: ", "🎄 Шыршама тілек: "),
+        "ky": ("🎄 Балатыма каалоо жазыңыз: ", "🎄 Балатыма каалоо: "),
+        "kaa": ("🎄 Archama tilek jazıń: ", "🎄 Archama tilek: "),
+    }
+
+    def _bio(self, user_id: int, lang: str | None = None) -> str:
+        """Bio matni foydalanuvchi tilida; Telegram bio chegarasi — 70 belgi."""
         link = self.svc.tree_link(user_id).removeprefix("https://")
-        for head in ("🎄 Archamga tilak yozing: ", "🎄 Archamga tilak: ", "🎄 "):
+        for head in (*self.BIO_HEADS.get(lang or "uz", self.BIO_HEADS["uz"]), "🎄 "):
             if len(head + link) <= 70:
                 return head + link
         return link
@@ -376,7 +385,7 @@ class Api:
         src = await self._pf_source(user.id)
         n = await self.db._scalar("SELECT COUNT(DISTINCT user_id) FROM events WHERE event = 'frame'")
         return ok(frames=[{"id": f[0], "title": f[1], "free": f[2]} for f in logic.FRAMES],
-                  open=await self._frames_open(user.id), bio=self._bio(user.id), photo=bool(src),
+                  open=await self._frames_open(user.id), bio=self._bio(user.id, await self.db.get_lang(user.id)), photo=bool(src),
                   uploaded=bool(src and src.name.endswith("-up.jpg")), count=n)
 
     async def profile_photo(self, request: web.Request) -> web.StreamResponse:

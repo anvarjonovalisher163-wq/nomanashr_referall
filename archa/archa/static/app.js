@@ -1372,7 +1372,7 @@
           <div class="pf-steps"><span><i>1</i>Telegram → Sozlamalar → <b>Rasm qo'yish</b></span><span><i>2</i>Saqlangan rasmni tanlang — tayyor ✨</span></div>`}
         <div class="pf-row"><button class="btn ghost small" data-up>🖼 ${r.uploaded ? 'Boshqa rasm' : 'Boshqa rasm yuklash'}</button>
           ${r.uploaded ? '<button class="btn ghost small" data-tg>Telegram rasmim</button>' : ''}</div>
-        <div class="pf-bio"><small>BIO UCHUN MATN</small><p>${esc(r.bio)}</p>
+        <div class="pf-bio"><small>BIO UCHUN MATN</small><p data-notr>${esc(r.bio)}</p>
           <span>Telegram → Sozlamalar → Bio'ga qo'ying: profilingizni ochgan har kim archangizga tilak yozadi</span>
           <button class="btn ghost small" data-bio>📋 Nusxa olish</button></div>
         ${r.count > 9 ? `<p class="muted center" style="font-size:12px;margin:12px 0 0">${r.count} kishi profilini bezadi 🎄</p>` : ''}
