@@ -1473,6 +1473,20 @@
       + '<i class="tq-seal" data-seal></i>';
   }
 
+  // Ochilgan sovg'a matn plashkasi va pastki tugmalar oralig'iga sig'adigan joy (ekran balandligiga qarab)
+  function giftFit(el) {
+    const q = (k) => el.querySelector(k);
+    const st = q('[data-stage]'), ac = q('[data-acts]');
+    const clock = q('[data-head] .tq-clock');
+    const extra = clock && q('[data-clockslot]') ? clock.offsetHeight + 14 : 0;
+    const base = el.getBoundingClientRect().top;
+    const top = q('[data-reveal]').getBoundingClientRect().bottom - base + 8;
+    const bot = ac.getBoundingClientRect().top - base - extra - 4;
+    const h = st.offsetHeight || 260;
+    const scale = Math.max(0.28, Math.min(0.62, (bot - top) / h));
+    return { y: Math.round((top + bot) / 2 - (st.offsetTop + h / 2)), scale };
+  }
+
   function giftReveal(el, gs, instant, id) {
     const q = (k) => el.querySelector(k);
     el.classList.add('opened');
@@ -1480,14 +1494,17 @@
     const words = el.querySelectorAll('.tq-msg .w');
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const moveClock = () => { const slot = q('[data-clockslot]'), c = q('[data-head] .tq-clock'); if (slot && c) slot.appendChild(c); };
-    if (!gs || !window.gsap || instant || reduce) { if (ask) ask.remove(); el.classList.add('done'); moveClock(); return; }
+    if (!gs || !window.gsap || instant || reduce) {
+      if (ask) ask.remove(); el.classList.add('done'); moveClock();
+      const f = giftFit(el); q('[data-stage]').style.transform = `translateY(${f.y}px) scale(${f.scale})`; return;
+    }
     const stage = q('[data-stage]'), box = q('[data-box]'), body = q('[data-body]'), seal = q('[data-seal]');
     const fx = window.BoxFX ? BoxFX.create(q('[data-fx]')) : null;
     const leave = new MutationObserver(() => { if (!el.isConnected) { leave.disconnect(); if (fx) fx.stop(); } });
     leave.observe(document.getElementById('app'), { childList: true });
     const at = (fy = 0.5) => { const b = box.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * fy]; };
     const GOLD = ['#fff3c9', '#f1d391', '#e3b55a'], CONF = ['#e2283b', '#f1c75a', '#2e9a52', '#ffffff', '#ff8fa3'];
-    const drop = Math.round(window.innerHeight * 0.15);
+    const fit = giftFit(el);
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true });
     if (ask) tl.to(ask, { yPercent: 110, duration: 0.3, ease: 'power2.in', onComplete: () => ask.remove() }, 0);
     const T = ask ? 0.15 : 0;
@@ -1538,7 +1555,7 @@
         }, null, 'pop');
       if (id === 'quti') tl.set(q('[data-lid]'), { autoAlpha: 1 }, 'pop')
         .to(q('[data-lid]'), { keyframes: { x: [0, 110, 200, 280, 360], y: [0, -70, -95, -60, 40], rotation: [0, 30, 60, 95, 130], opacity: [1, 1, 1, 0.8, 0] }, duration: 1.3, ease: 'none' }, 'pop');
-      tl.to(stage, { y: drop, scale: 0.58, duration: 0.8, ease: 'power2.inOut' }, 'pop+=0.5');
+      tl.to(stage, { y: fit.y, scale: fit.scale, duration: 0.8, ease: 'power2.inOut' }, 'pop+=0.5');
     }
     tl.call(() => { if (fx) for (let i = 0; i < 60; i++) fx.add({ kind: 'glit', x: Math.random() * innerWidth, y: -10 - Math.random() * 60, vx: (Math.random() - 0.5) * 20, vy: 40 + Math.random() * 50, k: 0.3, g: 20, life: 2.6 + Math.random() * 1.4, size: 3 + Math.random() * 3, col: ['#f1d391', '#f1d391', '#fff'], delay: 0.3 + Math.random() * 2.6 }); }, null, 'pop');
     // matn: oltin ism → so'zlar → tugmalar (avvalgi ketma-ketlik)

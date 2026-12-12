@@ -1108,10 +1108,13 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .tq-x .tq-reveal, .tq-x .tq-head { z-index: 4; }
 .tq-x .tq-sheet { z-index: 5; }
 .tq-x .tq-head, .tq-x .tq-reveal { left: 14px; right: 14px; padding: 14px 10px 16px; border-radius: 24px;
-  background: rgba(14, 24, 44, .62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(233, 204, 136, .45); box-shadow: 0 10px 30px rgba(10, 20, 40, .25); }
+  background: linear-gradient(rgba(92, 16, 26, .86), rgba(58, 10, 18, .9)); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(233, 204, 136, .55); box-shadow: 0 10px 30px rgba(60, 10, 16, .3), inset 0 1px 0 rgba(255, 230, 170, .18); }
+.tq-x .tq-reveal { top: calc(64px + env(safe-area-inset-top)); padding: 12px 12px 14px; }
 .tq-x .tq-title { font-size: 26px; }
-.tq-x .tq-name { font-size: 46px; padding-top: 4px; }
+.tq-x .tq-name { font-size: clamp(30px, 9.5vw, 40px); padding: 2px 12px 2px; }
+.tq-x .tq-msg { font-size: 15.5px; line-height: 1.45; margin: 8px 14px 0; }
+.tq-x .tq-from { margin-top: 8px; }
 .tq-x .tq-stage { left: calc(50% - 120px); width: 240px; height: 260px; aspect-ratio: auto; top: calc(30% + env(safe-area-inset-top)); }
 .tq-x .tq-stage img { object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 16px 26px rgba(40, 20, 10, .35)); }
 .tq-x .tq-stage:not(.still) .tq-box { animation: tq-bob 2.6s ease-in-out infinite; }
@@ -1134,7 +1137,7 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .tq-x .tq-acts { background: linear-gradient(#173a31, #0f2620); }
 .tq-x.done .tq-lid, .tq-x.done .tq-seal { display: none; }
 .tq-raketa.done .tq-stage { display: none; }
-.tq-x.done .tq-stage { animation: none; transform: translateY(15vh) scale(.58); }
+.tq-x.done .tq-stage { animation: none; }
 .tq-boxes small { display: block; font: 700 10.5px Manrope, system-ui, sans-serif; color: #d8dfd9; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .tq-snow i { animation: none; top: auto; } }
 
