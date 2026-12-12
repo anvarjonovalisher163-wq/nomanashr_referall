@@ -24,6 +24,10 @@ from archa.db import Database, now_iso as _now
 from archa import channel_posts, i18n, logic
 from archa.logic import PERKS, PREMIUM_TITLES, format_uzs, theme_item
 
+OLD_CONTEST_PRIZES = "1-o'rin — barcha bezaklar, 2–3-o'rin — premium o'yinchoq"
+CONTEST_PRIZES = ("1-o'rin — 1 yillik Telegram Premium, 2-o'rin — 6 oylik Telegram Premium, "
+                  "3-o'rin — 3 oylik Telegram Premium")
+
 log = logging.getLogger(__name__)
 
 _NOT_MEMBER = {ChatMemberStatus.LEFT, ChatMemberStatus.KICKED}
@@ -166,7 +170,7 @@ class Service:
         self.total_on = True                # archa tepasida «jami N ta tilak yozildi»
         self._board: tuple[float, list[dict]] | None = None   # reyting keshi (vaqt, qatorlar)
         self._people: tuple | None = None   # shaxslar reytingi keshi (vaqt, qatorlar, o'rinlar)
-        self.contest_prizes = "1-o'rin — barcha bezaklar, 2–3-o'rin — premium o'yinchoq"
+        self.contest_prizes = CONTEST_PRIZES
         self.share_file = None   # web.Api._share_file — archa rasmi (kanal posti uchun)
         from archa.custom_themes import CustomThemes
         self.custom = CustomThemes(self)
@@ -231,6 +235,8 @@ class Service:
         self.ref_goal = int(await g("ref_goal", str(logic.REF_GOAL)) or 0)
         self.regions_on = (await g("regions_on", "1")) != "0"
         self.contest_prizes = await g("contest_prizes", self.contest_prizes)
+        if self.contest_prizes == OLD_CONTEST_PRIZES:   # eski standart matn — yangisiga
+            self.contest_prizes = CONTEST_PRIZES
         self.total_on = (await g("total_on", "1")) != "0"
         if v := await g("texts", None):
             self.texts = {k: t for k, t in json.loads(v).items() if k in DEFAULT_TEXTS}
@@ -1077,6 +1083,14 @@ class Service:
         self._people = (time.monotonic(), board, rank)
         return board, rank
 
+    def contest_prize(self, place: int) -> str:
+        """Sovg'alar matnidan shu o'rinning sovg'asi («1-o'rin — …, 2-o'rin — …»)."""
+        for part in self.contest_prizes.split(","):
+            m = re.match(r"\s*(\d+)(?:[–-](\d+))?-o'rin\s*[—–-]\s*(.+)", part)
+            if m and int(m.group(1)) <= place <= int(m.group(2) or m.group(1)):
+                return m.group(3).strip()
+        return ""
+
     async def set_contest_prizes(self, text: str) -> None:
         self.contest_prizes = text
         await self.db.set_setting("contest_prizes", text)
@@ -1749,7 +1763,9 @@ class Service:
                     f"{medals[b['place'] - 1]} {html.escape(b['name'])} — {b['points']} ochko" for b in top)
                 if owner in rank:
                     place = rank[owner] + 1
-                    text += ("\n\n🎉 <b>Tabriklaymiz — siz " + f"{place}-o'rinni oldingiz!</b> Sovg'angiz haqida admin yozadi."
+                    prize = self.contest_prize(place)
+                    text += ("\n\n🎉 <b>Tabriklaymiz — siz " + f"{place}-o'rinni oldingiz!</b>"
+                             + (f" Sovg'angiz: <b>{html.escape(prize)}</b>." if prize else "") + " Sovg'angiz haqida admin yozadi."
                              if place <= 3 else f"\n\nSiz <b>{place}-o'rinni</b> egalladingiz.")
             await self.send(owner, text, kb if lang == i18n.DEFAULT else self.app_kb(i18n.t(lang, "btn_read")))
             if i % 25 == 24:

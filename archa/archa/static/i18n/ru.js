@@ -989,5 +989,11 @@ window.ARCHA_DICT={
 "Tabrik qutisi topilmadi.": "Поздравительная коробка не найдена.",
 "Avval qutini oching.": "Сначала откройте коробку.",
 "Bu o'yinchoq allaqachon olingan.": "Эту игрушку уже забрали.",
-"Ismingizni yozing.": "Напишите своё имя."
+"Ismingizni yozing.": "Напишите своё имя.",
+"1-o'rin": "1-е место",
+"2-o'rin": "2-е место",
+"3-o'rin": "3-е место",
+"1 yillik Telegram Premium": "Telegram Premium на 1 год",
+"6 oylik Telegram Premium": "Telegram Premium на 6 месяцев",
+"3 oylik Telegram Premium": "Telegram Premium на 3 месяца"
 };

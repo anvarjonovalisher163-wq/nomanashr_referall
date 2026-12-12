@@ -986,5 +986,11 @@ window.ARCHA_DICT={
 "Tabrik qutisi topilmadi.": "Qutlıqlaw qutısı tabılmadı.",
 "Avval qutini oching.": "Aldın qutını ashıń.",
 "Bu o'yinchoq allaqachon olingan.": "Bul oyınshıqtı birew alıp qoyǵan.",
-"Ismingizni yozing.": "Atıńızdı jazıń."
+"Ismingizni yozing.": "Atıńızdı jazıń.",
+"1-o'rin": "1-orın",
+"2-o'rin": "2-orın",
+"3-o'rin": "3-orın",
+"1 yillik Telegram Premium": "1 jıllıq Telegram Premium",
+"6 oylik Telegram Premium": "6 aylıq Telegram Premium",
+"3 oylik Telegram Premium": "3 aylıq Telegram Premium"
 };

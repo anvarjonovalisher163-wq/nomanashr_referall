@@ -2284,3 +2284,32 @@ def test_tabrik_card(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_contest_prizes(tmp_path, monkeypatch):
+    """Bellashuv sovg'alari: standart — Telegram Premium (1 yil / 6 oy / 3 oy), eski standart matn yangisiga almashadi."""
+    monkeypatch.setenv("ARCHA_DEV", "1")
+    monkeypatch.setenv("ARCHA_BOT_TOKEN", "1:x")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "p.db"))
+    from archa.service import OLD_CONTEST_PRIZES
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            assert svc.contest_prize(1) == "1 yillik Telegram Premium"
+            assert svc.contest_prize(2) == "6 oylik Telegram Premium"
+            assert svc.contest_prize(3) == "3 oylik Telegram Premium"
+            assert svc.contest_prize(4) == ""
+            await db.set_setting("contest_prizes", OLD_CONTEST_PRIZES)
+            await svc.load_settings()
+            assert svc.contest_prize(1) == "1 yillik Telegram Premium"
+            await svc.set_contest_prizes("1-o'rin — iPhone, 2–3-o'rin — kitob")
+            await svc.load_settings()
+            assert svc.contest_prize(1) == "iPhone" and svc.contest_prize(3) == "kitob"
+        finally:
+            await db.close()
+
+    asyncio.run(run())
