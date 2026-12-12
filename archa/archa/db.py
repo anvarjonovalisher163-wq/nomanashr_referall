@@ -1139,6 +1139,9 @@ class Database:
             **await self.card_growth(),
         }
 
+    async def count_source(self, source: str) -> int:
+        return await self._scalar("SELECT COUNT(*) FROM users WHERE source = ?", source)
+
     async def card_growth(self) -> dict[str, int]:
         """Tabrik qutisi orqali o'sish: nechta quti, necha marta ochildi, nechta yangi odam keldi
         (manbasi quti kodi), ulardan nechtasi archa yaratdi va qancha to'ladi."""

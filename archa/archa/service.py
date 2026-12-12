@@ -1200,6 +1200,12 @@ class Service:
             return
         ref = user["referrer_id"] if user else None
         src = f"\n   ↳ <b>kim orqali:</b> {await self.who(ref)}" if ref else "\n   ↳ o'zi kirdi"
+        code = user["source"] if user and (user["source"] or "").startswith("q") else None
+        if code:   # tabrik qutisi havolasi: shu quti va jami qutilar nechta odam olib keldi
+            by_card = await self.db.count_source(code)
+            total = (await self.db.card_growth())["via_card"]
+            src += (f"\n   ↳ 🎁 <b>tabrik qutisi</b> <code>{code}</code> — bu quti olib kelgan {by_card}-odam"
+                    f"\n   ↳ qutilar orqali jami: {total} kishi")
         n = await self.db.user_count()
         await self.log(f"🆕 <b>Yangi</b> ({via}{f' · {n}-chi' if n else ''}): {await self.who(user_id, user)}{src}")
 

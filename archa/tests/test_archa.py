@@ -2296,6 +2296,12 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 g = await db.card_growth()
                 assert g["via_card"] == 1 and g["cards"] == 3 and g["card_sales"] == 10000
                 assert (await db.conn.execute_fetchall("SELECT referrer_id FROM users WHERE user_id = 20"))[0][0] == 7
+                logs = []
+                async def cap(text, *a, **k):
+                    logs.append(text)
+                svc.log, svc.log_chat = cap, "-100"
+                await svc.log_joined(20, "new", "ilova · tabrik qutisi")
+                assert "tabrik qutisi</b> <code>" + code in logs[0] and "1-odam" in logs[0] and "jami: 1" in logs[0]
                 # quti ichida ovozli tabrik va surat — premium; faqat egasi va ochgan odam oladi
                 f = FormData()
                 f.add_field("type", "photo")
