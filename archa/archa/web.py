@@ -169,6 +169,7 @@ class Api:
         app.router.add_get("/story/{owner:\\d+}.jpg", self.story_image)
         app.router.add_get("/card/{owner:\\d+}.jpg", self.card_image)
         app.router.add_post("/api/share", self.share_prepare)
+        app.router.add_post("/api/share/link", self.share_link)
         app.router.add_get("/api/ref", self.ref_state)
         app.router.add_post("/api/ref/claim", self.ref_claim)
         app.router.add_post("/api/region", self.set_region)
@@ -326,6 +327,48 @@ class Api:
         except Exception as exc:  # noqa: BLE001 — eski usul (havola) bilan davom etadi
             log.warning("Tayyor xabar saqlanmadi: %s", exc)
             return fail("share", "Ulashish rasmi tayyorlanmadi.")
+        return ok(id=msg.id)
+
+    # havola turi (startapp prefiksi) → tugma yozuvi
+    _SHARE_BTN = (("g", "🎁 Tilakni ochish"), ("q", "🎁 Qutini ochish"), ("p", "🎁 Sovg'ani olish"),
+                  ("j", "✍️ Qo'shilish"), ("t", "✍️ Tilak yozish"))
+
+    async def share_link(self, request: web.Request) -> web.Response:
+        """Havolani bot nomidan «tayyor xabar» qilib ulashish (WebApp.shareMessage).
+        Telegram'ning ba'zi klonlari (masalan iMe) foydalanuvchi yuborgan t.me havolalarini o'z domeniga
+        almashtiradi; bot yaratgan xabar matni va tugmasiga ular tegolmaydi — havola doim t.me bo'lib qoladi."""
+        from aiogram.types import InlineQueryResultArticle, InputTextMessageContent, LinkPreviewOptions
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if self.svc.bot is None or not self.svc.bot_username:
+            return fail("share", "Ulashib bo'lmadi.")
+        try:
+            b = await request.json()
+        except Exception:  # noqa: BLE001
+            b = {}
+        link = str(b.get("link") or "").strip()
+        text = str(b.get("text") or "").strip()[:400]
+        base = f"https://t.me/{self.svc.bot_username}"
+        if not (link == base or link.startswith(base + "/") or link.startswith(base + "?")) or len(link) > 200 \
+                or any(c in link for c in " <>\"'\n"):
+            return fail("link", "Havola noto'g'ri.")
+        param = link.split("start=", 1)[1] if "start=" in link else link.split("startapp=", 1)[1] if "startapp=" in link else ""
+        btn = next((t for k, t in self._SHARE_BTN if param.startswith(k)), "🎄 Ochish")
+        body = (html.escape(text) + "\n\n" if text else "") + html.escape(link)
+        result = InlineQueryResultArticle(
+            id=f"l{user.id}-{secrets.token_hex(4)}", title=text[:60] or "Archam",
+            input_message_content=InputTextMessageContent(
+                message_text=body, parse_mode="HTML", link_preview_options=LinkPreviewOptions(is_disabled=True)),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=btn, url=link)]]),
+        )
+        try:
+            msg = await self.svc.bot.save_prepared_inline_message(
+                user_id=user.id, result=result, allow_user_chats=True, allow_group_chats=True,
+                allow_channel_chats=True)
+        except Exception as exc:  # noqa: BLE001 — frontend oddiy havola bilan davom etadi
+            log.warning("Tayyor xabar (havola) saqlanmadi: %s", exc)
+            return fail("share", "Ulashib bo'lmadi.")
         return ok(id=msg.id)
 
     # ------------------------------------------------------ profilimni bezash

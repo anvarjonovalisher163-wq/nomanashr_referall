@@ -2313,3 +2313,44 @@ def test_contest_prizes(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_share_link(tmp_path, monkeypatch):
+    """Havolani bot nomidan ulashish: faqat o'z botimizning t.me havolasi, tugma va matnda t.me qoladi."""
+    monkeypatch.setenv("ARCHA_DEV", "1")
+    monkeypatch.setenv("ARCHA_BOT_TOKEN", "1:x")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "sl.db"))
+
+    class FakeBot:
+        def __init__(self):
+            self.sent = []
+
+        async def save_prepared_inline_message(self, **kw):
+            self.sent.append(kw)
+            return type("M", (), {"id": "pm1"})()
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "archamapp")
+        svc.bot = FakeBot()
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                bad = ["https://t.imem.me/archamapp/archa?startapp=gabc", "https://t.me/otherbot/app?startapp=g1",
+                       "https://evil.com/?https://t.me/archamapp", "https://t.me/archamappX"]
+                for link in bad:
+                    r = await (await c.post("/api/share/link", json={"link": link, "text": "x"}, headers=H(7))).json()
+                    assert r["code"] == "link", link
+                link = "https://t.me/archamapp/archa?startapp=gb328166ae632"
+                r = await (await c.post("/api/share/link", json={"link": link, "text": "Senga <tilak>"}, headers=H(7))).json()
+                assert r["ok"] and r["id"] == "pm1"
+                res = svc.bot.sent[-1]["result"]
+                assert res.reply_markup.inline_keyboard[0][0].url == link
+                assert res.reply_markup.inline_keyboard[0][0].text == "🎁 Tilakni ochish"
+                assert link in res.input_message_content.message_text
+                assert "&lt;tilak&gt;" in res.input_message_content.message_text
+        finally:
+            await db.close()
+
+    asyncio.run(run())

@@ -172,6 +172,18 @@
     bg.querySelector('[data-again]').onclick = go;
   }
 
+  // Havolani ulashish: imkon bo'lsa bot nomidan «tayyor xabar» (shareMessage) — Telegram klonlari (iMe va b.)
+  // t.me havolasini o'z domeniga almashtira olmaydi; bo'lmasa — oddiy t.me/share/url
+  async function shareLink(link, text) {
+    if (tg && tg.shareMessage && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0') && /^https:\/\/t\.me\//.test(link)) {
+      const r = await api('POST', '/api/share/link', { link, text });
+      if (r.ok && r.id) {
+        try { tg.shareMessage(r.id, (sent) => { if (sent) toast('Yuborildi 🎁'); }); return; } catch (_) {}
+      }
+    }
+    openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
+  }
+
   function openLink(url) {
     if (tg && /^https:\/\/t\.me\//.test(url)) tg.openTelegramLink(url);
     else if (tg) tg.openLink(url);
@@ -1101,7 +1113,7 @@
   async function sendTree(t) {
     haptic();
     const text = S.shareText || "🎄 Archamga sirli tilak yozib ket! 1-yanvar 00:00 da o'qiyman — kimligingni bilmasligim ham mumkin 😉";
-    const plain = () => openLink('https://t.me/share/url?url=' + encodeURIComponent(t.link) + '&text=' + encodeURIComponent(text));
+    const plain = () => shareLink(t.link, text);
     // Yangi Telegram: archa rasmi + «Tilak yozish» tugmasi bilan; eski versiyada — oddiy havola
     if (t.isMine && tg && tg.shareMessage && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
       const r = await api('POST', '/api/share');
@@ -1476,7 +1488,7 @@
 
   function cardShare(link) {
     if (!link) return;
-    openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(tr("Sizga Yangi yil sovg'asi bor 🎁 Qutini oching:")));
+    shareLink(link, tr("Sizga Yangi yil sovg'asi bor 🎁 Qutini oching:"));
   }
 
   // Yaratish oynasi
@@ -1719,7 +1731,7 @@
     bg.querySelector('[data-close]').onclick = () => bg.remove();
     bg.querySelector('[data-inv]').onclick = () => {
       const link = S.myTree ? S.myTree.link : (S.bot ? `https://t.me/${S.bot}` : location.origin);
-      openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent("Men kelasi yilgi o'zimga xat yozdim ✉️ Bot uni bir yildan keyin yuboradi. Sen ham yoz:"));
+      shareLink(link, "Men kelasi yilgi o'zimga xat yozdim ✉️ Bot uni bir yildan keyin yuboradi. Sen ham yoz:");
     };
   }
 
@@ -2215,7 +2227,7 @@
   function groupShare(link, to, duo) {
     const text = duo ? `💞 ${to ? to + 'ga ' : ''}ikkimiz birga Yangi yil tilagi yozamiz — sen ham o'z qatoringni qo'sh 🎄`
       : `👥 ${to ? to + 'ga ' : ''}birgalikda Yangi yil tilagi yozyapmiz! Sen ham bir-ikki og'iz qo'sh 🎄`;
-    openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
+    shareLink(link, text);
   }
 
   function groupScreen() {
@@ -2270,7 +2282,7 @@
 
   function giftShare(link) {
     const text = "🎁 Senga Yangi yil tilagi yozdim! Ochish uchun archangni yarat — 1-yanvar 00:00 da o'qiysan 🎄";
-    openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
+    shareLink(link, text);
   }
 
   function giftReadySheet(link) {
