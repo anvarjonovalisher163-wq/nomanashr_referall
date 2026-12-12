@@ -554,6 +554,7 @@
     more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
     link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
     brush: '<path d="M14 4l6 6-9 9H5v-6z"/><path d="m12 6 6 6"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
     gift: '<rect x="3" y="8" width="18" height="13" rx="1.5"/><path d="M3 12h18M12 8v13"/><path d="M12 8c-2-4-6-4-6-1.5S10 8 12 8c2 0 6 1 6-1.5S14 4 12 8z"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
@@ -582,7 +583,7 @@
         <img class="scene-bg" src="${thImg('bg', themeOf(view).bg)}" alt="">
         <header class="scene-top">
           <div class="kicker">${kicker}</div>
-          <h1 class="scene-title">${esc(view.title)}</h1>
+          <h1 class="scene-title">${view.isMine ? `<button class="title-edit" data-rename>${esc(view.title)}${icon('pen')}</button>` : esc(view.title)}</h1>
           ${opened ? '<div class="kicker gold">Tilaklar ochildi · Yangi yil muborak</div>'
             : `<div class="clock" data-count>${[['d', 'kun'], ['h', 'soat'], ['m', 'daqiqa'], ['s', 'soniya']].map(([k, l], i) =>
                 `${i ? '<i>:</i>' : ''}<span><b data-k="${k}">${pad(c[k])}</b><small>${l}</small></span>`).join('')}</div>`}
@@ -680,6 +681,8 @@
     if (share) share.onclick = () => (!t.want && !localStorage.getItem('archa-want-asked') ? wantSheet(t, () => shareTree(t)) : shareTree(t));
     const copy = el.querySelector('[data-copy]');
     if (copy) copy.onclick = () => copyText(t.link);
+    const ren = el.querySelector('[data-rename]');
+    if (ren) ren.onclick = () => renameSheet();
     el.querySelectorAll('[data-decor]').forEach((b) => (b.onclick = () => { localStorage.setItem('archa-decor-seen', '1'); themeSheet(); }));
     const giftBtn = el.querySelector('[data-gift]');
     if (giftBtn) giftBtn.onclick = startGift;
@@ -908,6 +911,7 @@
       ...(opened ? [] : [['news', 'spark', 'Yangiliklar', "Ilovadagi so'nggi o'zgarishlar"]]),
       ['letter', 'envelope', "O'zimga maktub", L ? (L.sent ? 'Xat yetib bordi ✉️' : 'Muhrlangan · ' + daysLeft(L.at) + ' kun qoldi') : "Kelasi yilgi o'zingizga xat · bepul"],
       ...(opened ? [] : [['want', 'gift', "Qanday o'yinchoq xohlayman", t.want ? ((S.catalog.premium.find((p) => p.kind === t.want) || {}).title || '') + " — do'stlar ko'radi" : "Do'stlaringizga ishora qiling"]]),
+      ['name', 'pen', 'Ismni o\'zgartirish', t.title],
       ['copy', 'link', 'Havolani nusxalash', "Guruh yoki chatga o'zingiz joylang"],
       ...(window.ArchaI18n ? [['lang', 'globe', 'Til · Language', ArchaI18n.langs[ArchaI18n.lang]]] : []),
       ...(S.me.support ? [['help', 'help', 'Yordam', "Savol bo'lsa — @" + S.me.support + ' ga yozing']] : []),
@@ -926,8 +930,39 @@
       preview: () => { sessionStorage.setItem('archa-preview', '1'); load(); },
       admin: () => { location.href = '/admin'; },
       lang: langSheet,
+      name: () => renameSheet(moreScreen),
     };
     el.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => act[b.dataset.m]()));
+  }
+
+  // Archadagi ism: do'stlar ko'radigan nom (archa tepasida, ulashish rasmida)
+  function renameSheet(done) {
+    haptic();
+    const t = S.myTree;
+    const bg = sheet(`<h2 class="h2">Ismni o'zgartirish</h2>
+      <p class="muted" style="margin:-4px 0 12px;font-size:13px">Do'stlaringiz archangiz tepasida shu ismni ko'radi</p>
+      <input class="dark-input" data-title maxlength="40" value="${esc(t.title)}" placeholder="Ismingiz">
+      <div class="err" data-err></div>
+      <button class="btn gold" data-save>Saqlash</button>`);
+    const inp = bg.querySelector('[data-title]');
+    setTimeout(() => { inp.focus(); inp.select(); }, 250);
+    const save = async () => {
+      const v = inp.value.trim();
+      if (!v) { bg.querySelector('[data-err]').textContent = 'Ismni yozing'; return; }
+      if (v === t.title) { bg.remove(); return; }
+      const btn = bg.querySelector('[data-save]');
+      btn.disabled = true;
+      const r = await api('POST', '/api/tree/title', { title: v });
+      btn.disabled = false;
+      if (!r.ok) { bg.querySelector('[data-err]').textContent = r.message || 'Xatolik'; return; }
+      notify('success');
+      S.myTree = r.tree;
+      bg.remove();
+      toast('Ism saqlandi ✅');
+      (done || myTreeScreen)();
+    };
+    bg.querySelector('[data-save]').onclick = save;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') save(); };
   }
 
   // Til tanlash: bot bilan bitta (bot menyusidagi «🌐 Til» ham shu qiymatni o'zgartiradi)

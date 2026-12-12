@@ -126,6 +126,7 @@ class Api:
         app.router.add_get("/api/state", self.state)
         app.router.add_post("/api/check-sub", self.check_sub)
         app.router.add_post("/api/tree", self.create_tree)
+        app.router.add_post("/api/tree/title", self.rename_tree)
         app.router.add_post("/api/tree/want", self.set_want)
         app.router.add_post("/api/track", self.track)
         app.router.add_post("/api/ping", self.ping)
@@ -882,6 +883,23 @@ class Api:
         await self.db.create_tree(user.id, title)
         if new:
             await self.svc.tree_created(user.id)
+        return ok(tree=await self._tree_view(user.id, user.id))
+
+    async def rename_tree(self, request: web.Request) -> web.Response:
+        """Archadagi ismni o'zgartirish (majburiy obuna tekshirilmaydi — archa allaqachon bor)."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if not await self.db.get_tree(user.id):
+            return fail("notree", "Avval archangizni yarating.")
+        if self._pf_limited(user.id):
+            return fail("limit", "Biroz kuting va qayta urinib ko'ring.", status=429)
+        title = logic.clean_text((await self._body(request)).get("title"), logic.MAX_TITLE)
+        if not title:
+            return fail("empty", "Ismni yozing.")
+        if logic.has_bad_words(title):
+            return fail("bad", "Ismda nojo'ya so'z bor.")
+        await self.db.create_tree(user.id, title)
         return ok(tree=await self._tree_view(user.id, user.id))
 
     # ------------------------------------------------------------------ wish

@@ -891,5 +891,12 @@ window.ARCHA_DICT={
 "Qirovli deraza": "Qıraw basqan áyne",
 "Qo'ng'iroqlar": "Qońırawlar",
 "Shimol shafag'i": "Arqa sáwlesi",
-"Qorbobo va Qorqiz": "Ayaz ata hám Qarqız"
+"Qorbobo va Qorqiz": "Ayaz ata hám Qarqız",
+"Ismni o'zgartirish": "Atıńızdı ózgertiw",
+"Do'stlaringiz archangiz tepasida shu ismni ko'radi": "Doslarıńız archańız ústinde usı attı kóredi",
+"Saqlash": "Saqlaw",
+"Ismni yozing": "Atıńızdı jazıń",
+"Ismni yozing.": "Atıńızdı jazıń.",
+"Ism saqlandi ✅": "Atıńız saqlandı ✅",
+"Biroz kuting va qayta urinib ko'ring.": "Biraz kútip, qaytadan urınıp kóriń."
 };

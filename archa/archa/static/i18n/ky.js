@@ -893,5 +893,12 @@ window.ARCHA_DICT={
 "Qirovli deraza": "Кыроолуу терезе",
 "Qo'ng'iroqlar": "Коңгуроолор",
 "Shimol shafag'i": "Түндүк шооласы",
-"Qorbobo va Qorqiz": "Аяз ата жана Аяз кыз"
+"Qorbobo va Qorqiz": "Аяз ата жана Аяз кыз",
+"Ismni o'zgartirish": "Атты өзгөртүү",
+"Do'stlaringiz archangiz tepasida shu ismni ko'radi": "Досторуңуз балатыңыздын үстүндө ушул атты көрөт",
+"Saqlash": "Сактоо",
+"Ismni yozing": "Атыңызды жазыңыз",
+"Ismni yozing.": "Атыңызды жазыңыз.",
+"Ism saqlandi ✅": "Ат сакталды ✅",
+"Biroz kuting va qayta urinib ko'ring.": "Бир аз күтүп, кайра аракет кылыңыз."
 };

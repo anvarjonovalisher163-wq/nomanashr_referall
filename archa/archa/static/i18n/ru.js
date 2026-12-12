@@ -893,5 +893,12 @@ window.ARCHA_DICT={
 "Qirovli deraza": "Морозное окно",
 "Qo'ng'iroqlar": "Колокольчики",
 "Shimol shafag'i": "Северное сияние",
-"Qorbobo va Qorqiz": "Дед Мороз и Снегурочка"
+"Qorbobo va Qorqiz": "Дед Мороз и Снегурочка",
+"Ismni o'zgartirish": "Изменить имя",
+"Do'stlaringiz archangiz tepasida shu ismni ko'radi": "Друзья увидят это имя над вашей ёлкой",
+"Saqlash": "Сохранить",
+"Ismni yozing": "Введите имя",
+"Ismni yozing.": "Введите имя.",
+"Ism saqlandi ✅": "Имя сохранено ✅",
+"Biroz kuting va qayta urinib ko'ring.": "Подождите немного и попробуйте снова."
 };

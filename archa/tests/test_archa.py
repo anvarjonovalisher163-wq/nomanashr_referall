@@ -2150,3 +2150,31 @@ def test_profile_frames(tmp_path, monkeypatch):
         finally:
             await db.close()
     asyncio.run(run())
+
+
+def test_rename_tree(tmp_path, monkeypatch):
+    """Ismni o'zgartirish: archasi bo'lmasa — xato, bo'sh/nojo'ya ism rad etiladi, yangi ism saqlanadi."""
+    monkeypatch.setenv("ARCHA_DEV", "1")
+    monkeypatch.setenv("ARCHA_BOT_TOKEN", "1:x")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "r.db"))
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                r = await (await c.post("/api/tree/title", json={"title": "Ali"}, headers=H(7))).json()
+                assert r["code"] == "notree"
+                await db.upsert_user(7, "Ali", None)
+                await db.create_tree(7, "Ali")
+                r = await (await c.post("/api/tree/title", json={"title": "   "}, headers=H(7))).json()
+                assert r["code"] == "empty"
+                r = await (await c.post("/api/tree/title", json={"title": "Alisher aka"}, headers=H(7))).json()
+                assert r["ok"] and r["tree"]["title"] == "Alisher aka"
+                assert (await db.get_tree(7))["title"] == "Alisher aka"
+        finally:
+            await db.close()
+
+    asyncio.run(run())
