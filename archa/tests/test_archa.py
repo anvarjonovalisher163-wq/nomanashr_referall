@@ -2291,6 +2291,11 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 assert (await (await post(8, "/api/card/open", {"code": code2})).json())["ok"]
                 assert (await (await post(8, "/api/card/toy", {"code": code2})).json())["code"] == "taken"
                 assert (await (await c.get("/api/card?code=zz", headers=H(8))).json())["code"] == "none"
+                # quti havolasi orqali kelgan yangi odam manbasi yoziladi
+                await c.get(f"/api/state?q={code}", headers=H(20))
+                g = await db.card_growth()
+                assert g["via_card"] == 1 and g["cards"] == 3 and g["card_sales"] == 10000
+                assert (await db.conn.execute_fetchall("SELECT referrer_id FROM users WHERE user_id = 20"))[0][0] == 7
                 # quti ichida ovozli tabrik va surat — premium; faqat egasi va ochgan odam oladi
                 f = FormData()
                 f.add_field("type", "photo")

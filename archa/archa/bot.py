@@ -93,11 +93,15 @@ async def start(message: Message, command: CommandObject, svc: Service, state: F
     await state.clear()
     owner_id = _owner_from(command.args)
     referrer = owner_id if owner_id and await svc.db.get_tree(owner_id) else None
-    source = logic.ad_source(command.args)
+    source = logic.ad_source(command.args) or logic.card_source(command.args)
+    card = await svc.db.card(source) if source and source.startswith("q") else None
+    if card and not referrer:
+        referrer = card["owner_id"]
     status = await svc.db.upsert_user(user.id, user.full_name, user.username, referrer, source)
     await svc.db.set_lang(user.id, i18n.detect(user.language_code), only_empty=True)   # birinchi marta — Telegram tilidan
     lang = await svc.lang(user.id)
-    await svc.log_joined(user.id, status, f"bot · reklama #{source[2:]}" if source and status == "new" else "bot")
+    how = ("bot · tabrik qutisi" if card else f"bot · reklama #{source[2:]}") if source else "bot"
+    await svc.log_joined(user.id, status, how if status == "new" else "bot")
     missing = await svc.missing_channels(user.id, fresh=True)
     if missing:
         await message.answer(i18n.t(lang, "sub_need"), reply_markup=_sub_kb(missing, owner_id, lang))
@@ -106,6 +110,9 @@ async def start(message: Message, command: CommandObject, svc: Service, state: F
         await tabrik.begin(svc, user.id, state)
         return
     gift = (command.args or "").strip()
+    if card:   # tabrik qutisi havolasi bot orqali ochildi — qutini ilovada ochish tugmasi
+        await svc.send(user.id, "🎁 Sizga Yangi yil sovg'asi bor! Qutini oching:", svc.app_kb("🎁 Sovg'ani ochish", gift=gift))
+        return
     if len(gift) == 13 and gift.startswith("g"):   # botda yo'q do'stga oldindan yozilgan tilak
         await svc.send(user.id, i18n.t(lang, "gift_in"), svc.app_kb(i18n.t(lang, "gift_btn"), gift=gift))
         return

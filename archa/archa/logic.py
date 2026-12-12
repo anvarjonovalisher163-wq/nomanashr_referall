@@ -452,6 +452,12 @@ def ad_source(param: str | None) -> str | None:
     return p if p.startswith("ad") and p[2:].isdigit() and 0 < len(p) <= 11 else None
 
 
+def card_source(param: str | None) -> str | None:
+    """Tabrik qutisi havolasi (startapp=q1a2b3c4d): yangi odam manbasi sifatida yoziladi."""
+    p = (param or "").strip()
+    return p if re.fullmatch(r"q[0-9a-f]{8}", p) else None
+
+
 def ad_roi(spent: int, revenue: int) -> int | None:
     """Reklama o'zini oqladimi: (tushum − sarf) / sarf, foizda."""
     return round((revenue - spent) * 100 / spent) if spent > 0 else None

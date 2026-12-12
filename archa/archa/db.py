@@ -1136,6 +1136,22 @@ class Database:
             "via_friend": await self._scalar("SELECT COUNT(*) FROM users WHERE referrer_id IS NOT NULL"),
             "with_tree": await self._scalar("SELECT COUNT(*) FROM trees"),
             "blocked": await self._scalar("SELECT COUNT(*) FROM users WHERE blocked = 1"),
+            **await self.card_growth(),
+        }
+
+    async def card_growth(self) -> dict[str, int]:
+        """Tabrik qutisi orqali o'sish: nechta quti, necha marta ochildi, nechta yangi odam keldi
+        (manbasi quti kodi), ulardan nechtasi archa yaratdi va qancha to'ladi."""
+        new = "SELECT user_id FROM users WHERE source LIKE 'q%'"
+        return {
+            "cards": await self._scalar("SELECT COUNT(*) FROM cards"),
+            "card_opens": await self._scalar("SELECT COUNT(*) FROM card_opens"),
+            "via_card": await self._scalar(f"SELECT COUNT(*) FROM ({new})"),
+            "via_card_today": await self._scalar("SELECT COUNT(*) FROM users WHERE source LIKE 'q%' AND created_at >= ?", _day_start()),
+            "card_trees": await self._scalar(f"SELECT COUNT(*) FROM trees WHERE owner_id IN ({new})"),
+            "card_paid": await self._scalar(f"SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status = 'paid' "
+                                            f"AND method != 'stars' AND buyer_id IN ({new})"),
+            "card_sales": await self._scalar("SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status = 'paid' AND kind = 'tq'"),
         }
 
     # --------------------------------------------------------------- moliya

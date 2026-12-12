@@ -650,6 +650,12 @@
         '<div class="card lilac" style="gap:8px"><div class="small sub">Archa yaratgan</div><div class="num-light" style="font-size:32px">' + num(sm.with_tree) + '</div><div class="tiny sub">' + (sm.total ? Math.round(sm.with_tree / sm.total * 100) : 0) + '% foydalanuvchi</div></div>' +
         '<div class="card pink" style="gap:8px"><div class="small sub">Botni bloklagan</div><div class="num-light" style="font-size:32px">' + num(sm.blocked) + '</div><div class="tiny sub">xabar bormaydi</div></div>' +
         '</div>' +
+        '<div class="card peach" style="gap:8px"><div class="between"><span style="font-weight:600">🎁 Tabrik qutisi orqali</span><span class="tiny sub">+' + num(sm.via_card_today || 0) + ' bugun</span></div>' +
+        '<div style="display:flex;align-items:baseline;gap:8px"><span class="num-light" style="font-size:32px">' + num(sm.via_card || 0) + '</span><span class="small sub">yangi odam keldi</span></div>' +
+        '<div class="tiny sub">' + num(sm.card_trees || 0) + ' tasi archa yaratdi' + (sm.via_card ? ' (' + Math.round((sm.card_trees || 0) / sm.via_card * 100) + '%)' : '') +
+        ' · ' + num(sm.card_paid || 0) + ' so\'m to\'ladi</div>' +
+        '<div class="tiny sub">' + num(sm.cards || 0) + ' ta quti yaratilgan · ' + num(sm.card_opens || 0) + ' marta ochilgan' +
+        (sm.cards ? ' · har qutiga ' + (Math.round((sm.via_card || 0) / sm.cards * 10) / 10) + ' yangi odam' : '') + ' · sotuv ' + num(sm.card_sales || 0) + ' so\'m</div></div>' +
         '<div class="card white" style="gap:10px"><div class="between"><span style="font-weight:600">Yangi foydalanuvchilar · 30 kun</span><span class="tiny muted">kunlik</span></div>' +
         '<div style="display:flex;gap:3px;align-items:flex-end;height:130px">' + bars + '</div>' +
         '<div class="between tiny muted"><span>' + d0 + '</span><span>bugun ' + d1 + '</span></div></div>' +

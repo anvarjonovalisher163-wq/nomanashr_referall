@@ -753,6 +753,8 @@ class Service:
             url = self.app_url(int(param[1:]))
         elif param[:1] in ("g", "j"):
             url = self.app_url(gift=param)
+        elif param[:1] == "q":
+            url = base + f"/?q={param}"
         else:
             url = base + "/"
         return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=url), style=style)

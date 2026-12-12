@@ -534,7 +534,7 @@ class Api:
         return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
     # ------------------------------------------------------------------ auth
-    async def _user(self, request: web.Request, referrer: int | None = None) -> WebAppUser | None:
+    async def _user(self, request: web.Request, referrer: int | None = None, start: str | None = None) -> WebAppUser | None:
         header = request.headers.get("Authorization", "")
         user = None
         if self.config.dev and header.startswith("dev "):
@@ -546,19 +546,24 @@ class Api:
             user = validate_init_data(init_data, self.config.bot_token)
         if user:
             self.svc.touch(user.id, "app")
-            await self._remember(user, referrer)
+            await self._remember(user, referrer, start)
         return user
 
-    async def _remember(self, user: WebAppUser, referrer: int | None) -> None:
+    async def _remember(self, user: WebAppUser, referrer: int | None, start: str | None = None) -> None:
         """Foydalanuvchini bazaga yozadi — faqat yangi bo'lsa yoki ismi o'zgargan bo'lsa (har so'rovda emas):
         yangi yil kechasi minglab so'rovda SQLite yozuvlari navbatga tizilib qolmasin."""
         key = (user.full_name, user.username)
         if self.svc.seen.get(user.id) == key:
             return
-        source = logic.ad_source(user.start_param)
+        sp = user.start_param or start or ""
+        source = logic.ad_source(sp) or logic.card_source(sp)
+        if source and source.startswith("q") and not referrer:   # tabrik qutisi: taklif qilgan — quti egasi
+            card = await self.db.card(source)
+            referrer = card["owner_id"] if card else None
         status = await self.db.upsert_user(user.id, user.full_name, user.username, referrer, source)
         if status:
-            await self.svc.log_joined(user.id, status, f"ilova · reklama #{source[2:]}" if source and status == "new" else "ilova")
+            how = ("ilova · tabrik qutisi" if source.startswith("q") else f"ilova · reklama #{source[2:]}") if source else "ilova"
+            await self.svc.log_joined(user.id, status, how if status == "new" else "ilova")
         if len(self.svc.seen) > 200_000:
             self.svc.seen.clear()
         self.svc.seen[user.id] = key
@@ -876,7 +881,7 @@ class Api:
         if not referrer and (qc := self._card_code(request.query.get("q"))):   # tabrik qutisi orqali kelgan
             card = await self.db.card(qc)
             referrer = card["owner_id"] if card else None
-        user = await self._user(request, referrer)
+        user = await self._user(request, referrer, request.query.get("q"))
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         # Majburiy kanal: obuna bo'lmaguncha ilovaning hech narsasi ko'rinmaydi (archalar ham)
