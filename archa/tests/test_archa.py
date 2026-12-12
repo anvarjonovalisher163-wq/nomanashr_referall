@@ -2108,3 +2108,45 @@ def test_channel_gate_limit():
             await db.set_setting("ch_stopped", "[]")
             await db.close()
     asyncio.run(run())
+
+
+def test_profile_frames(tmp_path, monkeypatch):
+    """Profilimni bezash: rasm yuklash, bepul ramka tayyorlanadi, premium — yopiq, bio 70 belgidan oshmaydi."""
+    import base64
+    import io
+    from PIL import Image
+    monkeypatch.setenv("ARCHA_DEV", "1")
+    monkeypatch.setenv("ARCHA_BOT_TOKEN", "1:x")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "p.db"))
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                st = await (await c.get("/api/profile", headers=H(7))).json()
+                assert st["ok"] and not st["photo"] and not st["open"] and len(st["frames"]) == 20
+                assert len(st["bio"]) <= 70 and "t7" in st["bio"]
+                r = await (await c.post("/api/profile/frame", json={"frame": 11}, headers=H(7))).json()
+                assert r["code"] == "nophoto"
+                buf = io.BytesIO()
+                Image.new("RGB", (640, 480), (90, 120, 160)).save(buf, "JPEG")
+                data = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+                assert (await (await c.post("/api/profile/photo", json={"data": data}, headers=H(7))).json())["ok"]
+                assert (await c.get("/api/profile/photo", headers=H(7))).status == 200
+                r = await (await c.post("/api/profile/frame", json={"frame": 1}, headers=H(7))).json()
+                assert r["code"] == "locked"
+                r = await (await c.post("/api/profile/frame", json={"frame": 11}, headers=H(7))).json()
+                assert r["ok"]
+                name = r["url"].rsplit("/", 1)[1]
+                f = await c.get(f"/framed/{name}")
+                assert f.status == 200 and Image.open(io.BytesIO(await f.read())).size == (800, 800)
+                assert (await c.get("/framed/..%2Fp.db")).status == 404
+                r = await (await c.post("/api/profile/frame", json={"frame": 1}, headers=H(1))).json()
+                assert r["code"] == "nophoto"   # admin uchun premium ochiq, lekin rasmi yo'q
+        finally:
+            await db.close()
+    asyncio.run(run())

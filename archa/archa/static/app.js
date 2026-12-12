@@ -655,6 +655,7 @@
             <button class="decor-btn" data-decor>${icon('brush')}<span>Bezash</span>${localStorage.getItem('archa-decor-seen') ? '' : '<i>YANGI</i>'}</button></div>
           ${boxChip(t, opened)}
           ${friendsChip()}
+          <button class="pf-chip${(S.friends || []).length ? ' up' : ''}" data-profile>✨ Profilimni bezash</button>
           <button class="cap-chip${n > cap ? ' full' : ''}" data-decor>🎄 <b>${Math.min(n, cap)} / ${cap}</b><i><i style="width:${Math.min(100, n / cap * 100)}%"></i></i>${n > cap ? `+${n - cap} kutmoqda` : 'joy'}</button>`, '', tabNav('tree'))}
       ${opened ? `<div class="after" data-list>${openedListHtml(t)}</div>` : ''}
     </div>`);
@@ -695,6 +696,8 @@
     if (adm) adm.onclick = () => { location.href = '/admin'; };
     const fr = el.querySelector('[data-friends]');
     if (fr) fr.onclick = friendsSheet;
+    const pf = el.querySelector('[data-profile]');
+    if (pf) pf.onclick = () => profileSheet();
     el.querySelectorAll('.orn:not(.ghost)').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
     el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.wish))));
     if (fresh) setTimeout(() => toast('Archa tayyor! Endi havolani yuboring 🎁'), 300);
@@ -964,6 +967,8 @@
       <p class="muted center" style="margin:0 0 16px">Qancha ko'p odam ko'rsa, shuncha ko'p o'yinchoq osiladi</p>
       <button class="share-opt hi" data-so="story"><span class="so-ico story">${SV('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>')}</span>
         <span class="so-t"><b>Storyga joylash</b><small>Archangiz rasmi tayyor, bir bosishda</small></span><span class="so-new">YANGI</span></button>
+      <button class="share-opt" data-so="profile"><span class="so-ico pf">🎄</span>
+        <span class="so-t"><b>Profilimni bezash</b><small>Telegram rasmingizga yangi yil ramkasi</small></span><span class="so-new">YANGI</span></button>
       <button class="share-opt" data-so="send"><span class="so-ico gold">${SV('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>')}</span>
         <span class="so-t"><b>Do'stlarga yuborish</b><small>Rasm va «Tilak yozish» tugmasi bilan</small></span></button>
       <button class="share-opt" data-so="copy"><span class="so-ico">${SV('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>')}</span>
@@ -971,7 +976,7 @@
       <button class="share-opt" data-so="channel"><span class="so-ico">${SV('<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>')}</span>
         <span class="so-t"><b>Kanalga joylash</b><small>Kanal yoki guruhingizga — bot o'zi joylaydi</small></span></button>
       <button class="link" style="width:100%" data-close>Yopish</button>`);
-    const act = { story: () => storyShare(t, story), send: () => sendTree(t), copy: () => copyText(t.link), channel: channelPost };
+    const act = { profile: () => profileSheet(), story: () => storyShare(t, story), send: () => sendTree(t), copy: () => copyText(t.link), channel: channelPost };
     bg.querySelectorAll('[data-so]').forEach((b) => (b.onclick = () => { bg.remove(); act[b.dataset.so](); }));
     bg.querySelector('[data-close]').onclick = () => bg.remove();
   }
@@ -1331,6 +1336,90 @@
     bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
     document.body.appendChild(bg);
     return bg;
+  }
+
+  // «Profilimni bezash»: Telegram profil rasmiga yangi yil ramkasi + bio havolasi
+  async function profileSheet() {
+    haptic();
+    const bg = sheet('<div class="pf-load"><div class="spinner"></div></div>');
+    bg.querySelector('.sheet').classList.add('pf-sheet');
+    const r = await api('GET', '/api/profile');
+    if (!r.ok) { bg.remove(); toast(r.message || 'Xatolik'); return; }
+    let photo = null, sel = (r.frames.find((f) => r.open || f.free) || r.frames[0]).id;
+    const loadPhoto = async () => {
+      photo = null;
+      if (!r.photo) return;
+      try {
+        const res = await fetch('/api/profile/photo?t=' + Date.now(), { headers: { Authorization: authHeader() } });
+        if (res.ok) photo = URL.createObjectURL(await res.blob());
+      } catch (_) {}
+    };
+    await loadPhoto();
+    const locked = (f) => !f.free && !r.open;
+    const render = () => {
+      const f = r.frames.find((x) => x.id === sel);
+      bg.querySelector('.sheet').innerHTML = `<button class="pf-x" data-close>✕</button>
+        <h2 class="h2 center">Profilimni bezash ✨</h2>
+        <p class="muted center" style="margin:6px 0 14px;font-size:13px">Do'stlaringiz profilingizni ochganda archangiz borligini ko'rsin</p>
+        <div class="pf-prev">${photo ? `<img class="pf-ph" src="${photo}" alt="">` : `<div class="pf-ph none">${icon('users')}<small>Rasm yo'q</small></div>`}
+          <img class="pf-fr" src="/static/img/frames/f${String(sel).padStart(2, '0')}.webp" alt="">${locked(f) ? '<span class="pf-lock">🔒 Premium</span>' : ''}</div>
+        <div class="pf-name">${esc(f.title)}</div>
+        <div class="pf-grid">${r.frames.map((x) => `<button class="${x.id === sel ? 'on' : ''}" data-f="${x.id}">
+          <img src="/static/img/frames/t${String(x.id).padStart(2, '0')}.webp" alt="" loading="lazy">${locked(x) ? '<i>🔒</i>' : x.free ? '<em>Bepul</em>' : ''}</button>`).join('')}</div>
+        ${locked(f) ? `<div class="pf-note"><b>🔒 Premium ramka</b><span>Istalgan pullik narsa — premium o'yinchoq, archa bezagi yoki sovg'a qutisi olganlarga barcha ${r.frames.length} ta ramka ochiladi.</span>
+          <button class="btn gold small" data-buy>Bezaklarni ko'rish</button></div>`
+          : `<button class="btn gold" data-save ${photo ? '' : 'disabled'}>📥 Rasmni saqlash</button>
+          <div class="pf-steps"><span><i>1</i>Telegram → Sozlamalar → <b>Rasm qo'yish</b></span><span><i>2</i>Saqlangan rasmni tanlang — tayyor ✨</span></div>`}
+        <div class="pf-row"><button class="btn ghost small" data-up>🖼 ${r.uploaded ? 'Boshqa rasm' : 'Boshqa rasm yuklash'}</button>
+          ${r.uploaded ? '<button class="btn ghost small" data-tg>Telegram rasmim</button>' : ''}</div>
+        <div class="pf-bio"><small>BIO UCHUN MATN</small><p>${esc(r.bio)}</p>
+          <span>Telegram → Sozlamalar → Bio'ga qo'ying: profilingizni ochgan har kim archangizga tilak yozadi</span>
+          <button class="btn ghost small" data-bio>📋 Nusxa olish</button></div>
+        ${r.count > 9 ? `<p class="muted center" style="font-size:12px;margin:12px 0 0">${r.count} kishi profilini bezadi 🎄</p>` : ''}
+        <input type="file" accept="image/*" data-file hidden>`;
+      const q = (k) => bg.querySelector(k);
+      q('[data-close]').onclick = () => bg.remove();
+      bg.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { haptic(); sel = Number(b.dataset.f); render(); }));
+      q('[data-bio]').onclick = () => copyText(r.bio, "Nusxalandi — endi Bio'ga qo'ying ✅");
+      q('[data-up]').onclick = () => q('[data-file]').click();
+      q('[data-file]').onchange = (e) => upload(e.target.files[0]);
+      if (q('[data-tg]')) q('[data-tg]').onclick = async () => { await api('POST', '/api/profile/photo', { data: '' }); r.uploaded = false; await refresh(); };
+      if (q('[data-buy]')) q('[data-buy]').onclick = () => { bg.remove(); themeSheet(); };
+      if (q('[data-save]')) q('[data-save]').onclick = save;
+    };
+    const refresh = async () => {
+      const s2 = await api('GET', '/api/profile');
+      if (s2.ok) Object.assign(r, s2);
+      await loadPhoto(); render();
+    };
+    const upload = (file) => {
+      if (!file) return;
+      const img = new Image();
+      img.onload = async () => {
+        const side = Math.min(img.width, img.height), c = document.createElement('canvas');
+        c.width = c.height = 800;
+        c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 800, 800);
+        URL.revokeObjectURL(img.src);
+        const res = await api('POST', '/api/profile/photo', { data: c.toDataURL('image/jpeg', 0.9) });
+        if (!res.ok) { toast(res.message); return; }
+        await refresh();
+      };
+      img.onerror = () => toast("Rasmni o'qib bo'lmadi");
+      img.src = URL.createObjectURL(file);
+    };
+    const save = async () => {
+      const btn = bg.querySelector('[data-save]');
+      btn.disabled = true;
+      const res = await api('POST', '/api/profile/frame', { frame: sel });
+      btn.disabled = false;
+      if (!res.ok) { toast(res.message); return; }
+      haptic('success');
+      if (tg && tg.downloadFile && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
+        try { tg.downloadFile({ url: res.url, file_name: 'archa-profil.jpg' }); toast("Saqlandi — endi profil rasmi qilib qo'ying ✨"); return; } catch (_) {}
+      }
+      openLink(res.url);
+    };
+    render();
   }
 
   // Do'stlarim archalari: ko'rgan yoki tilak qoldirgan archalar — bir bosishda qayta ochiladi

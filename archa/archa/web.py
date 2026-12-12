@@ -168,6 +168,11 @@ class Api:
         app.router.add_get("/api/contest", self.contest)
         app.router.add_post("/api/letter", self.save_letter)
         app.router.add_post("/api/channel", self.channel_start)
+        app.router.add_get("/api/profile", self.profile_state)
+        app.router.add_get("/api/profile/photo", self.profile_photo)
+        app.router.add_post("/api/profile/photo", self.profile_upload)
+        app.router.add_post("/api/profile/frame", self.profile_frame)
+        app.router.add_get("/framed/{name}", self.framed_file)
         AdminApi(self).routes(app)
         self.pay.routes(app)
         app.on_startup.append(self._load)
@@ -314,6 +319,150 @@ class Api:
             log.warning("Tayyor xabar saqlanmadi: %s", exc)
             return fail("share", "Ulashish rasmi tayyorlanmadi.")
         return ok(id=msg.id)
+
+    # ------------------------------------------------------ profilimni bezash
+    def _pf_dir(self) -> Path:
+        d = Path(self.config.db_path).resolve().parent / "profile"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def _pf_limited(self, user_id: int) -> bool:
+        """Ramka/rasm uchun alohida cheklov (tilak cheklovini yemasin): soatiga 40 ta."""
+        if not hasattr(self, "_pf_rate"):
+            self._pf_rate: dict[int, deque] = defaultdict(deque)
+        q, now = self._pf_rate[user_id], time.monotonic()
+        while q and now - q[0] > 3600:
+            q.popleft()
+        if len(q) >= 40:
+            return True
+        q.append(now)
+        return False
+
+    async def _frames_open(self, user_id: int) -> bool:
+        return self.svc.is_admin(user_id) or await self.db.has_paid_premium(user_id)
+
+    def _bio(self, user_id: int) -> str:
+        link = self.svc.tree_link(user_id).removeprefix("https://")
+        for head in ("🎄 Archamga tilak yozing: ", "🎄 Archamga tilak: ", "🎄 "):
+            if len(head + link) <= 70:
+                return head + link
+        return link
+
+    async def _pf_source(self, user_id: int) -> Path | None:
+        """Rasm manbai: o'zi yuklagan rasm yoki Telegram profil rasmi (kunda bir marta yangilanadi)."""
+        up = self._pf_dir() / f"{user_id}-up.jpg"
+        if up.is_file():
+            return up
+        tg = self._pf_dir() / f"{user_id}-tg.jpg"
+        if tg.is_file() and time.time() - tg.stat().st_mtime < 86400:
+            return tg
+        if self.svc.bot is None:
+            return tg if tg.is_file() else None
+        try:
+            photos = await self.svc.bot.get_user_profile_photos(user_id, limit=1)
+            if not photos.total_count or not photos.photos:
+                return tg if tg.is_file() else None
+            buf = await self.svc.bot.download(photos.photos[0][-1].file_id)
+            tg.write_bytes(buf.read())
+            return tg
+        except Exception as exc:  # noqa: BLE001 — rasm yo'q yoki maxfiy: odam o'zi yuklaydi
+            log.info("Profil rasmi olinmadi (%s): %s", user_id, exc)
+            return tg if tg.is_file() else None
+
+    async def profile_state(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        src = await self._pf_source(user.id)
+        n = await self.db._scalar("SELECT COUNT(DISTINCT user_id) FROM events WHERE event = 'frame'")
+        return ok(frames=[{"id": f[0], "title": f[1], "free": f[2]} for f in logic.FRAMES],
+                  open=await self._frames_open(user.id), bio=self._bio(user.id), photo=bool(src),
+                  uploaded=bool(src and src.name.endswith("-up.jpg")), count=n)
+
+    async def profile_photo(self, request: web.Request) -> web.StreamResponse:
+        user = await self._user(request)
+        if not user:
+            raise web.HTTPUnauthorized()
+        src = await self._pf_source(user.id)
+        if not src:
+            raise web.HTTPNotFound()
+        return web.FileResponse(src, headers={"Cache-Control": "no-store"})
+
+    async def profile_upload(self, request: web.Request) -> web.Response:
+        """O'z rasmini yuklash (ilova kvadrat qilib kesib, JPEG base64 yuboradi). Bo'sh — o'chirish."""
+        import base64
+        import io
+        from PIL import Image
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if self._pf_limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
+        data = str((await self._body(request)).get("data") or "")
+        up = self._pf_dir() / f"{user.id}-up.jpg"
+        if not data:
+            up.unlink(missing_ok=True)
+            return ok()
+        try:
+            raw = base64.b64decode(data.split(",", 1)[-1], validate=False)
+            if len(raw) > 6_000_000:
+                return fail("big", "Rasm juda katta.")
+            im = Image.open(io.BytesIO(raw)).convert("RGB")
+            w, h = im.size
+            side = min(w, h)
+            im = im.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2)).resize((800, 800))
+            im.save(up, "JPEG", quality=90)
+        except Exception:  # noqa: BLE001
+            return fail("bad", "Rasmni o'qib bo'lmadi — boshqa rasm tanlang.")
+        return ok()
+
+    async def profile_frame(self, request: web.Request) -> web.Response:
+        """Tanlangan ramka bilan profil rasmini tayyorlaydi — havola (Telegram downloadFile uchun)."""
+        from PIL import Image
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        try:
+            frame = logic.FRAME_BY_ID[int((await self._body(request)).get("frame"))]
+        except (TypeError, ValueError, KeyError):
+            return fail("frame", "Ramka topilmadi.")
+        if not frame[2] and not await self._frames_open(user.id):
+            return fail("locked", "Bu ramka premium.")
+        if self._pf_limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
+        src = await self._pf_source(user.id)
+        if not src:
+            return fail("nophoto", "Profil rasmingiz topilmadi — rasm yuklang.")
+        fpath = Path(__file__).parent / "static" / "img" / "frames" / f"f{frame[0]:02d}.webp"
+        token = secrets.token_hex(6)
+        out = self._pf_dir() / f"{user.id}-{token}.jpg"
+
+        def compose() -> None:
+            for old in self._pf_dir().glob(f"{user.id}-*.jpg"):
+                if not old.name.endswith(("-up.jpg", "-tg.jpg")):
+                    old.unlink(missing_ok=True)
+            base = Image.open(src).convert("RGB")
+            w, h = base.size
+            side = min(w, h)
+            base = base.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2)).resize((800, 800))
+            canvas = base.convert("RGBA")
+            canvas.alpha_composite(Image.open(fpath).convert("RGBA").resize((800, 800)))
+            canvas.convert("RGB").save(out, "JPEG", quality=92)
+
+        await asyncio.to_thread(compose)
+        await self.db.track(user.id, "frame", str(frame[0]), self._day())
+        base_url = self.config.webapp_url or ""
+        return ok(url=f"{base_url}/framed/{user.id}-{token}.jpg")
+
+    async def framed_file(self, request: web.Request) -> web.StreamResponse:
+        name = request.match_info["name"]
+        if not re.fullmatch(r"\d+-[0-9a-f]{12}\.jpg", name):
+            raise web.HTTPNotFound()
+        path = self._pf_dir() / name
+        if not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=3600",
+                                               "Content-Disposition": "attachment; filename=archa-profil.jpg"})
 
     async def health(self, _: web.Request) -> web.Response:
         return web.Response(text="ok")

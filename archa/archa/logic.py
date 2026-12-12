@@ -501,3 +501,15 @@ def box_price(gift_id) -> int:
 def box_points(gift_id) -> int:
     """Bellashuv ochkosi: premium o'yinchoq bilan bir xil hisob (narxidan)."""
     return wish_points(box_price(gift_id))
+
+
+# «Profilimni bezash»: Telegram profil rasmi uchun yangi yil ramkalari (static/img/frames/fNN.webp)
+FRAMES = [
+    (1, "Qorbobo", False), (2, "Bug'u shoxlari", False), (3, "Qorqiz", False), (4, "Uchar chana", False),
+    (5, "Qorbola", False), (6, "Shirinliklar", False), (7, "Oy va chana", False), (8, "Salyut", False),
+    (9, "Yarim tun", False), (10, "Sovg'alar", False), (11, "Retro chiroqlar", True), (12, "Qor shari", False),
+    (13, "Qishloq", True), (14, "O'rmon jonivorlari", False), (15, "Shinam sharf", False), (16, "O'zbek naqshi", False),
+    (17, "Qirovli deraza", True), (18, "Qo'ng'iroqlar", False), (19, "Shimol shafag'i", False),
+    (20, "Qorbobo va Qorqiz", False),
+]
+FRAME_BY_ID = {f[0]: f for f in FRAMES}

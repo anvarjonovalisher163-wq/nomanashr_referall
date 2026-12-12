@@ -1006,3 +1006,36 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .back-bar .tb { flex: none; height: 40px; padding: 0 16px 0 11px; border-radius: 20px; color: rgba(251, 243, 228, .9); gap: 6px; }
 .back-bar .tb .ic { width: 17px; height: 17px; }
 .back-bar .tb em { display: inline; font-size: 13px; font-weight: 700; }
+
+/* «Profilimni bezash» */
+.pf-chip { position: absolute; left: 4px; top: -42px; padding: 7px 12px; border-radius: 14px; background: rgba(22, 16, 11, .74); border: 1px solid rgba(241, 211, 145, .35);
+  color: var(--gold); font-size: 12px; font-weight: 800; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.pf-chip.up { top: -84px; }
+.so-ico.pf { background: linear-gradient(135deg, #1f5a3c, #c0283a); font-size: 22px; }
+.pf-sheet { position: relative; }
+.pf-load { display: grid; place-items: center; height: 240px; }
+.pf-x { position: absolute; right: 14px; top: 14px; width: 32px; height: 32px; border-radius: 50%; background: rgba(255, 255, 255, .08); color: var(--muted); font-size: 14px; }
+.pf-prev { position: relative; width: 220px; height: 220px; margin: 0 auto; border-radius: 50%; overflow: hidden; background: #24413a; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+.pf-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-ph.none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted); }
+.pf-ph.none .ic { width: 46px; height: 46px; }
+.pf-fr { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pf-lock { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 4px 10px; border-radius: 99px; background: rgba(0, 0, 0, .65); font-size: 12px; font-weight: 800; color: var(--gold); }
+.pf-name { text-align: center; font-family: var(--serif); font-weight: 600; font-size: 17px; margin: 10px 0 12px; color: var(--gold); }
+.pf-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+.pf-grid button { position: relative; aspect-ratio: 1; border-radius: 50%; padding: 2px; border: 2px solid transparent; background: rgba(255, 255, 255, .05); }
+.pf-grid button.on { border-color: var(--gold); background: rgba(241, 211, 145, .12); }
+.pf-grid img { width: 100%; height: 100%; display: block; }
+.pf-grid i { position: absolute; right: -2px; bottom: -2px; font-style: normal; font-size: 11px; width: 20px; height: 20px; border-radius: 50%; background: #0f2620; display: grid; place-items: center; }
+.pf-grid em { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); font-style: normal; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: #2f7d55; color: #fff; }
+.pf-note { padding: 14px; border-radius: 18px; border: 1px solid rgba(241, 211, 145, .35); background: rgba(241, 211, 145, .08); display: flex; flex-direction: column; gap: 8px; }
+.pf-note span { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.pf-steps { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 2px; font-size: 13px; color: #cfd8d3; }
+.pf-steps i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: rgba(241, 211, 145, .18); color: var(--gold); font-size: 11px; font-weight: 800; }
+.pf-row { display: flex; gap: 8px; margin-top: 12px; }
+.pf-row .btn { flex: 1; }
+.pf-bio { margin-top: 14px; padding: 14px; border-radius: 18px; background: var(--paper); color: var(--paper-ink); }
+.pf-bio small { font-size: 11px; font-weight: 800; letter-spacing: .05em; color: #a3793a; }
+.pf-bio p { font-family: var(--serif); font-weight: 600; font-size: 15.5px; line-height: 1.4; margin: 4px 0 6px; word-break: break-all; }
+.pf-bio span { display: block; font-size: 12px; color: #6b746f; line-height: 1.4; margin-bottom: 10px; }
+.pf-bio .btn.ghost { background: rgba(0, 0, 0, .06); color: var(--paper-ink); border-color: rgba(0, 0, 0, .1); }
