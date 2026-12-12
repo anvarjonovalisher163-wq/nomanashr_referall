@@ -998,5 +998,7 @@ window.ARCHA_DICT={
 "3 oylik Telegram Premium": "Telegram Premium на 3 месяца",
 "yil": "год",
 "oy": "мес.",
-"Telegram Premium": "Telegram Premium"
+"Telegram Premium": "Telegram Premium",
+"Bo'sh o'rin": "Свободное место",
+"Sovg'a —": "Подарок —"
 };

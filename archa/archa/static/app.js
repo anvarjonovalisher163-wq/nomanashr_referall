@@ -910,18 +910,12 @@
     }
     return out;
   }
-  // Sovg'alar: 1-o'rin — katta oltin plitka, qolganlari yonma-yon. «1 yillik Telegram Premium» → katta «1 yil» + «Telegram Premium»
-  const PZ_STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="pzg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b79bff"/><stop offset=".55" stop-color="#7c6cff"/><stop offset="1" stop-color="#d77cff"/></linearGradient></defs><path fill="url(#pzg)" d="M24 3.5l6.1 12.6 13.9 2-10 9.8 2.4 13.8L24 35.1l-12.4 6.6 2.4-13.8-10-9.8 13.9-2z"/><path fill="#fff" opacity=".35" d="M24 3.5l6.1 12.6L24 20z"/></svg>';
-  function prizesHtml(list) {
-    const medal = (n) => ['🥇', '🥈', '🥉'][n - 1] || '🏅';
-    const tile = (x, big) => {
-      const m = String(x.gift).match(/^(\d+)\s+(yillik|oylik)\s+(.+)$/);
-      const amount = m ? `<div class="pz-amt"><b>${m[1]}</b><span>${m[2] === 'yillik' ? 'yil' : 'oy'}</span></div><div class="pz-what">${esc(m[3])}</div>`
-        : `<div class="pz-what pz-only">${esc(x.gift)}</div>`;
-      return `<div class="pz-tile p${x.from}${big ? ' big' : ''}"><div class="pz-top"><span class="pz-md">${medal(x.from)}</span><span class="pz-place">${esc(x.place)}</span></div>${big ? `<div class="pz-star">${PZ_STAR}</div>` : ''}${amount}</div>`;
-    };
-    const [first, ...rest] = list;
-    return `<div class="pz"><div class="pz-h"><span>🎁</span><b>Sovg'alar</b></div>${tile(first, true)}${rest.length ? `<div class="pz-row">${rest.map((x) => tile(x, false)).join('')}</div>` : ''}</div>`;
+  // shohsupa ostidagi izoh: hamma sovg'a bir xil turdagi bo'lsa — «Sovg'a — Telegram Premium»
+  function prizesNote(list) {
+    if (!list.length) return '';
+    const kinds = new Set(list.map((x) => (String(x.gift).match(/^\d+\s+(?:yillik|oylik)\s+(.+)$/) || [])[1]));
+    const k = kinds.size === 1 ? [...kinds][0] : null;
+    return k ? `<p class="pz-note">🎁 <span>Sovg'a —</span> <b>${esc(k)}</b></p>` : '';
   }
   function contestHtml(r) {
     const fmt = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ');
@@ -930,7 +924,19 @@
     const me = r.me;
     const rest = T.slice(3);
     const pin = me && me.place > T.length ? `<div class="gap" data-pin>···</div>${lbRow({ ...me, me: true, name: 'Siz' }, max)}` : '';
-    const pod = (x, cls, h) => x ? `<div class="pod ${cls}${x.me ? ' me' : ''}" data-uid="${x.id}">${cls === 'p1' ? `<img src="${IMG}ball-yulduz.png?v=3" alt="">` : ''}<b>${esc(x.name)}</b><small>${fmt(x.points)}</small>${prizeOf(x.place) ? `<em class="pz">${esc(prizeOf(x.place))}</em>` : ''}<div class="blk" style="height:${h}px">${x.place}</div></div>` : '<div class="pod"></div>';
+    // sovg'a — pog'onaning ichida (lavha): «1 yil / Premium»; o'rin bo'sh bo'lsa ham sovg'asi ko'rinadi
+    const plaque = (n) => {
+      const g = prizeOf(n);
+      if (!g) return '';
+      const m = String(g).match(/^(\d+)\s+(yillik|oylik)\s+(?:Telegram\s+)?(.+)$/);
+      return `<div class="plq">${m ? `<b>${m[1]} <span>${m[2] === 'yillik' ? 'yil' : 'oy'}</span></b><span>${esc(m[3])}</span>` : `<span class="one">${esc(g)}</span>`}</div>`;
+    };
+    const pod = (x, n, cls, h) => {
+      const hh = prizeOf(n) ? h + 50 : h;
+      const blk = `<div class="blk${prizeOf(n) ? ' has-pz' : ''}" style="height:${hh}px"><i>${n}</i>${plaque(n)}</div>`;
+      return x ? `<div class="pod ${cls}${x.me ? ' me' : ''}" data-uid="${x.id}">${cls === 'p1' ? `<img src="${IMG}ball-yulduz.png?v=3" alt="">` : ''}<b>${esc(x.name)}</b><small>${fmt(x.points)}</small>${blk}</div>`
+        : prizeOf(n) ? `<div class="pod ${cls} empty"><b>Bo'sh o'rin</b><small>—</small>${blk}</div>` : '<div class="pod"></div>';
+    };
     const note = !me ? "Archangizga hali ochko yo'q. <b>Havolani do'stlaringizga yuboring</b> — har bir tilak ochko beradi."
       : me.place === 1 ? `Siz <b>1-o'rindasiz</b>, ${fmt(me.points)} ochko 🥇 O'rningizni saqlab qoling!`
       : `Siz <b>${me.place}-o'rindasiz</b>, ${fmt(me.points)} ochko. <b>${me.place - 1}-o'ringa ${fmt(me.gap)} ochko</b> yetmayapti.`;
@@ -939,11 +945,13 @@
     const tiers = [['Bepul', r.free]].concat(r.tiers.map((t) => [fmt(t.uzs), t.pts])).map(([a, p]) => `<span>${a}<b>${p}</b></span>`).join('');
     return `<h2 class="h2 center" style="margin:6px 0 2px">Kimning archasi eng yorqin?</h2>
       <p class="muted center" style="font-size:12.5px;margin:0">${days ? `G'oliblar 1-yanvar 00:00 da e'lon qilinadi · ${days} kun qoldi` : "G'oliblar aniqlandi 🎉"}</p>
-      ${T.length ? `<div class="podium">${pod(top[1], 'p2', 70)}${pod(top[0], 'p1', 96)}${pod(top[2], 'p3', 54)}</div>` : '<p class="muted center" style="margin:16px 0">Hali hech kim ochko yig\'magan — birinchi bo\'ling!</p>'}
+      ${T.length || prizes.length ? `<div class="podium">${pod(top[1], 2, 'p2', 70)}${pod(top[0], 1, 'p1', 96)}${pod(top[2], 3, 'p3', 54)}</div>` : ''}
+      ${T.length ? '' : '<p class="muted center" style="margin:6px 0 16px">Hali hech kim ochko yig\'magan — birinchi bo\'ling!</p>'}
+      ${prizesNote(prizes)}
       ${rest.length || pin ? `<div class="lboard" data-lb data-max="${max}">${rest.map((x) => lbRow(x, max)).join('')}${pin}</div>` : ''}
       ${r.total > T.length ? `<button class="lb-more" data-more="${T.length}">Yana ko'rsatish · yana ${fmt(r.total - T.length)} kishi</button>` : ''}
       <div class="reg-you">${icon('trophy')}<div>${note}</div></div>
-      ${prizes.length ? prizesHtml(prizes) : r.prizes ? `<div class="reg-you" style="margin-top:8px"><span style="font-size:20px;line-height:1">🎁</span><div><b>Sovg'alar:</b> ${esc(r.prizes)}</div></div>` : ''}
+      ${prizes.length ? '' : r.prizes ? `<div class="reg-you" style="margin-top:8px"><span style="font-size:20px;line-height:1">🎁</span><div><b>Sovg'alar:</b> ${esc(r.prizes)}</div></div>` : ''}
       <div class="tiers"><small>O'yinchoq narxi → ochko</small>${tiers}</div>
       <p class="muted center" style="font-size:11.5px;margin:0 0 6px">Bepul tilak — faqat yozgan do'stning o'z archasi bo'lsa hisoblanadi</p>`;
   }
@@ -1637,7 +1645,7 @@
     const fmt = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ');
     const me = B.find((x) => x.id === r.region);
     const days = Math.max(0, Math.ceil((new Date(r.openAt) - Date.now() - clockSkew) / 86400000));
-    const pod = (x, cls, h) => x ? `<div class="pod ${cls}">${cls === 'p1' ? `<img src="${IMG}ball-yulduz.png?v=3" alt="">` : ''}<b>${esc(x.name)}</b><small>${fmt(x.points)}</small>${prizeOf(x.place) ? `<em class="pz">${esc(prizeOf(x.place))}</em>` : ''}<div class="blk" style="height:${h}px">${x.place}</div></div>` : '<div class="pod"></div>';
+    const pod = (x, cls, h) => x ? `<div class="pod ${cls}">${cls === 'p1' ? `<img src="${IMG}ball-yulduz.png?v=3" alt="">` : ''}<b>${esc(x.name)}</b><small>${fmt(x.points)}</small><div class="blk" style="height:${h}px">${x.place}</div></div>` : '<div class="pod"></div>';
     let note = '';
     if (me) {
       const above = B[me.place - 2];

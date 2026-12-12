@@ -1148,34 +1148,14 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .tq-ppl span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tq-ppl em { font-style: normal; font-size: 12px; color: #9fd3a8; }
 
-/* bellashuv sovg'alari */
-.pod .pz { display: block; font-style: normal; font-size: 10.5px; line-height: 1.2; color: #f3c969; margin: 2px 4px 4px; }
-.pz { margin-top: 14px; }
-.pz-h { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
-.pz-h b { font-weight: 700; }
-.pz-tile { position: relative; overflow: hidden; border-radius: 20px; padding: 14px; text-align: center; background: linear-gradient(170deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border: 1px solid rgba(241,211,145,.22); }
-.pz-tile.big { padding: 18px 16px 20px; background: radial-gradient(120% 90% at 50% 0%, rgba(124,108,255,.28), transparent 60%), linear-gradient(165deg, #2a2340, #17142a 70%); border: 1px solid transparent; background-clip: padding-box; box-shadow: 0 12px 34px rgba(60,40,140,.35), inset 0 1px 0 rgba(255,255,255,.08); }
-.pz-tile.big::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: linear-gradient(135deg, #f6dd9c, #b79bff 40%, #e3b55a 70%, #d77cff); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
-.pz-tile.big::after { content: ''; position: absolute; top: 0; bottom: 0; width: 45%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.14), transparent); transform: skewX(-18deg); animation: pzSheen 5.5s ease-in-out 1.2s infinite; pointer-events: none; }
-@keyframes pzSheen { 0%, 70% { left: -60%; } 100% { left: 130%; } }
-.pz-top { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.pz-md { font-size: 18px; line-height: 1; }
-.pz-tile.big .pz-md { font-size: 22px; }
-.pz-place { font-size: 12.5px; font-weight: 700; color: var(--gold); }
-.pz-star { width: 64px; height: 64px; margin: 8px auto 2px; filter: drop-shadow(0 6px 18px rgba(124,108,255,.6)); animation: pzFloat 4s ease-in-out infinite; }
-.pz-star svg { width: 100%; height: 100%; display: block; }
-@keyframes pzFloat { 50% { transform: translateY(-4px) rotate(-4deg); } }
-.pz-amt { display: flex; align-items: baseline; justify-content: center; gap: 5px; margin-top: 6px; }
-.pz-amt b { font-family: var(--serif); font-size: 34px; line-height: 1; font-weight: 600; color: #fff; }
-.pz-amt span { font-family: var(--serif); font-size: 18px; color: rgba(255,255,255,.85); }
-.pz-tile.big .pz-amt b { font-size: 54px; background: linear-gradient(180deg, #fff6dc, #f1d391 55%, #d9a649); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.pz-tile.big .pz-amt span { font-size: 24px; color: var(--gold); }
-.pz-what { margin-top: 4px; font-size: 12px; color: var(--muted); }
-.pz-tile.big .pz-what { font-size: 13.5px; font-weight: 600; color: #cfc4ff; letter-spacing: .02em; }
-.pz-only { font-size: 14px; font-weight: 600; color: #fff; margin-top: 8px; }
-.pz-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-.pz-tile.p2 { border-color: rgba(214,222,232,.35); background: radial-gradient(120% 80% at 50% 0%, rgba(214,222,232,.14), transparent 65%), rgba(255,255,255,.03); }
-.pz-tile.p2 .pz-amt b { background: linear-gradient(180deg, #ffffff, #c9d2dc); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.pz-tile.p3 { border-color: rgba(214,160,110,.38); background: radial-gradient(120% 80% at 50% 0%, rgba(214,150,95,.16), transparent 65%), rgba(255,255,255,.03); }
-.pz-tile.p3 .pz-amt b { background: linear-gradient(180deg, #ffe2c4, #d69a62); -webkit-background-clip: text; background-clip: text; color: transparent; }
-@media (prefers-reduced-motion: reduce) { .pz-tile.big::after, .pz-star { animation: none; } }
+/* bellashuv sovg'alari — shohsupa pog'onasida */
+.pod .blk.has-pz { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 8px; }
+.pod .blk i { font-style: normal; }
+.plq { margin-top: auto; margin-bottom: 8px; width: 84%; border-radius: 9px; padding: 5px 2px 6px; background: rgba(0,0,0,.13); box-shadow: inset 0 1px 0 rgba(0,0,0,.08), 0 1px 0 rgba(255,255,255,.25); font-family: Inter, system-ui, sans-serif; font-size: 10px; font-weight: 600; line-height: 1.2; opacity: .92; }
+.pod .plq b { display: block; color: inherit; overflow: visible; font-family: var(--serif); font-size: 16px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+.plq b span { font-size: 13px; }
+.plq .one { display: block; font-size: 11px; padding: 0 3px; }
+.pod.empty > b { color: var(--muted); font-weight: 600; }
+.pod.empty .blk { filter: saturate(.75) brightness(.92); }
+.pz-note { text-align: center; font-size: 12.5px; color: var(--muted); margin: -4px 0 10px; }
+.pz-note b { color: var(--gold); font-weight: 600; }
