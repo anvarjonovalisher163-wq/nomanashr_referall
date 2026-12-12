@@ -1245,3 +1245,4 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .tq-voice.play .tq-wave u:nth-child(2n) { animation-delay: -.35s; } .tq-voice.play .tq-wave u:nth-child(3n) { animation-delay: -.2s; }
 @keyframes tq-wave { from { transform: scaleY(.35); } to { transform: scaleY(1.15); } }
 @media (prefers-reduced-motion: reduce) { .tq-voice.play .tq-wave u { animation: none; } }
+.tq-price { text-align: center; color: #b9c9c0; font-size: 12px; margin: 8px 0 0; }

@@ -233,6 +233,8 @@ def _after(order) -> str:
     """Chek tasdiqlangach nima bo'lishi — buyurtma turiga qarab."""
     if order["kind"] == logic.TABRIK_ITEM:
         return "premium tabriknoma dizaynlari ochiladi"
+    if order["kind"] == "tq":
+        return "tabrik qutingiz havolasi shu yerga keladi"
     if logic.theme_item(order["kind"]):
         return "yangi bezak archangizga qo'yiladi"
     if order["pack_qty"]:

@@ -2233,6 +2233,7 @@ def test_tabrik_card(tmp_path, monkeypatch):
     monkeypatch.setenv("ARCHA_DEV", "1")
     monkeypatch.setenv("ARCHA_BOT_TOKEN", "1:x")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "c.db"))
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
 
     async def run():
         config = load_config()
@@ -2246,11 +2247,14 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 assert r["code"] == "notree"
                 await db.upsert_user(7, "Ali", None)
                 await db.create_tree(7, "Alisher")
+                # har bir quti 5000 so'm: avval buyurtma, to'lov tasdiqlangach quti yaratiladi
                 r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "raketa"})).json()
-                assert r["code"] == "locked"
-                r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "quti"})).json()
-                code = r["code"]
-                assert r["ok"] and code.startswith("q") and code in r["link"]
+                assert r["ok"] and r["order"] and r["amount"] == 5000 and r["cardCode"] in r["cardLink"]
+                code = r["cardCode"]
+                assert (await (await c.get(f"/api/card?code={code}", headers=H(8))).json())["code"] == "none"
+                assert await svc.approve_order(r["order"])
+                await svc.fulfil(r["order"])   # ikkinchi marta bajarilsa ham quti bitta
+                assert code.startswith("q")
                 st = await (await c.get(f"/api/card?code={code}", headers=H(8))).json()
                 assert st["sender"] == "Alisher" and st["mode"] == "all" and not st["opened"] and "baraka" in st["text"]
                 assert (await (await post(8, "/api/card/open", {"code": code, "name": " "})).json())["code"] == "name"
@@ -2268,8 +2272,9 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 assert r["code"] == "toy"
                 await db.add_credits(7, "kristall", 1)
                 r = await (await post(7, "/api/card", {"mode": "one", "to": "Sardor", "text": "Salom!", "toy": "kristall"})).json()
-                code2 = r["code"]
-                assert r["ok"] and r["credits"] == {}
+                code2 = r["cardCode"]
+                assert await svc.approve_order(r["order"])
+                assert await db.credits(7) == {}
                 assert (await (await post(9, "/api/card/toy", {"code": code2})).json())["code"] == "notree"
                 await db.upsert_user(9, "Sardor", None)
                 await db.create_tree(9, "Sardor")
@@ -2290,12 +2295,10 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 f.add_field("file", b"ID3" + b"\0" * 300, filename="o.mp3")
                 au = (await (await c.post("/api/media", data=f, headers=H(7))).json())["id"]
                 cm = {"mode": "all", "tpl": "oila", "box": "konvert", "photo": ph, "audio": au}
-                assert (await (await post(7, "/api/card", cm)).json())["code"] == "locked"
-                await db.conn.execute("INSERT INTO orders (buyer_id,owner_id,kind,method,amount,status,draft,created_at) "
-                                      "VALUES (7,7,'kristall','card',5000,'paid','{}',datetime('now'))")
-                await db.conn.commit()
                 assert (await (await post(7, "/api/card", {**cm, "photo": au})).json())["code"] == "media"
-                code3 = (await (await post(7, "/api/card", cm)).json())["code"]
+                r = await (await post(7, "/api/card", cm)).json()
+                code3 = r["cardCode"]
+                assert await svc.approve_order(r["order"])
                 st = await (await c.get(f"/api/card?code={code3}", headers=H(8))).json()
                 assert st["photo"] and st["audio"]
                 assert (await c.get(f"/api/card/media/photo?code={code3}", headers=H(8))).status == 404

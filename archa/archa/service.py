@@ -13,6 +13,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlencode
 
 from aiogram import Bot
 from aiogram.enums import ChatMemberStatus
@@ -1524,7 +1525,7 @@ class Service:
         order = await self.db.order(order_id)
         try:
             what = PREMIUM_TITLES.get(order["kind"]) or {"tbundle": "Bezaklar to'plami", "bundle": "To'plam",
-                                                          "box": "Sovg'a qutisi"}.get(
+                                                          "box": "Sovg'a qutisi", "tq": "Tabrik qutisi"}.get(
                 order["kind"], order["kind"])
             amount = f"{order['amount']} ⭐" if order["method"] == "stars" else f"{format_uzs(order['amount'])} so'm"
             await self.log(f"💰 <b>To'lov:</b> {await self.who(order['buyer_id'])} · {html.escape(str(what))} · "
@@ -1576,6 +1577,14 @@ class Service:
         if order["kind"] == "box":
             await self.place_box(order)
             return
+        if order["kind"] == "tq":
+            code = await self.make_card(order["buyer_id"], json.loads(order["draft"] or "{}"))
+            link = self.gift_link(code)
+            share = "https://t.me/share/url?" + urlencode({"url": link, "text": "Sizga Yangi yil sovg'asi bor 🎁 Qutini oching:"})
+            await self.send(order["buyer_id"], "✅ To'lov tasdiqlandi! <b>Tabrik qutingiz tayyor</b> 🎁\n\n"
+                            f"Havola: {link}\nUni do'stlaringizga yuboring — ochgan har kim ismini yozib, qutini ochadi.",
+                            InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📤 Do'stlarga yuborish", url=share)]]))
+            return
         if order["pack_qty"]:
             await self.db.add_credits(order["buyer_id"], order["kind"], order["pack_qty"])
             title = PREMIUM_TITLES.get(order["kind"], "premium o'yinchoq")
@@ -1588,6 +1597,22 @@ class Service:
         await self.db.set_order(order_id, wish_id=wish_id)
         await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! O'yinchog'ingiz archaga osildi 🎄",
                         self.app_kb("🎄 Archani ko'rish", order["owner_id"]))
+
+    async def make_card(self, owner_id: int, d: dict) -> str:
+        """Tabrik qutisini yaratadi (to'lovdan keyin yoki admin uchun darhol). Ikki marta yaratilmaydi."""
+        code = d["code"]
+        if await self.db.card(code):
+            return code
+        toy = d.get("toy")
+        if toy and not await self.db.use_credit(owner_id, toy):
+            toy = None   # o'yinchoq bu orada ishlatib bo'lingan — quti o'yinchoqsiz
+        await self.db.card_create(code, owner_id, d["mode"], d.get("to") or "", d.get("tpl") or "", d["text"],
+                                  d["box"], toy, d.get("audio"), d.get("photo"))
+        await self.log(f"🎁 <b>Tabrik qutisi:</b> {await self.who(owner_id)} — "
+                       + (f"«{html.escape(d.get('to') or '')}» uchun" if d["mode"] == "one" else "hammaga")
+                       + (f" · ichida {PREMIUM_TITLES.get(toy, toy)}" if toy else "")
+                       + (" · 🎙 ovoz" if d.get("audio") else "") + (" · 📸 surat" if d.get("photo") else ""))
+        return code
 
     async def place_box(self, order) -> int:
         """To'langan quti archa tagiga qo'yiladi: egasiga xabar, yuboruvchiga tasdiq, log."""
@@ -1627,9 +1652,11 @@ class Service:
         ball = f"{order['pack_qty']} ta {title.lower()} paketi" if order["pack_qty"] else title
         if order["kind"] == "box":
             ball = "Sovg'a qutisi"
+        if order["kind"] == "tq":
+            ball = "Tabrik qutisi"
         if order["kind"] in ("bundle", "tbundle"):
             ball = html.escape(json.loads(order["draft"] or "{}").get("title") or "To'plam", quote=False)
-        tree_row = None if order["pack_qty"] or theme_item(order["kind"]) or order["kind"] == logic.TABRIK_ITEM else await self.db.get_tree(order["owner_id"])
+        tree_row = None if order["pack_qty"] or theme_item(order["kind"]) or order["kind"] in (logic.TABRIK_ITEM, "tq") else await self.db.get_tree(order["owner_id"])
         tree = html.escape(tree_row["title"]) if tree_row else "Do'stingiz"
         amount = format_uzs(order["amount"]) if order["method"] != "stars" else f"{order['amount']} ⭐"
         text = self.text("reject_" + reason, ball=ball, tree=tree, amount=amount, reason=html.escape(note.strip()[:300]))

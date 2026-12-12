@@ -1651,7 +1651,7 @@
     const st = { mode: 'all', to: '', tpl: 'oila', text: '', box: r.boxes[0], toy: '', audio: null, photo: null };
     const credKinds = Object.keys(r.credits || {}).filter((k) => r.credits[k] > 0 && (S.catalog.premium || []).some((p) => p.kind === k));
     const render = () => {
-      const locked = (b) => !r.open && !r.free.includes(b);
+      const locked = () => false;   // hamma sovg'a bir xil narxda
       bg.querySelector('.sheet').innerHTML = `<button class="pf-x" data-close>✕</button>
         <h2 class="h2 center">🎁 Tabrik qutisi</h2>
         <p class="muted center tq-lead">Havolani ochgan odam quti ochadi — otashin, ismi oltin harflarda, sizning tabrigingiz</p>
@@ -1663,10 +1663,10 @@
         ${st.tpl ? `<p class="tq-prev">${CARD_TEXT[st.tpl]}</p>` : `<textarea class="dark-input tq-ta" data-text maxlength="400" placeholder="Tabrigingiz…">${esc(st.text)}</textarea>`}
         <div class="tq-lbl">SOVG'A</div>
         <div class="tq-boxes">${r.boxes.map((b) => `<button class="${st.box === b ? 'on' : ''}" data-bx="${b}"><img src="${GIFTS[b] ? giftSrc('box', b) : `${IMG}box/box-${b}.webp`}" alt=""><small>${GIFTS[b] ? GIFTS[b].name : ''}</small>${locked(b) ? '<em>🔒</em>' : ''}</button>`).join('')}</div>
-        <div class="tq-lbl">QUTI ICHIGA <span class="tq-tag">PREMIUM</span></div>
+        <div class="tq-lbl">QUTI ICHIGA</div>
         <div class="tq-chips">
-          ${st.audio ? '' : `<button data-voice>🎙 Ovozli tabrik${r.open ? '' : ' 🔒'}</button>`}
-          ${st.photo ? '' : (r.open ? `<label class="tq-pick">📸 Surat<input type="file" accept="image/*" hidden data-photo></label>` : `<button data-photolock>📸 Surat 🔒</button>`)}
+          ${st.audio ? '' : '<button data-voice>🎙 Ovozli tabrik</button>'}
+          ${st.photo ? '' : '<label class="tq-pick">📸 Surat<input type="file" accept="image/*" hidden data-photo></label>'}
           ${credKinds.length && st.mode === 'one' ? credKinds.map((k) => `<button class="${st.toy === k ? 'on' : ''}" data-toy="${k}"><img src="${IMG}ball-${k}.png?v=3" alt="">${esc((S.catalog.premium.find((p) => p.kind === k) || {}).title || k)}</button>`).join('')
             : `<button data-toyhint>🎁 Premium o'yinchoq</button>`}
         </div>
@@ -1675,7 +1675,8 @@
           ${st.audio ? `<div class="tq-mau"><span>🎙 Ovozli tabrik</span><audio controls src="${st.audio.url}"></audio><button class="x" data-rmaudio>✕</button></div>` : ''}
         </div>` : ''}
         <div class="err" data-err></div>
-        <button class="btn gold" data-make>Havolani olish</button>
+        <button class="btn gold" data-make>${r.price ? `Havolani olish · ${sum(r.price)}` : 'Havolani olish'}</button>
+        ${r.price ? '<p class="tq-price">Har bir quti ' + sum(r.price) + ": istalgan sovg'a, ovozli tabrik va surat shu narxda</p>" : ''}
         ${r.items.length ? `<button class="btn ghost small tq-minebtn" data-mine>Mening qutilarim · ${r.items.length}</button>` : ''}`;
       const q = (k) => bg.querySelector(k);
       q('[data-close]').onclick = () => bg.remove();
@@ -1686,12 +1687,9 @@
         haptic(); st.box = b.dataset.bx; render();
       }));
       bg.querySelectorAll('[data-toy]').forEach((b) => (b.onclick = () => { haptic(); st.toy = st.toy === b.dataset.toy ? '' : b.dataset.toy; render(); }));
-      const premiumToast = () => toast("🔒 Ovozli tabrik va surat — istalgan pullik narsa olganlarga ochiladi");
-      if (q('[data-photolock]')) q('[data-photolock]').onclick = premiumToast;
       if (q('[data-rmphoto]')) q('[data-rmphoto]').onclick = () => { haptic(); st.photo = null; render(); };
       if (q('[data-rmaudio]')) q('[data-rmaudio]').onclick = () => { haptic(); st.audio = null; render(); };
       if (q('[data-voice]')) q('[data-voice]').onclick = (e) => {
-        if (!r.open) return premiumToast();
         const err = (m) => { q('[data-err]').textContent = m; };
         recordAudio(e.currentTarget, err, (res, blob) => {
           if (res && res.ok) { st.audio = { id: res.id, url: URL.createObjectURL(blob) }; notify('success'); }
@@ -1722,9 +1720,10 @@
         const res = await api('POST', '/api/card', { ...st, audio: st.audio && st.audio.id, photo: st.photo && st.photo.id });
         btn.disabled = false;
         if (!res.ok) { q('[data-err]').textContent = res.message || 'Xatolik'; return; }
+        bg.remove();
+        if (res.order) return paySheet({ ...res, tq: true, box: false, tqBox: st.box });
         notify('success');
         S.me.credits = res.credits;
-        bg.remove();
         cardReady(res, st.box);
       };
     };
@@ -3265,7 +3264,7 @@
     const links = r.links || {};
     const title = r.title || (c && c.title) || '';
     const amount = r.amount || (c && c.amount) || 0;
-    const what = r.theme ? "bezak archangizga qo'yiladi" : r.pack ? 'paketingiz faollashadi' : r.box ? "quti archa tagiga qo'yiladi" : "o'yinchoq archaga osiladi";
+    const what = r.tq ? 'tabrik qutingiz havolasi tayyor bo\'ladi' : r.theme ? "bezak archangizga qo'yiladi" : r.pack ? 'paketingiz faollashadi' : r.box ? "quti archa tagiga qo'yiladi" : "o'yinchoq archaga osiladi";
     const online = Object.keys(links).length > 0;
     const brand = { click: ['Click', 'pay-click'], payme: ['Payme', 'pay-payme'] };
     const cb = c && c.brand;
@@ -3306,10 +3305,11 @@
     const finish = async (paid) => {
       stop();
       bg.remove();
-      if (!r.pack && !r.theme) resetForm();
+      if (!r.pack && !r.theme && !r.tq) resetForm();
       if (paid) notify('success');
+      if (r.tq && paid) { await load(); return cardReady({ code: r.cardCode, link: r.cardLink }, r.tqBox); }
       await load();   // yangi o'yinchoq / bezak / paket yoki «tekshirilmoqda» belgisi darhol ko'rinadi
-      const last = r.theme ? "Bezak archangizga qo'yiladi" : r.pack ? 'Paketingiz faollashadi' : r.box ? "Quti archa tagiga qo'yiladi" : "O'yinchoq archaga osiladi";
+      const last = r.tq ? 'Tabrik qutisi havolasi botga keladi' : r.theme ? "Bezak archangizga qo'yiladi" : r.pack ? 'Paketingiz faollashadi' : r.box ? "Quti archa tagiga qo'yiladi" : "O'yinchoq archaga osiladi";
       const done = sheet(`${paid ? `<div class="center" style="font-size:44px">🎉</div>
         <h2 class="h2 center">To'lov o'tdi!</h2>
         <p class="muted center">${r.theme ? "Yangi bezak archangizga qo'yildi." : r.pack ? "Paketingiz faollashdi — o'yinchoqlarni istalgan do'stingiz archasiga to'lovsiz osasiz." : r.box ? "Qutingiz archa tagiga qo'yildi 🎁 U 1-yanvarda ochiladi." : 'Sharingiz archaga osildi 🎄'}</p>`

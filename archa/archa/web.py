@@ -95,6 +95,8 @@ def order_title(kind: str, pack_qty: int = 0, draft: str | None = None) -> str:
         except (TypeError, ValueError):
             g = None
         return f"Sovg'a qutisi: {g[1]}" if g else "Sovg'a qutisi"
+    if kind == "tq":
+        return "Tabrik qutisi"
     if kind in ("bundle", "tbundle"):   # to'plam — nomi buyurtma ichida
         try:
             return json.loads(draft or "{}").get("title") or "To'plam"
@@ -970,24 +972,25 @@ class Api:
         box = str(body.get("box") or "")
         if box not in logic.CARD_BOXES:
             box = logic.CARD_BOXES[0]
-        if box not in logic.CARD_FREE_BOXES and not await self._frames_open(user.id):
-            return fail("locked", "Bu quti premium.")
         audio, photo = str(body.get("audio") or "") or None, str(body.get("photo") or "") or None
-        if audio or photo:   # ovozli tabrik va surat — premium
-            if not await self._frames_open(user.id):
-                return fail("locked", "Ovozli tabrik va surat — premium.")
+        if audio or photo:
             if (audio and not (self._media_ok(audio, user.id) and audio.rsplit(".", 1)[1] in ("mp3", "m4a", "ogg", "webm"))) \
                     or (photo and not (self._media_ok(photo, user.id) and photo.rsplit(".", 1)[1] in ("jpg", "png", "webp"))):
                 return fail("media", "Fayl topilmadi — qayta yuklang.")
         toy = str(body.get("toy") or "") or None
-        if toy and (mode != "one" or not await self.db.use_credit(user.id, toy)):
+        if toy and (mode != "one" or (await self.db.credits(user.id)).get(toy, 0) < 1):
             return fail("toy", "Hisobingizda bunday o'yinchoq yo'q.")
         code = "q" + secrets.token_hex(4)
-        await self.db.card_create(code, user.id, mode, to_name, tpl, text, box, toy, audio, photo)
-        await self.svc.log(f"🎁 <b>Tabrik qutisi:</b> {await self.svc.who(user.id)} — "
-                           + (f"«{html.escape(to_name)}» uchun" if mode == "one" else "hammaga")
-                           + (f" · ichida {logic.PREMIUM_TITLES.get(toy, toy)}" if toy else "")
-                           + (" · 🎙 ovoz" if audio else "") + (" · 📸 surat" if photo else ""))
+        draft = {"code": code, "mode": mode, "to": to_name, "tpl": tpl, "text": text, "box": box,
+                 "toy": toy, "audio": audio, "photo": photo}
+        if not self.svc.is_admin(user.id):   # har bir quti pullik: to'langach svc.fulfil yaratadi
+            res = await self._checkout(user.id, user.id, "tq", logic.CARD_PRICE, "Tabrik qutisi", draft)
+            if res.status == 200:
+                data = json.loads(res.text)
+                data.update(cardCode=code, cardLink=self.svc.gift_link(code))
+                return web.json_response(data)
+            return res
+        await self.svc.make_card(user.id, draft)
         return ok(code=code, link=self.svc.gift_link(code), credits=await self.db.credits(user.id))
 
     async def card_state(self, request: web.Request) -> web.Response:
@@ -1077,7 +1080,8 @@ class Api:
                                   for o in await self.db.card_openers(c["code"], 30)]
             items.append(item)
         return ok(items=items, open=await self._frames_open(user.id), credits=await self.db.credits(user.id),
-                  tpls=list(logic.CARD_TPLS), boxes=list(logic.CARD_BOXES), free=list(logic.CARD_FREE_BOXES))
+                  tpls=list(logic.CARD_TPLS), boxes=list(logic.CARD_BOXES), free=list(logic.CARD_BOXES),
+                  price=0 if self.svc.is_admin(user.id) else logic.CARD_PRICE)
 
     PROMO_MSG = {"taken": "Bu sovg'ani allaqachon olgansiz 🎁", "over": "Afsus, bu sovg'alar tugadi 🎄",
                  "none": "Sovg'a havolasi topilmadi.", "kind": "O'yinchoqni tanlang."}
