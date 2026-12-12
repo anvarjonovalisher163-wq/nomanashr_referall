@@ -992,5 +992,8 @@ window.ARCHA_DICT={
 "3-o'rin": "3-orın",
 "1 yillik Telegram Premium": "1 jıllıq Telegram Premium",
 "6 oylik Telegram Premium": "6 aylıq Telegram Premium",
-"3 oylik Telegram Premium": "3 aylıq Telegram Premium"
+"3 oylik Telegram Premium": "3 aylıq Telegram Premium",
+"yil": "jıl",
+"oy": "ay",
+"Telegram Premium": "Telegram Premium"
 };

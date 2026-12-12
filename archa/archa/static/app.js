@@ -910,6 +910,19 @@
     }
     return out;
   }
+  // Sovg'alar: 1-o'rin — katta oltin plitka, qolganlari yonma-yon. «1 yillik Telegram Premium» → katta «1 yil» + «Telegram Premium»
+  const PZ_STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="pzg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b79bff"/><stop offset=".55" stop-color="#7c6cff"/><stop offset="1" stop-color="#d77cff"/></linearGradient></defs><path fill="url(#pzg)" d="M24 3.5l6.1 12.6 13.9 2-10 9.8 2.4 13.8L24 35.1l-12.4 6.6 2.4-13.8-10-9.8 13.9-2z"/><path fill="#fff" opacity=".35" d="M24 3.5l6.1 12.6L24 20z"/></svg>';
+  function prizesHtml(list) {
+    const medal = (n) => ['🥇', '🥈', '🥉'][n - 1] || '🏅';
+    const tile = (x, big) => {
+      const m = String(x.gift).match(/^(\d+)\s+(yillik|oylik)\s+(.+)$/);
+      const amount = m ? `<div class="pz-amt"><b>${m[1]}</b><span>${m[2] === 'yillik' ? 'yil' : 'oy'}</span></div><div class="pz-what">${esc(m[3])}</div>`
+        : `<div class="pz-what pz-only">${esc(x.gift)}</div>`;
+      return `<div class="pz-tile p${x.from}${big ? ' big' : ''}"><div class="pz-top"><span class="pz-md">${medal(x.from)}</span><span class="pz-place">${esc(x.place)}</span></div>${big ? `<div class="pz-star">${PZ_STAR}</div>` : ''}${amount}</div>`;
+    };
+    const [first, ...rest] = list;
+    return `<div class="pz"><div class="pz-h"><span>🎁</span><b>Sovg'alar</b></div>${tile(first, true)}${rest.length ? `<div class="pz-row">${rest.map((x) => tile(x, false)).join('')}</div>` : ''}</div>`;
+  }
   function contestHtml(r) {
     const fmt = (n) => Number(n).toLocaleString('ru-RU').replace(/,/g, ' ');
     const T = r.top, top = T.slice(0, 3), max = Math.max(1, (T[0] || {}).points || 1);
@@ -930,8 +943,7 @@
       ${rest.length || pin ? `<div class="lboard" data-lb data-max="${max}">${rest.map((x) => lbRow(x, max)).join('')}${pin}</div>` : ''}
       ${r.total > T.length ? `<button class="lb-more" data-more="${T.length}">Yana ko'rsatish · yana ${fmt(r.total - T.length)} kishi</button>` : ''}
       <div class="reg-you">${icon('trophy')}<div>${note}</div></div>
-      ${prizes.length ? `<div class="prizes"><div class="prizes-h">🎁 <b>Sovg'alar</b></div>${prizes.map((x) => `<div class="prize p${x.from}"><span class="md">${['🥇', '🥈', '🥉'][x.from - 1] || '🏅'}</span><b>${esc(x.place)}</b><span>${esc(x.gift)}</span></div>`).join('')}</div>`
-        : r.prizes ? `<div class="reg-you" style="margin-top:8px"><span style="font-size:20px;line-height:1">🎁</span><div><b>Sovg'alar:</b> ${esc(r.prizes)}</div></div>` : ''}
+      ${prizes.length ? prizesHtml(prizes) : r.prizes ? `<div class="reg-you" style="margin-top:8px"><span style="font-size:20px;line-height:1">🎁</span><div><b>Sovg'alar:</b> ${esc(r.prizes)}</div></div>` : ''}
       <div class="tiers"><small>O'yinchoq narxi → ochko</small>${tiers}</div>
       <p class="muted center" style="font-size:11.5px;margin:0 0 6px">Bepul tilak — faqat yozgan do'stning o'z archasi bo'lsa hisoblanadi</p>`;
   }
