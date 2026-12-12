@@ -1675,8 +1675,9 @@
           ${st.audio ? `<div class="tq-mau"><span>🎙 Ovozli tabrik</span><audio controls src="${st.audio.url}"></audio><button class="x" data-rmaudio>✕</button></div>` : ''}
         </div>` : ''}
         <div class="err" data-err></div>
-        <button class="btn gold" data-make>${r.price ? `Havolani olish · ${sum(r.price)}` : 'Havolani olish'}</button>
-        ${r.price ? '<p class="tq-price">Har bir quti ' + sum(r.price) + ": istalgan sovg'a, ovozli tabrik va surat shu narxda</p>" : ''}
+        <button class="btn gold" data-make>${r.price ? `Havolani olish · ${sum(r.price)}` : r.firstFree ? 'Havolani olish · bepul' : 'Havolani olish'}</button>
+        ${r.price ? '<p class="tq-price">Keyingi har bir quti ' + sum(r.price) + ": istalgan sovg'a, ovozli tabrik va surat shu narxda</p>"
+          : r.firstFree ? "<p class=\"tq-price\">🎁 Birinchi qutingiz bepul — istalgan sovg'a, ovoz va surat bilan</p>" : ''}
         ${r.items.length ? `<button class="btn ghost small tq-minebtn" data-mine>Mening qutilarim · ${r.items.length}</button>` : ''}`;
       const q = (k) => bg.querySelector(k);
       q('[data-close]').onclick = () => bg.remove();

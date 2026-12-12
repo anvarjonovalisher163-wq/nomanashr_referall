@@ -983,7 +983,7 @@ class Api:
         code = "q" + secrets.token_hex(4)
         draft = {"code": code, "mode": mode, "to": to_name, "tpl": tpl, "text": text, "box": box,
                  "toy": toy, "audio": audio, "photo": photo}
-        if not self.svc.is_admin(user.id):   # har bir quti pullik: to'langach svc.fulfil yaratadi
+        if not await self._card_free(user.id):   # 1-quti bepul, keyingilari pullik: to'langach svc.fulfil yaratadi
             res = await self._checkout(user.id, user.id, "tq", logic.CARD_PRICE, "Tabrik qutisi", draft)
             if res.status == 200:
                 data = json.loads(res.text)
@@ -992,6 +992,10 @@ class Api:
             return res
         await self.svc.make_card(user.id, draft)
         return ok(code=code, link=self.svc.gift_link(code), credits=await self.db.credits(user.id))
+
+    async def _card_free(self, user_id: int) -> bool:
+        """Har kimning birinchi tabrik qutisi bepul (admin uchun hammasi)."""
+        return self.svc.is_admin(user_id) or not await self.db.has_card(user_id)
 
     async def card_state(self, request: web.Request) -> web.Response:
         user = await self._user(request)
@@ -1081,7 +1085,7 @@ class Api:
             items.append(item)
         return ok(items=items, open=await self._frames_open(user.id), credits=await self.db.credits(user.id),
                   tpls=list(logic.CARD_TPLS), boxes=list(logic.CARD_BOXES), free=list(logic.CARD_BOXES),
-                  price=0 if self.svc.is_admin(user.id) else logic.CARD_PRICE)
+                  price=0 if await self._card_free(user.id) else logic.CARD_PRICE, firstFree=not items)
 
     PROMO_MSG = {"taken": "Bu sovg'ani allaqachon olgansiz 🎁", "over": "Afsus, bu sovg'alar tugadi 🎄",
                  "none": "Sovg'a havolasi topilmadi.", "kind": "O'yinchoqni tanlang."}

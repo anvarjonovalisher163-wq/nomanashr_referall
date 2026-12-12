@@ -2247,7 +2247,12 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 assert r["code"] == "notree"
                 await db.upsert_user(7, "Ali", None)
                 await db.create_tree(7, "Alisher")
-                # har bir quti 5000 so'm: avval buyurtma, to'lov tasdiqlangach quti yaratiladi
+                # 1-quti bepul — darhol yaratiladi
+                assert (await (await c.get("/api/cards", headers=H(7))).json())["price"] == 0
+                r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "shar"})).json()
+                assert r["ok"] and "order" not in r and r["code"] in r["link"]
+                assert (await (await c.get("/api/cards", headers=H(7))).json())["price"] == 5000
+                # keyingisi 5000 so'm: avval buyurtma, to'lov tasdiqlangach quti yaratiladi
                 r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "raketa"})).json()
                 assert r["ok"] and r["order"] and r["amount"] == 5000 and r["cardCode"] in r["cardLink"]
                 code = r["cardCode"]
@@ -2266,6 +2271,7 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 mine = await (await c.get(f"/api/card?code={code}", headers=H(7))).json()
                 assert mine["mine"] and mine["stats"] == {"opens": 1, "trees": 1, "replies": 0}
                 lst = await (await c.get("/api/cards", headers=H(7))).json()
+                lst["items"] = [x for x in lst["items"] if x["code"] == code]
                 assert lst["items"][0]["people"][0] == {"name": "Dilnoza", "tree": True, "replied": False}
                 # bitta odamga, ichida o'yinchoq
                 r = await (await post(7, "/api/card", {"mode": "one", "to": "Sardor", "text": "Salom!", "toy": "kristall"})).json()

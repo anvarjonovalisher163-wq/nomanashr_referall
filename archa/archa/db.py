@@ -871,6 +871,9 @@ class Database:
             (code, owner_id, mode, to_name, tpl, text, box, toy_kind, audio, photo, now_iso()))
         await self.conn.commit()
 
+    async def has_card(self, owner_id: int) -> bool:
+        return bool(await self._scalar("SELECT 1 FROM cards WHERE owner_id = ? LIMIT 1", owner_id))
+
     async def card(self, code: str) -> aiosqlite.Row | None:
         return await self._one(
             "SELECT c.*, t.title AS owner_title FROM cards c LEFT JOIN trees t ON t.owner_id = c.owner_id "
