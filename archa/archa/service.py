@@ -687,6 +687,36 @@ class Service:
             return f"https://t.me/{self.bot_username}/{self.config.app_name}"
         return f"https://t.me/{self.bot_username}?start=new"
 
+    def promo_link(self, code: str) -> str:
+        return self.gift_link(code)
+
+    async def promo_status(self, code: str, user_id: int) -> str:
+        """ok | taken | over (limit to'ldi yoki to'xtatilgan) | none"""
+        p = await self.db.promo(code)
+        if not p:
+            return "none"
+        if await self.db.promo_taken(code, user_id):
+            return "taken"
+        if not p["active"] or (p["limit_n"] and p["claimed"] >= p["limit_n"]):
+            return "over"
+        return "ok"
+
+    async def promo_claim(self, code: str, user_id: int, kind: str) -> str:
+        if kind not in logic.REF_KINDS:
+            return "kind"
+        st = await self.promo_status(code, user_id)
+        if st != "ok":
+            return st
+        if not await self.db.promo_claim(code, user_id, kind):
+            return "taken"
+        p = await self.db.promo(code)
+        await self.log(f"🎁 <b>Post sovg'asi:</b> {await self.who(user_id)} — {logic.PREMIUM_TITLES.get(kind, kind)}"
+                       f" · {p['claimed']}{'/' + str(p['limit_n']) if p['limit_n'] else ''}"
+                       + (f" · {html.escape(p['note'])}" if p["note"] else ""))
+        if p["limit_n"] and p["claimed"] >= p["limit_n"]:
+            await self.log(f"🎁 Post sovg'asi limiti to'ldi ({p['limit_n']} ta) — havola yopildi.")
+        return "ok"
+
     def gift_link(self, code: str) -> str:
         if self.config.app_name:
             return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp={code}"

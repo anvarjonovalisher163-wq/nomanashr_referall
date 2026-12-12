@@ -9,6 +9,7 @@ import io
 import json
 import logging
 import re
+import secrets
 import shutil
 from urllib.parse import unquote
 from datetime import datetime, timedelta, timezone
@@ -119,6 +120,9 @@ class AdminApi:
         r.add_get("/api/admin/users", self.users)
         r.add_post("/api/admin/wipe", self.wipe)
         r.add_get("/api/admin/grants", self.grants)
+        r.add_get("/api/admin/promos", self.promos)
+        r.add_post("/api/admin/promo", self.add_promo)
+        r.add_post("/api/admin/promo/set", self.set_promo)
         r.add_post("/api/admin/grant", self.add_grant)
         r.add_post("/api/admin/grant/{id:\\d+}/revoke", self.revoke_grant)
         r.add_post("/api/admin/music", self.upload_music)
@@ -786,6 +790,55 @@ class AdminApi:
                   "left": sum(left[r["user_id"]].values()), "used": used[r["user_id"]]} for r in rows]
         kinds = [{"kind": k, "title": logic.PREMIUM_TITLES[k]} for k in logic.PREMIUM_KINDS]
         return ok(items=items, kinds=kinds)
+
+    async def promos(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        items = [{"code": r["code"], "note": r["note"], "limit": r["limit_n"], "active": bool(r["active"]),
+                  "claimed": r["claimed"], "today": r["today"], "created": r["created_at"],
+                  "link": self.svc.promo_link(r["code"])} for r in await self.db.promos()]
+        return ok(items=items, appName=bool(self.svc.config.app_name))
+
+    @staticmethod
+    def _limit(v) -> int | None:
+        try:
+            n = int(str(v or 0).replace(" ", ""))
+        except ValueError:
+            return None
+        return n if 0 <= n <= 1_000_000 else None
+
+    async def add_promo(self, request: web.Request) -> web.Response:
+        me = await self._who(request)
+        if not me:
+            return fail("Faqat adminlar uchun.", 403)
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            return fail("Noto'g'ri so'rov.")
+        limit_n = self._limit(body.get("limit"))
+        if limit_n is None:
+            return fail("Limit — 0 dan 1 000 000 gacha son.")
+        code = "p" + secrets.token_hex(4)
+        await self.db.promo_create(code, limit_n, str(body.get("note", "")).strip()[:120], me.id)
+        return ok(code=code, link=self.svc.promo_link(code))
+
+    async def set_promo(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            return fail("Noto'g'ri so'rov.")
+        code = str(body.get("code", ""))
+        if not await self.db.promo(code):
+            return fail("Havola topilmadi.")
+        limit_n = None
+        if "limit" in body:
+            limit_n = self._limit(body.get("limit"))
+            if limit_n is None:
+                return fail("Limit — 0 dan 1 000 000 gacha son.")
+        await self.db.promo_set(code, active=None if "active" not in body else bool(body["active"]), limit_n=limit_n)
+        return ok()
 
     async def add_grant(self, request: web.Request) -> web.Response:
         me = await self._who(request)

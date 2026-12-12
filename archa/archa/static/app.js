@@ -92,6 +92,15 @@
     return sp && /^g[0-9a-f]{12}$/.test(sp) ? sp : null;
   }
 
+  // Post sovg'asi havolasi: startapp=p1a2b3c4d — bosgan har kimga bitta premium o'yinchoq
+  function promoParam() {
+    const fromQuery = qs.get('p');
+    if (fromQuery && /^p[0-9a-f]{8}$/.test(fromQuery)) return fromQuery;
+    const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    return sp && /^p[0-9a-f]{8}$/.test(sp) ? sp : null;
+  }
+  let promoCode = promoParam();
+
   function groupParam() {
     const fromQuery = qs.get('j');
     if (fromQuery && /^j[0-9a-f]{12}$/.test(fromQuery)) return fromQuery;
@@ -488,6 +497,7 @@
         : S.gift.status === 'taken' ? "Bu sovg'a tilak allaqachon olingan" : "Sovg'a topilmadi — muallif uni o'chirgan bo'lishi mumkin");
     }
     if (S.gift && S.gift.status === 'ok' && S.myTree) return claimGift();
+    if (promoCode && S.myTree) { myTreeScreen(); return promoSheet(); }
     if (groupCode) {
       if (S.group) return groupScreen();
       groupCode = '';
@@ -522,6 +532,7 @@
     const name = S.me.name || '';
     const el = setMain(`<div class="screen">
       <div class="center hero-title"><div class="eyebrow">Yangi yil · 2027</div><h1 class="h1">Archangizni<br>bezating</h1></div>
+      ${promoCode ? `<div class="nudge" style="margin-bottom:10px">🎁 <b>Sizga premium o'yinchoq sovg'a!</b> Avval archangizni yarating — keyin o'yinchoqni o'zingiz tanlaysiz.</div>` : ''}
       ${S.gift && S.gift.status === 'ok' ? `<div class="nudge" style="margin-bottom:10px">🎁 <b>${esc(S.gift.from || 'Do\'stingiz')}</b> sizga tilak yozdi! Archangizni yarating — tilak darhol osiladi va 1-yanvar 00:00 da ochiladi.</div>` : ''}
       ${treeHtml({ ornaments: [], isMine: true }, false)}
       <div class="glass" style="padding:16px;margin-top:-8px">
@@ -545,6 +556,7 @@
       askWriteAccess();
       if (S.gift && S.gift.status === 'ok') return claimGift();
       myTreeScreen(true);
+      if (promoCode) setTimeout(promoSheet, 600);
     };
   }
 
@@ -1238,6 +1250,43 @@
       if (!r.ok) return toast(r.message || 'Xatolik');
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
       S.me.credits = r.credits; S.me.ref = { ...S.me.ref, ...r.ref };
+      bg.remove();
+      toast(`🎁 ${REF_IMG[pick]} o'yinchoq hisobingizda — do'stingiz archasiga osing`);
+      if (S.myTree) myTreeScreen();
+    };
+  }
+
+  // Post sovg'asi: o'yinchoqni tanlab oladi (bir havoladan — bir marta)
+  async function promoSheet() {
+    const code = promoCode;
+    promoCode = null;
+    if (!code) return;
+    const r = await api('GET', '/api/promo?code=' + code);
+    if (!r.ok) return toast(r.message || 'Xatolik');
+    if (r.status === 'taken') return toast("Bu sovg'ani allaqachon olgansiz 🎁");
+    if (r.status === 'over') return toast('Afsus, bu sovg\'alar tugadi 🎄');
+    if (r.status !== 'ok') return toast("Sovg'a havolasi topilmadi.");
+    let pick = r.kinds[0];
+    const bg = sheet(`<div class="confetti-bg"></div><img class="ball-big" data-big src="${IMG}ball-${pick}.png?v=3" alt="">
+      <div class="center eyebrow">Kanaldan sovg'a</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">Premium o'yinchoq sizniki! 🎁</h2>
+      <p class="muted center" style="margin:0 0 12px">Birini tanlang — u hisobingizga tushadi, xohlagan do'stingiz archasiga bepul osasiz.</p>
+      <div class="ref-pick">${r.kinds.map((k) => `<button data-k="${k}" class="${k === pick ? 'on' : ''}"><img src="${IMG}ball-${k}.png?v=3" alt=""><small>${REF_IMG[k] || k}</small></button>`).join('')}</div>
+      <button class="btn gold" data-claim>${esc(REF_IMG[pick] || '')} o'yinchoqni olish</button>`);
+    const claim = bg.querySelector('[data-claim]');
+    bg.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
+      haptic(); pick = b.dataset.k;
+      bg.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('on', x === b));
+      bg.querySelector('[data-big]').src = `${IMG}ball-${pick}.png?v=3`;
+      claim.textContent = (REF_IMG[pick] || '') + ' o\'yinchoqni olish';
+    }));
+    claim.onclick = async () => {
+      claim.disabled = true;
+      const res = await api('POST', '/api/promo', { code, kind: pick });
+      claim.disabled = false;
+      if (!res.ok) { bg.remove(); return toast(res.message || 'Xatolik'); }
+      notify('success');
+      S.me.credits = res.credits;
       bg.remove();
       toast(`🎁 ${REF_IMG[pick]} o'yinchoq hisobingizda — do'stingiz archasiga osing`);
       if (S.myTree) myTreeScreen();

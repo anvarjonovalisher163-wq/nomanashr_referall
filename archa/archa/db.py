@@ -149,6 +149,23 @@ CREATE TABLE IF NOT EXISTS ref_rewards (
     PRIMARY KEY (user_id, n)
 );
 
+-- Post uchun sovg'a havolasi: bosgan har kimga bitta premium shar (limit 0 — cheksiz)
+CREATE TABLE IF NOT EXISTS promos (
+    code       TEXT PRIMARY KEY,
+    note       TEXT NOT NULL DEFAULT '',
+    limit_n    INTEGER NOT NULL DEFAULT 0,
+    active     INTEGER NOT NULL DEFAULT 1,
+    by_id      INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS promo_claims (
+    code       TEXT NOT NULL,
+    user_id    INTEGER NOT NULL,
+    kind       TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (code, user_id)
+);
+
 -- O'zimga maktub: kelasi yangi yil arafasida bot egasiga yuboradi (har kimga bitta)
 CREATE TABLE IF NOT EXISTS letters (
     user_id    INTEGER PRIMARY KEY,
@@ -773,6 +790,45 @@ class Database:
         cur = await self.conn.execute(
             "INSERT OR IGNORE INTO ref_rewards (user_id, n, kind, created_at) VALUES (?, ?, ?, ?)",
             (user_id, n, kind, now_iso()))
+        if cur.rowcount > 0:
+            await self.conn.execute(
+                "INSERT INTO credits (user_id, kind, qty) VALUES (?, ?, 1) "
+                "ON CONFLICT(user_id, kind) DO UPDATE SET qty = qty + 1", (user_id, kind))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    # ------------------------------------------------------------ post sovg'asi (promo havola)
+    async def promo_create(self, code: str, limit_n: int, note: str, by_id: int) -> None:
+        await self.conn.execute(
+            "INSERT INTO promos (code, note, limit_n, by_id, created_at) VALUES (?, ?, ?, ?, ?)",
+            (code, note, limit_n, by_id, now_iso()))
+        await self.conn.commit()
+
+    async def promo(self, code: str) -> aiosqlite.Row | None:
+        return await self._one(
+            "SELECT p.*, (SELECT COUNT(*) FROM promo_claims c WHERE c.code = p.code) AS claimed "
+            "FROM promos p WHERE p.code = ?", code)
+
+    async def promos(self) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT p.*, (SELECT COUNT(*) FROM promo_claims c WHERE c.code = p.code) AS claimed, "
+            "(SELECT COUNT(*) FROM promo_claims c WHERE c.code = p.code AND c.created_at >= ?) AS today "
+            "FROM promos p ORDER BY p.created_at DESC LIMIT 50", _day_start())
+
+    async def promo_set(self, code: str, active: bool | None = None, limit_n: int | None = None) -> None:
+        if active is not None:
+            await self.conn.execute("UPDATE promos SET active = ? WHERE code = ?", (int(active), code))
+        if limit_n is not None:
+            await self.conn.execute("UPDATE promos SET limit_n = ? WHERE code = ?", (limit_n, code))
+        await self.conn.commit()
+
+    async def promo_taken(self, code: str, user_id: int) -> bool:
+        return bool(await self._one("SELECT 1 FROM promo_claims WHERE code = ? AND user_id = ?", code, user_id))
+
+    async def promo_claim(self, code: str, user_id: int, kind: str) -> bool:
+        cur = await self.conn.execute(
+            "INSERT OR IGNORE INTO promo_claims (code, user_id, kind, created_at) VALUES (?, ?, ?, ?)",
+            (code, user_id, kind, now_iso()))
         if cur.rowcount > 0:
             await self.conn.execute(
                 "INSERT INTO credits (user_id, kind, qty) VALUES (?, ?, 1) "

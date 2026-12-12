@@ -898,5 +898,13 @@ window.ARCHA_DICT={
 "Ismni yozing": "Atıńızdı jazıń",
 "Ismni yozing.": "Atıńızdı jazıń.",
 "Ism saqlandi ✅": "Atıńız saqlandı ✅",
-"Biroz kuting va qayta urinib ko'ring.": "Biraz kútip, qaytadan urınıp kóriń."
+"Biroz kuting va qayta urinib ko'ring.": "Biraz kútip, qaytadan urınıp kóriń.",
+"Sizga premium o'yinchoq sovg'a!": "Sizge premium oyınshıq sıylıq!",
+"Avval archangizni yarating — keyin o'yinchoqni o'zingiz tanlaysiz.": "Aldın archańızdı jaratıń — keyin oyınshıqtı ózińiz tańlaysız.",
+"Kanaldan sovg'a": "Kanaldan sıylıq",
+"Premium o'yinchoq sizniki! 🎁": "Premium oyınshıq sizdiki! 🎁",
+"Birini tanlang — u hisobingizga tushadi, xohlagan do'stingiz archasiga bepul osasiz.": "Birewin tańlań — ol esabıńızǵa túsedi, qálegen dosıńızdıń archasına biypul ilesiz.",
+"Bu sovg'ani allaqachon olgansiz 🎁": "Bul sıylıqtı aldın alǵansız 🎁",
+"Afsus, bu sovg'alar tugadi 🎄": "Ókinishke oray, bul sıylıqlar tawsıldı 🎄",
+"Sovg'a havolasi topilmadi.": "Sıylıq siltemesi tabılmadı."
 };

@@ -706,7 +706,56 @@
     function (e) { if (e.target.closest('[data-open]')) { stopPreview(); location.href = '/?t=' + id + (qs.get('dev') ? '&dev=' + encodeURIComponent(qs.get('dev')) + '&name=' + encodeURIComponent(qs.get('name') || 'Admin') : ''); } });
   }
   // =================================================== PREMIUM SOVG'A
-  function giftState() { return { user: '', pick: null, items: {}, note: '', notify: true, found: null }; }
+  function giftState() { return { user: '', pick: null, items: {}, note: '', notify: true, found: null, prNote: '', prLimit: '' }; }
+  // Post uchun sovg'a havolasi: kanal postiga tugma — bosgan har kimga bitta premium o'yinchoq
+  function loadPromos() {
+    api('/api/admin/promos').then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      A.promos = r;
+      if (S.screen === 'gifts') rerender();
+    });
+  }
+  function promoNew(btn) {
+    btn.disabled = true;
+    api('/api/admin/promo', { note: A.gift.prNote, limit: A.gift.prLimit }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) return toast(r.message);
+      haptic('success');
+      A.gift.prNote = ''; A.gift.prLimit = '';
+      copyText(r.link);
+      loadPromos();
+    });
+  }
+  function promoToggle(code, on) {
+    api('/api/admin/promo/set', { code: code, active: on }).then(function (r) {
+      if (!r.ok) return toast(r.message);
+      toast(on ? 'Havola qayta ochildi' : 'Havola to\'xtatildi');
+      loadPromos();
+    });
+  }
+  function promoCard() {
+    var P = A.promos, g = A.gift;
+    var out = '<div class="card white" style="gap:10px"><div class="brand" style="font-size:11px;color:var(--muted)">🔗 Post uchun sovg\'a havolasi</div>' +
+      '<div class="small muted" style="line-height:1.5">Havolani kanal postiga tugma qilib qo\'ying. Bosgan har kim bir marta premium o\'yinchoq oladi (o\'zi tanlaydi). Archasi yo\'q bo\'lsa — avval archa yaratadi, keyin oladi.</div>' +
+      '<input data-g="prNote" placeholder="Izoh: masalan, Shaxsiy kanal · 12-dekabr posti" value="' + esc(g.prNote) + '" style="border:0;background:var(--bg);border-radius:12px;padding:12px;font:inherit">' +
+      '<div class="row" style="gap:8px"><input data-g="prLimit" inputmode="numeric" placeholder="Limit (bo\'sh — cheksiz)" value="' + esc(g.prLimit) + '" style="flex:1;border:0;background:var(--bg);border-radius:12px;padding:12px;font:inherit">' +
+      '<button class="chip lg yellow" data-a="pr-new" style="border:0;cursor:pointer">Havola yaratish</button></div>';
+    if (!P) return out + loading() + '</div>';
+    if (!P.appName) out += '<div class="tiny" style="color:#b4542f">⚠️ Mini App nomi (APP_NAME) sozlanmagan — havola bot chatini ochadi va sovg\'a ishlamaydi.</div>';
+    out += P.items.map(function (p) {
+      var full = p.limit && p.claimed >= p.limit;
+      return '<div class="lrow" style="align-items:flex-start"><span class="avatar" style="background:' + (p.active && !full ? 'var(--mint)' : 'var(--bg)') + '">🎁</span>' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600">' + esc(p.note || p.code) + '</span>' +
+        '<span class="tiny muted" style="display:block;word-break:break-all">' + esc(p.link) + '</span>' +
+        '<span class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><span class="chip mint">oldi: ' + num(p.claimed) + (p.limit ? ' / ' + num(p.limit) : '') + '</span>' +
+        (p.today ? '<span class="chip bg">bugun +' + num(p.today) + '</span>' : '') +
+        (full ? '<span class="chip pink">limit to\'ldi</span>' : p.active ? '' : '<span class="chip pink">to\'xtatilgan</span>') +
+        '<button class="chip" data-a="pr-copy" data-link="' + esc(p.link) + '" style="border:0;cursor:pointer">Nusxalash</button>' +
+        '<button class="chip" data-a="pr-toggle" data-code="' + p.code + '" data-on="' + (p.active ? 0 : 1) + '" style="border:0;cursor:pointer">' + (p.active ? 'To\'xtatish' : 'Qayta ochish') + '</button>' +
+        '</span></span></div>';
+    }).join('');
+    return out + '</div>';
+  }
   function loadGrants() {
     api('/api/admin/grants').then(function (r) {
       if (!r.ok) { toast(r.message); return; }
@@ -754,6 +803,7 @@
     var g = A.gift;
     var out = '<div class="screen">' + backRow() + '<h1 class="h-light">Premium sovg\'a</h1>' +
       '<div class="small muted" style="padding:0 4px;margin-top:-6px;line-height:1.5">Bloggerga o\'yinchoqlar bering — u ularni istalgan do\'stining archasiga to\'lovsiz osadi va video qiladi.</div>';
+    out += promoCard();
     if (!G) return out + loading() + '</div>';
     // 1. kimga
     var who = g.pick
@@ -1505,7 +1555,7 @@
     if (screen === 'users') { A.users = null; A.userQ = ''; A.userRef = 0; A.userSrc = A.nextUserSrc || 0; A.nextUserSrc = 0; A.userTab = A.nextUserTab || 'new'; A.nextUserTab = ''; loadUsers(); }
     if ((screen === 'texts' || screen === 'balls' || screen === 'sales') && !A.set) { loadSettings(); }
     if (screen === 'sales') { A.funnel = null; loadFunnel(); }
-    if (screen === 'gifts') { A.grants = null; loadGrants(); }
+    if (screen === 'gifts') { A.grants = null; A.promos = null; loadGrants(); loadPromos(); }
     if (screen === 'finance') { A.fin = null; loadFinance(); }
     if (screen === 'growth') { A.gr = null; A.grSel = ''; loadGrowth(); }
     show(screen);
@@ -1637,6 +1687,9 @@
       case 'g-notify': A.gift.notify = !A.gift.notify; rerender(); break;
       case 'g-send': giftSend(el); break;
       case 'g-revoke': giftRevoke(+el.dataset.id); break;
+      case 'pr-new': promoNew(el); break;
+      case 'pr-copy': copyText(el.dataset.link); break;
+      case 'pr-toggle': promoToggle(el.dataset.code, el.dataset.on === '1'); break;
       case 'f-days': A.fDays = +el.dataset.d; A.funnel = null; rerender(); loadFunnel(); break;
       case 'sale-first': A.set.sale.first = !A.set.sale.first; rerender(); break;
       case 'sale-save':

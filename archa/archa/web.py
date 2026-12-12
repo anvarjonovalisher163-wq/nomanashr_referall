@@ -127,6 +127,8 @@ class Api:
         app.router.add_post("/api/check-sub", self.check_sub)
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/tree/title", self.rename_tree)
+        app.router.add_get("/api/promo", self.promo_state)
+        app.router.add_post("/api/promo", self.promo_claim)
         app.router.add_post("/api/tree/want", self.set_want)
         app.router.add_post("/api/track", self.track)
         app.router.add_post("/api/ping", self.ping)
@@ -884,6 +886,35 @@ class Api:
         if new:
             await self.svc.tree_created(user.id)
         return ok(tree=await self._tree_view(user.id, user.id))
+
+    PROMO_MSG = {"taken": "Bu sovg'ani allaqachon olgansiz 🎁", "over": "Afsus, bu sovg'alar tugadi 🎄",
+                 "none": "Sovg'a havolasi topilmadi.", "kind": "O'yinchoqni tanlang."}
+
+    async def promo_state(self, request: web.Request) -> web.Response:
+        """Post sovg'asi havolasi (startapp=p…): olsa bo'ladimi va qaysi o'yinchoqlardan tanlanadi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        code = request.query.get("code", "")
+        if not re.fullmatch(r"p[0-9a-f]{8}", code):
+            return fail("none", self.PROMO_MSG["none"])
+        st = await self.svc.promo_status(code, user.id)
+        return ok(status=st, kinds=list(logic.REF_KINDS), tree=bool(await self.db.get_tree(user.id)))
+
+    async def promo_claim(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        body = await self._body(request)
+        code, kind = str(body.get("code", "")), str(body.get("kind", ""))
+        if not re.fullmatch(r"p[0-9a-f]{8}", code):
+            return fail("none", self.PROMO_MSG["none"])
+        if not await self.db.get_tree(user.id):
+            return fail("notree", "Avval archangizni yarating.")
+        st = await self.svc.promo_claim(code, user.id, kind)
+        if st != "ok":
+            return fail(st, self.PROMO_MSG[st])
+        return ok(credits=await self.db.credits(user.id))
 
     async def rename_tree(self, request: web.Request) -> web.Response:
         """Archadagi ismni o'zgartirish (majburiy obuna tekshirilmaydi — archa allaqachon bor)."""

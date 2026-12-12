@@ -900,5 +900,13 @@ window.ARCHA_DICT={
 "Ismni yozing": "Введите имя",
 "Ismni yozing.": "Введите имя.",
 "Ism saqlandi ✅": "Имя сохранено ✅",
-"Biroz kuting va qayta urinib ko'ring.": "Подождите немного и попробуйте снова."
+"Biroz kuting va qayta urinib ko'ring.": "Подождите немного и попробуйте снова.",
+"Sizga premium o'yinchoq sovg'a!": "Вам в подарок премиум-игрушка!",
+"Avval archangizni yarating — keyin o'yinchoqni o'zingiz tanlaysiz.": "Сначала создайте свою ёлку — потом выберете игрушку сами.",
+"Kanaldan sovg'a": "Подарок от канала",
+"Premium o'yinchoq sizniki! 🎁": "Премиум-игрушка ваша! 🎁",
+"Birini tanlang — u hisobingizga tushadi, xohlagan do'stingiz archasiga bepul osasiz.": "Выберите одну — она попадёт на ваш счёт, и вы бесплатно повесите её на ёлку любого друга.",
+"Bu sovg'ani allaqachon olgansiz 🎁": "Вы уже получили этот подарок 🎁",
+"Afsus, bu sovg'alar tugadi 🎄": "Увы, эти подарки закончились 🎄",
+"Sovg'a havolasi topilmadi.": "Ссылка на подарок не найдена."
 };

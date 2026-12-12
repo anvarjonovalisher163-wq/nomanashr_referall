@@ -2178,3 +2178,51 @@ def test_rename_tree(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_promo_link(tmp_path, monkeypatch):
+    """Post sovg'asi: admin havola yaratadi; archasiz — rad, archali — bitta o'yinchoq, qayta — yo'q, limit to'lsa — yopiladi."""
+    monkeypatch.setenv("ARCHA_DEV", "1")
+    monkeypatch.setenv("ARCHA_BOT_TOKEN", "1:x")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "pr.db"))
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                assert (await c.post("/api/admin/promo", json={"limit": 2}, headers=H(5))).status == 403
+                r = await (await c.post("/api/admin/promo", json={"limit": 2, "note": "post"}, headers=H(1))).json()
+                code = r["code"]
+                assert r["ok"] and code in r["link"]
+                st = await (await c.get(f"/api/promo?code={code}", headers=H(7))).json()
+                assert st["status"] == "ok" and not st["tree"] and "kristall" in st["kinds"]
+                r = await (await c.post("/api/promo", json={"code": code, "kind": "kristall"}, headers=H(7))).json()
+                assert r["code"] == "notree"
+                for uid in (7, 8, 9):
+                    await db.upsert_user(uid, f"U{uid}", None)
+                    await db.create_tree(uid, f"U{uid}")
+                r = await (await c.post("/api/promo", json={"code": code, "kind": "nope"}, headers=H(7))).json()
+                assert r["code"] == "kind"
+                r = await (await c.post("/api/promo", json={"code": code, "kind": "kristall"}, headers=H(7))).json()
+                assert r["ok"] and r["credits"] == {"kristall": 1}
+                r = await (await c.post("/api/promo", json={"code": code, "kind": "salyut"}, headers=H(7))).json()
+                assert r["code"] == "taken" and await db.credits(7) == {"kristall": 1}
+                assert (await (await c.post("/api/promo", json={"code": code, "kind": "salyut"}, headers=H(8))).json())["ok"]
+                r = await (await c.post("/api/promo", json={"code": code, "kind": "salyut"}, headers=H(9))).json()
+                assert r["code"] == "over"
+                lst = await (await c.get("/api/admin/promos", headers=H(1))).json()
+                assert lst["items"][0]["claimed"] == 2 and lst["items"][0]["limit"] == 2
+                assert (await (await c.post("/api/admin/promo/set", json={"code": code, "limit": 0}, headers=H(1))).json())["ok"]
+                assert (await (await c.post("/api/promo", json={"code": code, "kind": "salyut"}, headers=H(9))).json())["ok"]
+                await c.post("/api/admin/promo/set", json={"code": code, "active": False}, headers=H(1))
+                st = await (await c.get(f"/api/promo?code={code}", headers=H(10))).json()
+                assert st["status"] == "over"
+                assert (await (await c.get("/api/promo?code=../x", headers=H(7))).json())["code"] == "none"
+        finally:
+            await db.close()
+
+    asyncio.run(run())
