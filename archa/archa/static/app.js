@@ -1379,7 +1379,7 @@
         <input type="file" accept="image/*" data-file hidden>`;
       const q = (k) => bg.querySelector(k);
       q('[data-close]').onclick = () => bg.remove();
-      bg.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { haptic(); sel = Number(b.dataset.f); render(); }));
+      bg.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { haptic(); sel = Number(b.dataset.f); render(); bg.querySelector('.sheet').scrollTo({ top: 0, behavior: 'smooth' }); }));
       q('[data-bio]').onclick = () => copyText(r.bio, "Nusxalandi — endi Bio'ga qo'ying ✅");
       q('[data-up]').onclick = () => q('[data-file]').click();
       q('[data-file]').onchange = (e) => upload(e.target.files[0]);
