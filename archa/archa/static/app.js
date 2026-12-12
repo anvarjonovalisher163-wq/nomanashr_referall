@@ -100,6 +100,13 @@
     return sp && /^p[0-9a-f]{8}$/.test(sp) ? sp : null;
   }
   let promoCode = promoParam();
+  function cardParam() {
+    const fromQuery = qs.get('q');
+    if (fromQuery && /^q[0-9a-f]{8}$/.test(fromQuery)) return fromQuery;
+    const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    return sp && /^q[0-9a-f]{8}$/.test(sp) ? sp : null;
+  }
+  let cardCode = cardParam();
 
   function groupParam() {
     const fromQuery = qs.get('j');
@@ -482,6 +489,7 @@
     if (giftCode) prm.set('g', giftCode);
     if (groupCode === null) groupCode = groupParam() || '';
     if (groupCode) prm.set('j', groupCode);
+    if (cardCode) prm.set('q', cardCode);
     if (sessionStorage.getItem('archa-preview') === '1') prm.set('preview', '1');
     const data = await api('GET', '/api/state' + (prm.toString() ? '?' + prm : ''));
     if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
@@ -498,6 +506,7 @@
     }
     if (S.gift && S.gift.status === 'ok' && S.myTree) return claimGift();
     if (promoCode && S.myTree) { myTreeScreen(); return promoSheet(); }
+    if (cardCode) { const c = cardCode; cardCode = null; return cardScreen(c); }
     if (groupCode) {
       if (S.group) return groupScreen();
       groupCode = '';
@@ -557,6 +566,12 @@
       if (S.gift && S.gift.status === 'ok') return claimGift();
       myTreeScreen(true);
       if (promoCode) setTimeout(promoSheet, 600);
+      const ct = sessionStorage.getItem('archa-card-toy');
+      if (ct) {
+        sessionStorage.removeItem('archa-card-toy');
+        api('POST', '/api/card/toy', { code: ct }).then((t) => { if (t.ok) { S.me.credits = t.credits; toast("🎁 Qutidagi o'yinchoq hisobingizda — do'stingiz archasiga osing"); } });
+      }
+      if (sessionStorage.getItem('archa-card-make')) { sessionStorage.removeItem('archa-card-make'); setTimeout(cardCreateSheet, 900); }
     };
   }
 
@@ -923,6 +938,7 @@
       ...(opened ? [] : [['news', 'spark', 'Yangiliklar', "Ilovadagi so'nggi o'zgarishlar"]]),
       ['letter', 'envelope', "O'zimga maktub", L ? (L.sent ? 'Xat yetib bordi ✉️' : 'Muhrlangan · ' + daysLeft(L.at) + ' kun qoldi') : "Kelasi yilgi o'zingizga xat · bepul"],
       ...(opened ? [] : [['want', 'gift', "Qanday o'yinchoq xohlayman", t.want ? ((S.catalog.premium.find((p) => p.kind === t.want) || {}).title || '') + " — do'stlar ko'radi" : "Do'stlaringizga ishora qiling"]]),
+      ['cards', 'gift', 'Tabrik qutisi', "Havola: quti ochiladi, ism oltin harflarda"],
       ['name', 'pen', 'Ismni o\'zgartirish', t.title],
       ['copy', 'link', 'Havolani nusxalash', "Guruh yoki chatga o'zingiz joylang"],
       ...(window.ArchaI18n ? [['lang', 'globe', 'Til · Language', ArchaI18n.langs[ArchaI18n.lang]]] : []),
@@ -943,6 +959,7 @@
       admin: () => { location.href = '/admin'; },
       lang: langSheet,
       name: () => renameSheet(moreScreen),
+      cards: () => cardCreateSheet(),
     };
     el.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => act[b.dataset.m]()));
   }
@@ -1014,6 +1031,8 @@
       <p class="muted center" style="margin:0 0 16px">Qancha ko'p odam ko'rsa, shuncha ko'p o'yinchoq osiladi</p>
       <button class="share-opt hi" data-so="story"><span class="so-ico story">${SV('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>')}</span>
         <span class="so-t"><b>Storyga joylash</b><small>Archangiz rasmi tayyor, bir bosishda</small></span><span class="so-new">YANGI</span></button>
+      <button class="share-opt" data-so="card"><span class="so-ico pf">🎁</span>
+        <span class="so-t"><b>Tabrik qutisi</b><small>Ochgan odamning ismi oltin harflarda chiqadi</small></span><span class="so-new">YANGI</span></button>
       <button class="share-opt" data-so="profile"><span class="so-ico pf">🎄</span>
         <span class="so-t"><b>Profilimni bezash</b><small>Telegram rasmingizga yangi yil ramkasi</small></span><span class="so-new">YANGI</span></button>
       <button class="share-opt" data-so="send"><span class="so-ico gold">${SV('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>')}</span>
@@ -1023,7 +1042,7 @@
       <button class="share-opt" data-so="channel"><span class="so-ico">${SV('<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>')}</span>
         <span class="so-t"><b>Kanalga joylash</b><small>Kanal yoki guruhingizga — bot o'zi joylaydi</small></span></button>
       <button class="link" style="width:100%" data-close>Yopish</button>`);
-    const act = { profile: () => profileSheet(), story: () => storyShare(t, story), send: () => sendTree(t), copy: () => copyText(t.link), channel: channelPost };
+    const act = { card: () => cardCreateSheet(), profile: () => profileSheet(), story: () => storyShare(t, story), send: () => sendTree(t), copy: () => copyText(t.link), channel: channelPost };
     bg.querySelectorAll('[data-so]').forEach((b) => (b.onclick = () => { bg.remove(); act[b.dataset.so](); }));
     bg.querySelector('[data-close]').onclick = () => bg.remove();
   }
@@ -1254,6 +1273,270 @@
       toast(`🎁 ${REF_IMG[pick]} o'yinchoq hisobingizda — do'stingiz archasiga osing`);
       if (S.myTree) myTreeScreen();
     };
+  }
+
+  // ------------------------------------------------------------ tabrik qutisi
+  // Havola (startapp=q…): ochgan odam ismini yozadi → quti ochiladi, otashin, ismi oltin harflarda, tabrik matni.
+  // Animatsiya — GSAP timeline (static/vendor/gsap.min.js, faqat shu ekranda yuklanadi)
+  const CARD_TPL = { oila: 'Oilaga', sevgi: 'Sevgan insonga', dost: "Do'stlarga", hamkasb: 'Hamkasblarga', mijoz: 'Mijozlarga' };
+  const CARD_TEXT = {
+    oila: "Yangi yil uyingizga xotirjamlik va baraka olib kirsin. Dasturxoningiz to'kin, yaqinlaringiz doim yoningizda bo'lsin.",
+    sevgi: "Bu yil ham sen bilan birga kutib olayotganimdan baxtliman. Har kuning kulgi bilan boshlansin, orzularing birin-ketin ushalsin.",
+    dost: "Yangi yilda omad sendan bir qadam ham uzoqlashmasin. Birga kulgan kunlarimiz yana ko'p bo'lsin!",
+    hamkasb: "Birga ishlagan bir yil uchun rahmat. Yangi yil yangi g'oyalar, katta natijalar va tinch dam olish kunlari olib kelsin.",
+    mijoz: "Bizni tanlaganingiz uchun rahmat. Yangi yilda ishlaringiz rivoj topsin, xonadoningizdan baraka arimasin.",
+  };
+  const tr = (s) => (window.ArchaI18n && ArchaI18n.t ? ArchaI18n.t(s) : s);
+  let gsapP = null;
+  function loadGsap() {
+    if (window.gsap) return Promise.resolve(true);
+    if (!gsapP) gsapP = new Promise((res) => {
+      const s = document.createElement('script');
+      s.src = '/static/vendor/gsap.min.js?v=1';
+      s.onload = () => res(true);
+      s.onerror = () => res(false);
+      document.head.appendChild(s);
+    });
+    return Promise.race([gsapP, new Promise((res) => setTimeout(() => res(false), 4000))]);
+  }
+  const snowHtml = () => Array.from({ length: 42 }, (_, i) => {
+    const r = (k) => rand(i + 7, k);
+    return `<i style="left:${(r(1) * 100).toFixed(1)}%;width:${(2 + r(2) * 3).toFixed(1)}px;height:${(2 + r(2) * 3).toFixed(1)}px;opacity:${(0.3 + r(3) * 0.6).toFixed(2)};animation-duration:${(7 + r(4) * 9).toFixed(1)}s;animation-delay:-${(r(5) * 16).toFixed(1)}s"></i>`;
+  }).join('');
+  const clockHtml = () => {
+    const c = countdownParts();
+    return `<div class="tq-clock" data-count>${[['d', 'kun'], ['h', 'soat'], ['m', 'daqiqa'], ['s', 'soniya']].map(([k, l]) =>
+      `<span><b data-k="${k}">${pad(c[k])}</b><small>${l}</small></span>`).join('')}</div>`;
+  };
+
+  async function cardScreen(code) {
+    const r = await api('GET', '/api/card?code=' + code);
+    if (!r.ok) { toast(r.message || 'Xatolik'); return S.myTree ? myTreeScreen() : createScreen(); }
+    const gs = await loadGsap();
+    const ask = !r.mine && !r.opened;
+    const el = setMain(`<div class="tq" data-tq>
+      <div class="tq-snow">${snowHtml()}</div>
+      <div class="tq-glow" data-glow></div>
+      <header class="tq-head" data-head>
+        <div class="tq-eb">${esc(r.sender)}dan sizga</div>
+        <h1 class="tq-title">Yangi yil sovg'asi</h1>
+        ${clockHtml()}
+      </header>
+      <div class="tq-stage" data-stage>
+        <img class="tq-box" data-box src="${IMG}box/box-${r.box}.webp" alt="">
+        <img class="tq-body" data-body src="${IMG}box/body-${r.box}.webp" alt="">
+        <img class="tq-lid" data-lid src="${IMG}box/lid-${r.box}.webp" alt="">
+      </div>
+      <section class="tq-reveal" data-reveal>
+        <div class="tq-eb">Yangi yil muborak</div>
+        <div class="tq-name" data-name data-notr></div>
+        <p class="tq-msg" data-msg data-notr></p>
+        <div class="tq-from" data-from><span data-notr>— ${esc(r.sender)}</span></div>
+        <div data-toy></div>
+      </section>
+      ${ask ? `<div class="tq-sheet" data-ask>
+        ${r.mode === 'all' ? `<h2 class="tq-h">Ismingizni yozing</h2>
+          <p class="tq-sub">Quti faqat siz uchun ochiladi</p>
+          <input class="tq-in" data-nm maxlength="40" autocomplete="given-name" value="${esc((S.me && S.me.name) || '')}">
+          <div class="err" data-err></div>`
+          : `<h2 class="tq-h">${esc(r.to)}, sizga sovg'a bor</h2><p class="tq-sub">Qutini oching</p><div class="err" data-err></div>`}
+        <button class="btn gold" data-go>🎁 Sovg'ani ochish</button></div>` : ''}
+      <div class="tq-sheet tq-acts" data-acts></div>
+    </div>`);
+    tickCountdown(el);
+    const q = (k) => el.querySelector(k);
+    const fill = (name) => {
+      q('[data-name]').textContent = name;
+      const text = r.tpl ? tr(r.text) : r.text;
+      q('[data-msg]').innerHTML = text.split(/\s+/).filter(Boolean).map((w) => `<span class="w">${esc(w)}</span>`).join(' ');
+      q('[data-toy]').innerHTML = toyHtml(r);
+      q('[data-acts]').innerHTML = actsHtml(r);
+      bindActs(el, r, code);
+    };
+    if (!ask) { fill(r.opened || r.to || "Do'stim"); return reveal(el, gs, true); }
+    const go = async () => {
+      const btn = q('[data-go]'), nm = q('[data-nm]');
+      const name = nm ? nm.value.trim() : r.to;
+      if (!name) { q('[data-err]').textContent = 'Ismingizni yozing'; nm.focus(); return; }
+      btn.disabled = true;
+      const res = await api('POST', '/api/card/open', { code, name });
+      btn.disabled = false;
+      if (!res.ok) { q('[data-err]').textContent = res.message || 'Xatolik'; return; }
+      if (nm) nm.blur();
+      r.opened = res.name;
+      fill(res.name);
+      reveal(el, gs, false);
+    };
+    q('[data-go]').onclick = go;
+    if (q('[data-nm]')) q('[data-nm]').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    if (r.mode === 'one') q('[data-box]').onclick = go;
+  }
+
+  function toyHtml(r) {
+    if (!r.toy || r.mine || (!r.toyFree && !r.toyMine)) return '';
+    const title = (S.catalog.premium.find((p) => p.kind === r.toy) || {}).title || r.toy;
+    const sub = r.toyMine ? "Hisobingizda — do'stingiz archasiga osing" : r.tree ? '' : 'Archangizni yarating — hisobingizga tushadi';
+    return `<div class="tq-gift"><img src="${IMG}ball-${r.toy}.png?v=3" alt=""><div><b>Quti ichida: ${esc(title)} 🎁</b>${sub ? `<small>${sub}</small>` : ''}</div>
+      ${!r.toyMine && r.tree ? '<button class="btn gold small" data-toytake>Olish</button>' : ''}</div>`;
+  }
+
+  function actsHtml(r) {
+    if (r.mine) {
+      const st = r.stats || {};
+      return `<div class="tq-mine"><b>Siz yaratgan quti</b><span>${st.opens || 0} kishi ochdi · ${st.trees || 0} archa ochdi · ${st.replies || 0} javob</span></div>
+        <button class="btn gold" data-share>📤 Do'stlarga yuborish</button>
+        <div class="tq-row"><button class="btn ghost" data-stats>📊 Kim ochdi</button><button class="btn ghost" data-home>🎄 Mening archam</button></div>`;
+    }
+    return `<div data-clockslot></div>
+      <button class="btn gold" data-home>🎄 ${S.myTree ? 'Mening archam' : "O'z archamni ochish"}</button>
+      <div class="tq-row"><button class="btn ghost" data-reply>💌 ${esc(r.sender)}ga javob</button><button class="btn ghost" data-make>🎁 Men ham quti yasayman</button></div>
+      <p class="tq-note">Javobingiz ${esc(r.sender)}ning archasiga o'yinchoq bo'lib osiladi</p>`;
+  }
+
+  function bindActs(el, r, code) {
+    const q = (k) => el.querySelector(k);
+    const home = () => (S.myTree ? myTreeScreen() : createScreen());
+    if (q('[data-home]')) q('[data-home]').onclick = () => { if (!S.myTree && r.toyFree && !r.mine) sessionStorage.setItem('archa-card-toy', code); home(); };
+    if (q('[data-reply]')) q('[data-reply]').onclick = () => openTree(String(r.owner));
+    if (q('[data-make]')) q('[data-make]').onclick = () => { if (S.myTree) return cardCreateSheet(); sessionStorage.setItem('archa-card-make', '1'); if (r.toyFree) sessionStorage.setItem('archa-card-toy', code); createScreen(); };
+    if (q('[data-share]')) q('[data-share]').onclick = () => cardShare(r.link);
+    if (q('[data-stats]')) q('[data-stats]').onclick = () => cardsSheet();
+    if (q('[data-toytake]')) q('[data-toytake]').onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      const res = await api('POST', '/api/card/toy', { code });
+      if (!res.ok) { toast(res.message); return; }
+      notify('success');
+      S.me.credits = res.credits; r.toyMine = true; r.toyFree = false;
+      q('[data-toy]').innerHTML = toyHtml(r);
+      toast("🎁 O'yinchoq hisobingizda — do'stingiz archasiga osing");
+    };
+  }
+
+  // Ochilish lahzasi: silkinish → qopqoq uchadi (nur + otashin bilan birga) → oltin ism → so'zlar → tugmalar
+  function reveal(el, gs, instant) {
+    const q = (k) => el.querySelector(k);
+    el.classList.add('opened');
+    const ask = q('[data-ask]');
+    const words = el.querySelectorAll('.tq-msg .w');
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const moveClock = () => { const slot = q('[data-clockslot]'), c = q('[data-head] .tq-clock'); if (slot && c) slot.appendChild(c); };
+    if (!gs || !window.gsap) { if (ask) ask.remove(); el.classList.add('done'); moveClock(); return; }
+    const drop = Math.round(window.innerHeight * 0.2);
+    const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true });
+    if (ask) tl.to(ask, { yPercent: 110, duration: 0.3, ease: 'power2.in', onComplete: () => ask.remove() }, 0);
+    tl.addLabel('shake', ask ? 0.15 : 0)
+      .to(q('[data-box]'), { keyframes: { rotation: [0, -7, 6, -5, 3, 0] }, duration: 0.5, ease: 'none', transformOrigin: '50% 90%' }, 'shake')
+      .addLabel('pop', 'shake+=0.45')
+      .set(q('[data-box]'), { autoAlpha: 0 }, 'pop')
+      .set([q('[data-body]'), q('[data-lid]')], { autoAlpha: 1 }, 'pop')
+      .to(q('[data-lid]'), { y: -150, x: -70, rotation: -28, duration: 0.75, ease: 'power2.out' }, 'pop')
+      .fromTo(q('[data-glow]'), { autoAlpha: 0, scale: 0.6 }, { autoAlpha: 1, scale: 1, duration: 0.6 }, 'pop')
+      .call(() => { if (window.ArchaFX && !reduce) ArchaFX.play('salyut'); haptic('success'); }, null, 'pop+=0.05')
+      .to(q('[data-head]'), { autoAlpha: 0, duration: 0.35, ease: 'power1.out' }, 'pop')
+      .to(q('[data-stage]'), { y: drop, scale: 0.58, duration: 0.8, ease: 'power2.inOut' }, 'pop+=0.15')
+      .fromTo(q('[data-reveal]'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01 }, 'pop+=0.3')
+      .fromTo(q('[data-name]'), { autoAlpha: 0, scale: 0.82, letterSpacing: '0.12em' }, { autoAlpha: 1, scale: 1, letterSpacing: '0em', duration: 0.9 }, 'pop+=0.3')
+      .fromTo(words, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: { amount: 0.9, ease: 'power2.out' } }, 'pop+=0.8')
+      .fromTo([q('[data-from]'), q('[data-toy]')], { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.4 }, '>-0.25')
+      .call(moveClock, null, 'pop+=1.4')
+      .fromTo(q('[data-acts]'), { yPercent: 105, autoAlpha: 1 }, { yPercent: 0, autoAlpha: 1, duration: 0.55 }, 'pop+=1.4');
+    if (instant || reduce) { tl.progress(1, true); moveClock(); } else tl.play();
+  }
+
+  function cardShare(link) {
+    if (!link) return;
+    openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(tr("Sizga Yangi yil sovg'asi bor 🎁 Qutini oching:")));
+  }
+
+  // Yaratish oynasi
+  async function cardCreateSheet() {
+    haptic();
+    const bg = sheet('<div class="pf-load"><div class="spinner"></div></div>');
+    bg.querySelector('.sheet').classList.add('tq-make');
+    const r = await api('GET', '/api/cards');
+    if (!r.ok) { bg.remove(); return toast(r.message || 'Xatolik'); }
+    const st = { mode: 'all', to: '', tpl: 'oila', text: '', box: 't1', toy: '' };
+    const credKinds = Object.keys(r.credits || {}).filter((k) => r.credits[k] > 0 && (S.catalog.premium || []).some((p) => p.kind === k));
+    const render = () => {
+      const locked = (b) => !r.open && !r.free.includes(b);
+      bg.querySelector('.sheet').innerHTML = `<button class="pf-x" data-close>✕</button>
+        <h2 class="h2 center">🎁 Tabrik qutisi</h2>
+        <p class="muted center tq-lead">Havolani ochgan odam quti ochadi — otashin, ismi oltin harflarda, sizning tabrigingiz</p>
+        <div class="tq-lbl">KIMGA</div>
+        <div class="tq-seg"><button class="${st.mode === 'one' ? 'on' : ''}" data-mode="one">Bitta odamga</button><button class="${st.mode === 'all' ? 'on' : ''}" data-mode="all">Hammaga<small>kanal, guruh</small></button></div>
+        ${st.mode === 'one' ? `<input class="dark-input tq-to" data-to maxlength="40" placeholder="Ismi" value="${esc(st.to)}">` : ''}
+        <div class="tq-lbl">TABRIK MATNI</div>
+        <div class="tq-chips">${Object.entries(CARD_TPL).map(([k, l]) => `<button class="${st.tpl === k ? 'on' : ''}" data-tpl="${k}">${l}</button>`).join('')}<button class="${st.tpl === '' ? 'on' : ''}" data-tpl="">✍️ O'zim yozaman</button></div>
+        ${st.tpl ? `<p class="tq-prev">${CARD_TEXT[st.tpl]}</p>` : `<textarea class="dark-input tq-ta" data-text maxlength="400" placeholder="Tabrigingiz…">${esc(st.text)}</textarea>`}
+        <div class="tq-lbl">QUTI</div>
+        <div class="tq-boxes">${r.boxes.map((b) => `<button class="${st.box === b ? 'on' : ''}" data-bx="${b}"><img src="${IMG}box/box-${b}.webp" alt="">${locked(b) ? '<em>🔒</em>' : ''}</button>`).join('')}</div>
+        <div class="tq-lbl">QUTI ICHIGA <span class="tq-tag">PREMIUM</span></div>
+        <div class="tq-chips">
+          <button class="soon" data-soon>🎵 Ovozli tabrik<i>tez kunda</i></button><button class="soon" data-soon>📸 Surat<i>tez kunda</i></button>
+          ${credKinds.length && st.mode === 'one' ? credKinds.map((k) => `<button class="${st.toy === k ? 'on' : ''}" data-toy="${k}"><img src="${IMG}ball-${k}.png?v=3" alt="">${esc((S.catalog.premium.find((p) => p.kind === k) || {}).title || k)}</button>`).join('')
+            : `<button data-toyhint>🎁 Premium o'yinchoq</button>`}
+        </div>
+        <div class="err" data-err></div>
+        <button class="btn gold" data-make>Havolani olish</button>
+        ${r.items.length ? `<button class="btn ghost small tq-minebtn" data-mine>Mening qutilarim · ${r.items.length}</button>` : ''}`;
+      const q = (k) => bg.querySelector(k);
+      q('[data-close]').onclick = () => bg.remove();
+      bg.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { haptic(); st.mode = b.dataset.mode; if (st.mode === 'all') st.toy = ''; render(); }));
+      bg.querySelectorAll('[data-tpl]').forEach((b) => (b.onclick = () => { haptic(); st.tpl = b.dataset.tpl; render(); }));
+      bg.querySelectorAll('[data-bx]').forEach((b) => (b.onclick = () => {
+        if (locked(b.dataset.bx)) return toast("🔒 Premium quti — istalgan pullik narsa olganlarga ochiladi");
+        haptic(); st.box = b.dataset.bx; render();
+      }));
+      bg.querySelectorAll('[data-toy]').forEach((b) => (b.onclick = () => { haptic(); st.toy = st.toy === b.dataset.toy ? '' : b.dataset.toy; render(); }));
+      bg.querySelectorAll('[data-soon]').forEach((b) => (b.onclick = () => toast('Tez kunda ✨')));
+      if (q('[data-toyhint]')) q('[data-toyhint]').onclick = () => toast(st.mode !== 'one' ? "O'yinchoq faqat «Bitta odamga» qutisiga solinadi"
+        : "Hisobingizda premium o'yinchoq yo'q — do'kondan oling");
+      if (q('[data-to]')) q('[data-to]').oninput = (e) => { st.to = e.target.value; };
+      if (q('[data-text]')) q('[data-text]').oninput = (e) => { st.text = e.target.value; };
+      if (q('[data-mine]')) q('[data-mine]').onclick = () => { bg.remove(); cardsSheet(); };
+      q('[data-make]').onclick = async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        const res = await api('POST', '/api/card', st);
+        btn.disabled = false;
+        if (!res.ok) { q('[data-err]').textContent = res.message || 'Xatolik'; return; }
+        notify('success');
+        S.me.credits = res.credits;
+        bg.remove();
+        cardReady(res, st.box);
+      };
+    };
+    render();
+  }
+
+  function cardReady(res, box) {
+    const bg = sheet(`<img class="tq-ready" src="${IMG}box/box-${box}.webp" alt="">
+      <h2 class="h2 center">Quti tayyor!</h2>
+      <p class="muted center" style="margin:4px 0 12px">Havolani yuboring — ochgan har kim ismini yozib, qutini ochadi</p>
+      <div class="tq-link" data-notr>${esc(res.link)}</div>
+      <button class="btn gold" data-share>📤 Do'stlarga yuborish</button>
+      <div class="tq-row"><button class="btn ghost" data-copy>📋 Nusxa olish</button><button class="btn ghost" data-view>👀 Ko'rib chiqish</button></div>`);
+    bg.querySelector('[data-share]').onclick = () => cardShare(res.link);
+    bg.querySelector('[data-copy]').onclick = () => copyText(res.link);
+    bg.querySelector('[data-view]').onclick = () => { bg.remove(); cardScreen(res.code); };
+  }
+
+  // Yuborgan odam: kim ochdi, archa ochdi, javob yozdi
+  async function cardsSheet() {
+    haptic();
+    const bg = sheet('<div class="pf-load"><div class="spinner"></div></div>');
+    const r = await api('GET', '/api/cards');
+    if (!r.ok) { bg.remove(); return toast(r.message || 'Xatolik'); }
+    bg.querySelector('.sheet').innerHTML = `<h2 class="h2">Mening qutilarim</h2>
+      ${r.items.length ? r.items.map((c) => `<div class="tq-card">
+        <div class="tq-ch"><img src="${IMG}box/box-${c.box}.webp" alt=""><div><b>${c.mode === 'one' ? esc(c.to) : 'Hammaga'}</b><small>${c.opens} kishi ochdi</small></div>
+          <button class="btn ghost small" data-sh="${esc(c.link)}">📤</button></div>
+        ${c.people ? `<div class="tq-stat"><div><b>${c.opens}</b><small>kishi ochdi</small></div><div><b>${c.trees}</b><small>archa ochdi</small></div><div><b>${c.replies}</b><small>javob yozdi</small></div></div>
+          <div class="tq-ppl">${c.people.map((p) => `<div><i>${initials(p.name)}</i><span data-notr>${esc(p.name)}</span><em>${p.replied ? '💌 javob yozdi' : p.tree ? '🎄 archa ochdi' : 'ochdi'}</em></div>`).join('')}</div>` : ''}
+      </div>`).join('') : '<p class="muted">Hali quti yaratmagansiz.</p>'}
+      <button class="btn gold" data-new>🎁 Yangi quti</button>`;
+    bg.querySelectorAll('[data-sh]').forEach((b) => (b.onclick = () => cardShare(b.dataset.sh)));
+    bg.querySelector('[data-new]').onclick = () => { bg.remove(); cardCreateSheet(); };
   }
 
   // Post sovg'asi: o'yinchoqni tanlab oladi (bir havoladan — bir marta)

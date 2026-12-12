@@ -166,6 +166,28 @@ CREATE TABLE IF NOT EXISTS promo_claims (
     PRIMARY KEY (code, user_id)
 );
 
+-- Tabrik qutisi: havola (startapp=q…) — ochgan odam ismini yozadi, quti ochiladi
+CREATE TABLE IF NOT EXISTS cards (
+    code        TEXT PRIMARY KEY,
+    owner_id    INTEGER NOT NULL,
+    mode        TEXT NOT NULL,              -- one (bitta odamga) | all (hammaga)
+    to_name     TEXT NOT NULL DEFAULT '',
+    tpl         TEXT NOT NULL DEFAULT '',   -- logic.CARD_TPLS kaliti; '' — o'zi yozgan
+    text        TEXT NOT NULL,
+    box         TEXT NOT NULL,
+    toy_kind    TEXT,                       -- ichidagi premium o'yinchoq (faqat «bitta odamga»)
+    toy_taken_by INTEGER,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cards_owner ON cards (owner_id);
+CREATE TABLE IF NOT EXISTS card_opens (
+    code       TEXT NOT NULL,
+    user_id    INTEGER NOT NULL,
+    name       TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (code, user_id)
+);
+
 -- O'zimga maktub: kelasi yangi yil arafasida bot egasiga yuboradi (har kimga bitta)
 CREATE TABLE IF NOT EXISTS letters (
     user_id    INTEGER PRIMARY KEY,
@@ -835,6 +857,66 @@ class Database:
                 "ON CONFLICT(user_id, kind) DO UPDATE SET qty = qty + 1", (user_id, kind))
         await self.conn.commit()
         return cur.rowcount > 0
+
+    # ------------------------------------------------------------ tabrik qutisi
+    async def card_create(self, code: str, owner_id: int, mode: str, to_name: str, tpl: str, text: str,
+                          box: str, toy_kind: str | None) -> None:
+        await self.conn.execute(
+            "INSERT INTO cards (code, owner_id, mode, to_name, tpl, text, box, toy_kind, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (code, owner_id, mode, to_name, tpl, text, box, toy_kind, now_iso()))
+        await self.conn.commit()
+
+    async def card(self, code: str) -> aiosqlite.Row | None:
+        return await self._one(
+            "SELECT c.*, t.title AS owner_title FROM cards c LEFT JOIN trees t ON t.owner_id = c.owner_id "
+            "WHERE c.code = ?", code)
+
+    async def card_opened(self, code: str, user_id: int) -> str | None:
+        row = await self._one("SELECT name FROM card_opens WHERE code = ? AND user_id = ?", code, user_id)
+        return row["name"] if row else None
+
+    async def card_open(self, code: str, user_id: int, name: str) -> bool:
+        cur = await self.conn.execute(
+            "INSERT OR IGNORE INTO card_opens (code, user_id, name, created_at) VALUES (?, ?, ?, ?)",
+            (code, user_id, name, now_iso()))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def card_take_toy(self, code: str, user_id: int) -> str | None:
+        """Qutidagi o'yinchoqni oladi (bir marta, egasidan boshqa odam): hisobiga tushadi."""
+        row = await self._one("SELECT toy_kind FROM cards WHERE code = ? AND owner_id != ?", code, user_id)
+        if not row or not row["toy_kind"]:
+            return None
+        cur = await self.conn.execute(
+            "UPDATE cards SET toy_taken_by = ? WHERE code = ? AND toy_taken_by IS NULL", (user_id, code))
+        if cur.rowcount > 0:
+            await self.conn.execute(
+                "INSERT INTO credits (user_id, kind, qty) VALUES (?, ?, 1) "
+                "ON CONFLICT(user_id, kind) DO UPDATE SET qty = qty + 1", (user_id, row["toy_kind"]))
+        await self.conn.commit()
+        return row["toy_kind"] if cur.rowcount > 0 else None
+
+    _CARD_FLAGS = (
+        "EXISTS(SELECT 1 FROM trees t WHERE t.owner_id = o.user_id AND t.created_at >= o.created_at) AS tree, "
+        "EXISTS(SELECT 1 FROM wishes w WHERE w.author_id = o.user_id AND w.owner_id = c.owner_id "
+        "AND w.created_at >= o.created_at) AS replied ")
+
+    async def cards_of(self, owner_id: int) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT c.*, (SELECT COUNT(*) FROM card_opens o WHERE o.code = c.code) AS opens "
+            "FROM cards c WHERE c.owner_id = ? ORDER BY c.created_at DESC LIMIT 30", owner_id)
+
+    async def card_openers(self, code: str, limit: int = 50) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT o.user_id, o.name, o.created_at, " + self._CARD_FLAGS +
+            "FROM card_opens o JOIN cards c ON c.code = o.code WHERE o.code = ? "
+            "ORDER BY o.created_at DESC LIMIT ?", code, limit)
+
+    async def card_totals(self, code: str) -> dict[str, int]:
+        row = await self._one(
+            "SELECT COUNT(*) AS opens, COALESCE(SUM(tree), 0) AS trees, COALESCE(SUM(replied), 0) AS replies FROM ("
+            "SELECT " + self._CARD_FLAGS + "FROM card_opens o JOIN cards c ON c.code = o.code WHERE o.code = ?)", code)
+        return {"opens": row["opens"], "trees": row["trees"], "replies": row["replies"]}
 
     # ------------------------------------------------------------ viloyatlar
     async def set_region(self, user_id: int, region: str | None) -> None:

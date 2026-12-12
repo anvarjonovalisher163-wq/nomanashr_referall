@@ -2226,3 +2226,61 @@ def test_promo_link(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_tabrik_card(tmp_path, monkeypatch):
+    """Tabrik qutisi: yaratish (archa shart), hammaga — ism bilan ochiladi, statistika, ichidagi o'yinchoq bir marta."""
+    monkeypatch.setenv("ARCHA_DEV", "1")
+    monkeypatch.setenv("ARCHA_BOT_TOKEN", "1:x")
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "c.db"))
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                post = lambda u, p, j: c.post(p, json=j, headers=H(u))  # noqa: E731
+                r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila"})).json()
+                assert r["code"] == "notree"
+                await db.upsert_user(7, "Ali", None)
+                await db.create_tree(7, "Alisher")
+                r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "t5"})).json()
+                assert r["code"] == "locked"
+                r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "t2"})).json()
+                code = r["code"]
+                assert r["ok"] and code.startswith("q") and code in r["link"]
+                st = await (await c.get(f"/api/card?code={code}", headers=H(8))).json()
+                assert st["sender"] == "Alisher" and st["mode"] == "all" and not st["opened"] and "baraka" in st["text"]
+                assert (await (await post(8, "/api/card/open", {"code": code, "name": " "})).json())["code"] == "name"
+                assert (await (await post(8, "/api/card/open", {"code": code, "name": "Dilnoza"})).json())["name"] == "Dilnoza"
+                st = await (await c.get(f"/api/card?code={code}", headers=H(8))).json()
+                assert st["opened"] == "Dilnoza"
+                await db.upsert_user(8, "Dilnoza", None)
+                await db.create_tree(8, "Dilnoza")
+                mine = await (await c.get(f"/api/card?code={code}", headers=H(7))).json()
+                assert mine["mine"] and mine["stats"] == {"opens": 1, "trees": 1, "replies": 0}
+                lst = await (await c.get("/api/cards", headers=H(7))).json()
+                assert lst["items"][0]["people"][0] == {"name": "Dilnoza", "tree": True, "replied": False}
+                # bitta odamga, ichida o'yinchoq
+                r = await (await post(7, "/api/card", {"mode": "one", "to": "Sardor", "text": "Salom!", "toy": "kristall"})).json()
+                assert r["code"] == "toy"
+                await db.add_credits(7, "kristall", 1)
+                r = await (await post(7, "/api/card", {"mode": "one", "to": "Sardor", "text": "Salom!", "toy": "kristall"})).json()
+                code2 = r["code"]
+                assert r["ok"] and r["credits"] == {}
+                assert (await (await post(9, "/api/card/toy", {"code": code2})).json())["code"] == "notree"
+                await db.upsert_user(9, "Sardor", None)
+                await db.create_tree(9, "Sardor")
+                assert (await (await post(9, "/api/card/toy", {"code": code2})).json())["code"] == "none"
+                assert (await (await post(9, "/api/card/open", {"code": code2})).json())["name"] == "Sardor"
+                r = await (await post(9, "/api/card/toy", {"code": code2})).json()
+                assert r["ok"] and r["credits"] == {"kristall": 1}
+                assert (await (await post(8, "/api/card/open", {"code": code2})).json())["ok"]
+                assert (await (await post(8, "/api/card/toy", {"code": code2})).json())["code"] == "taken"
+                assert (await (await c.get("/api/card?code=zz", headers=H(8))).json())["code"] == "none"
+        finally:
+            await db.close()
+
+    asyncio.run(run())

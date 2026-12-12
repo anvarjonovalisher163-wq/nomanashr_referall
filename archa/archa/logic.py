@@ -513,3 +513,17 @@ FRAMES = [
     (20, "Qorbobo va Qorqiz", False),
 ]
 FRAME_BY_ID = {f[0]: f for f in FRAMES}
+
+
+# ------------------------------------------------------------ tabrik qutisi
+# Havolani ochgan odam quti ochadi: otashin, ismi oltin harflarda, tabrik matni
+CARD_TPLS = {
+    "oila": "Yangi yil uyingizga xotirjamlik va baraka olib kirsin. Dasturxoningiz to'kin, yaqinlaringiz doim yoningizda bo'lsin.",
+    "sevgi": "Bu yil ham sen bilan birga kutib olayotganimdan baxtliman. Har kuning kulgi bilan boshlansin, orzularing birin-ketin ushalsin.",
+    "dost": "Yangi yilda omad sendan bir qadam ham uzoqlashmasin. Birga kulgan kunlarimiz yana ko'p bo'lsin!",
+    "hamkasb": "Birga ishlagan bir yil uchun rahmat. Yangi yil yangi g'oyalar, katta natijalar va tinch dam olish kunlari olib kelsin.",
+    "mijoz": "Bizni tanlaganingiz uchun rahmat. Yangi yilda ishlaringiz rivoj topsin, xonadoningizdan baraka arimasin.",
+}
+CARD_BOXES = ("t1", "t2", "t3", "t5")
+CARD_FREE_BOXES = ("t1", "t2")
+MAX_CARD_TEXT = 400

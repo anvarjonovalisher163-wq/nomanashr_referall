@@ -127,6 +127,11 @@ class Api:
         app.router.add_post("/api/check-sub", self.check_sub)
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/tree/title", self.rename_tree)
+        app.router.add_get("/api/card", self.card_state)
+        app.router.add_post("/api/card", self.card_create)
+        app.router.add_post("/api/card/open", self.card_open)
+        app.router.add_post("/api/card/toy", self.card_toy)
+        app.router.add_get("/api/cards", self.cards_mine)
         app.router.add_get("/api/promo", self.promo_state)
         app.router.add_post("/api/promo", self.promo_claim)
         app.router.add_post("/api/tree/want", self.set_want)
@@ -822,6 +827,9 @@ class Api:
         target_id = int(target) if target.isdigit() else None
         # Kimning archasi orqali kelgan bo'lsa — o'sha taklif qilgan (faqat yangi foydalanuvchiga yoziladi)
         referrer = target_id if target_id and await self.db.get_tree(target_id) else None
+        if not referrer and (qc := self._card_code(request.query.get("q"))):   # tabrik qutisi orqali kelgan
+            card = await self.db.card(qc)
+            referrer = card["owner_id"] if card else None
         user = await self._user(request, referrer)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
@@ -886,6 +894,116 @@ class Api:
         if new:
             await self.svc.tree_created(user.id)
         return ok(tree=await self._tree_view(user.id, user.id))
+
+    # ------------------------------------------------------------------ tabrik qutisi
+    @staticmethod
+    def _card_code(v: object) -> str | None:
+        code = str(v or "")
+        return code if re.fullmatch(r"q[0-9a-f]{8}", code) else None
+
+    async def card_create(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if not await self.db.get_tree(user.id):
+            return fail("notree", "Avval archangizni yarating.")
+        if self._pf_limited(user.id):
+            return fail("limit", "Biroz kuting va qayta urinib ko'ring.", status=429)
+        body = await self._body(request)
+        mode = "one" if body.get("mode") == "one" else "all"
+        to_name = logic.clean_text(body.get("to"), logic.MAX_TITLE) if mode == "one" else ""
+        if mode == "one" and not to_name:
+            return fail("to", "Kimga ekanini yozing.")
+        tpl = str(body.get("tpl") or "")
+        if tpl in logic.CARD_TPLS:
+            text = logic.CARD_TPLS[tpl]
+        else:
+            tpl, text = "", logic.clean_text(body.get("text"), logic.MAX_CARD_TEXT)
+        if not text:
+            return fail("text", "Tabrik matnini yozing.")
+        if logic.has_bad_words(text + " " + to_name):
+            return fail("bad", "Matnda nojo'ya so'z bor.")
+        box = str(body.get("box") or "t1")
+        if box not in logic.CARD_BOXES:
+            box = "t1"
+        if box not in logic.CARD_FREE_BOXES and not await self._frames_open(user.id):
+            return fail("locked", "Bu quti premium.")
+        toy = str(body.get("toy") or "") or None
+        if toy and (mode != "one" or not await self.db.use_credit(user.id, toy)):
+            return fail("toy", "Hisobingizda bunday o'yinchoq yo'q.")
+        code = "q" + secrets.token_hex(4)
+        await self.db.card_create(code, user.id, mode, to_name, tpl, text, box, toy)
+        await self.svc.log(f"🎁 <b>Tabrik qutisi:</b> {await self.svc.who(user.id)} — "
+                           + (f"«{html.escape(to_name)}» uchun" if mode == "one" else "hammaga")
+                           + (f" · ichida {logic.PREMIUM_TITLES.get(toy, toy)}" if toy else ""))
+        return ok(code=code, link=self.svc.gift_link(code), credits=await self.db.credits(user.id))
+
+    async def card_state(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        code = self._card_code(request.query.get("code"))
+        card = await self.db.card(code) if code else None
+        if not card:
+            return fail("none", "Tabrik qutisi topilmadi.")
+        mine = card["owner_id"] == user.id
+        data = dict(code=code, owner=card["owner_id"], sender=card["owner_title"] or "Do'stingiz", mode=card["mode"],
+                    to=card["to_name"], tpl=card["tpl"], text=card["text"], box=card["box"], mine=mine,
+                    opened=await self.db.card_opened(code, user.id), toy=card["toy_kind"],
+                    toyFree=bool(card["toy_kind"]) and card["toy_taken_by"] is None,
+                    toyMine=card["toy_taken_by"] == user.id, tree=bool(await self.db.get_tree(user.id)))
+        if mine:
+            data["stats"] = await self.db.card_totals(code)
+            data["link"] = self.svc.gift_link(code)
+        return ok(**data)
+
+    async def card_open(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        body = await self._body(request)
+        code = self._card_code(body.get("code"))
+        card = await self.db.card(code) if code else None
+        if not card:
+            return fail("none", "Tabrik qutisi topilmadi.")
+        name = card["to_name"] if card["mode"] == "one" else logic.clean_text(body.get("name"), logic.MAX_TITLE)
+        if not name:
+            return fail("name", "Ismingizni yozing.")
+        if logic.has_bad_words(name):
+            return fail("bad", "Ismda nojo'ya so'z bor.")
+        if card["owner_id"] != user.id:
+            await self.db.card_open(code, user.id, name)
+        return ok(name=name)
+
+    async def card_toy(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        code = self._card_code((await self._body(request)).get("code"))
+        if not code or not await self.db.get_tree(user.id):
+            return fail("notree", "Avval archangizni yarating.")
+        if not await self.db.card_opened(code, user.id):
+            return fail("none", "Avval qutini oching.")
+        kind = await self.db.card_take_toy(code, user.id)
+        if not kind:
+            return fail("taken", "Bu o'yinchoq allaqachon olingan.")
+        return ok(kind=kind, credits=await self.db.credits(user.id))
+
+    async def cards_mine(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        items = []
+        for c in await self.db.cards_of(user.id):
+            item = {"code": c["code"], "mode": c["mode"], "to": c["to_name"], "box": c["box"],
+                    "link": self.svc.gift_link(c["code"]), "created": c["created_at"], "opens": c["opens"]}
+            if len(items) < 5:
+                item.update(await self.db.card_totals(c["code"]))
+                item["people"] = [{"name": o["name"], "tree": bool(o["tree"]), "replied": bool(o["replied"])}
+                                  for o in await self.db.card_openers(c["code"], 30)]
+            items.append(item)
+        return ok(items=items, open=await self._frames_open(user.id), credits=await self.db.credits(user.id),
+                  tpls=list(logic.CARD_TPLS), boxes=list(logic.CARD_BOXES), free=list(logic.CARD_FREE_BOXES))
 
     PROMO_MSG = {"taken": "Bu sovg'ani allaqachon olgansiz 🎁", "over": "Afsus, bu sovg'alar tugadi 🎄",
                  "none": "Sovg'a havolasi topilmadi.", "kind": "O'yinchoqni tanlang."}
