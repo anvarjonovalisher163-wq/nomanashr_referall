@@ -2243,6 +2243,7 @@ def test_promo_link(tmp_path, monkeypatch):
 def test_tabrik_card(tmp_path, monkeypatch):
     """Tabrik qutisi: yaratish (archa shart), hammaga — ism bilan ochiladi, statistika, ichidagi o'yinchoq bir marta."""
     monkeypatch.setenv("ARCHA_DEV", "1")
+    monkeypatch.setenv("ADMIN_IDS", "1")
     monkeypatch.setenv("ARCHA_BOT_TOKEN", "1:x")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "c.db"))
     monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
@@ -2264,6 +2265,16 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "shar"})).json()
                 assert r["ok"] and "order" not in r and r["code"] in r["link"]
                 assert (await (await c.get("/api/cards", headers=H(7))).json())["price"] == 5000
+                # «Kattalashtir»: qo'l + murojaat, mitti xat, imzo (admin uchun bepul)
+                await db.upsert_user(1, "Admin", None)
+                await db.create_tree(1, "Admin")
+                hand = {"mode": "one", "to": "Aziza", "tpl": "dost", "box": "yeti", "call": "o'quvchim", "tiny": "", "sign": "Ustoz"}
+                assert (await (await post(1, "/api/card", hand)).json())["code"] == "tiny"
+                r = await (await post(1, "/api/card", {**hand, "tiny": "Ta'tilda uy vazifasi yo'q!"})).json()
+                assert r["ok"] and "order" not in r
+                st = await (await c.get(f"/api/card?code={r['code']}", headers=H(8))).json()
+                assert (st["box"], st["call"], st["tiny"], st["sign"]) == ("yeti", "o'quvchim", "Ta'tilda uy vazifasi yo'q!", "Ustoz")
+                assert "yeti" in (await (await c.get("/api/cards", headers=H(7))).json())["hands"]
                 # keyingisi 5000 so'm: avval buyurtma, to'lov tasdiqlangach quti yaratiladi
                 r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "raketa"})).json()
                 assert r["ok"] and r["order"] and r["amount"] == 5000 and r["cardCode"] in r["cardLink"]
@@ -2306,7 +2317,7 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 # quti havolasi orqali kelgan yangi odam manbasi yoziladi
                 await c.get(f"/api/state?q={code}", headers=H(20))
                 g = await db.card_growth()
-                assert g["via_card"] == 1 and g["cards"] == 3 and g["card_sales"] == 10000
+                assert g["via_card"] == 1 and g["cards"] == 4 and g["card_sales"] == 10000
                 assert (await db.conn.execute_fetchall("SELECT referrer_id FROM users WHERE user_id = 20"))[0][0] == 7
                 logs = []
                 async def cap(text, *a, **k):

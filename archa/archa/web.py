@@ -972,11 +972,18 @@ class Api:
             tpl, text = "", logic.clean_text(body.get("text"), logic.MAX_CARD_TEXT)
         if not text:
             return fail("text", "Tabrik matnini yozing.")
-        if logic.has_bad_words(text + " " + to_name):
-            return fail("bad", "Matnda nojo'ya so'z bor.")
         box = str(body.get("box") or "")
-        if box not in logic.CARD_BOXES:
+        if box not in logic.CARD_BOXES + logic.CARD_HANDS:
             box = logic.CARD_BOXES[0]
+        call = tiny = sign = None
+        if box in logic.CARD_HANDS:   # «Kattalashtir»: murojaat, mitti xat va imzo
+            call = logic.clean_text(body.get("call"), logic.MAX_CARD_CALL) or "do'stim"
+            tiny = logic.clean_text(body.get("tiny"), logic.MAX_CARD_TINY)
+            sign = logic.clean_text(body.get("sign"), logic.MAX_CARD_SIGN)
+            if not tiny:
+                return fail("tiny", "Mitti xatni yozing.")
+        if logic.has_bad_words(" ".join((text, to_name, call or "", tiny or "", sign or ""))):
+            return fail("bad", "Matnda nojo'ya so'z bor.")
         audio, photo = str(body.get("audio") or "") or None, str(body.get("photo") or "") or None
         if audio or photo:
             if (audio and not (self._media_ok(audio, user.id) and audio.rsplit(".", 1)[1] in ("mp3", "m4a", "ogg", "webm"))) \
@@ -987,7 +994,7 @@ class Api:
             return fail("toy", "Hisobingizda bunday o'yinchoq yo'q.")
         code = "q" + secrets.token_hex(4)
         draft = {"code": code, "mode": mode, "to": to_name, "tpl": tpl, "text": text, "box": box,
-                 "toy": toy, "audio": audio, "photo": photo}
+                 "toy": toy, "audio": audio, "photo": photo, "call": call, "tiny": tiny, "sign": sign}
         if not await self._card_free(user.id):   # 1-quti bepul, keyingilari pullik: to'langach svc.fulfil yaratadi
             res = await self._checkout(user.id, user.id, "tq", logic.CARD_PRICE, "Tabrik qutisi", draft)
             if res.status == 200:
@@ -1016,7 +1023,8 @@ class Api:
                     opened=await self.db.card_opened(code, user.id), toy=card["toy_kind"],
                     toyFree=bool(card["toy_kind"]) and card["toy_taken_by"] is None,
                     toyMine=card["toy_taken_by"] == user.id, tree=bool(await self.db.get_tree(user.id)),
-                    audio=bool(card["audio"]), photo=bool(card["photo"]))
+                    audio=bool(card["audio"]), photo=bool(card["photo"]),
+                    call=card["call"], tiny=card["tiny"], sign=card["sign"])
         if mine:
             data["stats"] = await self.db.card_totals(code)
             data["link"] = self.svc.gift_link(code)
@@ -1089,7 +1097,8 @@ class Api:
                                   for o in await self.db.card_openers(c["code"], 30)]
             items.append(item)
         return ok(items=items, open=await self._frames_open(user.id), credits=await self.db.credits(user.id),
-                  tpls=list(logic.CARD_TPLS), boxes=list(logic.CARD_BOXES), free=list(logic.CARD_BOXES),
+                  tpls=list(logic.CARD_TPLS), boxes=list(logic.CARD_BOXES), hands=list(logic.CARD_HANDS),
+                  free=list(logic.CARD_BOXES + logic.CARD_HANDS),
                   price=0 if await self._card_free(user.id) else logic.CARD_PRICE, firstFree=not items)
 
     PROMO_MSG = {"taken": "Bu sovg'ani allaqachon olgansiz 🎁", "over": "Afsus, bu sovg'alar tugadi 🎄",

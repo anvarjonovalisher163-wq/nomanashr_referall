@@ -1619,10 +1619,11 @@ class Service:
         if toy and not await self.db.use_credit(owner_id, toy):
             toy = None   # o'yinchoq bu orada ishlatib bo'lingan — quti o'yinchoqsiz
         await self.db.card_create(code, owner_id, d["mode"], d.get("to") or "", d.get("tpl") or "", d["text"],
-                                  d["box"], toy, d.get("audio"), d.get("photo"))
+                                  d["box"], toy, d.get("audio"), d.get("photo"), d.get("call"), d.get("tiny"), d.get("sign"))
         await self.log(f"🎁 <b>Tabrik qutisi:</b> {await self.who(owner_id)} — "
                        + (f"«{html.escape(d.get('to') or '')}» uchun" if d["mode"] == "one" else "hammaga")
                        + (f" · ichida {PREMIUM_TITLES.get(toy, toy)}" if toy else "")
+                       + (f" · 🤏 «{html.escape(d['tiny'])}»" if d.get("tiny") else "")
                        + (" · 🎙 ovoz" if d.get("audio") else "") + (" · 📸 surat" if d.get("photo") else ""))
         return code
 

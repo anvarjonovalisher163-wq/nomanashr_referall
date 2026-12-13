@@ -531,5 +531,8 @@ CARD_TPLS = {
     "mijoz": "Bizni tanlaganingiz uchun rahmat. Yangi yilda ishlaringiz rivoj topsin, xonadoningizdan baraka arimasin.",
 }
 CARD_BOXES = ("konvert", "quti", "shar", "raketa")  # eski t1–t5 qutilar bazadagi tabriklarda ochilaveradi
+# «Kattalashtir» tabrik: qo'l mitti xatni ushlab turadi, oluvchi ekranni kattalashtirib o'qiydi
+CARD_HANDS = ("ayiq", "qorbobo", "yeti")
+MAX_CARD_CALL, MAX_CARD_TINY, MAX_CARD_SIGN = 20, 60, 30
 CARD_PRICE = 5000   # har kimning 1-qutisi bepul, keyingi har biri (hamma sovg'a, ovozli tabrik va surat shu narxda)
 MAX_CARD_TEXT = 400

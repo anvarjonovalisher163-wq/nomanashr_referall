@@ -1246,3 +1246,37 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 @keyframes tq-wave { from { transform: scaleY(.35); } to { transform: scaleY(1.15); } }
 @media (prefers-reduced-motion: reduce) { .tq-voice.play .tq-wave u { animation: none; } }
 .tq-price { text-align: center; color: #b9c9c0; font-size: 12px; margin: 8px 0 0; }
+
+/* «Kattalashtir» tabrik */
+.tk { background: #f4f0e6; color: #1d2723; }
+.tk-view { position: absolute; inset: 0; touch-action: none; overflow: hidden; }
+.tk-stage { position: absolute; left: calc(50% - min(100vw, 520px) / 2); top: calc(46% - min(100vw, 520px) / 2); width: min(100vw, 520px); aspect-ratio: 1;
+  container-type: inline-size; }
+.tk-stage img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 93%, transparent); user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.tk-call { position: absolute; left: 0; right: 0; top: 7%; text-align: center; font: 700 8cqw/1 'Dancing Script', 'Fraunces', cursive; color: #9e1b2a; transform: rotate(-3deg); }
+.tk-big { position: absolute; left: 0; right: 0; top: 18.5%; text-align: center; font: 700 8.3cqw/1 var(--serif); color: #1f5a3a; letter-spacing: .01em; }
+.tk-tiny { position: absolute; left: var(--x); top: var(--y); width: 24%; margin-top: -1.6cqw; font: 600 1.3cqw/1.3 var(--serif); color: #2a2a22; cursor: zoom-in; }
+.tk-tiny::before { content: ''; position: absolute; inset: -1.6cqw -1.2cqw; }
+.tk-sign { position: absolute; left: 0; right: 0; top: 89%; text-align: center; font: italic 500 3.6cqw var(--serif); color: #3d3a30; }
+.tk-hint { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #1d2723; color: #f4f0e6;
+  padding: 11px 18px; border-radius: 99px; text-align: center; white-space: nowrap; cursor: pointer; transition: opacity .3s, transform .3s; box-shadow: 0 10px 30px rgba(30, 30, 20, .25); }
+.tk-hint b { display: block; font: 700 13px Manrope, system-ui, sans-serif; }
+.tk-hint small { display: block; font: 600 11px Manrope, system-ui, sans-serif; opacity: .65; margin-top: 2px; }
+.tk-hint.off { opacity: 0; transform: translate(-50%, 20px); pointer-events: none; }
+.tk-panel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 64%; overflow-y: auto; padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0; background: linear-gradient(#173a31, #0f2620); color: #f3e9dc; box-shadow: 0 -16px 40px rgba(40, 30, 10, .25); visibility: hidden; }
+.tk-panel.on { visibility: visible; }
+.tk-panel .tq-in { margin: 12px 0 8px; }
+.tk-panel .err:empty { display: none; }
+.tk-body { display: none; }
+.tk-body.on { display: block; }
+.tk-card { background: #fffdf8; color: #2a2a22; border-radius: 20px; padding: 18px 18px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
+.tk-to { font: 700 12.5px Manrope, system-ui, sans-serif; color: #9e1b2a; }
+.tk-msg { font: 500 16px/1.5 var(--serif); margin: 8px 0 0; }
+.tk-msg .w { display: inline-block; }
+.tk-from { font: italic 500 15px var(--serif); text-align: right; margin-top: 8px; color: #3d3a30; }
+.tk-acts { margin-top: 14px; }
+.tk-panel .tq-inside { margin: 12px 0 0; }
+.tk-panel .tq-gift { margin: 12px 0 0; }
+.tq-boxes button.hand img { border-radius: 10px; object-fit: cover; object-position: 40% 60%; }
+.tq-ready.hand { border-radius: 22px; }
