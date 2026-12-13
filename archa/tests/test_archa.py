@@ -1058,6 +1058,18 @@ def test_sales_features(tmp_path, monkeypatch):
                 assert (await (await c.get("/api/state", headers=H(7))).json())["me"]["poster"] is True
                 assert [p["id"] for p in (await (await c.get("/api/admin/admins", headers=H(1))).json())["posters"]] == [7]
                 await c.post("/api/admin/posters/7/delete", headers=H(1))
+                # panel orqali qo'shilgan admin: cheklar va moliya yopiq, faqat bosh admin ko'radi
+                await svc.set_admins(frozenset({6}))
+                assert (await (await c.get("/api/admin/role", headers=H(6))).json())["boss"] is False
+                assert (await (await c.get("/api/admin/role", headers=H(1))).json())["boss"] is True
+                for path in ("/api/admin/finance", "/api/admin/orders", "/api/admin/funnel", "/api/admin", "/api/admin/finance/day"):
+                    assert (await c.get(path, headers=H(6))).status == 403, path
+                assert (await c.get("/api/admin/receipt/1", headers=H(6))).status == 403
+                ov = await (await c.get("/api/admin/overview", headers=H(6))).json()
+                assert ov["ok"] and ov["boss"] is False and ov["stats"]["uzs"] == 0
+                assert (await c.get("/api/admin/finance", headers=H(1))).status == 200
+                assert (await (await c.get("/api/admin/overview", headers=H(1))).json())["boss"] is True
+                await svc.set_admins(frozenset())
                 assert (await c.get("/api/admin/news", headers=H(7))).status == 403
                 assert (await c.post("/api/admin/news/askadmin", headers=H(6))).status == 403
                 assert (await (await c.post("/api/admin/news/3/send", headers=H(1))).json())["ok"] is True

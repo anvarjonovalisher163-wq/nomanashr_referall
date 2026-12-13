@@ -157,7 +157,8 @@
       '<span class="ico yellow lg" style="font-weight:700;font-size:15px">A</span></div>';
   }
   function nav(active) {
-    var items = [['home', I.grid, 'Boshqaruv'], ['orders', I.receipt, 'Cheklar'], ['send', I.mega, "E'lon"], ['settings', I.gear, 'Sozlamalar']];
+    var items = [['home', I.grid, 'Boshqaruv'], ['orders', I.receipt, 'Cheklar'], ['send', I.mega, "E'lon"], ['settings', I.gear, 'Sozlamalar']]
+      .filter(function (it) { return S.boss || it[0] !== 'orders'; });   // cheklar — faqat bosh admin
     return '<nav class="nav" aria-label="Admin menyu">' + items.map(function (it) {
       var on = it[0] === active;
       return '<button data-a="tab" data-to="' + it[0] + '" class="' + (on ? 'on' : '') + '" aria-label="' + it[2] + '"' +
@@ -246,13 +247,13 @@
       '<button data-a="go-users" style="all:unset;display:block;cursor:pointer">' + stat('mint', 'Foydalanuvchilar →', num(st.users), '+' + num(st.users_today) + ' bugun') + '</button>' +
       '<button data-a="go-growth" data-w="trees" style="all:unset;display:block;cursor:pointer">' + stat('peach', 'Archalar →', num(st.trees), '+' + num(st.trees_today) + ' bugun') + '</button>' +
       '<button data-a="go-growth" data-w="wishes" style="all:unset;display:block;cursor:pointer">' + stat('lilac', 'Tilaklar →', num(st.wishes), '+' + num(st.wishes_today) + ' bugun · ' + num(st.premium) + ' premium') + '</button>' +
-      '<button data-a="go-finance" style="all:unset;display:block;cursor:pointer">' +
+      (o.boss ? '<button data-a="go-finance" style="all:unset;display:block;cursor:pointer">' +
       (o.expense ? stat('pink', 'Sof foyda →', num(st.uzs - o.expense), num(st.uzs) + ' tushum<br>− ' + num(o.expense) + ' rasxod')
-        : stat('pink', 'Daromad →', num(st.uzs), "so'm · " + num(st.packs) + ' paket')) + '</button>' +
+        : stat('pink', 'Daromad →', num(st.uzs), "so'm · " + num(st.packs) + ' paket')) + '</button>' : '') +
       '</div>' +
       '<div class="card white list">' +
       (st.review ? action('yellow', I.receipt, 'Cheklarni tekshirish', 'To\'lov cheklari tasdiq kutmoqda', 'data-a="tab" data-to="orders"', num(st.review)) : '') +
-      action('pink', I.receipt, 'Savdo', 'Kim qayerda to\'xtayapti, chegirma va taymer', 'data-a="go-sales"') +
+      (o.boss ? action('pink', I.receipt, 'Savdo', 'Kim qayerda to\'xtayapti, chegirma va taymer', 'data-a="go-sales"') : '') +
       action('yellow', I.ball, "O'yinchoqlar", 'Har birining funksiyasi va animatsiyasi', 'data-a="go-balls"') +
       action('peach', I.gift, 'Premium sovg\'a', 'Bloggerlarga o\'yinchoq berish — ular video qiladi', 'data-a="go-gifts"') +
       '</div>' +
@@ -653,9 +654,9 @@
         '<div class="card peach" style="gap:8px"><div class="between"><span style="font-weight:600">🎁 Tabrik qutisi orqali</span><span class="tiny sub">+' + num(sm.via_card_today || 0) + ' bugun</span></div>' +
         '<div style="display:flex;align-items:baseline;gap:8px"><span class="num-light" style="font-size:32px">' + num(sm.via_card || 0) + '</span><span class="small sub">yangi odam keldi</span></div>' +
         '<div class="tiny sub">' + num(sm.card_trees || 0) + ' tasi archa yaratdi' + (sm.via_card ? ' (' + Math.round((sm.card_trees || 0) / sm.via_card * 100) + '%)' : '') +
-        ' · ' + num(sm.card_paid || 0) + ' so\'m to\'ladi</div>' +
+        (sm.card_paid != null ? ' · ' + num(sm.card_paid) + ' so\'m to\'ladi' : '') + '</div>' +
         '<div class="tiny sub">' + num(sm.cards || 0) + ' ta quti yaratilgan · ' + num(sm.card_opens || 0) + ' marta ochilgan' +
-        (sm.cards ? ' · har qutiga ' + (Math.round((sm.via_card || 0) / sm.cards * 10) / 10) + ' yangi odam' : '') + ' · sotuv ' + num(sm.card_sales || 0) + ' so\'m</div></div>' +
+        (sm.cards ? ' · har qutiga ' + (Math.round((sm.via_card || 0) / sm.cards * 10) / 10) + ' yangi odam' : '') + (sm.card_sales != null ? ' · sotuv ' + num(sm.card_sales) + ' so\'m' : '') + '</div></div>' +
         '<div class="card white" style="gap:10px"><div class="between"><span style="font-weight:600">Yangi foydalanuvchilar · 30 kun</span><span class="tiny muted">kunlik</span></div>' +
         '<div style="display:flex;gap:3px;align-items:flex-end;height:130px">' + bars + '</div>' +
         '<div class="between tiny muted"><span>' + d0 + '</span><span>bugun ' + d1 + '</span></div></div>' +
@@ -1981,6 +1982,8 @@
   api('/api/admin/role').then(function (r) {
     if (!r.ok) { fatal('Faqat adminlar uchun.'); return; }
     if (r.role === 'poster') { S.poster = true; newsSheet(); return; }
+    S.boss = !!r.boss;
+    if (!S.boss && S.screen === 'orders') S.screen = 'home';
     open(S.screen);
   });
 })();

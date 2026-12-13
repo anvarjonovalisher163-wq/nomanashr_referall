@@ -138,6 +138,11 @@ class AdminApi:
         user = await self.web._user(request)
         return user if user and self.svc.is_admin(user.id) else None
 
+    async def _boss(self, request: web.Request):
+        """Cheklar va moliya — faqat bosh admin (ADMIN_IDS)."""
+        user = await self.web._user(request)
+        return user if user and self.svc.is_boss(user.id) else None
+
     async def _poster(self, request: web.Request):
         """Admin yoki post yozuvchi (faqat «Kanal postlari» ochiq)."""
         user = await self.web._user(request)
@@ -192,8 +197,8 @@ class AdminApi:
 
     async def funnel(self, request: web.Request) -> web.Response:
         """Premium savdo voronkasi: oxirgi N kun (standart 7) va bugungi savdo."""
-        if not await self._who(request):
-            return fail("Faqat adminlar uchun.", 403)
+        if not await self._boss(request):
+            return fail("Faqat bosh admin uchun.", 403)
         days = request.query.get("days", "7")
         days = int(days) if days.isdigit() and 1 <= int(days) <= 90 else 7
         today = datetime.now(timezone.utc).date()
@@ -217,8 +222,8 @@ class AdminApi:
 
     async def finance(self, request: web.Request) -> web.Response:
         """Sof foyda: tushum (so'm) − rasxod; kunlik grafik; reklama havolalari samaradorligi."""
-        if not await self._who(request):
-            return fail("Faqat adminlar uchun.", 403)
+        if not await self._boss(request):
+            return fail("Faqat bosh admin uchun.", 403)
         days = request.query.get("days", "0")
         days = int(days) if days.isdigit() and int(days) <= 365 else 0
         today = datetime.now(self.svc.config.tz).date()
@@ -264,8 +269,8 @@ class AdminApi:
 
     async def finance_day(self, request: web.Request) -> web.Response:
         """Bitta kun: tushum nimalardan (nom bo'yicha guruh) va rasxodlar ro'yxati."""
-        if not await self._who(request):
-            return fail("Faqat adminlar uchun.", 403)
+        if not await self._boss(request):
+            return fail("Faqat bosh admin uchun.", 403)
         from archa.web import order_title
         day = request.query.get("d", "")
         try:
@@ -290,9 +295,9 @@ class AdminApi:
                   expenses=exp)
 
     async def add_expense(self, request: web.Request) -> web.Response:
-        me = await self._who(request)
+        me = await self._boss(request)
         if not me:
-            return fail("Faqat adminlar uchun.", 403)
+            return fail("Faqat bosh admin uchun.", 403)
         b = await self.web._body(request)
         try:
             amount = int(str(b.get("amount", "")).replace(" ", ""))
@@ -318,8 +323,8 @@ class AdminApi:
         return ok(expense=self._expense_row(await self.db.expense(eid)))
 
     async def del_expense(self, request: web.Request) -> web.Response:
-        if not await self._who(request):
-            return fail("Faqat adminlar uchun.", 403)
+        if not await self._boss(request):
+            return fail("Faqat bosh admin uchun.", 403)
         if not await self.db.del_expense(int(request.match_info["id"])):
             return fail("Rasxod topilmadi.", 404)
         return ok()
@@ -335,7 +340,13 @@ class AdminApi:
             return fail("Faqat adminlar uchun.", 403)
         top = [{"name": r["full_name"] or str(r["user_id"]), "username": r["username"], "n": r["n"]}
                for r in await self.db.top_inviters()]
-        return ok(stats=await self.db.stats(), expense=await self.db.expense_total(), openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
+        me = await self._who(request)
+        boss = self.svc.is_boss(me.id)
+        st = await self.db.stats()
+        if not boss:   # pul va cheklar soni faqat bosh adminga
+            for k in ("uzs", "stars", "packs", "review"):
+                st[k] = 0
+        return ok(stats=st, boss=boss, expense=await self.db.expense_total() if boss else 0, openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
                   now=datetime.now(timezone.utc).isoformat(), accepting=self.svc.accepting,
                   card=self.web.can_pay(), top=top, bot=self.svc.bot_username,
                   online=self.svc.online_now())
@@ -346,8 +357,8 @@ class AdminApi:
         return ok(**self.svc.online_now())
 
     async def orders(self, request: web.Request) -> web.Response:
-        if not await self._who(request):
-            return fail("Faqat adminlar uchun.", 403)
+        if not await self._boss(request):
+            return fail("Faqat bosh admin uchun.", 403)
 
         from archa.web import order_title
 
@@ -736,7 +747,8 @@ class AdminApi:
     # ---------------------------------------------------------------- eksport
     async def users(self, request: web.Request) -> web.Response:
         """Kanal statistikasidek: kim qachon kirgan, kunlik o'sish, qayerdan kelgan."""
-        if not await self._who(request):
+        me = await self._who(request)
+        if not me:
             return fail("Faqat adminlar uchun.", 403)
         from datetime import timedelta
         q = request.query.get("q", "").strip()[:64]
@@ -771,6 +783,10 @@ class AdminApi:
             out["daily"] = [{"d": (today - timedelta(days=i)).isoformat(),
                              "n": daily.get((today - timedelta(days=i)).isoformat(), 0)} for i in range(29, -1, -1)]
             out["summary"] = await self.db.users_summary()
+            if not self.svc.is_boss(me.id):   # pul — faqat bosh adminga
+                out["summary"].update(card_paid=None, card_sales=None)
+        if "src" in out and not self.svc.is_boss(me.id):
+            out["src"]["amount"] = 0
         return ok(**out)
 
     # -------------------------------------------------- premium sovg'a (bloggerlar)
@@ -930,7 +946,7 @@ class AdminApi:
     async def role(self, request: web.Request) -> web.Response:
         user = await self.web._user(request)
         if user and self.svc.is_admin(user.id):
-            return ok(role="admin")
+            return ok(role="admin", boss=self.svc.is_boss(user.id))
         if user and self.svc.is_poster(user.id):
             return ok(role="poster")
         return fail("Faqat adminlar uchun.", 403)

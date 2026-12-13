@@ -270,7 +270,7 @@ async def receipt(message: Message, bot: Bot, svc: Service) -> None:
         InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"cpay:ok:{order['id']}"),
         InlineKeyboardButton(text="❌ Rad etish", callback_data=f"cpay:no:{order['id']}"),
     ]])
-    for admin in svc.admin_ids():
+    for admin in sorted(svc.config.admin_ids):   # cheklar faqat bosh adminlarga
         try:
             if message.photo:
                 await bot.send_photo(admin, file_id, caption=caption, reply_markup=kb)
@@ -282,7 +282,7 @@ async def receipt(message: Message, bot: Bot, svc: Service) -> None:
 
 @router.callback_query(F.data.startswith("cpay:"))
 async def card_decision(call: CallbackQuery, svc: Service) -> None:
-    if not svc.is_admin(call.from_user.id):
+    if not svc.is_boss(call.from_user.id):
         await call.answer()
         return
     _, decision, raw = call.data.split(":")

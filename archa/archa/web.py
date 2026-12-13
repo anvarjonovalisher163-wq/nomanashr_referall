@@ -1762,7 +1762,7 @@ class Api:
         kb = None
         if self.config.webapp_url:
             kb = InlineKeyboardMarkup(inline_keyboard=[[self.svc.app_button("🧾 Ko'rib chiqish", "admin")]])
-        for admin in self.svc.admin_ids():
+        for admin in sorted(self.svc.config.admin_ids):   # cheklar faqat bosh adminlarga
             await self.svc.send_photo(admin, photo, caption, kb)
 
     async def cancel_order(self, request: web.Request) -> web.Response:
@@ -1781,9 +1781,13 @@ class Api:
         user = await self._user(request)
         return user if user and self.svc.is_admin(user.id) else None
 
+    async def _boss(self, request: web.Request) -> WebAppUser | None:
+        user = await self._user(request)
+        return user if user and self.svc.is_boss(user.id) else None
+
     async def admin_state(self, request: web.Request) -> web.Response:
-        if not await self._admin(request):
-            return fail("forbidden", "Faqat adminlar uchun.", status=403)
+        if not await self._boss(request):
+            return fail("forbidden", "Faqat bosh admin uchun.", status=403)
         orders = [{
             "id": o["id"], "kind": o["kind"], "title": order_title(o["kind"], o["pack_qty"], o["draft"]), "pack": o["pack_qty"],
             "amount": o["amount"], "buyer": o["buyer_name"] or str(o["buyer_id"]), "buyerId": o["buyer_id"],
@@ -1794,8 +1798,8 @@ class Api:
         return ok(stats=await self.db.stats(), orders=orders, top=top)
 
     async def admin_receipt(self, request: web.Request) -> web.StreamResponse:
-        if not await self._admin(request):
-            return fail("forbidden", "Faqat adminlar uchun.", status=403)
+        if not await self._boss(request):
+            return fail("forbidden", "Cheklarni faqat bosh admin ko'radi.", status=403)
         order = await self.db.order(int(request.match_info["id"]))
         path = Path(order["receipt"]) if order and order["receipt"] else None
         if not path or not path.is_file() or path.parent != self._receipts_dir():
@@ -1803,8 +1807,8 @@ class Api:
         return web.FileResponse(path, headers={"Cache-Control": "no-store"})
 
     async def admin_decide(self, request: web.Request) -> web.Response:
-        if not await self._admin(request):
-            return fail("forbidden", "Faqat adminlar uchun.", status=403)
+        if not await self._boss(request):
+            return fail("forbidden", "Cheklarni faqat bosh admin tasdiqlaydi.", status=403)
         order_id = int(request.match_info["id"])
         body = await self._body(request)
         decision = body.get("decision")

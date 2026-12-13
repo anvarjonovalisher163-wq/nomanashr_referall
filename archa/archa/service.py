@@ -658,6 +658,10 @@ class Service:
         return sorted(self.config.admin_ids | self.extra_admins)
 
     # ---------------------------------------------------------------- helpers
+    def is_boss(self, user_id: int) -> bool:
+        """Bosh admin (ADMIN_IDS): faqat u cheklar va moliyani ko'radi; panel orqali qo'shilganlar — yo'q."""
+        return user_id in self.config.admin_ids
+
     def is_admin(self, user_id: int) -> bool:
         return user_id in self.config.admin_ids or user_id in self.extra_admins
 
