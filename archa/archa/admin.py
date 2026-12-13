@@ -754,9 +754,10 @@ class AdminApi:
             if segment == "no_tree":
                 return fail("Bu auditoriyada archa yo'q — tilak osib bo'lmaydi.")
             if not test:
-                hung = await self.db.app_wish_bulk(segment, kind, kind in logic.PREMIUM_KINDS, wish, logic.APP_AUTHOR)
-                await self.svc.log(f"🎄 <b>Ilova nomidan tilak:</b> {hung} ta archaga · "
-                                   f"{html.escape(logic.PREMIUM_TITLES.get(kind, kind))}" + self.svc.wish_quote({"text": wish}))
+                rows = await self.db.app_wish_bulk(segment, kind, kind in logic.PREMIUM_KINDS, wish, logic.APP_AUTHOR)
+                hung = len(rows)
+                asyncio.get_running_loop().create_task(
+                    self.svc.log_app_wishes(rows, kind, wish, await self.svc.who(me.id), _SEGMENTS[segment]))
         job = self.svc.start_broadcast(ids, text, photo, fields.get("button") == "1",
                                        "Sinov" if test else _SEGMENTS[segment], test)
         return ok(job=job, hung=hung)

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import gzip
 import html
 import json
@@ -1193,6 +1195,36 @@ class Service:
             return
         if len(self._logq) < 5000:
             self._logq.append(line)
+
+    async def log_app_wishes(self, rows: list, kind: str, text: str, admin: str, segment: str) -> None:
+        """E'londa ilova nomidan osilgan tilaklar: log kanalga xulosa + ro'yxat (ko'p bo'lsa CSV fayl)."""
+        if not self.log_chat:
+            return
+        title = PREMIUM_TITLES.get(kind) or {"red": "qizil shar", "gold": "oltin shar", "blue": "ko'k shar"}.get(kind, kind)
+        head = (f"🎄 <b>Ilova nomidan tilak:</b> {len(rows)} ta archaga · {html.escape(title)}\n"
+                f"👤 {admin} · 👥 {html.escape(segment)}" + self.wish_quote({"text": text}, 300))
+        if not rows:
+            await self.log(head + "\n(hech kimga osilmadi — hammasida bu tilak bor)")
+            return
+        if len(rows) <= 30:
+            await self.log(head + "\n" + "\n".join([f"{i}. {await self.who(r['user_id'])}" for i, r in enumerate(rows, 1)]))
+            return
+        await self.log(head + "\n📎 Ro'yxat faylda.")
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["user_id", "ism", "username", "archa"])
+        for r in rows:
+            w.writerow([r["user_id"], r["full_name"] or "", ("@" + r["username"]) if r["username"] else "", r["title"] or ""])
+        data = ("\ufeff" + buf.getvalue()).encode()
+        if self.bot is None:
+            log.info("[dev] log fayl -> %s: %d qator", self.log_chat, len(rows))
+            return
+        await asyncio.sleep(5)   # xulosa qatori log_loop orqali avval chiqsin
+        try:
+            await self.bot.send_document(self.log_chat, BufferedInputFile(data, f"ilova-tilak-{self.today()}.csv"),
+                                         caption=f"🎄 Ilova nomidan tilak osilganlar: {len(rows)} ta", disable_notification=True)
+        except TelegramAPIError as exc:
+            log.warning("Log faylini yuborib bo'lmadi: %s", exc)
 
     async def log_joined(self, user_id: int, status: str, via: str = "ilova") -> None:
         """upsert_user natijasi: yangi foydalanuvchi (kim orqali) yoki bloklab qaytgan."""

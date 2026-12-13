@@ -35,10 +35,10 @@ def test_app_wish_bulk(tmp_path):
         await db.create_tree(1, "A")
         await db.create_tree(2, "B")
         await db.add_wish(2, 3, {"kind": "red", "text": "x"})
-        assert await db.app_wish_bulk("empty", "gold", False, "Salom!", logic.APP_AUTHOR) == 1
-        assert await db.app_wish_bulk("empty", "gold", False, "Salom!", logic.APP_AUTHOR) == 0   # endi bo'sh emas
-        assert await db.app_wish_bulk("owners", "kristall", True, "Yangi yil!", logic.APP_AUTHOR) == 2
-        assert await db.app_wish_bulk("owners", "kristall", True, "Yangi yil!", logic.APP_AUTHOR) == 0   # qayta osilmaydi
+        assert [r["user_id"] for r in await db.app_wish_bulk("empty", "gold", False, "Salom!", logic.APP_AUTHOR)] == [1]
+        assert await db.app_wish_bulk("empty", "gold", False, "Salom!", logic.APP_AUTHOR) == []   # endi bo'sh emas
+        assert len(await db.app_wish_bulk("owners", "kristall", True, "Yangi yil!", logic.APP_AUTHOR)) == 2
+        assert await db.app_wish_bulk("owners", "kristall", True, "Yangi yil!", logic.APP_AUTHOR) == []   # qayta osilmaydi
         w = (await db.wishes(1))[0]
         assert (w["author_id"], w["author_name"], w["kind"]) == (0, logic.APP_AUTHOR, "gold")
         assert (await db.wishes(2))[-1]["premium"] == 1
