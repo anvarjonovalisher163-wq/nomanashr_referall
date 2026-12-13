@@ -1524,10 +1524,13 @@
           <img src="${handSrc(r.box)}" alt="" draggable="false">
           <div class="tk-call" data-notr>${esc(r.call || "do'stim")},</div>
           <div class="tk-big">KATTALASHTIR!</div>
-          <div class="tk-tiny" data-tiny data-notr>${esc(r.tiny || '')}</div>
+          <div class="tk-tiny pulse" data-tiny data-notr>${esc(r.tiny || '')}</div>
           <div class="tk-sign" data-notr>${esc(sign)}</div>
         </div>
       </div>
+      <div class="tk-vig"></div>
+      <canvas class="tk-fx" data-fx></canvas>
+      <button class="tk-back" data-back>🤏 Kichraytiring — orqaga</button>
       <div class="tk-hint" data-hint><b>🤏 Ikki barmoq bilan kattalashtiring</b><small>yoki mitti xatni bosing</small></div>
       <div class="tk-panel" data-panel>
         ${ask && r.mode === 'all' ? `<div data-ask><h2 class="tq-h">Ismingizni yozing</h2>
@@ -1544,22 +1547,37 @@
       </div>
     </div>`);
     const q = (k) => el.querySelector(k);
-    const view = q('[data-view]'), stage = q('[data-kst]'), panel = q('[data-panel]');
+    const view = q('[data-view]'), stage = q('[data-kst]'), panel = q('[data-panel]'), tiny = q('[data-tiny]');
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const hasG = gs && window.gsap && !reduce;
-    // kattalashtirish: mitti xat markazi ekranning yuqori qismiga, eni ekranning ~86% iga keladi
+    const fx = window.BoxFX && !reduce ? BoxFX.create(q('[data-fx]')) : null;
+    const leave = new MutationObserver(() => { if (!el.isConnected) { leave.disconnect(); if (fx) fx.stop(); } });
+    leave.observe(document.getElementById('app'), { childList: true });
+    // geometriya: mitti xat markazi ekranning yuqori uchdan biriga, eni ekranning ~86% iga keladi
     const geo = () => {
       const w = stage.offsetWidth, vw = view.clientWidth, vh = view.clientHeight;
       const ox = w * (h.x / 100 + 0.12), oy = w * (h.y / 100);
       const z = Math.min(4.4, (vw * 0.86) / (w * 0.24));
-      return { z, dx: vw / 2 - (stage.offsetLeft + ox), dy: vh * 0.3 - (stage.offsetTop + oy), ox, oy };
+      return { z, dx: vw / 2 - (stage.offsetLeft + ox), dy: vh * 0.3 - (stage.offsetTop + oy) };
     };
     stage.style.transformOrigin = `${h.x + 12}% ${h.y}%`;
-    let cur = 1, done = false;
-    const apply = (s) => {
-      const g = geo(); cur = Math.max(1, Math.min(g.z, s));
-      const p = (cur - 1) / (g.z - 1);
-      stage.style.transform = `translate(${g.dx * p}px, ${g.dy * p}px) scale(${cur})`;
+    let cur = 1, zoomed = false, opened = false, tw = null;
+    // s — kattalik; chegaradan o'tsa rezinadek qarshilik qiladi. --p (0…1) bilan chuqurlik effektlari boshqariladi
+    const apply = (s, raw) => {
+      const g = geo();
+      if (raw) s = s > g.z ? g.z + (s - g.z) * 0.22 : s < 1 ? 1 - (1 - s) * 0.35 : s;
+      cur = s;
+      const p = Math.max(0, Math.min(1, (s - 1) / (g.z - 1)));
+      stage.style.transform = `translate(${g.dx * p}px, ${g.dy * p}px) scale(${s})`;
+      el.style.setProperty('--p', p.toFixed(3));
+      tiny.classList.toggle('pulse', p < 0.02 && !zoomed);
+      return p;
+    };
+    const to = (s, dur, ease, done) => {
+      if (tw) tw.kill();
+      if (!hasG) { apply(s); if (done) done(); return; }
+      const o = { s: cur };
+      tw = gsap.to(o, { s, duration: dur, ease, onUpdate: () => apply(o.s), onComplete: () => { tw = null; if (done) done(); } });
     };
     const words = (t) => t.split(/\s+/).filter(Boolean).map((w) => `<span class="w">${esc(w)}</span>`).join(' ');
     const fill = (name) => {
@@ -1574,15 +1592,23 @@
       const body = q('[data-body]');
       body.classList.add('on');
       if (!hasG) return;
-      gsap.fromTo(body.querySelector('.tk-card'), { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' });
-      gsap.fromTo(body.querySelectorAll('.tk-msg .w'), { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: { amount: 0.8 }, delay: 0.2 });
+      gsap.fromTo(body.querySelector('.tk-card'), { autoAlpha: 0, y: 14, rotation: -1.5 }, { autoAlpha: 1, y: 0, rotation: 0, duration: 0.6, ease: 'back.out(1.6)' });
+      gsap.fromTo(body.querySelectorAll('.tk-msg .w'), { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: { amount: 0.8 }, delay: 0.25 });
       gsap.fromTo(body.querySelectorAll('.tk-from, [data-toy], [data-inside], .tk-acts'), { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.08, delay: 0.9 });
     };
     const openPanel = () => {
       panel.classList.add('on');
       if (hasG) gsap.fromTo(panel, { yPercent: 105 }, { yPercent: 0, duration: 0.6, ease: 'power3.out' });
     };
-    const after = async () => {
+    const closePanel = () => {
+      if (!panel.classList.contains('on')) return;
+      if (document.activeElement && panel.contains(document.activeElement)) document.activeElement.blur();
+      if (!hasG) { panel.classList.remove('on'); return; }
+      gsap.to(panel, { yPercent: 105, duration: 0.4, ease: 'power2.in', onComplete: () => panel.classList.remove('on') });
+    };
+    // birinchi ochilish: ism / ochildi deb yozish; keyingi safar faqat panel qaytadi
+    const first = async () => {
+      opened = true;
       if (!ask) { fill(r.opened || r.to || "Do'stim"); openPanel(); return showBody(); }
       if (r.mode === 'one') {
         const res = await api('POST', '/api/card/open', { code, name: r.to });
@@ -1605,39 +1631,54 @@
       q('[data-go]').onclick = go;
       q('[data-nm]').onkeydown = (e) => { if (e.key === 'Enter') go(); };
     };
-    const finish = () => {
-      if (done) return;
-      done = true;
-      haptic('success');
-      q('[data-hint]').classList.add('off');
-      const g = geo(), from = cur;
-      if (!hasG) { apply(g.z); return after(); }
-      const o = { s: from };
-      gsap.to(o, { s: g.z, duration: 0.9 * (1 - (from - 1) / (g.z - 1)) + 0.35, ease: 'power3.inOut', onUpdate: () => apply(o.s), onComplete: () => setTimeout(after, 250) });
+    // xat «yonadi»: oltin nur yugurib o'tadi, atrofga uchqunlar sochiladi
+    const sparkle = () => {
+      tiny.classList.remove('lit'); void tiny.offsetWidth; tiny.classList.add('lit');
+      if (!fx) return;
+      const b = tiny.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+      fx.burst(x, y, 34, { kind: 'spark', sp: [160, 380], k: 3, g: 60, life: 0.9, size: 2.2, col: ['#f1d391', '#e3b55a', '#fff3c9'] });
+      fx.burst(x, y, 26, { kind: 'conf', sp: [180, 420], a0: -Math.PI / 2, spread: Math.PI * 1.4, k: 1.6, g: 300, life: 2, size: 4, col: ['#9e1b2a', '#1f5a3a', '#e3b55a', '#ffffff'] });
+      for (let i = 0; i < 16; i++) fx.add({ kind: 'glit', x: x + (Math.random() - 0.5) * b.width * 1.2, y: y + (Math.random() - 0.5) * 60, vx: 0, vy: -10 - Math.random() * 20, k: 0.5, g: 0, life: 1.2 + Math.random(), size: 3 + Math.random() * 3, col: ['#f1d391', '#fff'], delay: Math.random() * 0.6 });
     };
-    // ikki barmoq bilan kattalashtirish (Telegram ichida sahifa o'zi kattalashmaydi — biz ushlaymiz)
+    const zoomIn = () => {
+      to(geo().z, 0.75 * (1 - Math.max(0, (cur - 1) / (geo().z - 1))) + 0.35, 'back.out(1.5)', () => {
+        if (zoomed) return;
+        zoomed = true; el.classList.add('zoomed');
+        haptic('success'); sparkle();
+        setTimeout(() => { if (!zoomed) return; if (!opened) first(); else openPanel(); }, 380);
+      });
+    };
+    const zoomOut = () => {
+      zoomed = false; el.classList.remove('zoomed');
+      haptic(); closePanel();
+      to(1, 1.1, 'elastic.out(1, 0.55)');
+    };
+    const toggle = () => (zoomed ? zoomOut() : zoomIn());
+    // ikki barmoq: oldinga-orqaga erkin, qo'yib yuborilganda yaqin holatga «sakraydi»
     let d0 = 0, s0 = 1;
     const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-    view.addEventListener('touchstart', (e) => { if (!done && e.touches.length === 2) { d0 = dist(e.touches); s0 = cur; } }, { passive: true });
-    view.addEventListener('touchmove', (e) => {
-      if (done || e.touches.length !== 2 || !d0) return;
+    el.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 2) return;
+      if (tw) { tw.kill(); tw = null; }
+      d0 = dist(e.touches); s0 = cur;
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 2 || !d0) return;
       e.preventDefault();
-      apply(s0 * dist(e.touches) / d0);
-      if (cur >= geo().z * 0.8) finish();
+      const p = apply(s0 * dist(e.touches) / d0, true);
+      if (zoomed && p < 0.9) closePanel();
     }, { passive: false });
-    view.addEventListener('touchend', (e) => {
-      if (done || e.touches.length) return;
-      if (!d0) return;
+    el.addEventListener('touchend', (e) => {
+      if (!d0 || e.touches.length >= 2) return;
       d0 = 0;
-      const g = geo();
-      if (cur > 1 + (g.z - 1) * 0.3) return finish();
-      if (hasG) { const o = { s: cur }; gsap.to(o, { s: 1, duration: 0.35, ease: 'power2.out', onUpdate: () => apply(o.s) }); } else apply(1);
+      const p = Math.max(0, Math.min(1, (cur - 1) / (geo().z - 1)));
+      if (zoomed) { if (p < 0.75) zoomOut(); else { to(geo().z, 0.4, 'back.out(1.6)'); openPanel(); } } else if (p > 0.3) zoomIn(); else to(1, 0.6, 'elastic.out(1, 0.5)');
     });
-    view.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); finish(); } }, { passive: false });
-    q('[data-tiny]').onclick = finish;
-    stage.ondblclick = finish;
-    q('[data-hint]').onclick = finish;
-    if (hasG) gsap.fromTo(q('[data-tiny]'), { scale: 1 }, { scale: 1.12, duration: 0.7, repeat: -1, yoyo: true, ease: 'sine.inOut', transformOrigin: '0% 50%' });
+    el.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); if (e.deltaY < 0 && !zoomed) zoomIn(); else if (e.deltaY > 0 && zoomed) zoomOut(); }, { passive: false });
+    tiny.onclick = toggle;
+    stage.ondblclick = toggle;
+    q('[data-hint]').onclick = zoomIn;
+    q('[data-back]').onclick = zoomOut;
   }
 
   function giftStage(id) {
