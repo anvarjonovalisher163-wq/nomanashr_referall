@@ -1465,3 +1465,11 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .gb-tag { z-index: 6; }
 .garland path { stroke: rgba(48, 36, 16, .92); stroke-width: 2.6px; }
 .garland path.hl { stroke: rgba(255, 228, 165, .7); stroke-width: 1px; transform: translateY(-.7px); }
+.garland .gb { width: 2.5%; margin: -.4% 0 0 -1.25%; z-index: 1; }
+.garland .gb.g { box-shadow: 0 0 6px 2px rgba(255, 206, 102, .7), 0 0 14px 4px rgba(255, 190, 80, .25); }
+.garland .gb.r { box-shadow: 0 0 6px 2px rgba(255, 130, 160, .6), 0 0 14px 4px rgba(255, 120, 150, .2); }
+.garland .gb.b { box-shadow: 0 0 6px 2px rgba(120, 200, 255, .6), 0 0 14px 4px rgba(120, 200, 255, .2); }
+.garland .gb.sel { outline-width: 1.5px; outline-offset: 1px; }
+.garland .gb.me { outline-width: 1px; outline-offset: 1px; }
+.garland .gb.sel, .gb-more { z-index: 3; }
+.gb-more { font-size: 9.5px; padding: 2px 5px; }
