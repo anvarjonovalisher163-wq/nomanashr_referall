@@ -15,7 +15,7 @@ o'yinning o'zi — bot ichida ochiladigan Mini App (dizayn: «Pastel kartalar»)
 | | |
 |---|---|
 | Tezkor jumboq | 13:00–15:30, 5 ball |
-| Asosiy jumboq | 20:00 – ertasi 10:00, 10 ball |
+| Asosiy jumboq | 20:30 – ertasi 10:00, 10 ball |
 | Super jumboq (10-kun) | 20 ball |
 | Tezlik bonusi | birinchi 22 ta to'g'ri javobga +3 |
 | Ishora | har bir tasdiqlangan do'st = 1 ishora; ishora bilan topilsa −2 ball |

@@ -519,14 +519,14 @@
         '<div style="margin-top:10px;font-size:15px;font-weight:600">' + title + '</div><div class="small sub">' + sub + '</div></div>';
     };
     var day = [['10:00', 'Reyting', '#DDD5EA', ''], ['13:00', 'Tezkor jumboq', '#F1DDB8', ''], ['15:30', 'Javob posti', '#D3E4C9', ''],
-      ['20:00', 'Asosiy jumboq', '#18100A', '#fff'], ['20:30', 'Blogger videosi', '#F3CDBF', ''], ['22:00', 'Eslatma', '#F6EEE2', '']].map(function (d) {
+      ['20:30', 'Asosiy jumboq', '#18100A', '#fff'], ['20:30', 'Blogger videosi', '#F3CDBF', ''], ['22:00', 'Eslatma', '#F6EEE2', '']].map(function (d) {
       return '<div style="padding:10px;border-radius:16px;background:' + d[2] + ';color:' + (d[3] || '#18100A') + '"><div style="font-size:15px;font-weight:600">' + d[0] + '</div><div class="tiny" style="font-weight:500">' + d[1] + '</div></div>';
     }).join('');
     return '<div class="screen with-nav">' +
       '<h1 class="h-light">Qoidalar oddiy</h1>' +
       '<div class="grid2">' +
       tile('peach', 5, 'Tezkor jumboq', 'har kuni 13:00') +
-      tile('black', 10, 'Asosiy jumboq', 'har kuni 20:00') +
+      tile('black', 10, 'Asosiy jumboq', 'har kuni 20:30') +
       tile('mint', '+' + st.bonus, "Tez bo'lsangiz", 'birinchi ' + st.top + ' kishi') +
       tile('pink', '−' + st.penalty, 'Ishora olsangiz', 'topsangiz ham') + '</div>' +
       '<div class="row" style="flex-wrap:wrap;gap:6px">' +

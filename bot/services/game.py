@@ -16,8 +16,8 @@ SLOT_TITLES = {"quick": "Tezkor jumboq", "main": "Asosiy jumboq", "super": "Supe
 # Slot bo'yicha standart qiymatlar: ball, ochilish, yopilish, yopilish ertasi kunimi
 SLOT_DEFAULTS = {
     "quick": (5, "13:00", "15:30", False),
-    "main": (10, "20:00", "10:00", True),
-    "super": (20, "20:00", "23:59", False),
+    "main": (10, "20:30", "10:00", True),
+    "super": (20, "20:30", "23:59", False),
 }
 
 _answer_lock = asyncio.Lock()
@@ -206,7 +206,7 @@ class Game:
             raise ValueError(f"{i}-jumboq: ball son bo'lsin.") from None
         if not 0 <= points <= 100:
             raise ValueError(f"{i}-jumboq: ball 0–100 oralig'ida bo'lsin.")
-        # Yopilish vaqti ochilishdan oldin bo'lsa — ertasi kuni yopiladi (masalan 20:00 → 10:00)
+        # Yopilish vaqti ochilishdan oldin bo'lsa — ertasi kuni yopiladi (masalan 20:30 → 10:00)
         next_day = item.get("closes_next_day")
         next_day = _hm(closes) <= _hm(opens) if next_day is None else bool(next_day)
         return {

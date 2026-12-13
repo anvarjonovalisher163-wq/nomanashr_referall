@@ -9,8 +9,8 @@
 
   var SLOTS = {
     quick: { title: 'Tezkor', kind: 'Tezkor jumboq', points: 5, opens: '13:00', closes: '15:30', next: false },
-    main: { title: 'Asosiy', kind: 'Asosiy jumboq', points: 10, opens: '20:00', closes: '10:00', next: true },
-    super: { title: 'Super', kind: 'Super jumboq', points: 20, opens: '20:00', closes: '23:59', next: false }
+    main: { title: 'Asosiy', kind: 'Asosiy jumboq', points: 10, opens: '20:30', closes: '10:00', next: true },
+    super: { title: 'Super', kind: 'Super jumboq', points: 20, opens: '20:30', closes: '23:59', next: false }
   };
 
   var A = {
@@ -388,7 +388,7 @@
       '<div class="label">Kimga?</div>' +
       (A.aud ? '<div class="grid2">' + aud + '</div>' : loading()) +
       '<div class="label">Xabar</div>' +
-      '<textarea data-m="text" rows="6" maxlength="3800" placeholder="Bugun 20:00 da asosiy jumboq ochiladi…" style="' + fieldCss + '">' + esc(m.text) + '</textarea>' +
+      '<textarea data-m="text" rows="6" maxlength="3800" placeholder="Bugun 20:30 da asosiy jumboq ochiladi…" style="' + fieldCss + '">' + esc(m.text) + '</textarea>' +
       '<div class="tiny muted" style="padding:0 6px">**qalin** va _qiya_ yozish mumkin.</div>' +
       '<details' + (m.buttons ? ' open' : '') + ' style="background:#fff;border-radius:20px;padding:12px 14px"><summary style="font-weight:600;cursor:pointer">Qo\'shimcha tugmalar (ixtiyoriy)</summary>' +
       '<textarea data-m="buttons" rows="3" placeholder="Kanalimiz - @kanal" style="' + fieldCss + ';background:var(--bg);margin:10px 0 8px">' + esc(m.buttons || '') + '</textarea>' + BUTTONS_HELP + '</details>' +

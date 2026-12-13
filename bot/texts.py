@@ -44,7 +44,7 @@ _DEFS: list[TextDef] = [
         "Start xabari",
         "👋 Assalomu alaykum, {name}!\n\n"
         "Bu — <b>Aql chempionati</b>: «Tanasiz aql» kitobi bo'yicha 10 kunlik jumboq turniri. "
-        "Har kuni 13:00 va 20:00 da yangi ish, eng aqlli 22 kishiga — kitob. 📚",
+        "Har kuni 13:00 va 20:30 da yangi ish, eng aqlli 22 kishiga — kitob. 📚",
         placeholders=("name",), rich=True),
     TextDef(
         "play_text",
@@ -92,7 +92,7 @@ _DEFS: list[TextDef] = [
         "Qoidalar",
         "ℹ️ <b>Aql chempionati qoidalari</b>\n\n"
         "🧩 13:00 — tezkor jumboq, <b>5 ball</b> (15:30 gacha)\n"
-        "🗂 20:00 — asosiy jumboq, <b>10 ball</b> (ertasi 10:00 gacha)\n"
+        "🗂 20:30 — asosiy jumboq, <b>10 ball</b> (ertasi 10:00 gacha)\n"
         "⚡️ Birinchi 22 ta to'g'ri javob — <b>+3 ball</b>\n"
         "💡 Har bir taklif qilingan do'st — 1 ishora (topilsa −2 ball)\n"
         "☝️ Har jumboqqa bitta urinish, javob faqat bot orqali\n"

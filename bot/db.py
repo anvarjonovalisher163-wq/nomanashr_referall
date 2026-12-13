@@ -198,6 +198,16 @@ class Database:
             await self._conn.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (key, value)
             )
+        # Bir martalik: asosiy (va super) jumboq 20:00 dan 20:30 ga ko'chdi — rejadagi jumboqlar va tahrirlangan matnlar
+        async with self._conn.execute("SELECT 1 FROM settings WHERE key = 'mig_main_2030'") as cur:
+            migrated = await cur.fetchone()
+        if not migrated:
+            await self._conn.execute("UPDATE puzzles SET opens = '20:30' WHERE slot IN ('main', 'super') AND opens = '20:00'")
+            for key, old, new in (("about_text", "🗂 20:00 — asosiy", "🗂 20:30 — asosiy"),
+                                  ("about_text", "13:00 va 20:00", "13:00 va 20:30")):
+                await self._conn.execute("UPDATE settings SET value = REPLACE(value, ?, ?) WHERE key = ?", (old, new, key))
+            await self._conn.execute("UPDATE settings SET value = REPLACE(value, '13:00 va 20:00', '13:00 va 20:30')")
+            await self._conn.execute("INSERT INTO settings (key, value) VALUES ('mig_main_2030', '1')")
         await self._conn.commit()
 
         async with self._conn.execute("SELECT key, value FROM settings") as cur:
