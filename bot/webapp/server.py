@@ -211,6 +211,7 @@ class WebApp:
             "days": game.days,
             "top": game.top,
             "bonus": self.db.get_int("game_bonus"),
+            "support": self.db.get("support_username") or "",
             "penalty": self.db.get_int("game_hint_penalty"),
             "start": game.start_date().isoformat() if game.start_date() else None,
             "end": _iso(game.end_at()),

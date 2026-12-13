@@ -183,3 +183,5 @@ svg { display: block; flex-shrink: 0; }
 .dev-sign { display: flex; align-items: center; gap: 4px; white-space: nowrap; margin: 0 auto; padding: 4px 8px; background: none; border: 0; cursor: pointer; font: 400 11px 'DM Sans', sans-serif; letter-spacing: .02em; color: #A39A8E; }
 .dev-sign svg { flex: none; }
 .dev-sign b { font-weight: 600; color: #5A5148; border-bottom: 1px solid #CFC6BA; }
+.support { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px 12px 12px; width: 100%; cursor: pointer; font: inherit; color: inherit; }
+.sup-ico { width: 46px; height: 46px; border-radius: 15px; background: var(--lilac); color: var(--lilac-ink); display: flex; align-items: center; justify-content: center; flex: none; }

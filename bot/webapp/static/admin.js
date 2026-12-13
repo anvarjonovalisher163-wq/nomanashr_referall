@@ -449,6 +449,7 @@
         linkRow('log', 'Log kanal', B.log_chat ? (B.log_title || B.log_chat) : 'ulanmagan', 'yangi foydalanuvchilar xabari shu yerga') +
         linkRow('interval', 'Excel avtomatik', intervalLabel(B), 'foydalanuvchilar ro\'yxati log kanalga') : '') +
       linkRow('texts', 'Bot matnlari', '', 'start xabari, qoidalar, tugmalar…') +
+      linkRow('support', 'Qo\'llab-quvvatlash', v.support_username ? '@' + v.support_username : 'yashirin', 'Qoidalar sahifasidagi tugma · bo\'sh = yashirin') +
       '<button class="lrow tapable" data-a="bloggers" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left"><span class="grow"><span style="display:block;font-weight:600">Bloggerlar</span><span class="tiny muted">Reytingda bor, kitob yutmaydi</span></span><span class="chip bg">' + T.bloggers.length + ' ta</span>' + I.arrow + '</button>' +
       linkRow('admins', 'Adminlar', T.admins + ' ta', 'qo\'shish va olib tashlash') +
       '</div>' +
@@ -919,6 +920,14 @@
           api('/api/admin/log-chat', { ref: v }).then(function (r) {
             if (!r.ok) { toast(r.message); return; }
             close(); toast('Ulandi: ' + r.title); loadBot();
+          });
+        });
+        break;
+      case 'go-support':
+        textSheet('Qo\'llab-quvvatlash', '@username (bo\'sh — tugma yashiriladi)', A.set.values.support_username ? '@' + A.set.values.support_username : '', function (v, close) {
+          api('/api/admin/settings', { support_username: v }).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            close(); toast(v ? 'Saqlandi' : 'Tugma yashirildi'); loadSettings();
           });
         });
         break;

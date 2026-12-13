@@ -37,7 +37,7 @@ SEGMENTS = {
     "noplay": "O'yinga kirmaganlar",
     "idle": "Bugun javob bermaganlar",
 }
-SETTINGS = ("game_start", "game_days", "game_top", "game_bonus", "game_hint_penalty", "game_reminder")
+SETTINGS = ("game_start", "game_days", "game_top", "game_bonus", "game_hint_penalty", "game_reminder", "support_username")
 
 
 def _ok(**data) -> web.Response:
@@ -403,6 +403,11 @@ class AdminAPI:
                 except ValueError:
                     return _fail("Vaqt HH:MM ko'rinishida bo'lsin.")
             updates["game_reminder"] = value
+        if "support_username" in data:
+            value = re.sub(r"^(https?://)?(t\.me/|telegram\.me/)?@?", "", str(data["support_username"] or "").strip()).strip("/")
+            if value and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{3,31}", value):
+                return _fail("Username noto'g'ri: masalan @aql_admin")
+            updates["support_username"] = value
         if "bloggers" in data:
             raw = re.split(r"[\s,]+", str(data["bloggers"]).strip())
             ids = [x for x in raw if x]

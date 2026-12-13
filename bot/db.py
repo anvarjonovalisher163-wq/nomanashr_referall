@@ -127,6 +127,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "game_reminder": "22:00",  # asosiy jumboqni hali yechmaganlarga eslatma; bo'sh — o'chiq
     "game_reminded": "",       # eslatma oxirgi yuborilgan kun
     "blogger_ids": "",         # vergul bilan: «Bloggerlar» reytingi; bloggerlar kitob yutmaydi
+    "support_username": "",    # Qoidalar sahifasidagi «Qo'llab-quvvatlash» tugmasi; bo'sh — tugma yashirin
     "game_need_phone": "1",    # 1 — o'ynash uchun telefon raqam so'raladi, 0 — so'ralmaydi
 }
 

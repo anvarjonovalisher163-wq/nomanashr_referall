@@ -36,6 +36,8 @@
     home: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>',
     chart: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6"></path></svg>',
     friends: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 8v6M14 11h6"></path></svg>',
+    chat: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 10h8M8 13h5"></path></svg>',
+    chev: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>',
     help: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"></path></svg>'
   };
 
@@ -535,6 +537,9 @@
       '<div class="card white" style="gap:10px"><div class="between"><span style="font-size:15px;font-weight:600">Bir kun</span><span class="chip bg">har kuni</span></div>' +
       '<div class="grid3" style="gap:6px">' + day + '</div></div>' +
       '<div class="tiny muted center">Kommentdagi javobga ball berilmaydi. ' + st.days + '-kuni yarim tunda turnir yopiladi.</div>' +
+      (st.support ? '<button class="card white support" data-act="support"><span class="sup-ico">' + I.chat + '</span>' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-size:16px;font-weight:600">Qo\'llab-quvvatlash</span>' +
+        '<span class="small sub">Savollaringiz bo\'lsa yozing</span></span><span class="muted" style="display:flex">' + I.chev + '</span></button>' : '') +
       '<button class="dev-sign" data-act="dev"><span>Developed by</span><b>Alisher Anvarov</b><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 7.5l5-5M3.5 2.5h4v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
       '</div>' + nav('rules');
   }
@@ -689,6 +694,7 @@
       case 'share': share(); break;
       case 'open-channel': openLink(S.state.me.missing[0].url); break;
       case 'dev': openLink('https://t.me/alisheranvar'); break;
+      case 'support': if (S.state.support) openLink('https://t.me/' + encodeURIComponent(S.state.support)); break;
       case 'check-sub':
         api('/api/check-sub', {}).then(function (r) {
           if (!r.ok) { toast(r.message); return; }
