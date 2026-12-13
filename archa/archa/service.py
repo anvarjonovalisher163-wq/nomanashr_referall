@@ -689,6 +689,24 @@ class Service:
     def group_link(self, code: str) -> str:
         return self.gift_link(code)
 
+    def quiz_link(self, owner_id: int) -> str:
+        """«Meni qanchalik bilasan?» testi havolasi: do'st ochsa — darhol test boshlanadi."""
+        if self.config.app_name:
+            return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp=m{owner_id}"
+        return f"https://t.me/{self.bot_username}?start=m{owner_id}"
+
+    async def quiz_done(self, owner_id: int, player_id: int, score: int, n: int) -> None:
+        """Do'st testni tugatdi: egasiga xabar (natija va tilak yozish taklifi) va log."""
+        try:
+            await self.log(f"🎯 <b>Test yechildi:</b> {await self.who(player_id)} → {await self.who(owner_id)} · {score}/{n}")
+            row = await self.db.get_user(player_id)
+            name = html.escape((row["full_name"] if row else "") or "Do'stingiz")
+            await self.send(owner_id, f"🎯 <b>{name}</b> «Meni qanchalik bilasan?» testingizni yechdi: <b>{score}/{n}</b>\n"
+                                      "Natijalar va girlyandangiz archada.",
+                            self.app_kb("🎄 Natijalarni ko'rish"))
+        except Exception:  # noqa: BLE001
+            log.exception("Test natijasi xabari yuborilmadi")
+
     def tree_link(self, owner_id: int) -> str:
         if self.config.app_name:   # Mini App to'g'ridan-to'g'ri ochiladi (bot chatiga kirmasdan)
             return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp=t{owner_id}"
@@ -761,6 +779,8 @@ class Service:
             url = self.app_url(gift=param)
         elif param[:1] == "q":
             url = base + f"/?q={param}"
+        elif param[:1] == "m" and param[1:].isdigit():
+            url = base + f"/?m={param[1:]}"
         else:
             url = base + "/"
         return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=url), style=style)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import html
 import json
 import logging
+import re
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatMemberStatus, ChatType
@@ -92,6 +93,8 @@ async def start(message: Message, command: CommandObject, svc: Service, state: F
     user = message.from_user
     await state.clear()
     owner_id = _owner_from(command.args)
+    quiz_owner = int(command.args.strip()[1:]) if re.fullmatch(r"\s*m\d+\s*", command.args or "") else None
+    owner_id = owner_id or quiz_owner
     referrer = owner_id if owner_id and await svc.db.get_tree(owner_id) else None
     source = logic.ad_source(command.args) or logic.card_source(command.args)
     card = await svc.db.card(source) if source and source.startswith("q") else None
@@ -112,6 +115,12 @@ async def start(message: Message, command: CommandObject, svc: Service, state: F
     gift = (command.args or "").strip()
     if card:   # tabrik qutisi havolasi bot orqali ochildi — qutini ilovada ochish tugmasi
         await svc.send(user.id, "🎁 Sizga Yangi yil sovg'asi bor! Qutini oching:", svc.app_kb("🎁 Sovg'ani ochish", gift=gift))
+        return
+    if quiz_owner and await svc.db.quiz(quiz_owner):   # «Meni qanchalik bilasan?» havolasi
+        tree = await svc.db.get_tree(quiz_owner)
+        await svc.send(user.id, f"🎯 <b>{html.escape(tree['title'] if tree else '')}</b> sizni test qildi: "
+                                "«Meni qanchalik bilasan?» — 10 savol, 2 daqiqa.",
+                       InlineKeyboardMarkup(inline_keyboard=[[svc.app_button("🎯 Testni boshlash", f"m{quiz_owner}")]]))
         return
     if len(gift) == 13 and gift.startswith("g"):   # botda yo'q do'stga oldindan yozilgan tilak
         await svc.send(user.id, i18n.t(lang, "gift_in"), svc.app_kb(i18n.t(lang, "gift_btn"), gift=gift))

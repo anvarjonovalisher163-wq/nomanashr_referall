@@ -18,7 +18,7 @@ from pathlib import Path
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiohttp import web
 
-from archa import i18n, logic
+from archa import i18n, logic, quiz
 from archa.auth import WebAppUser, validate_init_data
 from archa.admin import AdminApi
 from archa.payments import Payments
@@ -130,6 +130,11 @@ class Api:
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/tree/title", self.rename_tree)
         app.router.add_get("/api/card", self.card_state)
+        app.router.add_get("/api/quiz/bank", self.quiz_bank)
+        app.router.add_get("/api/quiz", self.quiz_state)
+        app.router.add_post("/api/quiz", self.quiz_create)
+        app.router.add_post("/api/quiz/delete", self.quiz_delete)
+        app.router.add_post("/api/quiz/answer", self.quiz_answer)
         app.router.add_post("/api/card", self.card_create)
         app.router.add_post("/api/card/open", self.card_open)
         app.router.add_post("/api/card/toy", self.card_toy)
@@ -682,6 +687,7 @@ class Api:
             "owner": owner_id, "title": tree["title"], "isMine": is_owner, "count": len(items),
             "link": self.svc.tree_link(owner_id), "ornaments": items,
             "theme": self._theme_of(tree), "boxes": boxes,
+            "quiz": await self._quiz_summary(owner_id, viewer_id),
         }
 
     def _box_view(self, b, viewer_id: int, is_owner: bool, preview: bool = False) -> dict:
@@ -877,6 +883,8 @@ class Api:
         target = request.query.get("t", "")
         target_id = int(target) if target.isdigit() else None
         # Kimning archasi orqali kelgan bo'lsa — o'sha taklif qilgan (faqat yangi foydalanuvchiga yoziladi)
+        if not target_id and (m := request.query.get("m", "")).isdigit():   # test havolasi orqali kelgan
+            target_id = int(m)
         referrer = target_id if target_id and await self.db.get_tree(target_id) else None
         if not referrer and (qc := self._card_code(request.query.get("q"))):   # tabrik qutisi orqali kelgan
             card = await self.db.card(qc)
@@ -945,6 +953,129 @@ class Api:
         if new:
             await self.svc.tree_created(user.id)
         return ok(tree=await self._tree_view(user.id, user.id))
+
+    # ------------------------------------------------------------------ «Meni qanchalik bilasan?»
+    async def quiz_bank(self, _: web.Request) -> web.Response:
+        return web.json_response({"ok": True, **quiz.BANK}, headers={"Cache-Control": "public, max-age=3600"})
+
+    async def _quiz_summary(self, owner_id: int, viewer_id: int) -> dict | None:
+        """Archa sahifasi uchun: girlyanda chiroqlari, nechta do'st o'ynagan, eng yaxshisi, ko'ruvchining natijasi."""
+        row = await self.db.quiz(owner_id)
+        if not row:
+            return None
+        items = json.loads(row["items"])
+        board = await self.db.quiz_board(owner_id)
+        out = {"n": len(items), "plays": len(board), "lit": quiz.lit(items, board),
+               "best": {"name": board[0]["name"], "score": board[0]["score"]} if board else None}
+        if viewer_id != owner_id:
+            play = await self.db.quiz_play(owner_id, viewer_id)
+            out["mine"] = {"done": bool(play["done"]), "score": play["score"]} if play else None
+        return out
+
+    def _quiz_board(self, board: list, viewer_id: int) -> list[dict]:
+        return [{"rank": i + 1, "name": r["name"], "score": r["score"], "me": r["player_id"] == viewer_id}
+                for i, r in enumerate(board)]
+
+    async def _quiz_result(self, owner_id: int, viewer_id: int, n: int) -> dict:
+        board = await self.db.quiz_board(owner_id)
+        mine = next((i for i, r in enumerate(board) if r["player_id"] == viewer_id), None)
+        score = board[mine]["score"] if mine is not None else 0
+        ahead = board[mine - 1] if mine else None
+        return {"score": score, "n": n, "rank": (mine or 0) + 1, "total": len(board), "badge": quiz.badge(score, n),
+                "avg": round(sum(r["score"] for r in board) / len(board), 1) if board else 0,
+                "ahead": {"name": ahead["name"], "gap": ahead["score"] - score} if ahead else None,
+                "board": self._quiz_board(board[:10], viewer_id)}
+
+    async def quiz_state(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        o = request.query.get("o", "")
+        owner_id = int(o) if o.isdigit() else user.id
+        tree = await self.db.get_tree(owner_id)
+        row = await self.db.quiz(owner_id)
+        title = tree["title"] if tree else (user.first_name if owner_id == user.id else "")
+        if owner_id == user.id:   # egasi: savollar javoblari bilan va kim qancha topgani
+            if not row:
+                return ok(mine=True, title=title, quiz=None)
+            items = json.loads(row["items"])
+            board = await self.db.quiz_board(owner_id)
+            return ok(mine=True, title=title, link=self.svc.quiz_link(owner_id),
+                      quiz={"theme": row["theme"], "themeTitle": quiz.TITLES.get(row["theme"], ""), "items": items},
+                      lit=quiz.lit(items, board), board=self._quiz_board(board, user.id), hits=quiz.hits(items, board),
+                      avg=round(sum(r["score"] for r in board) / len(board), 1) if board else 0)
+        if not row or not tree:
+            return fail("noquiz", "Bu test topilmadi — egasi uni o'chirgan bo'lishi mumkin.", status=404)
+        items = json.loads(row["items"])
+        play = await self.db.quiz_play(owner_id, user.id)
+        picks = json.loads(play["picks"]) if play else [-1] * len(items)
+        board = await self.db.quiz_board(owner_id)
+        out = {"mine": False, "owner": owner_id, "title": title, "themeTitle": quiz.TITLES.get(row["theme"], ""),
+               "items": [{"tag": it["tag"], "q": it["q"], "a": it["a"],
+                          **({"pick": picks[i], "ans": it["ans"]} if picks[i] != -1 else {})}
+                         for i, it in enumerate(items)],
+               "score": play["score"] if play else 0, "done": bool(play and play["done"]),
+               "plays": len(board), "avg": round(sum(r["score"] for r in board) / len(board), 1) if board else 0}
+        if out["done"]:
+            out["result"] = await self._quiz_result(owner_id, user.id, len(items))
+        return ok(**out)
+
+    async def quiz_create(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        if not await self.db.get_tree(user.id):
+            return fail("notree", "Avval archangizni yarating.")
+        if self._pf_limited(user.id):
+            return fail("limit", "Biroz kuting va qayta urinib ko'ring.", status=429)
+        body = await self._body(request)
+        res = quiz.validate(body.get("theme"), body.get("items"))
+        if isinstance(res, str):
+            return fail("bad", res)
+        theme, items = res
+        again = bool(await self.db.quiz(user.id))
+        await self.db.quiz_save(user.id, theme, items)
+        await self.svc.log(f"🎯 <b>Test {'yangilandi' if again else 'yaratildi'}:</b> {await self.svc.who(user.id)} "
+                           f"· {html.escape(quiz.TITLES[theme])}")
+        return ok(link=self.svc.quiz_link(user.id))
+
+    async def quiz_delete(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        await self.db.quiz_delete(user.id)
+        return ok()
+
+    async def quiz_answer(self, request: web.Request) -> web.Response:
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        body = await self._body(request)
+        try:
+            owner_id, i, pick = int(body.get("o")), int(body.get("i")), int(body.get("pick"))
+        except (TypeError, ValueError):
+            return fail("bad", "Noto'g'ri so'rov.")
+        if owner_id == user.id:
+            return fail("own", "O'z testingizni yecha olmaysiz — havolani do'stlaringizga yuboring.")
+        row = await self.db.quiz(owner_id)
+        if not row:
+            return fail("noquiz", "Bu test topilmadi — egasi uni o'chirgan bo'lishi mumkin.", status=404)
+        items = json.loads(row["items"])
+        if not 0 <= i < len(items) or not 0 <= pick < 4:
+            return fail("bad", "Noto'g'ri so'rov.")
+        right = items[i]["ans"]
+        name = logic.clean_text(user.first_name or user.full_name, logic.MAX_TITLE) or "Do'st"
+        play = await self.db.quiz_answer(owner_id, user.id, name, len(items), i, pick, pick == right)
+        if not play:
+            play = await self.db.quiz_play(owner_id, user.id)
+            if not play:
+                return fail("bad", "Noto'g'ri so'rov.")
+            return ok(ans=right, again=True, score=play["score"], done=bool(play["done"]))
+        out = {"ans": right, "score": play["score"], "done": bool(play["done"])}
+        if play["done"]:
+            out["result"] = await self._quiz_result(owner_id, user.id, len(items))
+            asyncio.get_running_loop().create_task(self.svc.quiz_done(owner_id, user.id, play["score"], len(items)))
+        return ok(**out)
 
     # ------------------------------------------------------------------ tabrik qutisi
     @staticmethod

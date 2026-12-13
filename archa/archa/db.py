@@ -253,6 +253,25 @@ CREATE TABLE IF NOT EXISTS gate (
     PRIMARY KEY (ref, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_gate_passed ON gate (ref, passed, at);
+
+-- «Meni qanchalik bilasan?» testi: har egada bitta test (qayta yaratilsa — eski natijalar o'chadi)
+CREATE TABLE IF NOT EXISTS quizzes (
+    owner_id   INTEGER PRIMARY KEY,
+    theme      TEXT NOT NULL,            -- quiz_bank mavzusi | aralash | own
+    items      TEXT NOT NULL,            -- JSON: [{tag, q, a:[{e,t}×4], ans}]
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quiz_plays (
+    owner_id   INTEGER NOT NULL,
+    player_id  INTEGER NOT NULL,
+    name       TEXT NOT NULL DEFAULT '',
+    picks      TEXT NOT NULL DEFAULT '[]',   -- JSON: har savolga tanlangan javob (-1 — hali javob yo'q)
+    score      INTEGER NOT NULL DEFAULT 0,
+    done       INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    done_at    TEXT,
+    PRIMARY KEY (owner_id, player_id)
+);
 """
 
 
@@ -861,6 +880,54 @@ class Database:
                 "ON CONFLICT(user_id, kind) DO UPDATE SET qty = qty + 1", (user_id, kind))
         await self.conn.commit()
         return cur.rowcount > 0
+
+    # ------------------------------------------------------------ «Meni qanchalik bilasan?»
+    async def quiz(self, owner_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM quizzes WHERE owner_id = ?", owner_id)
+
+    async def quiz_save(self, owner_id: int, theme: str, items: list[dict]) -> None:
+        """Testni yaratadi yoki almashtiradi — eski natijalar o'chadi (savollar boshqa)."""
+        await self.conn.execute("DELETE FROM quiz_plays WHERE owner_id = ?", (owner_id,))
+        await self.conn.execute(
+            "INSERT INTO quizzes (owner_id, theme, items, created_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(owner_id) DO UPDATE SET theme = excluded.theme, items = excluded.items, "
+            "created_at = excluded.created_at", (owner_id, theme, json.dumps(items, ensure_ascii=False), now_iso()))
+        await self.conn.commit()
+
+    async def quiz_delete(self, owner_id: int) -> None:
+        await self.conn.execute("DELETE FROM quiz_plays WHERE owner_id = ?", (owner_id,))
+        await self.conn.execute("DELETE FROM quizzes WHERE owner_id = ?", (owner_id,))
+        await self.conn.commit()
+
+    async def quiz_play(self, owner_id: int, player_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM quiz_plays WHERE owner_id = ? AND player_id = ?", owner_id, player_id)
+
+    async def quiz_answer(self, owner_id: int, player_id: int, name: str, n: int, i: int, pick: int,
+                          right: bool) -> aiosqlite.Row | None:
+        """i-savolga javob yozadi (bir marta). Hammasiga javob berilsa — done=1. -> yangilangan qator
+        yoki None (bu savolga allaqachon javob berilgan / test tugagan)."""
+        await self.conn.execute(
+            "INSERT OR IGNORE INTO quiz_plays (owner_id, player_id, name, picks, created_at) VALUES (?, ?, ?, ?, ?)",
+            (owner_id, player_id, name, json.dumps([-1] * n), now_iso()))
+        row = await self.quiz_play(owner_id, player_id)
+        picks = json.loads(row["picks"])
+        if row["done"] or not 0 <= i < len(picks) or picks[i] != -1:
+            await self.conn.commit()
+            return None
+        picks[i] = pick
+        done = all(p != -1 for p in picks)
+        await self.conn.execute(
+            "UPDATE quiz_plays SET picks = ?, score = score + ?, done = ?, done_at = ? "
+            "WHERE owner_id = ? AND player_id = ?",
+            (json.dumps(picks), int(right), int(done), now_iso() if done else None, owner_id, player_id))
+        await self.conn.commit()
+        return await self.quiz_play(owner_id, player_id)
+
+    async def quiz_board(self, owner_id: int) -> list[aiosqlite.Row]:
+        """Tugatganlar: ball bo'yicha, teng bo'lsa — kim oldin tugatgan."""
+        return await self._all(
+            "SELECT player_id, name, score, picks, done_at FROM quiz_plays WHERE owner_id = ? AND done = 1 "
+            "ORDER BY score DESC, done_at", owner_id)
 
     # ------------------------------------------------------------ tabrik qutisi
     async def card_create(self, code: str, owner_id: int, mode: str, to_name: str, tpl: str, text: str,

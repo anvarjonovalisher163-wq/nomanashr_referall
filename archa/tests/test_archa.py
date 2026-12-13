@@ -2451,3 +2451,59 @@ def test_share_link(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_quiz(tmp_path, monkeypatch):
+    """«Meni qanchalik bilasan?»: yaratish, do'stlar yechishi, girlyanda chiroqlari, reyting."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "q.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "archam_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                bank = await (await c.get("/api/quiz/bank")).json()
+                qs = bank["themes"][0]["questions"][:10]
+                items = [{**q, "ans": i % 4} for i, q in enumerate(qs)]
+                r = await (await c.post("/api/quiz", json={"theme": "dostlar", "items": items}, headers=H(1))).json()
+                assert r["code"] == "notree"
+                await c.post("/api/tree", json={"title": "Alisher"}, headers=H(1))
+                bad = await (await c.post("/api/quiz", json={"theme": "dostlar", "items": items[:9]}, headers=H(1))).json()
+                assert not bad["ok"]
+                r = await (await c.post("/api/quiz", json={"theme": "dostlar", "items": items}, headers=H(1))).json()
+                assert r["ok"] and r["link"].endswith("m1")
+                st = await (await c.get("/api/state", headers=H(1))).json()
+                assert st["myTree"]["quiz"]["plays"] == 0 and st["myTree"]["quiz"]["lit"] == [False] * 10
+                # do'st: javoblarsiz savollar
+                f = await (await c.get("/api/quiz?o=1", headers=H(2))).json()
+                assert f["title"] == "Alisher" and "ans" not in f["items"][0] and not f["done"]
+                own = await (await c.post("/api/quiz/answer", json={"o": 1, "i": 0, "pick": 0}, headers=H(1))).json()
+                assert own["code"] == "own"
+                # 2: hammasini topadi; 3: faqat birinchisini
+                for i in range(10):
+                    a = await (await c.post("/api/quiz/answer", json={"o": 1, "i": i, "pick": i % 4}, headers=H(2))).json()
+                    assert a["ans"] == i % 4
+                assert a["done"] and a["result"]["score"] == 10 and a["result"]["rank"] == 1
+                again = await (await c.post("/api/quiz/answer", json={"o": 1, "i": 0, "pick": 1}, headers=H(2))).json()
+                assert again["again"] and again["score"] == 10
+                for i in range(10):
+                    a = await (await c.post("/api/quiz/answer", json={"o": 1, "i": i, "pick": 0}, headers=H(3))).json()
+                assert a["result"]["rank"] == 2 and a["result"]["ahead"]["gap"] > 0
+                assert a["result"]["score"] == 3   # 0, 4, 8-savollar (ans=0)
+                st = await (await c.get("/api/state?t=1", headers=H(3))).json()
+                assert st["view"]["quiz"]["plays"] == 2 and st["view"]["quiz"]["mine"]["done"]
+                o = await (await c.get("/api/quiz", headers=H(1))).json()
+                assert o["mine"] and all(o["lit"]) and [b["score"] for b in o["board"]] == [10, 3]
+                # qayta yaratish — natijalar o'chadi
+                await c.post("/api/quiz", json={"theme": "aralash", "items": items}, headers=H(1))
+                o = await (await c.get("/api/quiz", headers=H(1))).json()
+                assert o["board"] == [] and o["quiz"]["theme"] == "aralash"
+                await c.post("/api/quiz/delete", headers=H(1))
+                assert (await (await c.get("/api/quiz?o=1", headers=H(2))).json())["code"] == "noquiz"
+        finally:
+            await db.close()
+
+    asyncio.run(run())

@@ -340,6 +340,7 @@
         <div class="glow" style="top:${(tip * 100 - 7).toFixed(1)}%"></div>
         <img class="t-tree" src="${thImg('tree', th.tree)}" alt="">
         <div class="sparks" data-sparks></div>
+        ${garlandHtml(view)}
         ${balls.join('')}
         ${boxesHtml(view)}
       </div>
@@ -502,6 +503,7 @@
     if (groupCode === null) groupCode = groupParam() || '';
     if (groupCode) prm.set('j', groupCode);
     if (cardCode) prm.set('q', cardCode);
+    if (quizOwner && !target) prm.set('m', quizOwner);
     if (sessionStorage.getItem('archa-preview') === '1') prm.set('preview', '1');
     const data = await api('GET', '/api/state' + (prm.toString() ? '?' + prm : ''));
     if (!data.ok) return errorScreen(data.message || 'Xatolik yuz berdi');
@@ -519,6 +521,7 @@
     if (S.gift && S.gift.status === 'ok' && S.myTree) return claimGift();
     if (promoCode && S.myTree) { myTreeScreen(); return promoSheet(); }
     if (cardCode) { const c = cardCode; cardCode = null; return cardScreen(c); }
+    if (quizOwner && !target) { const o = quizOwner; quizOwner = null; return quizPlay(o); }
     if (groupCode) {
       if (S.group) return groupScreen();
       groupCode = '';
@@ -693,6 +696,7 @@
             : `<div class="dock-stats"><span><b>${t.count}</b>tilak</span><i></i><span><b>${premium}</b>sovg'a</span>${waiting ? `<i></i><span><b>${waiting}</b>kutmoqda</span>` : ''}</div>`}${opened ? '' : newsPill()}</div>
           <div class="dock-row">${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
             <button class="decor-btn" data-decor>${icon('brush')}<span>Bezash</span>${localStorage.getItem('archa-decor-seen') ? '' : '<i>YANGI</i>'}</button></div>
+          ${quizChip(t)}
           ${boxChip(t, opened)}
           ${friendsChip()}
           <button class="pf-chip${(S.friends || []).length ? ' up' : ''}" data-profile>✨ Profilimni bezash</button>
@@ -742,6 +746,8 @@
     if (pf) pf.onclick = () => profileSheet();
     el.querySelectorAll('.orn:not(.ghost)').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
     el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.wish))));
+    const qzGo = () => { haptic(); return t.quiz ? quizOwnerScreen() : quizThemes(); };
+    el.querySelectorAll('[data-quiz],[data-garland]').forEach((b) => (b.onclick = qzGo));
     if (fresh) setTimeout(() => toast('Archa tayyor! Endi havolani yuboring 🎁'), 300);
     justHung = null;
   }
@@ -2450,6 +2456,7 @@
         ${(v.reviewing || []).length && !S.opened ? `<div class="review-note"><i></i><span><b>${v.reviewing.length > 1 ? v.reviewing.length + ' ta o\'yinchog\'ingiz' : esc(v.reviewing[0])}</b> to'lovi tekshirilmoqda — tez orada archaga osiladi</span></div>` : ''}
         ${shelf || `<div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium o'yinchoq</span>` : ''}</div>
 `}
+        ${quizFriendChip(v)}
         ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<div class="dock-row"><button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>${boxCat() ? `<button class="decor-btn" data-boxsend>${icon('gift')}<span>Quti</span>${localStorage.getItem('archa-box-seen') ? '' : '<i>YANGI</i>'}</button>` : ''}</div>`}`, '', backBar())}
     </div>`);
     sceneFit(el, v);
@@ -2489,7 +2496,9 @@
     if (wp && w) wp.onclick = () => { haptic(); go(wantOf(v).kind); };
     const mineBtn = el.querySelector('[data-mine]');
     if (mineBtn) mineBtn.onclick = goMine;
+    el.querySelectorAll('[data-quizplay],[data-garland]').forEach((b) => (b.onclick = () => { haptic(); quizPlay(v.owner); }));
     bindNav(el);
+    if (qzWish) { qzWish = false; if (w) go(); }
   }
 
   // Do'st archasidagi premium o'yinchoqlar «tokchasi»: nima osilganini ko'rsatadi (kim osgani va matn — sir)
@@ -2727,6 +2736,334 @@
     qs.delete('t');
     if (tg && tg.initDataUnsafe) tg.initDataUnsafe.start_param = '';
     load();
+  }
+
+  // ------------------------------------------------------------------ «Meni qanchalik bilasan?» (bepul test)
+  // Archada — 10 chiroqli girlyanda: do'stlar topgan har savol bitta chiroqni yoqadi (sharlar joyini egallamaydi)
+  const QZ_THEMES = [
+    ['dostlar', "Do'stlar", "Eng yaqin do'stim kim?", 'gold'],
+    ['sevgilim', 'Sevgilim', 'Yuragimni qancha biladi?', 'yurak'],
+    ['oila', 'Oila', 'Uydagilar meni taniydimi?', 'naqsh'],
+    ['hamkasblar', 'Hamkasblar', 'Ishdagi men va asl men', 'kristall'],
+    ['sinfdoshlar', 'Sinfdoshlar', 'Maktabdan beri bilasizmi?', 'qor'],
+    ['aralash', 'Aralash', 'Hammasidan bittadan', 'sirli'],
+  ];
+  const QN = 10;
+  let qzBank = null, qzWish = false;
+  const qzFill = (s, name) => esc(String(s || '').replace(/\{ism\}/g, name || ''));
+  function quizParam() {
+    const fromQuery = qs.get('m');
+    if (fromQuery && /^\d+$/.test(fromQuery)) return fromQuery;
+    const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    return sp && /^m\d+$/.test(sp) ? sp.slice(1) : null;
+  }
+  let quizOwner = quizParam();
+  // ikki egri «osilma» sim: tepada 4 chiroq, pastda 6 ta (archa shakli bo'yicha)
+  const QZ_SWAGS = [[37, 41, 50, 53, 63, 45, 4], [27, 59, 50, 77, 74, 64, 6]];
+  function qzPoints() {
+    const pts = [];
+    QZ_SWAGS.forEach(([x0, y0, cx, cy, x1, y1, n]) => {
+      for (let k = 0; k < n; k++) {
+        const t = 0.1 + (0.8 * k) / (n - 1), u = 1 - t;
+        pts.push([u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]);
+      }
+    });
+    return pts;
+  }
+  function garlandHtml(view) {
+    const q = view.quiz;
+    if (!q) return '';
+    const pts = qzPoints();
+    return `<div class="garland" data-garland>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">${QZ_SWAGS.map(([x0, y0, cx, cy, x1, y1]) =>
+        `<path d="M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+      ${pts.slice(0, q.n).map(([x, y], i) => `<i class="gb${q.lit[i] ? ' on' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--d:${(rand(i + 3, 5) * 3).toFixed(2)}s"></i>`).join('')}
+    </div>`;
+  }
+  const qzLitCount = (q) => (q ? q.lit.filter(Boolean).length : 0);
+  // bosh sahifa paneli: test kartasi
+  function quizChip(t) {
+    const q = t.quiz;
+    const sub = !q ? "Do'stlaringiz sizni qanchalik biladi? Bepul"
+      : q.plays ? `${q.plays} do'st yechdi · ${esc(q.best.name)} ${q.best.score}/${q.n}`
+        : "Havolani yuboring — kim ko'p topar ekan?";
+    return `<button class="qz-chip" data-quiz><span class="qz-ico">🎯</span>
+      <span class="qz-t"><b>Meni qanchalik bilasan?</b><small>${sub}</small></span>
+      <em>${!q ? 'Yaratish' : q.plays ? 'Natijalar' : 'Yuborish'}</em></button>`;
+  }
+  function quizFriendChip(v) {
+    const q = v.quiz;
+    if (!q) return '';
+    const done = q.mine && q.mine.done;
+    return `<button class="qz-chip" data-quizplay><span class="qz-ico">🎯</span>
+      <span class="qz-t"><b>${esc(v.title)}ni qanchalik bilasiz?</b><small>${done ? `Natijangiz: ${q.mine.score}/${q.n} · reytingni ko'rish` : `${q.n} savol · 2 daqiqa${q.plays ? ` · ${q.plays} kishi yechdi` : ''}`}</small></span>
+      <em>${done ? 'Natija' : q.mine ? 'Davom' : 'Boshlash'}</em></button>`;
+  }
+  async function qzLoadBank() {
+    if (qzBank) return qzBank;
+    const r = await api('GET', '/api/quiz/bank');
+    if (r.ok) qzBank = r.themes;
+    return qzBank;
+  }
+  const qzShuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function qzPool(theme) {
+    if (theme === 'aralash' || theme === 'own') return qzShuffle(qzBank.flatMap((t) => t.questions));
+    const t = qzBank.find((x) => x.key === theme);
+    return qzShuffle(t ? t.questions : []);
+  }
+  // chiroqlar qatori (progress): on — topilgan/belgilangan, bad — adashgan, cur — hozirgi savol
+  const qzRow = (states) => `<div class="qz-row"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><path d="M0 3 Q12 9 25 4 T50 4 T75 4 T100 3" vector-effect="non-scaling-stroke"/></svg>
+    ${states.map((s, i) => `<i class="gb ${s}" data-b="${i}"></i>`).join('')}</div>`;
+  const qzBack = () => `<button class="qz-back" data-qback aria-label="Orqaga"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>`;
+
+  // 1) mavzu tanlash
+  async function quizThemes() {
+    haptic();
+    if (!await qzLoadBank()) return toast("Savollar yuklanmadi — qayta urinib ko'ring");
+    let pick = 'dostlar';
+    const el = setMain(`<div class="screen qz">
+      ${qzBack()}
+      <div class="eyebrow">Meni qanchalik bilasan?</div>
+      <h1 class="qz-h">Test kimlar uchun?</h1>
+      <p class="qz-p">${QN} ta savolga o'zingiz javob berasiz. Do'stlaringiz topgan har javob archangizdagi girlyandada chiroq yoqadi.</p>
+      <div class="qz-grid">${QZ_THEMES.map(([k, t, s, b]) => `<button class="qz-th th-${k}${k === pick ? ' on' : ''}" data-th="${k}">
+        <img src="${IMG}ball-${b}.png?v=3" alt=""><b>${t}</b><small>${s}</small></button>`).join('')}</div>
+      <button class="qz-own${pick === 'own' ? ' on' : ''}" data-th="own"><span>✍️</span><span><b>Savollarni o'zim yozaman</b><small>Har savolni o'zingiz tuzasiz yoki to'plamdan tanlaysiz</small></span></button>
+      <div class="qz-meta"><span>⏱ 2 daqiqa</span><span>${QN} savol</span><span>Bepul</span></div>
+      <button class="btn gold" data-go>Boshlash</button>
+    </div>`);
+    el.querySelectorAll('[data-th]').forEach((b) => (b.onclick = () => {
+      haptic(); pick = b.dataset.th;
+      el.querySelectorAll('[data-th]').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+    el.querySelector('[data-qback]').onclick = () => myTreeScreen();
+    el.querySelector('[data-go]').onclick = () => quizBuild(pick);
+  }
+
+  // 2) egasi har savolga o'z javobini belgilaydi
+  function quizBuild(theme) {
+    const name = S.myTree.title;
+    const pool = qzPool(theme);
+    const take = () => { const q = pool.shift(); return q ? { tag: q.tag, q: q.q, a: q.a.map((x) => ({ ...x })), ans: -1 } : null; };
+    const items = Array.from({ length: QN }, () => (theme === 'own' ? null : take()));
+    let i = 0;
+    const el = setMain(`<div class="screen qz qz-build"><div data-body></div></div>`);
+    const draw = () => {
+      const it = items[i];
+      el.querySelector('[data-body]').innerHTML = `
+        <div class="qz-top">${qzBack()}<span class="eyebrow">Savol ${i + 1} / ${QN}</span><span class="qz-pill">${theme === 'own' ? '✍️' : `<img src="${IMG}ball-${(QZ_THEMES.find((x) => x[0] === theme) || [])[3]}.png?v=3" alt="">`} ${esc(theme === 'own' ? "O'z savollarim" : (QZ_THEMES.find((x) => x[0] === theme) || [])[1])}</span></div>
+        ${qzRow(items.map((x, k) => (k === i ? 'cur' : x && x.ans >= 0 ? 'on' : '')))}
+        ${it ? `<div class="qz-card">${it.tag ? `<span class="qz-tag">${esc(it.tag)}</span>` : ''}<h2>${qzFill(it.q, name)}</h2></div>
+          <div class="qz-ans">${it.a.map((a, k) => `<button class="qz-a${it.ans === k ? ' mine' : ''}" data-a="${k}">${it.ans === k ? '<em>Mening javobim</em>' : ''}<span class="qz-e">${esc(a.e || '•')}</span><span>${qzFill(a.t, name)}</span></button>`).join('')}</div>
+          <p class="qz-hint">${it.ans >= 0 ? "Do'stlaringiz shu javobni topishi kerak" : 'Qaysi biri siz haqingizda rost? Belgilang'}</p>`
+        : `<div class="qz-card empty"><h2>Savolingizni yozing</h2><p>Do'stlaringiz siz haqingizda nimani bilishi kerak? Savol va 4 ta javob yozing.</p></div>`}
+        <div class="qz-tools"><button data-swap>↻ ${it ? 'Boshqa savol' : "To'plamdan olish"}</button><button data-edit>✎ ${it ? "O'zim yozaman" : 'Savol yozish'}</button></div>
+        <button class="btn prime qz-next" data-next ${it && it.ans >= 0 ? '' : 'disabled'}>${i === QN - 1 ? 'Testni saqlash' : 'Keyingisi'}</button>`;
+      const body = el.querySelector('[data-body]');
+      body.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { haptic(); items[i].ans = Number(b.dataset.a); draw(); }));
+      body.querySelector('[data-swap]').onclick = () => {
+        haptic();
+        const q = take();
+        if (!q) return toast("To'plamda savol qolmadi");
+        if (items[i] && items[i].ans < 0 && !items[i].own) pool.push({ tag: items[i].tag, q: items[i].q, a: items[i].a });
+        items[i] = q; draw();
+      };
+      body.querySelector('[data-edit]').onclick = () => qzEditor(items[i], name, (it2) => { items[i] = it2; draw(); });
+      body.querySelector('[data-qback]').onclick = () => { if (i) { i--; draw(); } else quizThemes(); };
+      body.querySelector('[data-next]').onclick = async (e) => {
+        if (i < QN - 1) { haptic(); i++; return draw(); }
+        e.currentTarget.disabled = true;
+        const r = await api('POST', '/api/quiz', { theme, items: items.map((x) => ({ tag: x.tag, q: String(x.q).replace(/\{ism\}/g, name), a: x.a.map((a) => ({ e: a.e, t: String(a.t).replace(/\{ism\}/g, name) })), ans: x.ans })) });
+        if (!r.ok) { e.currentTarget.disabled = false; return toast(r.message || 'Xatolik'); }
+        notify('success');
+        S.myTree.quiz = { n: QN, plays: 0, lit: Array(QN).fill(false), best: null };
+        quizOwnerScreen(true);
+      };
+    };
+    draw();
+  }
+  // savol va javoblarni o'zi yozadi (to'plamdagini tahrirlash ham shu yerda)
+  function qzEditor(it, name, done) {
+    const cur = it ? { q: String(it.q).replace(/\{ism\}/g, name), a: it.a.map((a) => ({ e: a.e, t: String(a.t).replace(/\{ism\}/g, name) })), ans: it.ans } : { q: '', a: [0, 1, 2, 3].map(() => ({ e: '', t: '' })), ans: -1 };
+    const bg = sheet(`<div class="center eyebrow">O'z savolingiz</div>
+      <h2 class="h2 center" style="margin:6px 0 14px">Savol va javoblar</h2>
+      <textarea class="qz-in" data-q maxlength="140" rows="2" placeholder="Masalan: ${esc(name)} qaysi taomni yaxshi ko'radi?">${esc(cur.q)}</textarea>
+      <div class="qz-ed">${cur.a.map((a, k) => `<label class="qz-opt${cur.ans === k ? ' on' : ''}"><button type="button" data-mark="${k}" aria-label="Mening javobim"></button><input data-t="${k}" maxlength="70" value="${esc(a.t)}" placeholder="${k + 1}-javob"></label>`).join('')}</div>
+      <p class="muted center" style="font-size:12.5px;margin:8px 0 14px">Doirachani bosib, o'z javobingizni belgilang</p>
+      <button class="btn gold" data-save>Saqlash</button>
+      <button class="link" style="width:100%" data-close>Bekor qilish</button>`);
+    let ans = cur.ans;
+    bg.querySelectorAll('[data-mark]').forEach((b) => (b.onclick = () => {
+      ans = Number(b.dataset.mark); haptic();
+      bg.querySelectorAll('.qz-opt').forEach((x, k) => x.classList.toggle('on', k === ans));
+    }));
+    bg.querySelector('[data-close]').onclick = () => bg.remove();
+    bg.querySelector('[data-save]').onclick = () => {
+      const q = bg.querySelector('[data-q]').value.trim();
+      const a = [0, 1, 2, 3].map((k) => ({ e: cur.a[k].e || '', t: bg.querySelector(`[data-t="${k}"]`).value.trim() }));
+      if (q.length < 5) return toast('Savolni yozing');
+      if (a.some((x) => !x.t)) return toast("Hamma 4 ta javobni yozing");
+      if (new Set(a.map((x) => x.t.toLowerCase())).size < 4) return toast('Javoblar takrorlanmasin');
+      if (ans < 0) return toast("O'z javobingizni belgilang");
+      bg.remove();
+      done({ tag: it && it.q === q ? it.tag : "O'zim yozdim", q, a, ans, own: true });
+    };
+  }
+
+  // 3) egasi: natijalar, girlyanda va ulashish
+  async function quizOwnerScreen(fresh) {
+    const r = await api('GET', '/api/quiz');
+    if (!r.ok) return toast(r.message || 'Xatolik');
+    if (!r.quiz) return quizThemes();
+    const name = r.title, items = r.quiz.items;
+    const states = r.lit.map((x) => (x ? 'on' : ''));
+    const el = setMain(`<div class="screen qz">
+      ${qzBack()}
+      <div class="eyebrow">Meni qanchalik bilasan?</div>
+      <h1 class="qz-h">${fresh ? 'Test tayyor!' : 'Natijalar'}</h1>
+      <p class="qz-p">${r.board.length ? `${r.board.length} do'st yechdi · o'rtacha ${r.avg}/${items.length}. Yongan chiroqlar — do'stlaringiz topgan savollar.`
+        : "Havolani do'stlaringizga yuboring. Kim sizni yaxshi bilsa — archangizdagi girlyanda shuncha yorqin yonadi."}</p>
+      ${qzRow(states)}
+      <button class="btn gold" data-share>${icon('send')}Do'stlarga yuborish</button>
+      ${r.board.length ? `<div class="qz-sec">Reyting</div>${qzBoard(r.board)}` : ''}
+      <div class="qz-sec">Savollar va javoblaringiz</div>
+      <div class="qz-list">${items.map((it, k) => `<div class="qz-li"><i class="gb ${r.lit[k] ? 'on' : ''}"></i><div><b>${qzFill(it.q, name)}</b>
+        <small>${esc(it.a[it.ans].e || '')} ${qzFill(it.a[it.ans].t, name)}${r.board.length ? ` · <em>${r.hits[k]}/${r.board.length} topdi</em>` : ''}</small></div></div>`).join('')}</div>
+      <div class="qz-tools"><button data-new>↻ Yangi test</button><button data-del>Testni o'chirish</button></div>
+    </div>`);
+    const share = () => shareLink(r.link, `🎯 Meni qanchalik bilasan? ${items.length} ta savol — qani, sinab ko'r!`);
+    el.querySelector('[data-share]').onclick = () => { haptic(); share(); };
+    el.querySelector('[data-qback]').onclick = () => load();
+    el.querySelector('[data-new]').onclick = () => {
+      if (!r.board.length) return quizThemes();
+      const bg = sheet(`<h2 class="h2 center" style="margin:4px 0 8px">Yangi test yaratasizmi?</h2>
+        <p class="muted center" style="margin:0 0 16px">${r.board.length} do'stingiz natijasi va girlyanda chiroqlari o'chadi.</p>
+        <button class="btn gold" data-ok>Ha, yangisini yarataman</button><button class="link" style="width:100%" data-close>Bekor qilish</button>`);
+      bg.querySelector('[data-close]').onclick = () => bg.remove();
+      bg.querySelector('[data-ok]').onclick = () => { bg.remove(); quizThemes(); };
+    };
+    el.querySelector('[data-del]').onclick = () => {
+      const bg = sheet(`<h2 class="h2 center" style="margin:4px 0 8px">Testni o'chirasizmi?</h2>
+        <p class="muted center" style="margin:0 0 16px">Girlyanda archadan olinadi, havola ishlamay qoladi.</p>
+        <button class="btn gold" data-ok>O'chirish</button><button class="link" style="width:100%" data-close>Bekor qilish</button>`);
+      bg.querySelector('[data-close]').onclick = () => bg.remove();
+      bg.querySelector('[data-ok]').onclick = async () => { bg.remove(); await api('POST', '/api/quiz/delete'); toast("Test o'chirildi"); load(); };
+    };
+    if (fresh) setTimeout(share, 500);
+  }
+  const qzBoard = (rows) => `<div class="qz-board">${rows.map((b) => `<div class="qz-br${b.me ? ' me' : ''}"><span class="n">${b.rank}</span>
+    <span class="av">${esc((b.me ? 'Siz' : b.name || '?').slice(0, 1).toUpperCase())}</span><b>${b.me ? 'Siz' : esc(b.name)}</b><em>${b.score}</em></div>`).join('')}</div>`;
+
+  // 4) do'st havola orqali o'ynaydi
+  async function quizPlay(owner) {
+    const r = await api('GET', '/api/quiz?o=' + owner);
+    if (!r.ok) { toast(r.message || 'Xatolik'); return load(); }
+    if (r.mine) return quizOwnerScreen();
+    if (r.done) return quizResult(r, r.result);
+    const name = r.title, n = r.items.length;
+    let i = r.items.findIndex((x) => x.pick === undefined);
+    const states = () => r.items.map((x, k) => (x.pick !== undefined ? (x.pick === x.ans ? 'on' : 'bad') : k === i ? 'cur' : ''));
+    const el = setMain(`<div class="screen qz qz-play"><div data-body></div></div>`);
+    const body = el.querySelector('[data-body]');
+    const intro = () => {
+      body.innerHTML = `${qzBack()}<div class="qz-intro">
+        <div class="eyebrow">${esc(name)} sizni test qildi</div>
+        <h1 class="qz-h">${esc(name)}ni qanchalik bilasiz?</h1>
+        <p class="qz-p">${n} ta savol. Har to'g'ri javob ${esc(name)}ning archasidagi girlyandada bitta chiroq yoqadi.</p>
+        ${qzRow(states().map(() => ''))}
+        <div class="qz-meta"><span>⏱ 2 daqiqa</span><span>${esc(r.themeTitle)}</span>${r.plays ? `<span>${r.plays} kishi yechdi</span>` : ''}</div>
+        <button class="btn gold" data-start>Boshlash</button></div>`;
+      body.querySelector('[data-start]').onclick = () => { haptic(); draw(); };
+      body.querySelector('[data-qback]').onclick = () => openOwnerTree(owner);
+    };
+    const draw = () => {
+      const it = r.items[i];
+      const answered = r.items.filter((x) => x.pick !== undefined);
+      body.innerHTML = `<div class="qz-top">${qzBack()}<span class="eyebrow">${esc(name)}ni qanchalik bilasiz?</span><span></span></div>
+        ${qzRow(states())}
+        <div class="qz-card">${it.tag ? `<span class="qz-tag">${esc(it.tag)}</span>` : ''}<h2>${qzFill(it.q, name)}</h2></div>
+        <div class="qz-ans">${it.a.map((a, k) => `<button class="qz-a" data-a="${k}"><span class="qz-e">${esc(a.e || '•')}</span><span>${qzFill(a.t, name)}</span></button>`).join('')}</div>
+        <div class="qz-foot"><span class="qz-score" data-score>${answered.length ? `✨ Chiroq yondi · ${r.score} / ${answered.length}` : ''}</span>
+          <small>${r.plays ? `${r.plays} do'st yechdi · o'rtacha ${r.avg}/${n}` : 'Birinchi bo\'lib yeching!'}</small>
+          <button class="btn prime" data-next hidden>${i === n - 1 ? 'Natijani ko\'rish' : 'Keyingi savol'}</button></div>`;
+      body.querySelector('[data-qback]').onclick = () => openOwnerTree(owner);
+      let busy = false;
+      body.querySelectorAll('[data-a]').forEach((b) => (b.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        const pick = Number(b.dataset.a);
+        b.classList.add('wait');
+        const a = await api('POST', '/api/quiz/answer', { o: owner, i, pick });
+        b.classList.remove('wait');
+        if (!a.ok) { busy = false; return toast(a.message || 'Xatolik'); }
+        it.pick = a.again ? it.pick ?? pick : pick; it.ans = a.ans; r.score = a.score;
+        const right = it.pick === a.ans;
+        body.querySelectorAll('[data-a]').forEach((x, k) => {
+          x.disabled = true;
+          if (k === a.ans) { x.classList.add('right'); x.insertAdjacentHTML('afterbegin', `<em>${right ? 'Topdingiz' : "To'g'ri javob"}</em>`); }
+          else if (k === it.pick) x.classList.add('wrong');
+          else x.classList.add('dim');
+        });
+        notify(right ? 'success' : 'error');
+        const bulb = body.querySelector(`[data-b="${i}"]`);
+        bulb.className = 'gb pop ' + (right ? 'on' : 'bad');
+        const done = r.items.filter((x) => x.pick !== undefined).length;
+        body.querySelector('[data-score]').textContent = `✨ Chiroq yondi · ${r.score} / ${done}`;
+        const next = body.querySelector('[data-next]');
+        next.hidden = false;
+        next.onclick = () => {
+          haptic();
+          if (a.done || done === n) return quizResult(r, a.result);
+          i = r.items.findIndex((x) => x.pick === undefined);
+          draw();
+        };
+      }));
+    };
+    if (i <= 0) intro(); else draw();
+  }
+  function openOwnerTree(owner, wish) {
+    qzWish = !!wish;
+    quizOwner = null;
+    qs.delete('m');
+    qs.set('t', String(owner));
+    if (tg && tg.initDataUnsafe) tg.initDataUnsafe.start_param = '';
+    load();
+  }
+
+  // 5) natija: chiroqlar halqasi, nishon, reyting va tilak yozish
+  async function quizResult(r, res) {
+    if (!res) { const x = await api('GET', '/api/quiz?o=' + r.owner); res = x.result; if (!res) return load(); }
+    const name = r.title, n = res.n;
+    const ring = Array.from({ length: n }, (_, k) => {
+      const a = (k / n) * Math.PI * 2 - Math.PI / 2;
+      return `<i class="gb${k < res.score ? ' on lightup' : ''}" style="left:${(50 + 44 * Math.cos(a)).toFixed(2)}%;top:${(50 + 44 * Math.sin(a)).toFixed(2)}%;--k:${k}"></i>`;
+    }).join('');
+    const line = res.total < 2 ? `Siz ${esc(name)}ning testini birinchi bo'lib yechdingiz!`
+      : res.rank === 1 ? `${esc(name)}ni ${res.total} kishi ichida hammadan yaxshi bilasiz!` : `${res.total} kishi ichida ${res.rank}-o'rindasiz.`;
+    const more = res.ahead ? ` ${esc(res.ahead.name)}ga ${res.ahead.gap} ball yetmadi!` : '';
+    const el = setMain(`<div class="screen qz qz-res">
+      ${qzBack()}
+      <div class="eyebrow center">Natijangiz</div>
+      <div class="qz-ring">${ring}<div class="qz-big"><b data-cnt>0</b><span>/${n}</span><small>To'g'ri</small></div></div>
+      <div class="qz-badge">🏅 ${esc(res.badge)}</div>
+      <p class="qz-p center">${line}${more}</p>
+      ${qzBoard(res.board)}
+      <div class="qz-cta">${S.opened ? '' : `<button class="btn gold" data-wish>✨ ${esc(name)}ga tilak yozish</button>`}
+        <button class="btn qz-ghost" data-mine>🎯 O'z testimni yarataman</button></div>
+    </div>`);
+    const cnt = el.querySelector('[data-cnt]');
+    for (let k = 1; k <= res.score; k++) setTimeout(() => { cnt.textContent = k; if (k === res.score) haptic('medium'); }, 250 + k * 90);
+    el.querySelector('[data-qback]').onclick = () => openOwnerTree(r.owner);
+    const w = el.querySelector('[data-wish]');
+    if (w) w.onclick = () => { haptic(); openOwnerTree(r.owner, true); };
+    el.querySelector('[data-mine]').onclick = () => {
+      haptic();
+      quizOwner = null; qs.delete('m');
+      if (tg && tg.initDataUnsafe) tg.initDataUnsafe.start_param = '';
+      if (!S.myTree) { toast('Avval archangizni yarating — keyin testni tuzasiz'); return goMine(); }
+      if (S.myTree.quiz) return quizOwnerScreen();
+      quizThemes();
+    };
   }
 
   // ------------------------------------------------------------------ tilak formasi
