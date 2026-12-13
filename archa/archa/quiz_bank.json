@@ -1,0 +1,3334 @@
+{
+ "themes": [
+  {
+   "key": "dostlar",
+   "title": "Do'stlar",
+   "questions": [
+    {
+     "tag": "Bayram",
+     "q": "{ism} 1-yanvar kuni ertalab qayerda bo'ladi?",
+     "a": [
+      {
+       "e": "😴",
+       "t": "Tushgacha ko'rpa ostida"
+      },
+      {
+       "e": "🍲",
+       "t": "Oshxonada, kechagi palovni isitib"
+      },
+      {
+       "e": "📱",
+       "t": "Tabriklarga javob yozib"
+      },
+      {
+       "e": "🏃",
+       "t": "Yugurishga chiqib ketgan"
+      }
+     ]
+    },
+    {
+     "tag": "Bayram",
+     "q": "Yangi yil kechasi soat 00:00 da {ism} nima qiladi?",
+     "a": [
+      {
+       "e": "🎆",
+       "t": "Balkonda salyut otadi"
+      },
+      {
+       "e": "🙏",
+       "t": "Ko'zini yumib tilak tilaydi"
+      },
+      {
+       "e": "📸",
+       "t": "Hammani suratga oladi"
+      },
+      {
+       "e": "🍗",
+       "t": "Hech narsani sezmay ovqat yeyapti"
+      }
+     ]
+    },
+    {
+     "tag": "Bayram",
+     "q": "{ism} bayram dasturxonidan birinchi nimaga qo'l uzatadi?",
+     "a": [
+      {
+       "e": "🥗",
+       "t": "Olivye salatiga"
+      },
+      {
+       "e": "🍖",
+       "t": "Go'shtli taomga"
+      },
+      {
+       "e": "🍰",
+       "t": "To'g'ri shirinlikka"
+      },
+      {
+       "e": "🍊",
+       "t": "Mandaringa"
+      }
+     ]
+    },
+    {
+     "tag": "Bayram",
+     "q": "Archa bezashda {ism} qanday ishtirok etadi?",
+     "a": [
+      {
+       "e": "⭐",
+       "t": "Faqat yulduzni o'zi qo'yadi"
+      },
+      {
+       "e": "🎄",
+       "t": "Hammasini o'zi bezaydi"
+      },
+      {
+       "e": "🛋",
+       "t": "Divandan maslahat beradi"
+      },
+      {
+       "e": "📦",
+       "t": "O'yinchoqlarni qutidan chiqaradi, xolos"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "Agar {ism} lotereyada 100 mln so'm yutsa, birinchi nima qiladi?",
+     "a": [
+      {
+       "e": "🚗",
+       "t": "Mashina oladi"
+      },
+      {
+       "e": "✈️",
+       "t": "Sayohatga ketadi"
+      },
+      {
+       "e": "🤫",
+       "t": "Hech kimga aytmaydi"
+      },
+      {
+       "e": "🎉",
+       "t": "Hammani to'yga chaqiradi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "To'yda {ism} qaysi rolda bo'ladi?",
+     "a": [
+      {
+       "e": "💃",
+       "t": "Raqs maydonining yulduzi"
+      },
+      {
+       "e": "🍽",
+       "t": "Dasturxon qo'riqchisi"
+      },
+      {
+       "e": "📸",
+       "t": "Hammani suratga oladi"
+      },
+      {
+       "e": "🚪",
+       "t": "Birinchi bo'lib uyga ketadi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "Qaysi gap {ism}ning jahlini darrov chiqaradi?",
+     "a": [
+      {
+       "e": "⏰",
+       "t": "«5 daqiqada chiqaman»"
+      },
+      {
+       "e": "📺",
+       "t": "«Serialning oxirini aytaymi?»"
+      },
+      {
+       "e": "🍽",
+       "t": "«Ovqat qolmadi»"
+      },
+      {
+       "e": "📶",
+       "t": "«Internet yo'q»"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism}ga supersila berilsa, qaysini tanlaydi?",
+     "a": [
+      {
+       "e": "👻",
+       "t": "Ko'rinmas bo'lish"
+      },
+      {
+       "e": "⏸",
+       "t": "Vaqtni to'xtatish"
+      },
+      {
+       "e": "🕊",
+       "t": "Uchish"
+      },
+      {
+       "e": "🧠",
+       "t": "Fikrni o'qish"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "Do'stlar orasida {ism} kim?",
+     "a": [
+      {
+       "e": "😂",
+       "t": "Hammani kuldiradigan"
+      },
+      {
+       "e": "🧭",
+       "t": "Hamma ishni tashkil qiladigan"
+      },
+      {
+       "e": "🤝",
+       "t": "Sirlarni saqlaydigan"
+      },
+      {
+       "e": "🍕",
+       "t": "Doim och yuradigan"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} kechikib qolsa, qanday bahona aytadi?",
+     "a": [
+      {
+       "e": "🚕",
+       "t": "«Taksi kelmadi»"
+      },
+      {
+       "e": "🚧",
+       "t": "«Tiqilinch edi»"
+      },
+      {
+       "e": "😴",
+       "t": "«Budilnik chalmadi»"
+      },
+      {
+       "e": "🙃",
+       "t": "Bahona ham aytmaydi, jilmayadi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "Guruh chatida {ism} odatda nima qiladi?",
+     "a": [
+      {
+       "e": "📝",
+       "t": "Uzun-uzun xabar yozadi"
+      },
+      {
+       "e": "😂",
+       "t": "Faqat stiker tashlaydi"
+      },
+      {
+       "e": "👀",
+       "t": "O'qiydi, javob bermaydi"
+      },
+      {
+       "e": "🎙",
+       "t": "Ovozli xabar yuboradi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} pul qarz bersa...",
+     "a": [
+      {
+       "e": "📒",
+       "t": "Daftarga yozib qo'yadi"
+      },
+      {
+       "e": "🤷",
+       "t": "Unutib yuboradi"
+      },
+      {
+       "e": "😅",
+       "t": "Ertasiga eslatadi"
+      },
+      {
+       "e": "🎁",
+       "t": "«Qaytarma» deydi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} tushkunlikka tushsa, nima uni ko'nglini ko'taradi?",
+     "a": [
+      {
+       "e": "🍔",
+       "t": "Mazali ovqat"
+      },
+      {
+       "e": "🎶",
+       "t": "Sevimli qo'shiq"
+      },
+      {
+       "e": "🛌",
+       "t": "Yaxshilab uxlash"
+      },
+      {
+       "e": "🗣",
+       "t": "Do'st bilan gaplashish"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism}ning eng katta qo'rquvi qaysi?",
+     "a": [
+      {
+       "e": "🕷",
+       "t": "O'rgimchak"
+      },
+      {
+       "e": "🔋",
+       "t": "Telefon zaryadi tugashi"
+      },
+      {
+       "e": "🏢",
+       "t": "Balandlik"
+      },
+      {
+       "e": "🎤",
+       "t": "Ko'pchilik oldida gapirish"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "Agar {ism} kitob qahramoni bo'lsa, qaysi janrda bo'ladi?",
+     "a": [
+      {
+       "e": "🕵️",
+       "t": "Detektiv"
+      },
+      {
+       "e": "😂",
+       "t": "Komediya"
+      },
+      {
+       "e": "💘",
+       "t": "Romantika"
+      },
+      {
+       "e": "🧙",
+       "t": "Sarguzasht"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism}ning telefonida eng ko'p qaysi ilova ochiq turadi?",
+     "a": [
+      {
+       "e": "✈️",
+       "t": "Telegram"
+      },
+      {
+       "e": "📸",
+       "t": "Instagram"
+      },
+      {
+       "e": "🎬",
+       "t": "YouTube"
+      },
+      {
+       "e": "🎮",
+       "t": "O'yin"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} uyqudan turib birinchi nima qiladi?",
+     "a": [
+      {
+       "e": "📱",
+       "t": "Telefonni tekshiradi"
+      },
+      {
+       "e": "☕️",
+       "t": "Choy yoki kofe"
+      },
+      {
+       "e": "🚿",
+       "t": "Yuvinadi"
+      },
+      {
+       "e": "😴",
+       "t": "Yana 5 daqiqa uxlaydi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} qaysi choyni yoqtiradi?",
+     "a": [
+      {
+       "e": "🍵",
+       "t": "Ko'k choy"
+      },
+      {
+       "e": "🫖",
+       "t": "Qora choy, limon bilan"
+      },
+      {
+       "e": "☕️",
+       "t": "Choy emas, kofe"
+      },
+      {
+       "e": "🥤",
+       "t": "Hech qaysi, gazli suv"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} kechki ovqatga qaysi taomni tanlaydi?",
+     "a": [
+      {
+       "e": "🍚",
+       "t": "Palov"
+      },
+      {
+       "e": "🥟",
+       "t": "Manti"
+      },
+      {
+       "e": "🍕",
+       "t": "Pitsa"
+      },
+      {
+       "e": "🍜",
+       "t": "Lag'mon"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "Dam olish kunini {ism} qanday o'tkazadi?",
+     "a": [
+      {
+       "e": "🛋",
+       "t": "Uyda serial"
+      },
+      {
+       "e": "🏞",
+       "t": "Tabiatda"
+      },
+      {
+       "e": "🛍",
+       "t": "Bozor yoki savdo markazida"
+      },
+      {
+       "e": "💼",
+       "t": "Baribir ishlaydi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} qaysi fasl odami?",
+     "a": [
+      {
+       "e": "❄️",
+       "t": "Qish"
+      },
+      {
+       "e": "🌸",
+       "t": "Bahor"
+      },
+      {
+       "e": "☀️",
+       "t": "Yoz"
+      },
+      {
+       "e": "🍂",
+       "t": "Kuz"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism}ning sumkasi yoki cho'ntagida doim nima bo'ladi?",
+     "a": [
+      {
+       "e": "🔌",
+       "t": "Zaryadlovchi"
+      },
+      {
+       "e": "🍬",
+       "t": "Konfet"
+      },
+      {
+       "e": "🧴",
+       "t": "Krem yoki atir"
+      },
+      {
+       "e": "🧾",
+       "t": "Keraksiz cheklar"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} filmni qanday tomosha qiladi?",
+     "a": [
+      {
+       "e": "🍿",
+       "t": "Popkorn bilan, jim"
+      },
+      {
+       "e": "🗣",
+       "t": "Har sahnani izohlab"
+      },
+      {
+       "e": "😴",
+       "t": "Yarmida uxlab qoladi"
+      },
+      {
+       "e": "⏩",
+       "t": "Tezlatib ko'radi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} qanchalik tez xabarga javob beradi?",
+     "a": [
+      {
+       "e": "⚡️",
+       "t": "Darhol"
+      },
+      {
+       "e": "⏳",
+       "t": "Bir soatda"
+      },
+      {
+       "e": "📅",
+       "t": "Ertasiga"
+      },
+      {
+       "e": "👻",
+       "t": "Umuman javob bermaydi"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} bilan birinchi tanishganingizda u qanday taassurot qoldirgan?",
+     "a": [
+      {
+       "e": "😎",
+       "t": "Jiddiy ko'ringan"
+      },
+      {
+       "e": "😂",
+       "t": "Darhol kuldirgan"
+      },
+      {
+       "e": "🤐",
+       "t": "Juda kamgap edi"
+      },
+      {
+       "e": "🤝",
+       "t": "Darhol do'stlashib ketganmiz"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} bolaligida kim bo'lishni orzu qilgan?",
+     "a": [
+      {
+       "e": "👨‍🚀",
+       "t": "Kosmonavt"
+      },
+      {
+       "e": "⚽️",
+       "t": "Futbolchi"
+      },
+      {
+       "e": "👩‍⚕️",
+       "t": "Shifokor"
+      },
+      {
+       "e": "🎤",
+       "t": "Xonanda"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism}ning eng sevimli multfilmi qaysi?",
+     "a": [
+      {
+       "e": "🐺",
+       "t": "«Nu, pogodi!»"
+      },
+      {
+       "e": "🐭",
+       "t": "«Tom va Jerri»"
+      },
+      {
+       "e": "🦁",
+       "t": "«Sher qirol»"
+      },
+      {
+       "e": "🚗",
+       "t": "«Tachkalar»"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} maktabda qanday o'quvchi bo'lgan?",
+     "a": [
+      {
+       "e": "📚",
+       "t": "A'lochi"
+      },
+      {
+       "e": "🎭",
+       "t": "Sinfning artisti"
+      },
+      {
+       "e": "🪑",
+       "t": "Oxirgi partada"
+      },
+      {
+       "e": "⚽️",
+       "t": "Faqat sport bilan"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} qaysi shaharga sayohat qilishni orzu qiladi?",
+     "a": [
+      {
+       "e": "🗼",
+       "t": "Parij"
+      },
+      {
+       "e": "🏙",
+       "t": "Dubay"
+      },
+      {
+       "e": "🕌",
+       "t": "Istanbul"
+      },
+      {
+       "e": "🗻",
+       "t": "Tokio"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} bir so'z bilan o'zini qanday ta'riflaydi?",
+     "a": [
+      {
+       "e": "✨",
+       "t": "Qiziqarli"
+      },
+      {
+       "e": "🧠",
+       "t": "Aqlli"
+      },
+      {
+       "e": "❤️",
+       "t": "Mehribon"
+      },
+      {
+       "e": "😌",
+       "t": "Sokin"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "sevgilim",
+   "title": "Sevgilim",
+   "questions": [
+    {
+     "tag": "Yurak",
+     "q": "{ism}ning sevgi tili qaysi?",
+     "a": [
+      {
+       "e": "🎁",
+       "t": "Sovg'alar"
+      },
+      {
+       "e": "⏳",
+       "t": "Birga vaqt"
+      },
+      {
+       "e": "💬",
+       "t": "Shirin so'zlar"
+      },
+      {
+       "e": "🤲",
+       "t": "G'amxo'rlik"
+      }
+     ]
+    },
+    {
+     "tag": "Yurak",
+     "q": "Urishib qolsangiz, {ism} birinchi bo'lib nima qiladi?",
+     "a": [
+      {
+       "e": "📱",
+       "t": "Stiker yuboradi"
+      },
+      {
+       "e": "🍫",
+       "t": "Shirinlik olib keladi"
+      },
+      {
+       "e": "🤐",
+       "t": "Jim yuradi, kutadi"
+      },
+      {
+       "e": "🤗",
+       "t": "Darhol quchoqlaydi"
+      }
+     ]
+    },
+    {
+     "tag": "Yurak",
+     "q": "{ism} uchun ideal uchrashuv qanday?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Shinam kafe"
+      },
+      {
+       "e": "🎬",
+       "t": "Kino"
+      },
+      {
+       "e": "🌃",
+       "t": "Kechki sayr"
+      },
+      {
+       "e": "🏠",
+       "t": "Uyda film va choy"
+      }
+     ]
+    },
+    {
+     "tag": "Yurak",
+     "q": "{ism} sizga qanday nom bilan murojaat qiladi?",
+     "a": [
+      {
+       "e": "💖",
+       "t": "Jonim"
+      },
+      {
+       "e": "🌙",
+       "t": "Oyim / Asalim"
+      },
+      {
+       "e": "😄",
+       "t": "Kulgili laqab bilan"
+      },
+      {
+       "e": "🙂",
+       "t": "Oddiy ismingiz bilan"
+      }
+     ]
+    },
+    {
+     "tag": "Yurak",
+     "q": "{ism} sizni birinchi marta ko'rganida nimaga e'tibor bergan?",
+     "a": [
+      {
+       "e": "👀",
+       "t": "Ko'zlaringizga"
+      },
+      {
+       "e": "😊",
+       "t": "Tabassumingizga"
+      },
+      {
+       "e": "🗣",
+       "t": "Gapirishingizga"
+      },
+      {
+       "e": "👗",
+       "t": "Kiyinishingizga"
+      }
+     ]
+    },
+    {
+     "tag": "Yurak",
+     "q": "{ism}ning yuragiga eng tez yo'l qaysi?",
+     "a": [
+      {
+       "e": "🍲",
+       "t": "Mazali ovqat orqali"
+      },
+      {
+       "e": "🎶",
+       "t": "Qo'shiq orqali"
+      },
+      {
+       "e": "💌",
+       "t": "Xat va so'zlar orqali"
+      },
+      {
+       "e": "😂",
+       "t": "Kuldirish orqali"
+      }
+     ]
+    },
+    {
+     "tag": "Yurak",
+     "q": "{ism} sizdan qaysi sovg'ani ko'proq kutadi?",
+     "a": [
+      {
+       "e": "💐",
+       "t": "Gullar"
+      },
+      {
+       "e": "⌚️",
+       "t": "Qimmatbaho buyum"
+      },
+      {
+       "e": "✍️",
+       "t": "Qo'lda yasalgan narsa"
+      },
+      {
+       "e": "✈️",
+       "t": "Birga sayohat"
+      }
+     ]
+    },
+    {
+     "tag": "Yurak",
+     "q": "{ism} rashk qilsa, qanday bilinadi?",
+     "a": [
+      {
+       "e": "🙄",
+       "t": "Ko'zini o'ynatadi"
+      },
+      {
+       "e": "🤐",
+       "t": "Jim bo'lib qoladi"
+      },
+      {
+       "e": "❓",
+       "t": "Ko'p savol beradi"
+      },
+      {
+       "e": "😌",
+       "t": "Umuman rashk qilmaydi"
+      }
+     ]
+    },
+    {
+     "tag": "Yurak",
+     "q": "Sizning qaysi odatingiz {ism}ni kuldiradi?",
+     "a": [
+      {
+       "e": "😴",
+       "t": "Uyqungizdagi gaplar"
+      },
+      {
+       "e": "🍽",
+       "t": "Ovqatlanishingiz"
+      },
+      {
+       "e": "💃",
+       "t": "Raqsingiz"
+      },
+      {
+       "e": "🤔",
+       "t": "O'ylanib qolishingiz"
+      }
+     ]
+    },
+    {
+     "tag": "Yurak",
+     "q": "{ism} uchun eng romantik so'z qaysi?",
+     "a": [
+      {
+       "e": "❤️",
+       "t": "«Seni sevaman»"
+      },
+      {
+       "e": "🌍",
+       "t": "«Sen mening dunyomsan»"
+      },
+      {
+       "e": "🤝",
+       "t": "«Men senga ishonaman»"
+      },
+      {
+       "e": "🍲",
+       "t": "«Ovqat tayyor»"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} kechqurun telefonda siz bilan qancha gaplashadi?",
+     "a": [
+      {
+       "e": "⏱",
+       "t": "5 daqiqa, aniq va lo'nda"
+      },
+      {
+       "e": "🕐",
+       "t": "Bir soatdan ko'p"
+      },
+      {
+       "e": "💬",
+       "t": "Faqat yozishadi"
+      },
+      {
+       "e": "😴",
+       "t": "Gapirib turib uxlab qoladi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} sizga eng ko'p qaysi stikerni yuboradi?",
+     "a": [
+      {
+       "e": "❤️",
+       "t": "Yurakcha"
+      },
+      {
+       "e": "😂",
+       "t": "Kulgi"
+      },
+      {
+       "e": "🐱",
+       "t": "Mushukcha"
+      },
+      {
+       "e": "🌹",
+       "t": "Gul"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "Kino tanlashda {ism} qaysi janrni tanlaydi?",
+     "a": [
+      {
+       "e": "💘",
+       "t": "Romantika"
+      },
+      {
+       "e": "😱",
+       "t": "Qo'rqinchli"
+      },
+      {
+       "e": "😂",
+       "t": "Komediya"
+      },
+      {
+       "e": "💥",
+       "t": "Jangari"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "Restoranda {ism} menyudan nima tanlaydi?",
+     "a": [
+      {
+       "e": "🍕",
+       "t": "Har doim bir xil taom"
+      },
+      {
+       "e": "🆕",
+       "t": "Yangi narsani sinaydi"
+      },
+      {
+       "e": "🍰",
+       "t": "Avval shirinlik"
+      },
+      {
+       "e": "🤷",
+       "t": "«Sen tanla» deydi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} sizni qanchalik tez-tez suratga oladi?",
+     "a": [
+      {
+       "e": "📸",
+       "t": "Doim"
+      },
+      {
+       "e": "🤳",
+       "t": "Faqat selfida"
+      },
+      {
+       "e": "🙈",
+       "t": "Deyarli hech qachon"
+      },
+      {
+       "e": "🎥",
+       "t": "Video oladi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} sayohatga chiqsa, chamadoniga birinchi nima soladi?",
+     "a": [
+      {
+       "e": "👗",
+       "t": "Kiyimlar"
+      },
+      {
+       "e": "🔌",
+       "t": "Zaryadlovchi"
+      },
+      {
+       "e": "🧴",
+       "t": "Kosmetika va atir"
+      },
+      {
+       "e": "📚",
+       "t": "Kitob"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} sizni kutib qolsa, nima qiladi?",
+     "a": [
+      {
+       "e": "📞",
+       "t": "Qayta-qayta qo'ng'iroq qiladi"
+      },
+      {
+       "e": "😌",
+       "t": "Sabr bilan kutadi"
+      },
+      {
+       "e": "😤",
+       "t": "Arazlab ketadi"
+      },
+      {
+       "e": "🍦",
+       "t": "Muzqaymoq olib turadi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "Siz kasal bo'lsangiz, {ism} nima qiladi?",
+     "a": [
+      {
+       "e": "🍲",
+       "t": "Sho'rva pishiradi"
+      },
+      {
+       "e": "💊",
+       "t": "Dorixonaga yuguradi"
+      },
+      {
+       "e": "📞",
+       "t": "Har soatda qo'ng'iroq qiladi"
+      },
+      {
+       "e": "🛌",
+       "t": "Yoningizda o'tiradi"
+      }
+     ]
+    },
+    {
+     "tag": "Kelajak",
+     "q": "{ism} kelajakda qayerda yashashni orzu qiladi?",
+     "a": [
+      {
+       "e": "🏡",
+       "t": "Hovlili uyda"
+      },
+      {
+       "e": "🏙",
+       "t": "Shahar markazida"
+      },
+      {
+       "e": "🌊",
+       "t": "Dengiz bo'yida"
+      },
+      {
+       "e": "⛰",
+       "t": "Tog'da"
+      }
+     ]
+    },
+    {
+     "tag": "Kelajak",
+     "q": "{ism} siz bilan qayerga sayohat qilishni xohlaydi?",
+     "a": [
+      {
+       "e": "🏝",
+       "t": "Maldiv orollariga"
+      },
+      {
+       "e": "🗼",
+       "t": "Parijga"
+      },
+      {
+       "e": "🏔",
+       "t": "Chimgon tog'lariga"
+      },
+      {
+       "e": "🕌",
+       "t": "Samarqandga"
+      }
+     ]
+    },
+    {
+     "tag": "Kelajak",
+     "q": "{ism} to'yni qanday tasavvur qiladi?",
+     "a": [
+      {
+       "e": "🎉",
+       "t": "Katta, 500 kishilik"
+      },
+      {
+       "e": "🌿",
+       "t": "Kichik va shinam"
+      },
+      {
+       "e": "✈️",
+       "t": "Sayohat bilan"
+      },
+      {
+       "e": "🤫",
+       "t": "Hali o'ylamagan"
+      }
+     ]
+    },
+    {
+     "tag": "Kelajak",
+     "q": "{ism}ning eng katta orzusi qaysi?",
+     "a": [
+      {
+       "e": "🌍",
+       "t": "Dunyoni aylanish"
+      },
+      {
+       "e": "🏠",
+       "t": "O'z uyi"
+      },
+      {
+       "e": "💼",
+       "t": "O'z biznesi"
+      },
+      {
+       "e": "👨‍👩‍👧",
+       "t": "Katta oila"
+      }
+     ]
+    },
+    {
+     "tag": "Kelajak",
+     "q": "{ism} birinchi farzandga qanday ism qo'yishni xohlaydi?",
+     "a": [
+      {
+       "e": "📜",
+       "t": "Qadimiy ism"
+      },
+      {
+       "e": "✨",
+       "t": "Zamonaviy ism"
+      },
+      {
+       "e": "👴",
+       "t": "Bobosi yoki buvisining ismi"
+      },
+      {
+       "e": "🤔",
+       "t": "Hali sir"
+      }
+     ]
+    },
+    {
+     "tag": "Kelajak",
+     "q": "10 yildan keyin {ism} o'zini qayerda ko'radi?",
+     "a": [
+      {
+       "e": "💼",
+       "t": "Katta lavozimda"
+      },
+      {
+       "e": "🏡",
+       "t": "Uy-ro'zg'or bilan"
+      },
+      {
+       "e": "✈️",
+       "t": "Chet elda"
+      },
+      {
+       "e": "🎨",
+       "t": "Sevimli ishida"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} bilan birinchi suhbatingiz qayerda bo'lgan?",
+     "a": [
+      {
+       "e": "💬",
+       "t": "Telegramda"
+      },
+      {
+       "e": "🏫",
+       "t": "O'qishda"
+      },
+      {
+       "e": "☕️",
+       "t": "Kafeda"
+      },
+      {
+       "e": "👥",
+       "t": "Do'stlar orqali"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} siz bilan bog'liq qaysi kunni eng ko'p eslaydi?",
+     "a": [
+      {
+       "e": "🎂",
+       "t": "Tug'ilgan kuningizni"
+      },
+      {
+       "e": "🌧",
+       "t": "Yomg'irdagi sayrni"
+      },
+      {
+       "e": "🎁",
+       "t": "Birinchi sovg'ani"
+      },
+      {
+       "e": "😂",
+       "t": "Kulgili bir voqeani"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} sizga birinchi sovg'a sifatida nima bergan?",
+     "a": [
+      {
+       "e": "💐",
+       "t": "Gul"
+      },
+      {
+       "e": "🍫",
+       "t": "Shokolad"
+      },
+      {
+       "e": "🧸",
+       "t": "O'yinchoq"
+      },
+      {
+       "e": "✉️",
+       "t": "Xat yoki yozuv"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism}ning sevimli qo'shig'i qaysi janrda?",
+     "a": [
+      {
+       "e": "🎻",
+       "t": "O'zbek estradasi"
+      },
+      {
+       "e": "🎸",
+       "t": "Rok"
+      },
+      {
+       "e": "🎧",
+       "t": "Chet el popi"
+      },
+      {
+       "e": "🎼",
+       "t": "Mumtoz musiqa"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} yig'lab yuborishi mumkin bo'lgan film qaysi?",
+     "a": [
+      {
+       "e": "🚢",
+       "t": "«Titanik»"
+      },
+      {
+       "e": "🐕",
+       "t": "«Xatiko»"
+      },
+      {
+       "e": "🎈",
+       "t": "«Yuqoriga»"
+      },
+      {
+       "e": "😎",
+       "t": "U kinoda yig'lamaydi"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "Siz haqingizda {ism} do'stlariga birinchi nima degan?",
+     "a": [
+      {
+       "e": "😊",
+       "t": "«Juda mehribon»"
+      },
+      {
+       "e": "😂",
+       "t": "«Juda kulgili»"
+      },
+      {
+       "e": "🧠",
+       "t": "«Juda aqlli»"
+      },
+      {
+       "e": "🤫",
+       "t": "Hech kimga aytmagan"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "oila",
+   "title": "Oila",
+   "questions": [
+    {
+     "tag": "Uy",
+     "q": "Uyda televizor pulti kimning qo'lida turadi?",
+     "a": [
+      {
+       "e": "👨",
+       "t": "Dadamning"
+      },
+      {
+       "e": "👩",
+       "t": "Oyimning"
+      },
+      {
+       "e": "🧒",
+       "t": "Ukamning"
+      },
+      {
+       "e": "📱",
+       "t": "Hech kim ko'rmaydi, hamma telefonda"
+      }
+     ]
+    },
+    {
+     "tag": "Uy",
+     "q": "{ism} uyda qaysi ishni hech qachon qilmaydi?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Idish yuvish"
+      },
+      {
+       "e": "🧹",
+       "t": "Supurish"
+      },
+      {
+       "e": "🧺",
+       "t": "Kir yoyish"
+      },
+      {
+       "e": "🛒",
+       "t": "Bozorga borish"
+      }
+     ]
+    },
+    {
+     "tag": "Uy",
+     "q": "Dasturxonda {ism} qaysi taomga birinchi qo'l uzatadi?",
+     "a": [
+      {
+       "e": "🍞",
+       "t": "Non"
+      },
+      {
+       "e": "🥗",
+       "t": "Salat"
+      },
+      {
+       "e": "🍖",
+       "t": "Go'sht"
+      },
+      {
+       "e": "🍬",
+       "t": "Shirinlik"
+      }
+     ]
+    },
+    {
+     "tag": "Uy",
+     "q": "{ism} uyda eng ko'p qayerda o'tiradi?",
+     "a": [
+      {
+       "e": "🛋",
+       "t": "Divanda"
+      },
+      {
+       "e": "🍳",
+       "t": "Oshxonada"
+      },
+      {
+       "e": "🛏",
+       "t": "O'z xonasida"
+      },
+      {
+       "e": "🌿",
+       "t": "Hovlida"
+      }
+     ]
+    },
+    {
+     "tag": "Uy",
+     "q": "Mehmon kelsa, {ism} nima qiladi?",
+     "a": [
+      {
+       "e": "🫖",
+       "t": "Darhol choy qo'yadi"
+      },
+      {
+       "e": "🏃",
+       "t": "Xonasiga qochadi"
+      },
+      {
+       "e": "🗣",
+       "t": "Hammani gapga soladi"
+      },
+      {
+       "e": "🍬",
+       "t": "Shirinliklarni yashiradi"
+      }
+     ]
+    },
+    {
+     "tag": "Uy",
+     "q": "Oyim «Bozorga borib kel» desa, {ism} nima deydi?",
+     "a": [
+      {
+       "e": "🏃",
+       "t": "«Hozir!»"
+      },
+      {
+       "e": "📋",
+       "t": "«Ro'yxat yozib bering»"
+      },
+      {
+       "e": "😩",
+       "t": "«Nega har doim men?»"
+      },
+      {
+       "e": "😴",
+       "t": "Uxlayotgandek o'zini ko'rsatadi"
+      }
+     ]
+    },
+    {
+     "tag": "Uy",
+     "q": "{ism} qaysi uy hayvonini xohlaydi?",
+     "a": [
+      {
+       "e": "🐱",
+       "t": "Mushuk"
+      },
+      {
+       "e": "🐶",
+       "t": "It"
+      },
+      {
+       "e": "🐦",
+       "t": "To'tiqush"
+      },
+      {
+       "e": "🐠",
+       "t": "Baliq"
+      }
+     ]
+    },
+    {
+     "tag": "Uy",
+     "q": "Oilaviy suratda {ism} doim qanday chiqadi?",
+     "a": [
+      {
+       "e": "😁",
+       "t": "Keng jilmayib"
+      },
+      {
+       "e": "😑",
+       "t": "Jiddiy"
+      },
+      {
+       "e": "🙈",
+       "t": "Ko'zini yumib"
+      },
+      {
+       "e": "🤪",
+       "t": "Qiliq qilib"
+      }
+     ]
+    },
+    {
+     "tag": "Uy",
+     "q": "Oilaviy safarda {ism} nima qiladi?",
+     "a": [
+      {
+       "e": "🗺",
+       "t": "Yo'l ko'rsatadi"
+      },
+      {
+       "e": "😴",
+       "t": "Mashinada uxlaydi"
+      },
+      {
+       "e": "🍪",
+       "t": "Gazaklarni yeb tugatadi"
+      },
+      {
+       "e": "🎶",
+       "t": "Musiqa qo'yib beradi"
+      }
+     ]
+    },
+    {
+     "tag": "Bolalik",
+     "q": "{ism} bolaligida qanday bola bo'lgan?",
+     "a": [
+      {
+       "e": "😇",
+       "t": "Juda tinch"
+      },
+      {
+       "e": "🌪",
+       "t": "Juda sho'x"
+      },
+      {
+       "e": "📚",
+       "t": "Kitobxon"
+      },
+      {
+       "e": "😭",
+       "t": "Yig'loqi"
+      }
+     ]
+    },
+    {
+     "tag": "Bolalik",
+     "q": "{ism}ning bolalikdagi sevimli o'yini qaysi?",
+     "a": [
+      {
+       "e": "⚽️",
+       "t": "Futbol"
+      },
+      {
+       "e": "🙈",
+       "t": "Bekinmachoq"
+      },
+      {
+       "e": "🏁",
+       "t": "Lanka"
+      },
+      {
+       "e": "🎮",
+       "t": "Kompyuter o'yini"
+      }
+     ]
+    },
+    {
+     "tag": "Bolalik",
+     "q": "{ism} bolaligida qaysi ovqatni yemas edi?",
+     "a": [
+      {
+       "e": "🥕",
+       "t": "Sabzi"
+      },
+      {
+       "e": "🧅",
+       "t": "Piyoz"
+      },
+      {
+       "e": "🥛",
+       "t": "Sut mahsulotlari"
+      },
+      {
+       "e": "🍲",
+       "t": "Sho'rva"
+      }
+     ]
+    },
+    {
+     "tag": "Bolalik",
+     "q": "{ism} maktabdan qanday baho olib kelardi?",
+     "a": [
+      {
+       "e": "5️⃣",
+       "t": "Faqat «5»"
+      },
+      {
+       "e": "4️⃣",
+       "t": "«4» va «5»"
+      },
+      {
+       "e": "🎲",
+       "t": "Har xil"
+      },
+      {
+       "e": "🙊",
+       "t": "Kundaligini ko'rsatmasdi"
+      }
+     ]
+    },
+    {
+     "tag": "Bolalik",
+     "q": "{ism} bolaligida nimadan qo'rqardi?",
+     "a": [
+      {
+       "e": "🌑",
+       "t": "Qorong'idan"
+      },
+      {
+       "e": "💉",
+       "t": "Ukoldan"
+      },
+      {
+       "e": "🐕",
+       "t": "Itdan"
+      },
+      {
+       "e": "👻",
+       "t": "Hech narsadan"
+      }
+     ]
+    },
+    {
+     "tag": "Bolalik",
+     "q": "{ism}ning birinchi so'zi nima bo'lgan?",
+     "a": [
+      {
+       "e": "👩",
+       "t": "«Oyi»"
+      },
+      {
+       "e": "👨",
+       "t": "«Dada»"
+      },
+      {
+       "e": "🍞",
+       "t": "«Non»"
+      },
+      {
+       "e": "🐈",
+       "t": "«Mushuk»"
+      }
+     ]
+    },
+    {
+     "tag": "Bolalik",
+     "q": "Bolaligida {ism} katta bo'lsa kim bo'lmoqchi edi?",
+     "a": [
+      {
+       "e": "👮",
+       "t": "Militsioner"
+      },
+      {
+       "e": "👩‍🏫",
+       "t": "O'qituvchi"
+      },
+      {
+       "e": "👨‍⚕️",
+       "t": "Shifokor"
+      },
+      {
+       "e": "🚀",
+       "t": "Kosmonavt"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} jahli chiqsa nima qiladi?",
+     "a": [
+      {
+       "e": "🚪",
+       "t": "Xonasiga kirib ketadi"
+      },
+      {
+       "e": "🗣",
+       "t": "Baland ovozda gapiradi"
+      },
+      {
+       "e": "🤐",
+       "t": "Jim bo'lib qoladi"
+      },
+      {
+       "e": "🍫",
+       "t": "Shirinlik yeydi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} oilada kimga ko'proq o'xshaydi?",
+     "a": [
+      {
+       "e": "👨",
+       "t": "Dadasiga"
+      },
+      {
+       "e": "👩",
+       "t": "Oyisiga"
+      },
+      {
+       "e": "👵",
+       "t": "Buvisiga"
+      },
+      {
+       "e": "🤷",
+       "t": "Hech kimga, o'zi alohida"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism}ning eng kuchli tomoni qaysi?",
+     "a": [
+      {
+       "e": "❤️",
+       "t": "Mehribonlik"
+      },
+      {
+       "e": "🧠",
+       "t": "Aqli"
+      },
+      {
+       "e": "💪",
+       "t": "Mehnatkashlik"
+      },
+      {
+       "e": "😂",
+       "t": "Hazilkashlik"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} qaysi narsaga ko'p pul sarflaydi?",
+     "a": [
+      {
+       "e": "👕",
+       "t": "Kiyim"
+      },
+      {
+       "e": "🍔",
+       "t": "Ovqat"
+      },
+      {
+       "e": "📱",
+       "t": "Texnika"
+      },
+      {
+       "e": "🎁",
+       "t": "Boshqalarga sovg'a"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} tug'ilgan kunida nimani xohlaydi?",
+     "a": [
+      {
+       "e": "🎂",
+       "t": "Katta to'y"
+      },
+      {
+       "e": "🤫",
+       "t": "Jimgina oilada"
+      },
+      {
+       "e": "🎁",
+       "t": "Sovg'alar"
+      },
+      {
+       "e": "😴",
+       "t": "Shunchaki dam olish"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} kechasi soat nechada uxlaydi?",
+     "a": [
+      {
+       "e": "🌙",
+       "t": "22:00 gacha"
+      },
+      {
+       "e": "🕛",
+       "t": "Yarim tunda"
+      },
+      {
+       "e": "🌌",
+       "t": "Soat 2–3 larda"
+      },
+      {
+       "e": "🌅",
+       "t": "Tong otganda"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} ertalab uyg'otilsa...",
+     "a": [
+      {
+       "e": "😊",
+       "t": "Darhol turadi"
+      },
+      {
+       "e": "😤",
+       "t": "Jahli chiqadi"
+      },
+      {
+       "e": "🙏",
+       "t": "«Yana 5 daqiqa» deydi"
+      },
+      {
+       "e": "🛌",
+       "t": "Eshitmaydi ham"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism}ning sevimli bayrami qaysi?",
+     "a": [
+      {
+       "e": "🎄",
+       "t": "Yangi yil"
+      },
+      {
+       "e": "🌷",
+       "t": "Navro'z"
+      },
+      {
+       "e": "🎂",
+       "t": "Tug'ilgan kuni"
+      },
+      {
+       "e": "🌙",
+       "t": "Hayit"
+      }
+     ]
+    },
+    {
+     "tag": "Ta'm",
+     "q": "{ism}ning eng sevimli taomi qaysi?",
+     "a": [
+      {
+       "e": "🍚",
+       "t": "Palov"
+      },
+      {
+       "e": "🥟",
+       "t": "Chuchvara"
+      },
+      {
+       "e": "🍢",
+       "t": "Shashlik"
+      },
+      {
+       "e": "🥘",
+       "t": "Dimlama"
+      }
+     ]
+    },
+    {
+     "tag": "Ta'm",
+     "q": "{ism} qaysi mevani yaxshi ko'radi?",
+     "a": [
+      {
+       "e": "🍉",
+       "t": "Tarvuz"
+      },
+      {
+       "e": "🍇",
+       "t": "Uzum"
+      },
+      {
+       "e": "🍑",
+       "t": "Shaftoli"
+      },
+      {
+       "e": "🍎",
+       "t": "Olma"
+      }
+     ]
+    },
+    {
+     "tag": "Ta'm",
+     "q": "{ism} choyni qanday ichadi?",
+     "a": [
+      {
+       "e": "🍬",
+       "t": "Shirin"
+      },
+      {
+       "e": "🍋",
+       "t": "Limon bilan"
+      },
+      {
+       "e": "🍵",
+       "t": "Achchiq, qandsiz"
+      },
+      {
+       "e": "🥛",
+       "t": "Sut bilan"
+      }
+     ]
+    },
+    {
+     "tag": "Ta'm",
+     "q": "{ism} oshxonada qanday oshpaz?",
+     "a": [
+      {
+       "e": "👨‍🍳",
+       "t": "Haqiqiy usta"
+      },
+      {
+       "e": "🍳",
+       "t": "Faqat tuxum qovuradi"
+      },
+      {
+       "e": "🔥",
+       "t": "Hammasini kuydiradi"
+      },
+      {
+       "e": "📞",
+       "t": "Yetkazib berishga buyurtma qiladi"
+      }
+     ]
+    },
+    {
+     "tag": "Ta'm",
+     "q": "{ism} qaysi shirinlikka yo'q deya olmaydi?",
+     "a": [
+      {
+       "e": "🍫",
+       "t": "Shokolad"
+      },
+      {
+       "e": "🍰",
+       "t": "Tort"
+      },
+      {
+       "e": "🍦",
+       "t": "Muzqaymoq"
+      },
+      {
+       "e": "🍯",
+       "t": "Holva"
+      }
+     ]
+    },
+    {
+     "tag": "Ta'm",
+     "q": "{ism} qaysi ichimlikni tanlaydi?",
+     "a": [
+      {
+       "e": "🧃",
+       "t": "Sharbat"
+      },
+      {
+       "e": "🥤",
+       "t": "Gazli suv"
+      },
+      {
+       "e": "🥛",
+       "t": "Ayron"
+      },
+      {
+       "e": "💧",
+       "t": "Oddiy suv"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "hamkasblar",
+   "title": "Hamkasblar",
+   "questions": [
+    {
+     "tag": "Ish",
+     "q": "Dushanba ertalab {ism}ning birinchi gapi qanday bo'ladi?",
+     "a": [
+      {
+       "e": "☕️",
+       "t": "«Kofe qani?»"
+      },
+      {
+       "e": "😩",
+       "t": "«Dam olish tez o'tdi»"
+      },
+      {
+       "e": "📋",
+       "t": "«Bugun rejamiz bor»"
+      },
+      {
+       "e": "🤐",
+       "t": "…jim"
+      }
+     ]
+    },
+    {
+     "tag": "Ish",
+     "q": "Majlisda {ism} odatda nima qiladi?",
+     "a": [
+      {
+       "e": "🗣",
+       "t": "Ko'p gapiradi"
+      },
+      {
+       "e": "📝",
+       "t": "Hammasini yozib boradi"
+      },
+      {
+       "e": "📱",
+       "t": "Telefonga qaraydi"
+      },
+      {
+       "e": "😴",
+       "t": "Ko'zini ochib uxlaydi"
+      }
+     ]
+    },
+    {
+     "tag": "Ish",
+     "q": "{ism}ning ish stoli qanday ko'rinadi?",
+     "a": [
+      {
+       "e": "✨",
+       "t": "Ideal tartibda"
+      },
+      {
+       "e": "📚",
+       "t": "Qog'ozlar tog'i"
+      },
+      {
+       "e": "🪴",
+       "t": "Gul va suratlar bilan"
+      },
+      {
+       "e": "🍪",
+       "t": "Pechenye zaxirasi"
+      }
+     ]
+    },
+    {
+     "tag": "Ish",
+     "q": "{ism} ishga qanchalik vaqtida keladi?",
+     "a": [
+      {
+       "e": "⏰",
+       "t": "Hammadan oldin"
+      },
+      {
+       "e": "🕘",
+       "t": "Rosa vaqtida"
+      },
+      {
+       "e": "🏃",
+       "t": "5 daqiqa kechikib"
+      },
+      {
+       "e": "🤷",
+       "t": "Har kuni har xil"
+      }
+     ]
+    },
+    {
+     "tag": "Ish",
+     "q": "Tushlik vaqtida {ism} nima qiladi?",
+     "a": [
+      {
+       "e": "🍱",
+       "t": "Uydan olib kelganini yeydi"
+      },
+      {
+       "e": "🍔",
+       "t": "Hammani kafega boshlaydi"
+      },
+      {
+       "e": "💻",
+       "t": "Ishlashda davom etadi"
+      },
+      {
+       "e": "🛋",
+       "t": "Uxlab oladi"
+      }
+     ]
+    },
+    {
+     "tag": "Ish",
+     "q": "{ism} qaysi xabarga darrov javob beradi?",
+     "a": [
+      {
+       "e": "💰",
+       "t": "«Oylik tushdi»"
+      },
+      {
+       "e": "🍰",
+       "t": "«Tort bor»"
+      },
+      {
+       "e": "📢",
+       "t": "«Majlis bekor»"
+      },
+      {
+       "e": "🎉",
+       "t": "«Bugun erta ketamiz»"
+      }
+     ]
+    },
+    {
+     "tag": "Ish",
+     "q": "{ism} deadline'ga qanday tayyorlanadi?",
+     "a": [
+      {
+       "e": "📅",
+       "t": "Bir hafta oldin tugatadi"
+      },
+      {
+       "e": "🔥",
+       "t": "Oxirgi kechada"
+      },
+      {
+       "e": "⏳",
+       "t": "Muddatni uzaytirishni so'raydi"
+      },
+      {
+       "e": "🧘",
+       "t": "Xotirjam, ulguradi"
+      }
+     ]
+    },
+    {
+     "tag": "Ish",
+     "q": "{ism} hamkasblar orasida kim?",
+     "a": [
+      {
+       "e": "🧠",
+       "t": "Hamma narsani biladigan"
+      },
+      {
+       "e": "😂",
+       "t": "Kayfiyat beradigan"
+      },
+      {
+       "e": "🤝",
+       "t": "Doim yordamga keladigan"
+      },
+      {
+       "e": "🤫",
+       "t": "Hamma sirdan xabardor"
+      }
+     ]
+    },
+    {
+     "tag": "Ish",
+     "q": "{ism}ning sevimli ish iborasi qaysi?",
+     "a": [
+      {
+       "e": "📌",
+       "t": "«Keling, aniqlashtiraylik»"
+      },
+      {
+       "e": "👍",
+       "t": "«Bo'ldi, qilamiz»"
+      },
+      {
+       "e": "🤔",
+       "t": "«Bir o'ylab ko'ray»"
+      },
+      {
+       "e": "⏰",
+       "t": "«Ertaga hal qilamiz»"
+      }
+     ]
+    },
+    {
+     "tag": "Ish",
+     "q": "{ism} ish kompyuterida nechta tab ochiq turadi?",
+     "a": [
+      {
+       "e": "1️⃣",
+       "t": "Bitta-ikkita"
+      },
+      {
+       "e": "🔟",
+       "t": "O'ntacha"
+      },
+      {
+       "e": "💯",
+       "t": "Yuzdan ortiq"
+      },
+      {
+       "e": "🖥",
+       "t": "Ikki monitor ham to'la"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} stress paytida nima qiladi?",
+     "a": [
+      {
+       "e": "☕️",
+       "t": "Yana bitta kofe"
+      },
+      {
+       "e": "🚶",
+       "t": "Koridorda yuradi"
+      },
+      {
+       "e": "🎧",
+       "t": "Quloqchin taqib oladi"
+      },
+      {
+       "e": "🍫",
+       "t": "Shirinlik yeydi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} korporativda nima bilan ajralib turadi?",
+     "a": [
+      {
+       "e": "🎤",
+       "t": "Mikrofonni qo'ldan bermaydi"
+      },
+      {
+       "e": "💃",
+       "t": "Raqsga birinchi tushadi"
+      },
+      {
+       "e": "📸",
+       "t": "Hammani suratga oladi"
+      },
+      {
+       "e": "🏃",
+       "t": "Birinchi bo'lib ketadi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} ta'tilni qanday o'tkazadi?",
+     "a": [
+      {
+       "e": "✈️",
+       "t": "Chet elda"
+      },
+      {
+       "e": "🏖",
+       "t": "Dengizda"
+      },
+      {
+       "e": "🏡",
+       "t": "Uyda, telefonni o'chirib"
+      },
+      {
+       "e": "💼",
+       "t": "Ta'tilda ham ishlaydi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} boshliq bo'lsa, birinchi nima qiladi?",
+     "a": [
+      {
+       "e": "🏠",
+       "t": "Masofaviy ishga ruxsat"
+      },
+      {
+       "e": "🍕",
+       "t": "Har juma pitsa"
+      },
+      {
+       "e": "⏰",
+       "t": "Ish kunini qisqartiradi"
+      },
+      {
+       "e": "📈",
+       "t": "Hammaga yangi reja beradi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism}ning ish sumkasida doim nima bo'ladi?",
+     "a": [
+      {
+       "e": "💻",
+       "t": "Noutbuk"
+      },
+      {
+       "e": "🔌",
+       "t": "Zaryadlovchi"
+      },
+      {
+       "e": "📒",
+       "t": "Bloknot"
+      },
+      {
+       "e": "🍎",
+       "t": "Gazak"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} qaysi kasbni tanlashi mumkin edi?",
+     "a": [
+      {
+       "e": "🎨",
+       "t": "Rassom"
+      },
+      {
+       "e": "🍳",
+       "t": "Oshpaz"
+      },
+      {
+       "e": "🎤",
+       "t": "Boshlovchi"
+      },
+      {
+       "e": "✈️",
+       "t": "Uchuvchi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} pul topsa, birinchi nimaga sarflaydi?",
+     "a": [
+      {
+       "e": "📱",
+       "t": "Yangi telefon"
+      },
+      {
+       "e": "✈️",
+       "t": "Sayohat"
+      },
+      {
+       "e": "💰",
+       "t": "Jamg'aradi"
+      },
+      {
+       "e": "🎁",
+       "t": "Oilasiga sovg'a"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} qaysi hayvonga o'xshaydi?",
+     "a": [
+      {
+       "e": "🦉",
+       "t": "Boyqush — aqlli"
+      },
+      {
+       "e": "🐝",
+       "t": "Ari — mehnatkash"
+      },
+      {
+       "e": "🦊",
+       "t": "Tulki — ayyor"
+      },
+      {
+       "e": "🐨",
+       "t": "Koala — sokin"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism}ni ofisda qayerda topish mumkin?",
+     "a": [
+      {
+       "e": "💻",
+       "t": "O'z joyida"
+      },
+      {
+       "e": "☕️",
+       "t": "Oshxonada"
+      },
+      {
+       "e": "🗣",
+       "t": "Boshqa bo'limda gaplashib"
+      },
+      {
+       "e": "🫥",
+       "t": "Hech qayerda, sirli yo'qolgan"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} xatoga yo'l qo'ysa...",
+     "a": [
+      {
+       "e": "🙋",
+       "t": "Darhol tan oladi"
+      },
+      {
+       "e": "🔧",
+       "t": "Jimgina tuzatadi"
+      },
+      {
+       "e": "🤷",
+       "t": "«Kompyuter aybdor» deydi"
+      },
+      {
+       "e": "😂",
+       "t": "Hazilga aylantiradi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} ertalab ishga nima bilan keladi?",
+     "a": [
+      {
+       "e": "🚇",
+       "t": "Metro"
+      },
+      {
+       "e": "🚗",
+       "t": "Mashina"
+      },
+      {
+       "e": "🚕",
+       "t": "Taksi"
+      },
+      {
+       "e": "🚶",
+       "t": "Piyoda"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} qaysi qahvani tanlaydi?",
+     "a": [
+      {
+       "e": "☕️",
+       "t": "Espresso"
+      },
+      {
+       "e": "🥛",
+       "t": "Kapuchino"
+      },
+      {
+       "e": "🍵",
+       "t": "Kofe emas, choy"
+      },
+      {
+       "e": "🧋",
+       "t": "Muzli ichimlik"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} telefonini qanday rejimda saqlaydi?",
+     "a": [
+      {
+       "e": "🔕",
+       "t": "Doim ovozsiz"
+      },
+      {
+       "e": "🔔",
+       "t": "Eng baland ovozda"
+      },
+      {
+       "e": "📳",
+       "t": "Vibratsiyada"
+      },
+      {
+       "e": "🪫",
+       "t": "U doim o'chgan"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} juma kuni kechqurun nima qiladi?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Do'stlar bilan kafe"
+      },
+      {
+       "e": "🛋",
+       "t": "Uyda dam"
+      },
+      {
+       "e": "⚽️",
+       "t": "Sport"
+      },
+      {
+       "e": "💼",
+       "t": "Hali ham ishda"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} yangi yilda o'ziga qanday maqsad qo'yadi?",
+     "a": [
+      {
+       "e": "🏋️",
+       "t": "Sportga yozilish"
+      },
+      {
+       "e": "📚",
+       "t": "Ko'proq kitob o'qish"
+      },
+      {
+       "e": "💰",
+       "t": "Pul jamg'arish"
+      },
+      {
+       "e": "🙅",
+       "t": "Maqsad qo'ymaydi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} qanday musiqa bilan ishlaydi?",
+     "a": [
+      {
+       "e": "🎧",
+       "t": "Lo-fi"
+      },
+      {
+       "e": "🎸",
+       "t": "Rok"
+      },
+      {
+       "e": "🇺🇿",
+       "t": "O'zbek qo'shiqlari"
+      },
+      {
+       "e": "🤫",
+       "t": "Jimjitlikda"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} ofis chatida qanday yozadi?",
+     "a": [
+      {
+       "e": "📝",
+       "t": "Rasmiy va to'liq"
+      },
+      {
+       "e": "😂",
+       "t": "Hazil va stiker bilan"
+      },
+      {
+       "e": "👍",
+       "t": "Faqat «ok» yoki 👍"
+      },
+      {
+       "e": "🎙",
+       "t": "Ovozli xabar bilan"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism}ning eng katta ish yutug'i nima bo'lishi mumkin?",
+     "a": [
+      {
+       "e": "🏆",
+       "t": "Yilning eng yaxshi xodimi"
+      },
+      {
+       "e": "📈",
+       "t": "Katta loyiha"
+      },
+      {
+       "e": "🚀",
+       "t": "O'z biznesi"
+      },
+      {
+       "e": "😴",
+       "t": "Bir hafta kechikmasdan kelish"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} ishdan keyin birinchi nima qiladi?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Ovqatlanadi"
+      },
+      {
+       "e": "🛌",
+       "t": "Uxlaydi"
+      },
+      {
+       "e": "📱",
+       "t": "Telefonda o'tiradi"
+      },
+      {
+       "e": "🏃",
+       "t": "Sportga boradi"
+      }
+     ]
+    },
+    {
+     "tag": "Odatlar",
+     "q": "{ism} qaysi kuni eng xursand bo'ladi?",
+     "a": [
+      {
+       "e": "💰",
+       "t": "Oylik kuni"
+      },
+      {
+       "e": "🎉",
+       "t": "Juma"
+      },
+      {
+       "e": "🎂",
+       "t": "Tug'ilgan kunida"
+      },
+      {
+       "e": "🏖",
+       "t": "Ta'til boshlanganda"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "sinfdoshlar",
+   "title": "Sinfdoshlar",
+   "questions": [
+    {
+     "tag": "Maktab",
+     "q": "{ism} sinfda qaysi partada o'tirgan?",
+     "a": [
+      {
+       "e": "1️⃣",
+       "t": "Birinchi partada"
+      },
+      {
+       "e": "🪟",
+       "t": "Deraza yonida"
+      },
+      {
+       "e": "🔚",
+       "t": "Oxirgi partada"
+      },
+      {
+       "e": "🔄",
+       "t": "Har kuni boshqa joyda"
+      }
+     ]
+    },
+    {
+     "tag": "Maktab",
+     "q": "{ism}ning eng sevimli fani qaysi bo'lgan?",
+     "a": [
+      {
+       "e": "➗",
+       "t": "Matematika"
+      },
+      {
+       "e": "📖",
+       "t": "Adabiyot"
+      },
+      {
+       "e": "⚽️",
+       "t": "Jismoniy tarbiya"
+      },
+      {
+       "e": "🧪",
+       "t": "Kimyo"
+      }
+     ]
+    },
+    {
+     "tag": "Maktab",
+     "q": "{ism} uy vazifasini qanday qilardi?",
+     "a": [
+      {
+       "e": "📚",
+       "t": "Doim o'zi qilardi"
+      },
+      {
+       "e": "📋",
+       "t": "Ertalab ko'chirib olardi"
+      },
+      {
+       "e": "🤷",
+       "t": "Umuman qilmasdi"
+      },
+      {
+       "e": "🧠",
+       "t": "Darsda yozib ulgurardi"
+      }
+     ]
+    },
+    {
+     "tag": "Maktab",
+     "q": "{ism} qaysi o'qituvchidan ko'proq qo'rqardi?",
+     "a": [
+      {
+       "e": "➗",
+       "t": "Matematika o'qituvchisidan"
+      },
+      {
+       "e": "🏫",
+       "t": "Direktordan"
+      },
+      {
+       "e": "📚",
+       "t": "Sinf rahbaridan"
+      },
+      {
+       "e": "😎",
+       "t": "Hech kimdan"
+      }
+     ]
+    },
+    {
+     "tag": "Maktab",
+     "q": "{ism} tanaffusda nima qilardi?",
+     "a": [
+      {
+       "e": "🍩",
+       "t": "Oshxonaga yugurardi"
+      },
+      {
+       "e": "⚽️",
+       "t": "Futbol o'ynardi"
+      },
+      {
+       "e": "🗣",
+       "t": "Gap sotardi"
+      },
+      {
+       "e": "📖",
+       "t": "Keyingi darsga tayyorlanardi"
+      }
+     ]
+    },
+    {
+     "tag": "Maktab",
+     "q": "{ism} sinfda kim edi?",
+     "a": [
+      {
+       "e": "🎭",
+       "t": "Sinfning artisti"
+      },
+      {
+       "e": "🧠",
+       "t": "A'lochi"
+      },
+      {
+       "e": "😂",
+       "t": "Hazilkash"
+      },
+      {
+       "e": "🤫",
+       "t": "Eng jim o'quvchi"
+      }
+     ]
+    },
+    {
+     "tag": "Maktab",
+     "q": "{ism} darsdan qochib ketganmi?",
+     "a": [
+      {
+       "e": "😇",
+       "t": "Hech qachon"
+      },
+      {
+       "e": "🙈",
+       "t": "Bir-ikki marta"
+      },
+      {
+       "e": "🏃",
+       "t": "Tez-tez"
+      },
+      {
+       "e": "🤐",
+       "t": "Bu sir"
+      }
+     ]
+    },
+    {
+     "tag": "Maktab",
+     "q": "{ism} doskaga chiqsa nima bo'lardi?",
+     "a": [
+      {
+       "e": "✍️",
+       "t": "Hammasini yechardi"
+      },
+      {
+       "e": "😶",
+       "t": "Jim turib qolardi"
+      },
+      {
+       "e": "😂",
+       "t": "Hammani kuldirardi"
+      },
+      {
+       "e": "🙏",
+       "t": "Kimdir pichirlab yordam berardi"
+      }
+     ]
+    },
+    {
+     "tag": "Maktab",
+     "q": "{ism} maktab formasini qanday kiyardi?",
+     "a": [
+      {
+       "e": "👔",
+       "t": "Har doim ideal"
+      },
+      {
+       "e": "👕",
+       "t": "Faqat tekshiruv kunlari"
+      },
+      {
+       "e": "🎨",
+       "t": "O'zgartirib"
+      },
+      {
+       "e": "🧥",
+       "t": "Ustidan kurtka bilan"
+      }
+     ]
+    },
+    {
+     "tag": "Maktab",
+     "q": "{ism}ning kundaligi qanday edi?",
+     "a": [
+      {
+       "e": "✨",
+       "t": "Toza va chiroyli"
+      },
+      {
+       "e": "📝",
+       "t": "Har sahifada izoh"
+      },
+      {
+       "e": "🙊",
+       "t": "Doim «uyda qolgan»"
+      },
+      {
+       "e": "🎨",
+       "t": "Rasmlar bilan to'la"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "Bitiruv kechasida {ism} nima bilan esda qoldi?",
+     "a": [
+      {
+       "e": "💃",
+       "t": "Raqsi bilan"
+      },
+      {
+       "e": "🎤",
+       "t": "Qo'shig'i bilan"
+      },
+      {
+       "e": "😭",
+       "t": "Yig'lab yuborgani bilan"
+      },
+      {
+       "e": "👗",
+       "t": "Kiyimi bilan"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} maktabda kimni yoqtirgan?",
+     "a": [
+      {
+       "e": "🤫",
+       "t": "Bu katta sir"
+      },
+      {
+       "e": "👀",
+       "t": "Hamma bilardi"
+      },
+      {
+       "e": "❌",
+       "t": "Hech kimni"
+      },
+      {
+       "e": "😂",
+       "t": "Butun sinfni"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "Sinf sayohatida {ism} nima qilgan?",
+     "a": [
+      {
+       "e": "📸",
+       "t": "Hammani suratga olgan"
+      },
+      {
+       "e": "🍔",
+       "t": "Hammadan ko'p yegan"
+      },
+      {
+       "e": "🗺",
+       "t": "Adashib qolgan"
+      },
+      {
+       "e": "🎶",
+       "t": "Avtobusda qo'shiq aytgan"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} maktab davridagi laqabi qanday bo'lgan?",
+     "a": [
+      {
+       "e": "🦊",
+       "t": "Hayvon nomi bilan"
+      },
+      {
+       "e": "📏",
+       "t": "Bo'yi bilan bog'liq"
+      },
+      {
+       "e": "😂",
+       "t": "Kulgili voqea tufayli"
+      },
+      {
+       "e": "🙅",
+       "t": "Laqabi bo'lmagan"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} maktabdagi eng katta sho'xligi nima bo'lgan?",
+     "a": [
+      {
+       "e": "🔔",
+       "t": "Qo'ng'iroqni erta chalgan"
+      },
+      {
+       "e": "✏️",
+       "t": "Doskaga rasm chizgan"
+      },
+      {
+       "e": "🚪",
+       "t": "Darsdan butun sinfni olib chiqqan"
+      },
+      {
+       "e": "😇",
+       "t": "U hech qachon sho'xlik qilmagan"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} olimpiadaga qatnashganmi?",
+     "a": [
+      {
+       "e": "🏆",
+       "t": "Ha, g'olib bo'lgan"
+      },
+      {
+       "e": "🎖",
+       "t": "Ha, qatnashgan"
+      },
+      {
+       "e": "🙈",
+       "t": "Majburan yuborishgan"
+      },
+      {
+       "e": "❌",
+       "t": "Hech qachon"
+      }
+     ]
+    },
+    {
+     "tag": "Xotira",
+     "q": "{ism} kontrol ishida nima qilardi?",
+     "a": [
+      {
+       "e": "✍️",
+       "t": "Hammasini o'zi yechardi"
+      },
+      {
+       "e": "👀",
+       "t": "Qo'shnisidan ko'chirardi"
+      },
+      {
+       "e": "🤝",
+       "t": "Boshqalarga yordam berardi"
+      },
+      {
+       "e": "🙏",
+       "t": "Omad tilardi"
+      }
+     ]
+    },
+    {
+     "tag": "Hozir",
+     "q": "{ism} hozir sinf chatida qanday?",
+     "a": [
+      {
+       "e": "📢",
+       "t": "Eng faol"
+      },
+      {
+       "e": "👀",
+       "t": "Faqat o'qiydi"
+      },
+      {
+       "e": "🎂",
+       "t": "Faqat tug'ilgan kunda yozadi"
+      },
+      {
+       "e": "🚪",
+       "t": "Chiqib ketgan"
+      }
+     ]
+    },
+    {
+     "tag": "Hozir",
+     "q": "Sinfdoshlar uchrashuvida {ism} birinchi nima deydi?",
+     "a": [
+      {
+       "e": "😮",
+       "t": "«Umuman o'zgarmabsan!»"
+      },
+      {
+       "e": "💼",
+       "t": "«Qayerda ishlayapsan?»"
+      },
+      {
+       "e": "😂",
+       "t": "Eski voqeani eslaydi"
+      },
+      {
+       "e": "📸",
+       "t": "«Kelinglar, suratga tushamiz»"
+      }
+     ]
+    },
+    {
+     "tag": "Hozir",
+     "q": "{ism} 10 yildan keyin sinfdoshlarni qayerga yig'adi?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Restoranga"
+      },
+      {
+       "e": "🏫",
+       "t": "Maktabga"
+      },
+      {
+       "e": "🏞",
+       "t": "Tabiatga"
+      },
+      {
+       "e": "📱",
+       "t": "Faqat Zoom'da"
+      }
+     ]
+    },
+    {
+     "tag": "Hozir",
+     "q": "{ism} maktabdan keyin kim bo'ldi deb o'ylaysiz?",
+     "a": [
+      {
+       "e": "💼",
+       "t": "Katta boshliq"
+      },
+      {
+       "e": "🎨",
+       "t": "Ijodkor"
+      },
+      {
+       "e": "🌍",
+       "t": "Chet elda"
+      },
+      {
+       "e": "🏠",
+       "t": "Oila boshlig'i"
+      }
+     ]
+    },
+    {
+     "tag": "Hozir",
+     "q": "{ism}ning hozir ham saqlab yurgan maktab odati?",
+     "a": [
+      {
+       "e": "⏰",
+       "t": "Kechikish"
+      },
+      {
+       "e": "📝",
+       "t": "Hamma narsani yozib olish"
+      },
+      {
+       "e": "😂",
+       "t": "Darsda kulish"
+      },
+      {
+       "e": "🍩",
+       "t": "Tanaffusda yeyish"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} qaysi supersila bilan maktabda yashagan bo'lardi?",
+     "a": [
+      {
+       "e": "👻",
+       "t": "Ko'rinmas bo'lish — darsda"
+      },
+      {
+       "e": "⏸",
+       "t": "Vaqtni to'xtatish — kontrolda"
+      },
+      {
+       "e": "🧠",
+       "t": "O'qituvchi fikrini o'qish"
+      },
+      {
+       "e": "🏃",
+       "t": "Tanaffusga birinchi yetish"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} o'qituvchi bo'lsa, qanday bo'lardi?",
+     "a": [
+      {
+       "e": "😇",
+       "t": "Hammaga «5» qo'yadi"
+      },
+      {
+       "e": "😈",
+       "t": "Juda qattiqqo'l"
+      },
+      {
+       "e": "😂",
+       "t": "Darsni hazilga aylantiradi"
+      },
+      {
+       "e": "📚",
+       "t": "Uy vazifasini ko'p beradi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism}ning sevimli tanaffus gazagi qaysi?",
+     "a": [
+      {
+       "e": "🥐",
+       "t": "Somsa"
+      },
+      {
+       "e": "🍫",
+       "t": "Shokolad"
+      },
+      {
+       "e": "🥤",
+       "t": "Gazli suv"
+      },
+      {
+       "e": "🍪",
+       "t": "Pechenye"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} qaysi sport turida sinfni himoya qilgan?",
+     "a": [
+      {
+       "e": "⚽️",
+       "t": "Futbol"
+      },
+      {
+       "e": "🏀",
+       "t": "Basketbol"
+      },
+      {
+       "e": "🏐",
+       "t": "Voleybol"
+      },
+      {
+       "e": "♟",
+       "t": "Shaxmat"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} maktabda qaysi to'garakka qatnashgan?",
+     "a": [
+      {
+       "e": "🎨",
+       "t": "Rasm"
+      },
+      {
+       "e": "🎤",
+       "t": "Qo'shiq"
+      },
+      {
+       "e": "🤸",
+       "t": "Sport"
+      },
+      {
+       "e": "💻",
+       "t": "Informatika"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} so'nggi qo'ng'iroqda nima his qilgan?",
+     "a": [
+      {
+       "e": "😭",
+       "t": "Yig'lagan"
+      },
+      {
+       "e": "🎉",
+       "t": "Juda xursand bo'lgan"
+      },
+      {
+       "e": "😌",
+       "t": "Xotirjam"
+      },
+      {
+       "e": "🤔",
+       "t": "Kelajakdan qo'rqqan"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} maktabga qaytsa, birinchi nima qilardi?",
+     "a": [
+      {
+       "e": "🏫",
+       "t": "Sinfiga kiradi"
+      },
+      {
+       "e": "👩‍🏫",
+       "t": "O'qituvchisini quchoqlaydi"
+      },
+      {
+       "e": "🍩",
+       "t": "Oshxonaga boradi"
+      },
+      {
+       "e": "📸",
+       "t": "Hamma joyni suratga oladi"
+      }
+     ]
+    },
+    {
+     "tag": "Xarakter",
+     "q": "{ism} maktab davridagi qaysi qo'shiqni hali ham yoddan biladi?",
+     "a": [
+      {
+       "e": "🇺🇿",
+       "t": "O'zbek estradasidan"
+      },
+      {
+       "e": "🎤",
+       "t": "Chet el xitini"
+      },
+      {
+       "e": "🏫",
+       "t": "Maktab madhiyasini"
+      },
+      {
+       "e": "🎶",
+       "t": "Barchasini"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
