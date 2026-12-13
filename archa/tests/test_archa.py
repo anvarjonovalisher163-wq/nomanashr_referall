@@ -2274,10 +2274,10 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 await db.create_tree(1, "Admin")
                 hand = {"mode": "one", "to": "Aziza", "tpl": "dost", "box": "yeti", "call": "o'quvchim", "tiny": "", "sign": "Ustoz"}
                 assert (await (await post(1, "/api/card", hand)).json())["code"] == "tiny"
-                r = await (await post(1, "/api/card", {**hand, "tiny": "Ta'tilda uy vazifasi yo'q!"})).json()
+                r = await (await post(1, "/api/card", {**hand, "tiny": "Ta'tilda uy vazifasi yo'q!", "big": "SIR BOR!"})).json()
                 assert r["ok"] and "order" not in r
                 st = await (await c.get(f"/api/card?code={r['code']}", headers=H(8))).json()
-                assert (st["box"], st["call"], st["tiny"], st["sign"]) == ("yeti", "o'quvchim", "Ta'tilda uy vazifasi yo'q!", "Ustoz")
+                assert (st["box"], st["call"], st["tiny"], st["sign"], st["big"]) == ("yeti", "o'quvchim", "Ta'tilda uy vazifasi yo'q!", "Ustoz", "SIR BOR!")
                 assert "yeti" in (await (await c.get("/api/cards", headers=H(7))).json())["hands"]
                 # keyingisi 5000 so'm: avval buyurtma, to'lov tasdiqlangach quti yaratiladi
                 r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "raketa"})).json()

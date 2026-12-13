@@ -298,7 +298,7 @@ class Database:
             if col not in wcols:
                 await self._conn.execute(f"ALTER TABLE wishes ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
         ccols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(cards)")).fetchall()}
-        for col in ("audio", "photo", "call", "tiny", "sign"):   # ovoz / surat (fayl nomi); «Kattalashtir»: murojaat, mitti xat, imzo
+        for col in ("audio", "photo", "call", "tiny", "sign", "big"):   # ovoz / surat (fayl nomi); «Kattalashtir»: murojaat, mitti xat, imzo
             if col not in ccols:
                 await self._conn.execute(f"ALTER TABLE cards ADD COLUMN {col} TEXT")
         ucols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(users)")).fetchall()}
@@ -865,11 +865,12 @@ class Database:
     # ------------------------------------------------------------ tabrik qutisi
     async def card_create(self, code: str, owner_id: int, mode: str, to_name: str, tpl: str, text: str,
                           box: str, toy_kind: str | None, audio: str | None = None, photo: str | None = None,
-                          call: str | None = None, tiny: str | None = None, sign: str | None = None) -> None:
+                          call: str | None = None, tiny: str | None = None, sign: str | None = None,
+                          big: str | None = None) -> None:
         await self.conn.execute(
-            "INSERT INTO cards (code, owner_id, mode, to_name, tpl, text, box, toy_kind, audio, photo, call, tiny, sign, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (code, owner_id, mode, to_name, tpl, text, box, toy_kind, audio, photo, call, tiny, sign, now_iso()))
+            "INSERT INTO cards (code, owner_id, mode, to_name, tpl, text, box, toy_kind, audio, photo, call, tiny, sign, big, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (code, owner_id, mode, to_name, tpl, text, box, toy_kind, audio, photo, call, tiny, sign, big, now_iso()))
         await self.conn.commit()
 
     async def has_card(self, owner_id: int) -> bool:

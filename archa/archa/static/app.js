@@ -1510,6 +1510,8 @@
     yeti: { name: 'Yeti', x: 58.2, y: 55.6, bg: '#f8f4e9' },
   };
   const HAND_CALLS = ["do'stim", 'jonim', "o'quvchim", 'onajon', 'dadajon', 'qizim', "o'g'lim", 'ustozim'];
+  const HAND_BIGS = ['KATTALASHTIR!', 'YAQINROQ KEL!', "O'QIB KO'R!", 'DIQQAT!', 'SIR BOR!'];
+  const bigFont = (t) => `font-size:min(8.3cqw, ${Math.round(1080 / Math.max(10, [...t].length)) / 10}cqw)`;
   const HAND_TINY = ["Ta'tilda uy vazifasi yo'q!", "Seni juda sog'indim", "Bu yil eng zo'r yil bo'ladi!", "Sendan zo'ri yo'q!", "Hammasi yaxshi bo'ladi"];
   const handSrc = (id) => `${IMG}hand/${id}.webp${HANDV}`;
   const cardBoxSrc = (b) => (HANDS[b] ? handSrc(b) : GIFTS[b] ? giftSrc('box', b) : `${IMG}box/box-${b}.webp`);
@@ -1523,7 +1525,7 @@
         <div class="tk-stage" data-kst style="--x:${h.x}%;--y:${h.y}%">
           <img src="${handSrc(r.box)}" alt="" draggable="false">
           <div class="tk-call" data-notr>${esc(r.call || "do'stim")},</div>
-          <div class="tk-big">KATTALASHTIR!</div>
+          <div class="tk-big" data-notr style="${bigFont(r.big || 'KATTALASHTIR!')}">${esc(r.big || 'KATTALASHTIR!')}</div>
           <div class="tk-tiny pulse" data-tiny data-notr>${esc(r.tiny || '')}</div>
           <div class="tk-sign" data-notr>${esc(sign)}</div>
         </div>
@@ -1829,7 +1831,7 @@
     const r = await api('GET', '/api/cards');
     if (!r.ok) { bg.remove(); return toast(r.message || 'Xatolik'); }
     const st = { mode: 'all', to: '', tpl: 'oila', text: '', box: r.boxes[0], toy: '', audio: null, photo: null,
-      call: "do'stim", tiny: HAND_TINY[0], sign: (S.myTree && S.myTree.title) || (S.me && S.me.name) || '' };
+      call: "do'stim", big: HAND_BIGS[0], tiny: HAND_TINY[0], sign: (S.myTree && S.myTree.title) || (S.me && S.me.name) || '' };
     const allBoxes = r.boxes.concat(r.hands || []);
     const credKinds = Object.keys(r.credits || {}).filter((k) => r.credits[k] > 0 && (S.catalog.premium || []).some((p) => p.kind === k));
     const render = () => {
@@ -1849,6 +1851,9 @@
         <div class="tq-lbl">MUROJAAT</div>
         <div class="tq-chips">${HAND_CALLS.map((c) => `<button class="${st.call === c ? 'on' : ''}" data-callp="${esc(c)}">${esc(c)}</button>`).join('')}</div>
         <input class="dark-input tq-to" data-call maxlength="20" placeholder="Murojaat" value="${esc(st.call)}">
+        <div class="tq-lbl">SARLAVHA</div>
+        <div class="tq-chips">${HAND_BIGS.map((c) => `<button class="${st.big === c ? 'on' : ''}" data-bigp="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+        <input class="dark-input tq-to" data-big maxlength="18" placeholder="Sarlavha" value="${esc(st.big)}">
         <div class="tq-lbl">MITTI XAT · BARMOQLAR ORASIDA</div>
         <div class="tq-chips">${HAND_TINY.map((c) => `<button class="${st.tiny === c ? 'on' : ''}" data-tinyp="${esc(c)}">${esc(c)}</button>`).join('')}</div>
         <input class="dark-input tq-to" data-tiny maxlength="60" placeholder="Qisqa xat" value="${esc(st.tiny)}">
@@ -1881,6 +1886,8 @@
       bg.querySelectorAll('[data-toy]').forEach((b) => (b.onclick = () => { haptic(); st.toy = st.toy === b.dataset.toy ? '' : b.dataset.toy; render(); }));
       bg.querySelectorAll('[data-callp]').forEach((b) => (b.onclick = () => { haptic(); st.call = b.dataset.callp; render(); }));
       bg.querySelectorAll('[data-tinyp]').forEach((b) => (b.onclick = () => { haptic(); st.tiny = b.dataset.tinyp; render(); }));
+      bg.querySelectorAll('[data-bigp]').forEach((b) => (b.onclick = () => { haptic(); st.big = b.dataset.bigp; render(); }));
+      if (q('[data-big]')) q('[data-big]').oninput = (e) => { st.big = e.target.value; };
       if (q('[data-call]')) q('[data-call]').oninput = (e) => { st.call = e.target.value; };
       if (q('[data-tiny]')) q('[data-tiny]').oninput = (e) => { st.tiny = e.target.value; };
       if (q('[data-sign]')) q('[data-sign]').oninput = (e) => { st.sign = e.target.value; };

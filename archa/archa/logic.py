@@ -533,7 +533,8 @@ CARD_TPLS = {
 CARD_BOXES = ("konvert", "quti", "shar", "raketa")  # eski t1–t5 qutilar bazadagi tabriklarda ochilaveradi
 # «Kattalashtir» tabrik: qo'l mitti xatni ushlab turadi, oluvchi ekranni kattalashtirib o'qiydi
 CARD_HANDS = ("ayiq", "qorbobo", "yeti")
-MAX_CARD_CALL, MAX_CARD_TINY, MAX_CARD_SIGN = 20, 60, 30
+MAX_CARD_CALL, MAX_CARD_TINY, MAX_CARD_SIGN, MAX_CARD_BIG = 20, 60, 30, 18
+CARD_BIG = "KATTALASHTIR!"
 # narxi admin paneldagi «Narxlar»da (svc.prices[CARD_ITEM]); har kimning 1-qutisi bepul,
 # keyingi har biri — istalgan sovg'a («Kattalashtir» ham), ovozli tabrik va surat shu narxda
 CARD_ITEM = "tq:card"
