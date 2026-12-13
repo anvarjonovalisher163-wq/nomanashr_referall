@@ -2476,7 +2476,7 @@ def test_quiz(tmp_path, monkeypatch):
                 r = await (await c.post("/api/quiz", json={"theme": "dostlar", "items": items}, headers=H(1))).json()
                 assert r["ok"] and r["link"].endswith("m1")
                 st = await (await c.get("/api/state", headers=H(1))).json()
-                assert st["myTree"]["quiz"]["plays"] == 0 and st["myTree"]["quiz"]["lit"] == [False] * 10
+                assert st["myTree"]["quiz"]["plays"] == 0 and st["myTree"]["quiz"]["players"] == []
                 # do'st: javoblarsiz savollar
                 f = await (await c.get("/api/quiz?o=1", headers=H(2))).json()
                 assert f["title"] == "Alisher" and "ans" not in f["items"][0] and not f["done"]

@@ -695,9 +695,30 @@ class Service:
             return f"https://t.me/{self.bot_username}/{self.config.app_name}?startapp=m{owner_id}"
         return f"https://t.me/{self.bot_username}?start=m{owner_id}"
 
-    async def quiz_done(self, owner_id: int, player_id: int, score: int, n: int) -> None:
-        """Do'st testni tugatdi: egasiga xabar (natija va tilak yozish taklifi) va log."""
+    async def quiz_done(self, owner_id: int, player_id: int, score: int, n: int, res: dict | None = None) -> None:
+        """Do'st testni tugatdi: o'ziga natija (reyting, tilak yozish taklifi), egasiga xabar va log."""
         try:
+            tree = await self.db.get_tree(owner_id)
+            title = html.escape(tree["title"] if tree else "Do'stingiz")
+            res = res or {}
+            place = ""
+            if res.get("total", 0) > 1:
+                place = f"\n🏆 Reyting: {res['total']} kishi ichida <b>{res['rank']}-o'rin</b>"
+                if res.get("ahead"):
+                    place += f" ({html.escape(res['ahead']['name'])}ga {res['ahead']['gap']} ball yetmadi)"
+            elif res:
+                place = "\n🏆 Siz bu testni birinchi bo'lib yechdingiz!"
+            if self.config.webapp_url:
+                kb = InlineKeyboardMarkup(inline_keyboard=[
+                    [self.app_button(f"✨ {tree['title'] if tree else ''}ga tilak yozish".strip(), f"t{owner_id}")],
+                    [self.app_button("🎯 O'z testimni tuzaman", "o_quiz")]])
+            else:
+                kb = None
+            await self.send(player_id,
+                            f"🎯 Siz <b>{title}</b>ning «Meni qanchalik bilasan?» testini yechdingiz!\n\n"
+                            f"Natija: <b>{score}/{n}</b>" + (f" · 🏅 {html.escape(res['badge'])}" if res.get("badge") else "")
+                            + place + f"\n\n✨ {title}ning archasida sizning chirog'ingiz yondi. "
+                            "Endi unga yilda bir marta aytiladigan tilagingizni yozing — 1-yanvar 00:00 da ochiladi.", kb)
             plays = len(await self.db.quiz_board(owner_id))
             g = await self.db.quiz_growth()
             await self.log(f"🎯 <b>Test yechildi:</b> {await self.who(player_id)} → {await self.who(owner_id)} · {score}/{n}"

@@ -541,7 +541,7 @@
     const k = openWant;
     openWant = '';
     if (k) openDone = true;
-    const act = { gift: startGift, letter: letterSheet, ref: refSheet, regions: regionsSheet };
+    const act = { gift: startGift, letter: letterSheet, ref: refSheet, regions: regionsSheet, quiz: () => (S.myTree.quiz ? quizOwnerScreen() : quizThemes()) };
     if (act[k]) setTimeout(() => act[k](), 350);
   }
 
@@ -746,7 +746,8 @@
     el.querySelectorAll('.orn:not(.ghost)').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
     el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.wish))));
     const qzGo = () => { haptic(); return t.quiz ? quizOwnerScreen() : quizThemes(); };
-    el.querySelectorAll('[data-quiz],[data-garland]').forEach((b) => (b.onclick = qzGo));
+    el.querySelectorAll('[data-quiz]').forEach((b) => (b.onclick = qzGo));
+    garlandTags(el, t);
     if (fresh) setTimeout(() => toast('Archa tayyor! Endi havolani yuboring 🎁'), 300);
     justHung = null;
   }
@@ -2494,7 +2495,8 @@
     if (wp && w) wp.onclick = () => { haptic(); go(wantOf(v).kind); };
     const mineBtn = el.querySelector('[data-mine]');
     if (mineBtn) mineBtn.onclick = goMine;
-    el.querySelectorAll('[data-quizplay],[data-garland]').forEach((b) => (b.onclick = () => { haptic(); quizPlay(v.owner); }));
+    el.querySelectorAll('[data-quizplay]').forEach((b) => (b.onclick = () => { haptic(); quizPlay(v.owner); }));
+    garlandTags(el, v);
     bindNav(el);
     if (qzWish) { qzWish = false; if (w) go(); }
   }
@@ -2756,29 +2758,96 @@
     return sp && /^m\d+$/.test(sp) ? sp.slice(1) : null;
   }
   let quizOwner = quizParam();
-  // ikki egri «osilma» sim: tepada 4 chiroq, pastda 6 ta (archa shakli bo'yicha)
-  const QZ_SWAGS = [[37, 41, 50, 53, 63, 45, 4], [27, 59, 50, 77, 74, 64, 6]];
-  function qzPoints() {
-    const pts = [];
-    QZ_SWAGS.forEach(([x0, y0, cx, cy, x1, y1, n]) => {
-      for (let k = 0; k < n; k++) {
-        const t = 0.1 + (0.8 * k) / (n - 1), u = 1 - t;
-        pts.push([u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]);
-      }
-    });
-    return pts;
+  // Girlyanda: archa shakliga mos 3 qator «osilma» sim; har do'st (testni yechgan) — bitta chiroq
+  const QZ_SWAGS = [[30, 37, 50, 47, 70, 40], [22, 54, 50, 68, 78, 56], [15, 72, 50, 88, 86, 74]];
+  const QZ_MAX = 18;
+  const qzAt = (sw, t) => { const [x0, y0, cx, cy, x1, y1] = sw, u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; };
+  const QZ_LEN = QZ_SWAGS.map((sw) => { let p = qzAt(sw, 0), l = 0; for (let k = 1; k <= 40; k++) { const q = qzAt(sw, k / 40); l += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; } return l; });
+  function qzSpots(n) {   // chiroqlar butun sim bo'ylab teng taqsimlanadi
+    const tot = QZ_LEN.reduce((a, b) => a + b, 0), out = [];
+    for (let k = 0; k < n; k++) {
+      let d = ((k + 0.5) / n) * tot, i = 0;
+      while (i < QZ_LEN.length - 1 && d > QZ_LEN[i]) { d -= QZ_LEN[i]; i++; }
+      out.push(qzAt(QZ_SWAGS[i], Math.min(1, d / QZ_LEN[i])));
+    }
+    return out;
   }
+  const qzTier = (score, n) => (score >= n * 0.9 ? 'g' : score >= n * 0.6 ? 'r' : 'b');   // oltin · pushti · muzrang
   function garlandHtml(view) {
     const q = view.quiz;
     if (!q) return '';
-    const pts = qzPoints();
+    const pl = q.players || [], shown = pl.slice(-QZ_MAX), extra = pl.length - shown.length;
+    const sp = qzSpots(Math.max(1, shown.length));
+    const wire = QZ_SWAGS.map(([x0, y0, cx, cy, x1, y1]) => { const d = `M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}`;
+      return pl.length ? `<path d="${d}" vector-effect="non-scaling-stroke"/><path class="hl" d="${d}" vector-effect="non-scaling-stroke"/>` : `<path class="ghost" d="${d}" vector-effect="non-scaling-stroke"/>`; }).join('');
+    const last = qzAt(QZ_SWAGS[2], 1);
     return `<div class="garland" data-garland>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none">${QZ_SWAGS.map(([x0, y0, cx, cy, x1, y1]) =>
-        `<path d="M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
-      ${pts.slice(0, q.n).map(([x, y], i) => `<i class="gb${q.lit[i] ? ' on' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--d:${(rand(i + 3, 5) * 3).toFixed(2)}s"></i>`).join('')}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">${wire}</svg>
+      ${shown.length ? shown.map((p, i) => `<i class="gb ${qzTier(p.score, q.n)}${p.me ? ' me' : ''}" data-gi="${pl.length - shown.length + i}" style="left:${sp[i][0].toFixed(1)}%;top:${sp[i][1].toFixed(1)}%;--d:${(rand(i + 3, 5) * 3).toFixed(2)}s"></i>`).join('')
+        : `<i class="gb off" data-gi="-1" style="left:${sp[0][0].toFixed(1)}%;top:${sp[0][1].toFixed(1)}%"></i>`}
+      ${extra > 0 ? `<b class="gb-more" style="left:${last[0]}%;top:${last[1]}%">+${extra}</b>` : ''}
+      <div class="gb-tag" data-gtag></div>
     </div>`;
   }
-  const qzLitCount = (q) => (q ? q.lit.filter(Boolean).length : 0);
+  // pufakcha: navbat bilan har chiroqda kim yoqqani (bo'sh bo'lsa — «Birinchi chiroqni kim yoqadi?»)
+  let qzTagTimer = null;
+  function garlandTags(root, view) {
+    clearInterval(qzTagTimer);
+    const g = root.querySelector('[data-garland]');
+    if (!g || !view.quiz) return;
+    const tag = g.querySelector('[data-gtag]'), pl = view.quiz.players || [];
+    const bulbs = [...g.querySelectorAll('.gb')];
+    const show = (b) => {
+      const i = Number(b.dataset.gi), p = pl[i];
+      tag.innerHTML = p ? `<span class="av">${esc((p.me ? 'S' : p.name || '?').slice(0, 1).toUpperCase())}</span><span><b>${esc(p.me ? 'Siz' : p.name)}</b> · <em>${p.score}/${view.quiz.n}</em><small>${esc(p.badge)} · ${agoText(p.at)}</small></span>`
+        : `<span>💡</span><span><b>${view.isMine ? 'Birinchi chiroqni kim yoqadi?' : 'Birinchi chiroqni siz yoqing!'}</b><small>${view.isMine ? "Test havolasini do'stlaringizga yuboring" : `${esc(view.title)}ning testini yeching`}</small></span>`;
+      tag.style.left = b.style.left; tag.style.top = b.style.top; tag.style.setProperty('--sx', '0px');
+      tag.classList.add('show');
+      requestAnimationFrame(() => {   // pufakcha ekrandan chiqib ketmasin
+        const r = tag.getBoundingClientRect(), W = document.documentElement.clientWidth;
+        const dx = r.left < 8 ? 8 - r.left : r.right > W - 8 ? W - 8 - r.right : 0;
+        tag.style.setProperty('--sx', dx + 'px');
+      });
+      bulbs.forEach((x) => x.classList.toggle('sel', x === b));
+    };
+    let k = bulbs.length - 1;   // eng oxirgi yoqilgan chiroqdan boshlaymiz
+    const step = () => {
+      if (!g.isConnected) return clearInterval(qzTagTimer);
+      tag.classList.remove('show');
+      setTimeout(() => { if (g.isConnected) show(bulbs[k]); k = (k + 1) % bulbs.length; }, 260);
+    };
+    setTimeout(step, 1200);
+    if (bulbs.length > 1) qzTagTimer = setInterval(step, 3600);
+    g.onclick = (e) => {
+      const b = e.target.closest('.gb, .gb-tag, .gb-more');
+      if (!b) return;
+      haptic();
+      garlandSheet(view);
+    };
+  }
+  // chiroq bosilganda: girlyanda ro'yxati
+  function garlandSheet(view) {
+    const q = view.quiz, pl = q.players || [];
+    const order = pl.slice().sort((a, b) => b.score - a.score);
+    const avg = pl.length ? Math.round((pl.reduce((a, p) => a + p.score, 0) / pl.length) * 10) / 10 : 0;
+    const strip = pl.slice(-8);
+    const mine = q.mine && q.mine.done;
+    const bg = sheet(`<div class="center eyebrow">${view.isMine ? 'Girlyandangiz' : esc(view.title) + 'ning girlyandasi'}</div>
+      <h2 class="h2 center" style="margin:6px 0 4px">${pl.length ? `${pl.length} do'st — ${pl.length} ta chiroq` : 'Hali chiroq yonmagan'}</h2>
+      <p class="muted center" style="margin:0 0 12px;font-size:13px">${pl.length ? `O'rtacha ${avg}/${q.n} · har yangi do'st — yangi chiroq` : view.isMine ? "Testni yechgan har do'stingiz bitta chiroq yoqadi" : 'Testni yechsangiz — birinchi chiroq sizniki'}</p>
+      ${pl.length ? `<div class="gs-strip"><svg viewBox="0 0 100 20" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="M0 4 Q25 18 50 8 T100 4"/></svg>${strip.map((p, i) => `<i class="gb ${qzTier(p.score, q.n)}" style="left:${(100 / (strip.length + 1)) * (i + 1)}%;top:${i % 2 ? 40 : 28}%"></i>`).join('')}</div>
+      <div class="qz-board gs-list">${order.map((p) => `<div class="qz-br${p.me ? ' me' : ''}"><i class="gb ${qzTier(p.score, q.n)}"></i><span class="av">${esc((p.me ? 'S' : p.name || '?').slice(0, 1).toUpperCase())}</span>
+        <b>${esc(p.me ? 'Siz' : p.name)}<small>${esc(p.badge)} · ${agoText(p.at)}</small></b><em>${p.score}/${q.n}</em></div>`).join('')}</div>` : ''}
+      ${view.isMine ? `<button class="btn gold" style="margin-top:14px" data-gs="share">${icon('send')}${pl.length ? 'Yana chiroq yoqish — havolani yuborish' : 'Havolani yuborish'}</button>
+        <button class="link" style="width:100%" data-gs="res">Savollar va natijalar</button>`
+        : `<button class="btn gold" style="margin-top:14px" data-gs="play">${mine ? `Natijam: ${q.mine.score}/${q.n}` : q.mine ? 'Testni davom ettirish' : '🎯 Men ham chiroq yoqaman'}</button>
+        <button class="link" style="width:100%" data-gs="close">Yopish</button>`}`);
+    const act = {
+      share: () => shareLink(q.link, `🎯 Meni qanchalik bilasan? ${q.n} ta savol — qani, sinab ko'r!`),
+      res: () => quizOwnerScreen(), play: () => quizPlay(view.owner), close: () => {},
+    };
+    bg.querySelectorAll('[data-gs]').forEach((b) => (b.onclick = () => { bg.remove(); haptic(); act[b.dataset.gs](); }));
+  }
   // bosh sahifa paneli: «Bezash» yonidagi ixcham tugma (archa joyini kamaytirmaydi)
   function quizChip(t) {
     const q = t.quiz;
@@ -2817,7 +2886,7 @@
       ${qzBack()}
       <div class="eyebrow">Meni qanchalik bilasan?</div>
       <h1 class="qz-h">Test kimlar uchun?</h1>
-      <p class="qz-p">${QN} ta savolga o'zingiz javob berasiz. Do'stlaringiz topgan har javob archangizdagi girlyandada chiroq yoqadi.</p>
+      <p class="qz-p">${QN} ta savolga o'zingiz javob berasiz. Testni yechgan har do'stingiz archangizdagi girlyandada bitta chiroq yoqadi.</p>
       <div class="qz-grid">${QZ_THEMES.map(([k, t, s, b]) => `<button class="qz-th th-${k}${k === pick ? ' on' : ''}" data-th="${k}">
         <img src="${IMG}ball-${b}.png?v=3" alt=""><b>${t}</b><small>${s}</small></button>`).join('')}</div>
       <button class="qz-own${pick === 'own' ? ' on' : ''}" data-th="own"><span>✍️</span><span><b>Savollarni o'zim yozaman</b><small>Har savolni o'zingiz tuzasiz yoki to'plamdan tanlaysiz</small></span></button>
@@ -2908,18 +2977,16 @@
     if (!r.ok) return toast(r.message || 'Xatolik');
     if (!r.quiz) return quizThemes();
     const name = r.title, items = r.quiz.items;
-    const states = r.lit.map((x) => (x ? 'on' : ''));
     const el = setMain(`<div class="screen qz">
       ${qzBack()}
       <div class="eyebrow">Meni qanchalik bilasan?</div>
       <h1 class="qz-h">${fresh ? 'Test tayyor!' : 'Natijalar'}</h1>
-      <p class="qz-p">${r.board.length ? `${r.board.length} do'st yechdi · o'rtacha ${r.avg}/${items.length}. Yongan chiroqlar — do'stlaringiz topgan savollar.`
-        : "Havolani do'stlaringizga yuboring. Kim sizni yaxshi bilsa — archangizdagi girlyanda shuncha yorqin yonadi."}</p>
-      ${qzRow(states)}
+      <p class="qz-p">${r.board.length ? `${r.board.length} do'st yechdi · o'rtacha ${r.avg}/${items.length}. Har do'st archangizda bitta chiroq yoqdi.`
+        : "Havolani do'stlaringizga yuboring. Testni yechgan har do'stingiz archangizdagi girlyandada bitta chiroq yoqadi."}</p>
       <button class="btn gold" data-share>${icon('send')}Do'stlarga yuborish</button>
       ${r.board.length ? `<div class="qz-sec">Reyting</div>${qzBoard(r.board)}` : ''}
       <div class="qz-sec">Savollar va javoblaringiz</div>
-      <div class="qz-list">${items.map((it, k) => `<div class="qz-li"><i class="gb ${r.lit[k] ? 'on' : ''}"></i><div><b>${qzFill(it.q, name)}</b>
+      <div class="qz-list">${items.map((it, k) => `<div class="qz-li"><i class="qz-num">${k + 1}</i><div><b>${qzFill(it.q, name)}</b>
         <small>${esc(it.a[it.ans].e || '')} ${qzFill(it.a[it.ans].t, name)}${r.board.length ? ` · <em>${r.hits[k]}/${r.board.length} topdi</em>` : ''}</small></div></div>`).join('')}</div>
       <div class="qz-tools"><button data-new>↻ Yangi test</button><button data-del>Testni o'chirish</button></div>
     </div>`);
@@ -2961,11 +3028,11 @@
       body.innerHTML = `${qzBack()}<div class="qz-intro">
         <div class="eyebrow">${esc(name)} sizni test qildi</div>
         <h1 class="qz-h">${esc(name)}ni qanchalik bilasiz?</h1>
-        <p class="qz-p">${n} ta savol. Har to'g'ri javob ${esc(name)}ning archasidagi girlyandada bitta chiroq yoqadi.</p>
+        <p class="qz-p">${n} ta savol. Yechib bo'lsangiz, ${esc(name)}ning archasidagi girlyandada sizning chirog'ingiz yonadi.</p>
         ${qzRow(states().map(() => ''))}
         <div class="qz-meta"><span>⏱ 2 daqiqa</span><span>${esc(r.themeTitle)}</span>${r.plays ? `<span>${r.plays} kishi yechdi</span>` : ''}</div>
         <button class="btn gold" data-start>Boshlash</button></div>`;
-      body.querySelector('[data-start]').onclick = () => { haptic(); draw(); };
+      body.querySelector('[data-start]').onclick = () => { haptic(); askWriteAccess(); draw(); };   // natija botdan keladi
       body.querySelector('[data-qback]').onclick = () => openOwnerTree(owner);
     };
     const draw = () => {
@@ -3038,6 +3105,7 @@
       <div class="eyebrow center">Natijangiz</div>
       <div class="qz-ring">${ring}<div class="qz-big"><b data-cnt>0</b><span>/${n}</span><small>To'g'ri</small></div></div>
       <div class="qz-badge">🏅 ${esc(res.badge)}</div>
+      <p class="qz-lit">✨ ${esc(name)}ning archasida chirog'ingiz yondi</p>
       <p class="qz-p center">${line}${more}</p>
       ${qzBoard(res.board)}
       <div class="qz-cta">${S.opened ? '' : `<button class="btn gold" data-wish>✨ ${esc(name)}ga tilak yozish</button>`}

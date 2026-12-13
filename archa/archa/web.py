@@ -967,8 +967,14 @@ class Api:
             return None
         items = json.loads(row["items"])
         board = await self.db.quiz_board(owner_id)
-        out = {"n": len(items), "plays": len(board), "lit": quiz.lit(items, board),
-               "best": {"name": board[0]["name"], "score": board[0]["score"]} if board else None}
+        out = {"n": len(items), "plays": len(board),
+               "best": {"name": board[0]["name"], "score": board[0]["score"]} if board else None,
+               # girlyanda: har do'st — bitta chiroq (yechgan tartibida)
+               "players": [{"name": r["name"], "score": r["score"], "at": r["done_at"], "badge": quiz.badge(r["score"], len(items)),
+                            "me": r["player_id"] == viewer_id}
+                           for r in sorted(board, key=lambda r: r["done_at"] or "")]}
+        if viewer_id == owner_id:
+            out["link"] = self.svc.quiz_link(owner_id)
         if viewer_id != owner_id:
             play = await self.db.quiz_play(owner_id, viewer_id)
             out["mine"] = {"done": bool(play["done"]), "score": play["score"]} if play else None
@@ -1080,7 +1086,8 @@ class Api:
         out = {"ans": right, "score": play["score"], "done": bool(play["done"])}
         if play["done"]:
             out["result"] = await self._quiz_result(owner_id, user.id, len(items))
-            asyncio.get_running_loop().create_task(self.svc.quiz_done(owner_id, user.id, play["score"], len(items)))
+            asyncio.get_running_loop().create_task(
+                self.svc.quiz_done(owner_id, user.id, play["score"], len(items), out["result"]))
         return ok(**out)
 
     # ------------------------------------------------------------------ tabrik qutisi
