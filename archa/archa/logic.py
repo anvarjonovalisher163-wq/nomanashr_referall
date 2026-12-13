@@ -462,6 +462,12 @@ def card_source(param: str | None) -> str | None:
     return p if re.fullmatch(r"q[0-9a-f]{8}", p) else None
 
 
+def quiz_source(param: str | None) -> str | None:
+    """«Meni qanchalik bilasan?» havolasi (startapp=m<egasi>): yangi odam manbasi sifatida yoziladi."""
+    p = (param or "").strip()
+    return p if re.fullmatch(r"m\d{1,15}", p) else None
+
+
 def ad_roi(spent: int, revenue: int) -> int | None:
     """Reklama o'zini oqladimi: (tushum − sarf) / sarf, foizda."""
     return round((revenue - spent) * 100 / spent) if spent > 0 else None

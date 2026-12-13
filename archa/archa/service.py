@@ -698,7 +698,10 @@ class Service:
     async def quiz_done(self, owner_id: int, player_id: int, score: int, n: int) -> None:
         """Do'st testni tugatdi: egasiga xabar (natija va tilak yozish taklifi) va log."""
         try:
-            await self.log(f"🎯 <b>Test yechildi:</b> {await self.who(player_id)} → {await self.who(owner_id)} · {score}/{n}")
+            plays = len(await self.db.quiz_board(owner_id))
+            g = await self.db.quiz_growth()
+            await self.log(f"🎯 <b>Test yechildi:</b> {await self.who(player_id)} → {await self.who(owner_id)} · {score}/{n}"
+                           f"\n   ↳ bu testni {plays} kishi yechdi · jami yechimlar: {g['quiz_plays']} · bugun {g['quiz_plays_today']}")
             row = await self.db.get_user(player_id)
             name = html.escape((row["full_name"] if row else "") or "Do'stingiz")
             await self.send(owner_id, f"🎯 <b>{name}</b> «Meni qanchalik bilasan?» testingizni yechdi: <b>{score}/{n}</b>\n"
@@ -1262,6 +1265,11 @@ class Service:
             total = (await self.db.card_growth())["via_card"]
             src += (f"\n   ↳ 🎁 <b>tabrik qutisi</b> <code>{code}</code> — bu quti olib kelgan {by_card}-odam"
                     f"\n   ↳ qutilar orqali jami: {total} kishi")
+        if user and (user["source"] or "").startswith("m"):   # test havolasi orqali
+            by_quiz = await self.db.count_source(user["source"])
+            g = await self.db.quiz_growth()
+            src += (f"\n   ↳ 🎯 <b>test havolasi</b> — {await self.who(int(user['source'][1:]))} testi olib kelgan {by_quiz}-odam"
+                    f"\n   ↳ testlar orqali jami: {g['via_quiz']} kishi")
         n = await self.db.user_count()
         await self.log(f"🆕 <b>Yangi</b> ({via}{f' · {n}-chi' if n else ''}): {await self.who(user_id, user)}{src}")
 

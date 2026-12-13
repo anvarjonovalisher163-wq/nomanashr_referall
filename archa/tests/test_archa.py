@@ -2497,6 +2497,14 @@ def test_quiz(tmp_path, monkeypatch):
                 assert st["view"]["quiz"]["plays"] == 2 and st["view"]["quiz"]["mine"]["done"]
                 o = await (await c.get("/api/quiz", headers=H(1))).json()
                 assert o["mine"] and all(o["lit"]) and [b["score"] for b in o["board"]] == [10, 3]
+                # test havolasi orqali kelgan yangi odam — manbasi yoziladi, statistikada ko'rinadi
+                await c.get("/api/state?m=1", headers=H(7))
+                assert (await db.get_user(7))["source"] == "m1" and (await db.get_user(7))["referrer_id"] == 1
+                g = await db.quiz_growth()
+                assert g["via_quiz"] == 1 and g["quizzes"] == 1 and g["quiz_plays"] == 2 and g["quiz_viral"] == 0
+                await c.post("/api/tree", json={"title": "Jasur"}, headers=H(3))
+                await c.post("/api/quiz", json={"theme": "oila", "items": items}, headers=H(3))
+                assert (await db.quiz_growth())["quiz_viral"] == 1
                 # qayta yaratish — natijalar o'chadi
                 await c.post("/api/quiz", json={"theme": "aralash", "items": items}, headers=H(1))
                 o = await (await c.get("/api/quiz", headers=H(1))).json()

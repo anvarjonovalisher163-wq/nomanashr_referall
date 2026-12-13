@@ -561,13 +561,14 @@ class Api:
         if self.svc.seen.get(user.id) == key:
             return
         sp = user.start_param or start or ""
-        source = logic.ad_source(sp) or logic.card_source(sp)
+        source = logic.ad_source(sp) or logic.card_source(sp) or logic.quiz_source(sp)
         if source and source.startswith("q") and not referrer:   # tabrik qutisi: taklif qilgan — quti egasi
             card = await self.db.card(source)
             referrer = card["owner_id"] if card else None
         status = await self.db.upsert_user(user.id, user.full_name, user.username, referrer, source)
         if status:
-            how = ("ilova · tabrik qutisi" if source.startswith("q") else f"ilova · reklama #{source[2:]}") if source else "ilova"
+            how = ("ilova · tabrik qutisi" if source.startswith("q") else "ilova · test havolasi" if source.startswith("m")
+                   else f"ilova · reklama #{source[2:]}") if source else "ilova"
             await self.svc.log_joined(user.id, status, how if status == "new" else "ilova")
         if len(self.svc.seen) > 200_000:
             self.svc.seen.clear()
@@ -889,7 +890,8 @@ class Api:
         if not referrer and (qc := self._card_code(request.query.get("q"))):   # tabrik qutisi orqali kelgan
             card = await self.db.card(qc)
             referrer = card["owner_id"] if card else None
-        user = await self._user(request, referrer, request.query.get("q"))
+        quiz_src = f"m{request.query['m']}" if request.query.get("m", "").isdigit() else None
+        user = await self._user(request, referrer, request.query.get("q") or quiz_src)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
         # Majburiy kanal: obuna bo'lmaguncha ilovaning hech narsasi ko'rinmaydi (archalar ham)
@@ -1035,8 +1037,12 @@ class Api:
         theme, items = res
         again = bool(await self.db.quiz(user.id))
         await self.db.quiz_save(user.id, theme, items)
+        g = await self.db.quiz_growth()
+        played = await self.db.quiz_play_any(user.id)
         await self.svc.log(f"🎯 <b>Test {'yangilandi' if again else 'yaratildi'}:</b> {await self.svc.who(user.id)} "
-                           f"· {html.escape(quiz.TITLES[theme])}")
+                           f"· {html.escape(quiz.TITLES[theme])}"
+                           + (f"\n   ↳ avval {await self.svc.who(played)} testini yechgan" if played and not again else "")
+                           + f"\n   ↳ jami testlar: {g['quizzes']} · bugun {g['quizzes_today']}")
         return ok(link=self.svc.quiz_link(user.id))
 
     async def quiz_delete(self, request: web.Request) -> web.Response:

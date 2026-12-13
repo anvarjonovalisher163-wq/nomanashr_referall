@@ -923,6 +923,11 @@ class Database:
         await self.conn.commit()
         return await self.quiz_play(owner_id, player_id)
 
+    async def quiz_play_any(self, player_id: int) -> int | None:
+        """Bu odam birinchi bo'lib kimning testini yechgan (o'z testini shundan keyin tuzgan bo'lsa — virallik)."""
+        return await self._scalar("SELECT owner_id FROM quiz_plays WHERE player_id = ? AND done = 1 ORDER BY done_at LIMIT 1",
+                                  player_id) or None
+
     async def quiz_board(self, owner_id: int) -> list[aiosqlite.Row]:
         """Tugatganlar: ball bo'yicha, teng bo'lsa — kim oldin tugatgan."""
         return await self._all(
@@ -1221,6 +1226,7 @@ class Database:
             "with_tree": await self._scalar("SELECT COUNT(*) FROM trees"),
             "blocked": await self._scalar("SELECT COUNT(*) FROM users WHERE blocked = 1"),
             **await self.card_growth(),
+            **await self.quiz_growth(),
         }
 
     async def count_source(self, source: str) -> int:
@@ -1239,6 +1245,24 @@ class Database:
             "card_paid": await self._scalar(f"SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status = 'paid' "
                                             f"AND method != 'stars' AND buyer_id IN ({new})"),
             "card_sales": await self._scalar("SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status = 'paid' AND kind = 'tq'"),
+        }
+
+    async def quiz_growth(self) -> dict[str, int]:
+        """«Meni qanchalik bilasan?»: nechta test, nechta yechim, test havolasi orqali nechta yangi odam keldi,
+        ulardan nechtasi archa yaratdi, yechganlardan nechtasi o'z testini tuzdi (virallik)."""
+        new = "SELECT user_id FROM users WHERE source LIKE 'm%'"
+        day = _day_start()
+        return {
+            "quizzes": await self._scalar("SELECT COUNT(*) FROM quizzes"),
+            "quizzes_today": await self._scalar("SELECT COUNT(*) FROM quizzes WHERE created_at >= ?", day),
+            "quiz_plays": await self._scalar("SELECT COUNT(*) FROM quiz_plays WHERE done = 1"),
+            "quiz_plays_today": await self._scalar("SELECT COUNT(*) FROM quiz_plays WHERE done = 1 AND done_at >= ?", day),
+            "quiz_started": await self._scalar("SELECT COUNT(*) FROM quiz_plays WHERE done = 0"),
+            "via_quiz": await self._scalar(f"SELECT COUNT(*) FROM ({new})"),
+            "via_quiz_today": await self._scalar("SELECT COUNT(*) FROM users WHERE source LIKE 'm%' AND created_at >= ?", day),
+            "quiz_trees": await self._scalar(f"SELECT COUNT(*) FROM trees WHERE owner_id IN ({new})"),
+            "quiz_viral": await self._scalar("SELECT COUNT(*) FROM quizzes WHERE owner_id IN "
+                                             "(SELECT player_id FROM quiz_plays WHERE done = 1)"),
         }
 
     # --------------------------------------------------------------- moliya

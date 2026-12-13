@@ -681,6 +681,12 @@
         (sm.card_paid != null ? ' · ' + num(sm.card_paid) + ' so\'m to\'ladi' : '') + '</div>' +
         '<div class="tiny sub">' + num(sm.cards || 0) + ' ta quti yaratilgan · ' + num(sm.card_opens || 0) + ' marta ochilgan' +
         (sm.cards ? ' · har qutiga ' + (Math.round((sm.via_card || 0) / sm.cards * 10) / 10) + ' yangi odam' : '') + (sm.card_sales != null ? ' · sotuv ' + num(sm.card_sales) + ' so\'m' : '') + '</div></div>' +
+        '<div class="card mint" style="gap:8px"><div class="between"><span style="font-weight:600">🎯 «Meni qanchalik bilasan?» testi</span><span class="tiny sub">+' + num(sm.via_quiz_today || 0) + ' bugun</span></div>' +
+        '<div style="display:flex;align-items:baseline;gap:8px"><span class="num-light" style="font-size:32px">' + num(sm.via_quiz || 0) + '</span><span class="small sub">yangi odam test havolasidan keldi</span></div>' +
+        '<div class="tiny sub">' + num(sm.quiz_trees || 0) + ' tasi archa yaratdi' + (sm.via_quiz ? ' (' + Math.round((sm.quiz_trees || 0) / sm.via_quiz * 100) + '%)' : '') + '</div>' +
+        '<div class="tiny sub">' + num(sm.quizzes || 0) + ' ta test yaratilgan (+' + num(sm.quizzes_today || 0) + ' bugun) · ' + num(sm.quiz_plays || 0) + ' marta yechilgan (+' + num(sm.quiz_plays_today || 0) + ' bugun)' +
+        (sm.quiz_started ? ' · ' + num(sm.quiz_started) + ' ta chala' : '') + '</div>' +
+        '<div class="tiny sub">' + num(sm.quiz_viral || 0) + ' kishi do\'stining testini yechib, o\'z testini tuzdi' + (sm.quizzes ? ' · har testga ' + (Math.round((sm.quiz_plays || 0) / sm.quizzes * 10) / 10) + ' yechim' : '') + '</div></div>' +
         '<div class="card white" style="gap:10px"><div class="between"><span style="font-weight:600">Yangi foydalanuvchilar · 30 kun</span><span class="tiny muted">kunlik</span></div>' +
         '<div style="display:flex;gap:3px;align-items:flex-end;height:130px">' + bars + '</div>' +
         '<div class="between tiny muted"><span>' + d0 + '</span><span>bugun ' + d1 + '</span></div></div>' +

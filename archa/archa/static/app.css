@@ -1427,3 +1427,6 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .qz-opt.on button { border-color: #f1d391; background: radial-gradient(circle, #f1d391 45%, transparent 50%); }
 .qz-opt input { flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; color: var(--ink); font: 600 14.5px var(--sans); outline: none; }
 @media (prefers-reduced-motion: reduce) { .gb.on, .qz-ring .gb.lightup, .gb.pop, .qz-a.wrong { animation: none; } }
+.qz-btn .qz-em { font-size: 21px; line-height: 1; }
+.decor-btn > i.qz-n { background: #f1d391; color: #2b1c03; min-width: 18px; text-align: center; }
+.dock-row .btn.prime { min-width: 0; white-space: nowrap; }

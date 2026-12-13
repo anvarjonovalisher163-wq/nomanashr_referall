@@ -96,14 +96,15 @@ async def start(message: Message, command: CommandObject, svc: Service, state: F
     quiz_owner = int(command.args.strip()[1:]) if re.fullmatch(r"\s*m\d+\s*", command.args or "") else None
     owner_id = owner_id or quiz_owner
     referrer = owner_id if owner_id and await svc.db.get_tree(owner_id) else None
-    source = logic.ad_source(command.args) or logic.card_source(command.args)
+    source = logic.ad_source(command.args) or logic.card_source(command.args) or logic.quiz_source(command.args)
     card = await svc.db.card(source) if source and source.startswith("q") else None
     if card and not referrer:
         referrer = card["owner_id"]
     status = await svc.db.upsert_user(user.id, user.full_name, user.username, referrer, source)
     await svc.db.set_lang(user.id, i18n.detect(user.language_code), only_empty=True)   # birinchi marta — Telegram tilidan
     lang = await svc.lang(user.id)
-    how = ("bot · tabrik qutisi" if card else f"bot · reklama #{source[2:]}") if source else "bot"
+    how = ("bot · tabrik qutisi" if card else "bot · test havolasi" if source.startswith("m")
+           else f"bot · reklama #{source[2:]}") if source else "bot"
     await svc.log_joined(user.id, status, how if status == "new" else "bot")
     missing = await svc.missing_channels(user.id, fresh=True)
     if missing:

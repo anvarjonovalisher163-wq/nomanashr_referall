@@ -695,8 +695,7 @@
           <div class="dock-top">${!t.count && !opened ? `<p class="dock-note">Archangiz tayyor. Havolani yuboring — do'stlaringiz tilak osadi.</p>`
             : `<div class="dock-stats"><span><b>${t.count}</b>tilak</span><i></i><span><b>${premium}</b>sovg'a</span>${waiting ? `<i></i><span><b>${waiting}</b>kutmoqda</span>` : ''}</div>`}${opened ? '' : newsPill()}</div>
           <div class="dock-row">${opened ? `<button class="btn prime" data-read>${icon('book')}Tilaklarni o'qish</button>` : `<button class="btn prime" data-share>${icon('send')}Do'stlarga yuborish</button>`}
-            <button class="decor-btn" data-decor>${icon('brush')}<span>Bezash</span>${localStorage.getItem('archa-decor-seen') ? '' : '<i>YANGI</i>'}</button></div>
-          ${quizChip(t)}
+            ${quizChip(t)}<button class="decor-btn" data-decor>${icon('brush')}<span>Bezash</span>${localStorage.getItem('archa-decor-seen') ? '' : '<i>YANGI</i>'}</button></div>
           ${boxChip(t, opened)}
           ${friendsChip()}
           <button class="pf-chip${(S.friends || []).length ? ' up' : ''}" data-profile>✨ Profilimni bezash</button>
@@ -2456,8 +2455,7 @@
         ${(v.reviewing || []).length && !S.opened ? `<div class="review-note"><i></i><span><b>${v.reviewing.length > 1 ? v.reviewing.length + ' ta o\'yinchog\'ingiz' : esc(v.reviewing[0])}</b> to'lovi tekshirilmoqda — tez orada archaga osiladi</span></div>` : ''}
         ${shelf || `<div class="dock-stats"><span><b>${v.count}</b>tilak osilgan</span>${v.proof ? `<span><b>${v.proof.premium}</b>premium o'yinchoq</span>` : ''}</div>
 `}
-        ${quizFriendChip(v)}
-        ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<div class="dock-row"><button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>${boxCat() ? `<button class="decor-btn" data-boxsend>${icon('gift')}<span>Quti</span>${localStorage.getItem('archa-box-seen') ? '' : '<i>YANGI</i>'}</button>` : ''}</div>`}`, '', backBar())}
+        ${S.opened ? `<button class="btn prime" data-mine>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</button>` : `<div class="dock-row"><button class="btn prime" data-wish>${icon('pen')}Tilak yozish</button>${quizFriendChip(v)}${boxCat() ? `<button class="decor-btn" data-boxsend>${icon('gift')}<span>Quti</span>${localStorage.getItem('archa-box-seen') ? '' : '<i>YANGI</i>'}</button>` : ''}</div>`}`, '', backBar())}
     </div>`);
     sceneFit(el, v);
     const bb = el.querySelector('[data-back]');
@@ -2781,23 +2779,17 @@
     </div>`;
   }
   const qzLitCount = (q) => (q ? q.lit.filter(Boolean).length : 0);
-  // bosh sahifa paneli: test kartasi
+  // bosh sahifa paneli: «Bezash» yonidagi ixcham tugma (archa joyini kamaytirmaydi)
   function quizChip(t) {
     const q = t.quiz;
-    const sub = !q ? "Do'stlaringiz sizni qanchalik biladi? Bepul"
-      : q.plays ? `${q.plays} do'st yechdi · ${esc(q.best.name)} ${q.best.score}/${q.n}`
-        : "Havolani yuboring — kim ko'p topar ekan?";
-    return `<button class="qz-chip" data-quiz><span class="qz-ico">🎯</span>
-      <span class="qz-t"><b>Meni qanchalik bilasan?</b><small>${sub}</small></span>
-      <em>${!q ? 'Yaratish' : q.plays ? 'Natijalar' : 'Yuborish'}</em></button>`;
+    const tag = q ? (q.plays ? `<i class="qz-n">${q.plays}</i>` : '') : '<i>YANGI</i>';
+    return `<button class="decor-btn qz-btn" data-quiz aria-label="Meni qanchalik bilasan?"><span class="qz-em">🎯</span><span>Test</span>${tag}</button>`;
   }
   function quizFriendChip(v) {
     const q = v.quiz;
     if (!q) return '';
     const done = q.mine && q.mine.done;
-    return `<button class="qz-chip" data-quizplay><span class="qz-ico">🎯</span>
-      <span class="qz-t"><b>${esc(v.title)}ni qanchalik bilasiz?</b><small>${done ? `Natijangiz: ${q.mine.score}/${q.n} · reytingni ko'rish` : `${q.n} savol · 2 daqiqa${q.plays ? ` · ${q.plays} kishi yechdi` : ''}`}</small></span>
-      <em>${done ? 'Natija' : q.mine ? 'Davom' : 'Boshlash'}</em></button>`;
+    return `<button class="decor-btn qz-btn" data-quizplay aria-label="${esc(v.title)}ni qanchalik bilasiz?"><span class="qz-em">🎯</span><span>${done ? q.mine.score + '/' + q.n : 'Test'}</span>${done ? '' : '<i>YANGI</i>'}</button>`;
   }
   async function qzLoadBank() {
     if (qzBank) return qzBank;
