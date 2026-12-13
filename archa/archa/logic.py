@@ -9,6 +9,10 @@ FREE_KINDS = ("red", "gold", "blue")
 PREMIUM_KINDS = ("naqsh", "kristall", "musiqa", "surat", "yurak", "salyut", "yulduz",
                  "sirli", "jamoa", "kapsula", "qor", "pochta", "bashorat", "video",
                  "atirgul", "maktub", "medalyon", "uzuk", "ikkimiz", "kaptar")
+# E'londa ilova nomidan osiladigan o'yinchoqlar: faqat matn bilan to'liq ishlaydiganlari
+# (muallif bilan muloqot talab qiladiganlari — maktub, uzuk, sirli, jamoa… — yo'q)
+APP_KINDS = FREE_KINDS + ("naqsh", "kristall", "salyut", "qor", "atirgul", "yurak", "yulduz")
+APP_AUTHOR = "«Archam» ilovasi"
 ROMANTIC_KINDS = ("atirgul", "maktub", "medalyon", "uzuk", "ikkimiz", "kaptar")   # juftliklar uchun bezaklar
 PREMIUM_TITLES = {
     "naqsh": "Naqshli o'yinchoq", "kristall": "Kristall o'yinchoq", "musiqa": "Musiqali o'yinchoq",

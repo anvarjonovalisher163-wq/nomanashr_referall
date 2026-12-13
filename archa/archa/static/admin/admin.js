@@ -10,7 +10,9 @@
   var A = {
     ov: null, orders: null, ordersTab: 'review', wishes: null, wishQuery: '',
     set: null, aud: null, job: null, admins: null, text: null,
-    msg: { segment: 'all', text: '', button: true, file: null, preview: '' },
+    msg: { segment: 'all', text: '', button: true, file: null, preview: '', appWish: false, appKind: 'gold',
+      appText: "Archangiz bo'sh turmasin! Yangi yilingiz muborak bo'lsin, orzularingiz ushalsin. Endi havolani do'stlaringizga yuboring — ular ham tilak ossin 🎄" },
+    kinds: null, appAuthor: '',
     timer: null, jobTimer: null
   };
   var KINDS = { red: 'qizil o\'yinchoq', gold: 'oltinrang o\'yinchoq', blue: "ko'k o'yinchoq", green: 'yashil o\'yinchoq', silver: 'kumush o\'yinchoq', pink: 'pushti o\'yinchoq', purple: 'binafsha o\'yinchoq', naqsh: 'naqshli o\'yinchoq', kristall: 'kristall o\'yinchoq', yulduz: 'oltin yulduz' };
@@ -356,6 +358,27 @@
       '<button class="soft-btn" data-a="cd-test"' + (busy ? ' disabled' : '') + '>O\'zimga sinab ko\'rish</button></div>';
   }
 
+  // E'londan oldin har bir archaga «Archam» ilovasi nomidan tilak (oddiy yoki premium o'yinchoq)
+  function appWishCard(m) {
+    if (!A.kinds || m.segment === 'no_tree') return '';
+    var kinds = A.kinds.map(function (k) {
+      var on = k.kind === m.appKind;
+      return '<button data-a="app-kind" data-k="' + k.kind + '" title="' + esc(k.title) + '" style="position:relative;width:54px;height:62px;border-radius:16px;cursor:pointer;padding:4px 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;' +
+        'background:' + (on ? '#fff' : 'rgba(255,255,255,.45)') + ';border:2px solid ' + (on ? 'var(--ink)' : 'transparent') + '">' +
+        '<img src="/static/img/ball-' + k.kind + '.png" alt="" style="width:34px;height:40px;object-fit:contain">' +
+        (k.premium ? '<span style="position:absolute;top:-6px;right:-6px;font-size:13px">✨</span>' : '') + '</button>';
+    }).join('');
+    var cur = A.kinds.filter(function (k) { return k.kind === m.appKind; })[0] || {};
+    return '<div class="card peach" style="gap:12px">' +
+      '<div class="between"><span style="font-weight:700;font-size:16px">🎁 Ilova nomidan tilak osish</span>' + toggle(m.appWish, 'app-wish') + '</div>' +
+      '<div class="small sub">Xabar yuborilishidan oldin har bir archaga ' + esc(A.appAuthor) + ' nomidan bitta o\'yinchoq osiladi</div>' +
+      (m.appWish ? '<div class="row" style="gap:8px;flex-wrap:wrap">' + kinds + '</div>' +
+        '<div class="small" style="font-weight:600">' + esc(cur.title || '') + (cur.premium ? ' · premium' : '') + '</div>' +
+        '<textarea data-m="appText" rows="4" maxlength="600" placeholder="Tilak matni" style="' + fieldCss + ';background:#fff">' + esc(m.appText) + '</textarea>' +
+        '<div class="tiny sub">Muallif: <b>' + esc(A.appAuthor) + '</b> · shu matnli tilak bitta archaga bir marta osiladi · sinovda osilmaydi</div>' : '') +
+      '</div>';
+  }
+
   function screenSend() {
     var m = A.msg, job = A.job;
     var aud = A.aud ? A.aud.map(function (a) {
@@ -383,6 +406,7 @@
       '<h1 class="h-light" style="margin-top:6px">E\'lon</h1>' + progress +
       countdownCard(busy) +
       '<div class="label">Kimga?</div>' + (A.aud ? '<div class="grid2">' + aud + '</div>' : loading()) +
+      appWishCard(m) +
       '<div class="label">Xabar</div>' +
       '<textarea data-m="text" rows="6" maxlength="3800" placeholder="Archangizga hali tilak osilmadimi? Havolani do\'stlaringizga yuboring…" style="' + fieldCss + '">' + esc(m.text) + '</textarea>' +
       '<div class="tiny muted" style="padding:0 6px">**qalin** va _qiya_ yozish mumkin.</div>' +
@@ -1516,7 +1540,7 @@
     api('/api/admin/wishes' + (A.wishQuery ? '?id=' + encodeURIComponent(A.wishQuery) : '')).then(function (r) { if (r.ok) { A.wishes = r.items; rerender(); } else toast(r.message); });
   }
   function loadSettings(cb) { api('/api/admin/settings').then(function (r) { if (!r.ok) { toast(r.message); return; } A.set = r; if (cb) cb(); else rerender(); }); }
-  function loadAudiences() { api('/api/admin/audiences').then(function (r) { if (r.ok) { A.aud = r.items; rerender(); } }); }
+  function loadAudiences() { api('/api/admin/audiences').then(function (r) { if (r.ok) { A.aud = r.items; A.kinds = r.kinds; A.appAuthor = r.author; rerender(); } }); }
   function loadAdmins() { api('/api/admin/admins').then(function (r) { if (r.ok) { A.admins = r; rerender(); } else toast(r.message); }); }
   function loadCountdown() { api('/api/admin/countdown').then(function (r) { if (r.ok) { A.cd = r; if (S.screen === 'send') rerender(); } }); }
   function sendCountdown(test) {
@@ -1613,10 +1637,15 @@
       fd.append('text', m.text);
       fd.append('button', m.button ? '1' : '0');
       fd.append('test', test ? '1' : '0');
+      if (m.appWish && m.segment !== 'no_tree') {
+        if ((m.appText || '').trim().length < 3) { toast('Tilak matnini yozing.'); return; }
+        fd.append('app_wish', '1'); fd.append('app_kind', m.appKind); fd.append('app_text', m.appText);
+      }
       if (m.file) fd.append('file', m.file, m.file.name || 'rasm.jpg');
       upload('/api/admin/broadcast', fd).then(function (r) {
         if (!r.ok) { haptic('error'); toast(r.message); return; }
         A.job = r.job;
+        if (r.hung) toast(num(r.hung) + ' ta archaga tilak osildi');
         if (!test) { m.text = ''; m.file = null; m.preview = ''; }
         haptic('success');
         rerender();
@@ -1760,6 +1789,8 @@
       // e'lon
       case 'seg': A.msg.segment = el.dataset.k; rerender(); break;
       case 'msg-btn': A.msg.button = !A.msg.button; rerender(); break;
+      case 'app-wish': A.msg.appWish = !A.msg.appWish; rerender(); break;
+      case 'app-kind': A.msg.appKind = el.dataset.k; rerender(); break;
       case 'msg-img':
         pickFile('image/jpeg,image/png,image/webp', function (f) {
           if (f.size > 8 * 1024 * 1024) { toast('Rasm 8 MB dan katta.'); return; }

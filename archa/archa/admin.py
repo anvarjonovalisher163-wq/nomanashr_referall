@@ -706,7 +706,10 @@ class AdminApi:
     async def audiences(self, request: web.Request) -> web.Response:
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
-        return ok(items=[{"key": k, "label": v, "count": await self.db.segment_count(k)} for k, v in _SEGMENTS.items()])
+        return ok(items=[{"key": k, "label": v, "count": await self.db.segment_count(k)} for k, v in _SEGMENTS.items()],
+                  kinds=[{"kind": k, "premium": k in logic.PREMIUM_KINDS,
+                          "title": logic.PREMIUM_TITLES.get(k) or {"red": "Qizil", "gold": "Oltin", "blue": "Ko'k"}[k]}
+                         for k in logic.APP_KINDS], author=logic.APP_AUTHOR)
 
     async def job(self, request: web.Request) -> web.Response:
         if not await self._who(request):
@@ -740,9 +743,23 @@ class AdminApi:
         ids = [me.id] if test else await self.db.segment_ids(segment)
         if not ids:
             return fail("Bu auditoriyada hech kim yo'q.")
+        hung = 0
+        if fields.get("app_wish") == "1":   # xabardan oldin har bir archaga ilova nomidan tilak
+            kind = fields.get("app_kind", "")
+            wish = logic.clean_text(fields.get("app_text"), 600)
+            if kind not in logic.APP_KINDS:
+                return fail("O'yinchoqni tanlang.")
+            if len(wish) < 3:
+                return fail("Tilak matnini yozing.")
+            if segment == "no_tree":
+                return fail("Bu auditoriyada archa yo'q — tilak osib bo'lmaydi.")
+            if not test:
+                hung = await self.db.app_wish_bulk(segment, kind, kind in logic.PREMIUM_KINDS, wish, logic.APP_AUTHOR)
+                await self.svc.log(f"🎄 <b>Ilova nomidan tilak:</b> {hung} ta archaga · "
+                                   f"{html.escape(logic.PREMIUM_TITLES.get(kind, kind))}" + self.svc.wish_quote({"text": wish}))
         job = self.svc.start_broadcast(ids, text, photo, fields.get("button") == "1",
                                        "Sinov" if test else _SEGMENTS[segment], test)
-        return ok(job=job)
+        return ok(job=job, hung=hung)
 
     # ---------------------------------------------------------------- eksport
     async def users(self, request: web.Request) -> web.Response:

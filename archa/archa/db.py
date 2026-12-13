@@ -1033,6 +1033,17 @@ class Database:
                  "AND NOT EXISTS (SELECT 1 FROM wishes w WHERE w.owner_id = u.user_id)",
     }
 
+    async def app_wish_bulk(self, segment: str, kind: str, premium: bool, text: str, author: str) -> int:
+        """Auditoriyadagi har bir archaga ilova nomidan tilak osadi (author_id = 0).
+        Aynan shu matnli ilova tilagi bor archaga qayta osilmaydi. -> osilganlar soni."""
+        cur = await self.conn.execute(
+            "INSERT INTO wishes (owner_id, author_id, author_name, kind, premium, text, reply_of, created_at) "
+            f"SELECT t.owner_id, 0, ?, ?, ?, ?, 0, ? FROM trees t WHERE t.owner_id IN ({self._SEGMENTS[segment]}) "
+            "AND NOT EXISTS (SELECT 1 FROM wishes w WHERE w.owner_id = t.owner_id AND w.author_id = 0 AND w.text = ?)",
+            (author, kind, int(premium), text, now_iso(), text))
+        await self.conn.commit()
+        return cur.rowcount or 0
+
     async def segment_ids(self, key: str) -> list[int]:
         return [r[0] for r in await self._all(self._SEGMENTS[key])]
 

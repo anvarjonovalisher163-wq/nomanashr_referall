@@ -26,6 +26,27 @@ def test_bad_words_and_answers():
     assert logic.max_photos("kaptar") == 2 and logic.max_photos("surat") == 3 and logic.max_photos("naqsh") == 1
 
 
+def test_app_wish_bulk(tmp_path):
+    async def run():
+        db = Database(str(tmp_path / "a.db"))
+        await db.connect()
+        for u in (1, 2, 3):
+            await db.upsert_user(u, f"U{u}", None)
+        await db.create_tree(1, "A")
+        await db.create_tree(2, "B")
+        await db.add_wish(2, 3, {"kind": "red", "text": "x"})
+        assert await db.app_wish_bulk("empty", "gold", False, "Salom!", logic.APP_AUTHOR) == 1
+        assert await db.app_wish_bulk("empty", "gold", False, "Salom!", logic.APP_AUTHOR) == 0   # endi bo'sh emas
+        assert await db.app_wish_bulk("owners", "kristall", True, "Yangi yil!", logic.APP_AUTHOR) == 2
+        assert await db.app_wish_bulk("owners", "kristall", True, "Yangi yil!", logic.APP_AUTHOR) == 0   # qayta osilmaydi
+        w = (await db.wishes(1))[0]
+        assert (w["author_id"], w["author_name"], w["kind"]) == (0, logic.APP_AUTHOR, "gold")
+        assert (await db.wishes(2))[-1]["premium"] == 1
+        await db.close()
+
+    asyncio.run(run())
+
+
 def test_flow(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
     monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
@@ -152,6 +173,13 @@ async def flow(client):
     form.add_field("test", "1")
     bc = await (await client.post("/api/admin/broadcast", data=form, headers=H(1))).json()
     assert bc["ok"] and bc["job"]["total"] == 1
+    assert any(k["kind"] == "kristall" and k["premium"] for k in aud["kinds"]) and "maktub" not in {k["kind"] for k in aud["kinds"]}
+    while (await (await client.get("/api/admin/broadcast", headers=H(1))).json())["job"]["done"] is False:
+        await asyncio.sleep(0.05)
+    form = FormData()
+    for k, v in (("text", "Sinov"), ("test", "1"), ("app_wish", "1"), ("app_kind", "maktub"), ("app_text", "Salom")):
+        form.add_field(k, v)
+    assert (await (await client.post("/api/admin/broadcast", data=form, headers=H(1))).json())["ok"] is False
     adm = await (await client.get("/api/admin", headers=H(1))).json()
     assert [o["id"] for o in adm["orders"]] == [oid]
     rc = await client.get(f"/api/admin/receipt/{oid}", headers=H(1))
