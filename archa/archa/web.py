@@ -996,7 +996,7 @@ class Api:
         draft = {"code": code, "mode": mode, "to": to_name, "tpl": tpl, "text": text, "box": box,
                  "toy": toy, "audio": audio, "photo": photo, "call": call, "tiny": tiny, "sign": sign}
         if not await self._card_free(user.id):   # 1-quti bepul, keyingilari pullik: to'langach svc.fulfil yaratadi
-            res = await self._checkout(user.id, user.id, "tq", logic.CARD_PRICE, "Tabrik qutisi", draft)
+            res = await self._checkout(user.id, user.id, "tq", self.svc.prices[logic.CARD_ITEM].uzs, "Tabrik qutisi", draft)
             if res.status == 200:
                 data = json.loads(res.text)
                 data.update(cardCode=code, cardLink=self.svc.gift_link(code))
@@ -1099,7 +1099,7 @@ class Api:
         return ok(items=items, open=await self._frames_open(user.id), credits=await self.db.credits(user.id),
                   tpls=list(logic.CARD_TPLS), boxes=list(logic.CARD_BOXES), hands=list(logic.CARD_HANDS),
                   free=list(logic.CARD_BOXES + logic.CARD_HANDS),
-                  price=0 if await self._card_free(user.id) else logic.CARD_PRICE, firstFree=not items)
+                  price=0 if await self._card_free(user.id) else self.svc.prices[logic.CARD_ITEM].uzs, firstFree=not items)
 
     PROMO_MSG = {"taken": "Bu sovg'ani allaqachon olgansiz 🎁", "over": "Afsus, bu sovg'alar tugadi 🎄",
                  "none": "Sovg'a havolasi topilmadi.", "kind": "O'yinchoqni tanlang."}

@@ -2265,6 +2265,10 @@ def test_tabrik_card(tmp_path, monkeypatch):
                 r = await (await post(7, "/api/card", {"mode": "all", "tpl": "oila", "box": "shar"})).json()
                 assert r["ok"] and "order" not in r and r["code"] in r["link"]
                 assert (await (await c.get("/api/cards", headers=H(7))).json())["price"] == 5000
+                # narxni admin paneldan o'zgartirish (Narxlar → Tabrik qutisi)
+                await svc.set_price("tq:card", 20, 7000)
+                assert (await (await c.get("/api/cards", headers=H(7))).json())["price"] == 7000
+                await svc.set_price("tq:card", 20, 5000)
                 # «Kattalashtir»: qo'l + murojaat, mitti xat, imzo (admin uchun bepul)
                 await db.upsert_user(1, "Admin", None)
                 await db.create_tree(1, "Admin")
