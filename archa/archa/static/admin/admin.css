@@ -243,3 +243,20 @@ svg { display: block; flex-shrink: 0; }
 .chbar { height:10px; border-radius:99px; background:var(--bg); overflow:hidden; }
 .chbar i { display:block; height:100%; background:linear-gradient(90deg,#9cc98a,#5f9c52); border-radius:99px; }
 .chlim { border:0; background:var(--bg); color:var(--ink); padding:8px 12px; border-radius:99px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+
+/* tillar */
+.langrow { display: flex; align-items: center; gap: 12px; }
+.lflag { font-size: 22px; width: 28px; text-align: center; flex: none; }
+.lbar { display: block; height: 8px; border-radius: 999px; background: var(--bg); margin-top: 5px; overflow: hidden; }
+.lbar i { display: block; height: 100%; border-radius: 999px; background: var(--ink); }
+.lchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lchip { border: 2px solid transparent; background: #fff; color: var(--ink); border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.lchip.on { border-color: var(--ink); }
+.lcnt { color: var(--muted, #8a7f72); font-weight: 700; font-size: 12px; margin-left: 2px; }
+.ltabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.ltab { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 0; background: #fff; border-radius: 12px; padding: 8px 10px; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.ltab.on { background: var(--ink); color: #fff; }
+.ltab.on .lcnt { color: rgba(255,255,255,.7); }
+.ldot { width: 7px; height: 7px; border-radius: 50%; background: #E6DACA; }
+.ldot.ok { background: #3FB37F; }
+

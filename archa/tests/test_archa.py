@@ -2575,3 +2575,64 @@ def test_quiz_i18n():
     for k in ("quiz_in", "quiz_done", "quiz_owner", "card_paid", "b:" + quiz.badge(10)):
         for lang in i18n.LANGS:
             assert i18n.T[k].get(lang), (k, lang)
+
+
+def test_broadcast_langs(tmp_path, monkeypatch):
+    """Statistikada tillar kesimi; e'lon bitta tilga yoki har tilga alohida matn bilan."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("WEBAPP_URL", "https://archa.example")
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        got: list[tuple[int, str, str]] = []
+
+        async def deliver(uid, text, markup=None, photo=None):
+            got.append((uid, text, markup.inline_keyboard[0][0].text if markup else ""))
+            return "ok"
+        svc.deliver = deliver
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                for uid in (1, 2, 3, 4):
+                    await c.get("/api/state", headers=H(uid))
+                await db.set_lang(2, "ru")
+                await db.set_lang(3, "ru")
+                await db.set_lang(4, "kk")
+                ov = await (await c.get("/api/admin/overview", headers=H(1))).json()
+                assert ov["stats"]["langs"] == {"ru": 2, "uz": 1, "kk": 1}
+                aud = await (await c.get("/api/admin/audiences", headers=H(1))).json()
+                assert next(a for a in aud["items"] if a["key"] == "all")["langs"]["ru"] == 2
+                assert [x["code"] for x in aud["langs"]] == ["uz", "ru", "kk", "ky", "kaa"]
+
+                async def send(**f):
+                    form = FormData()
+                    for k, v in f.items():
+                        form.add_field(k, v)
+                    r = await (await c.post("/api/admin/broadcast", data=form, headers=H(1))).json()
+                    if r["ok"]:
+                        while not (await (await c.get("/api/admin/broadcast", headers=H(1))).json())["job"]["done"]:
+                            await asyncio.sleep(0.02)
+                    return r
+
+                r = await send(text="Привет", lang="ru", button="1")
+                assert r["ok"] and r["job"]["total"] == 2
+                assert sorted(got) == [(2, "Привет", "🎄 Открыть ёлку"), (3, "Привет", "🎄 Открыть ёлку")]
+                got.clear()
+                r = await send(texts=json.dumps({"uz": "Salom", "ru": "Привет", "ky": ""}), button="1")
+                assert r["ok"] and r["job"]["byLang"] == {"uz": 1, "ru": 2, "kk": 1}
+                # kk matni yo'q — o'zbekchasi ketadi, tugma esa o'z tilida
+                assert dict((u, (t, b)) for u, t, b in got) == {
+                    1: ("Salom", "🎄 Archani ochish"), 2: ("Привет", "🎄 Открыть ёлку"),
+                    3: ("Привет", "🎄 Открыть ёлку"), 4: ("Salom", "🎄 Шыршаны ашу")}
+                got.clear()
+                r = await send(texts=json.dumps({"uz": "Salom", "ru": "Привет"}), test="1")
+                assert r["job"]["total"] == 2 and [t for _, t, _ in got] == ["Salom", "Привет"]
+                assert (await send(text="x", lang="zz"))["ok"] is False
+        finally:
+            await db.close()
+
+    asyncio.run(run())

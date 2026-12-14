@@ -483,3 +483,6 @@ T.update({
     "b:Tanish": {"uz": "Tanish", "ru": "Знакомый", "kk": "Таныс", "ky": "Тааныш", "kaa": "Tanıs"},
     "b:Endi tanishamiz": {"uz": "Endi tanishamiz", "ru": "Будем знакомы", "kk": "Енді танысамыз", "ky": "Эми таанышабыз", "kaa": "Endi tanısamız"},
 })
+
+T["btn_open"] = {"uz": "🎄 Archani ochish", "ru": "🎄 Открыть ёлку", "kk": "🎄 Шыршаны ашу",
+                 "ky": "🎄 Балатыны ачуу", "kaa": "🎄 Archanı ashıw"}

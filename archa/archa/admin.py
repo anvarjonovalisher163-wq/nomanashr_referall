@@ -21,7 +21,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile
 from aiohttp import web
 
-from archa import channel_posts, logic
+from archa import channel_posts, i18n, logic
 from archa.config import Pack
 from archa.service import DEFAULT_TEXTS, TEXT_INFO
 
@@ -346,6 +346,7 @@ class AdminApi:
         if not boss:   # pul va cheklar soni faqat bosh adminga
             for k in ("uzs", "stars", "packs", "review"):
                 st[k] = 0
+        st["langs"] = await self.db.lang_counts()
         return ok(stats=st, boss=boss, expense=await self.db.expense_total() if boss else 0, openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
                   now=datetime.now(timezone.utc).isoformat(), accepting=self.svc.accepting,
                   card=self.web.can_pay(), top=top, bot=self.svc.bot_username,
@@ -706,7 +707,9 @@ class AdminApi:
     async def audiences(self, request: web.Request) -> web.Response:
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
-        return ok(items=[{"key": k, "label": v, "count": await self.db.segment_count(k)} for k, v in _SEGMENTS.items()],
+        return ok(items=[{"key": k, "label": v, "count": await self.db.segment_count(k),
+                          "langs": await self.db.lang_counts(k)} for k, v in _SEGMENTS.items()],
+                  langs=[{"code": c, "title": t, "flag": i18n.FLAGS[c]} for c, t in i18n.LANGS.items()],
                   kinds=[{"kind": k, "premium": k in logic.PREMIUM_KINDS,
                           "title": logic.PREMIUM_TITLES.get(k) or {"red": "Qizil", "gold": "Oltin", "blue": "Ko'k"}[k]}
                          for k in logic.APP_KINDS], author=logic.APP_AUTHOR)
@@ -732,15 +735,27 @@ class AdminApi:
         if photo and not (photo.startswith(b"\xff\xd8") or photo.startswith(b"\x89PNG") or photo[8:12] == b"WEBP"):
             return fail("Rasm JPG, PNG yoki WEBP bo'lsin.")
         text = _rich(fields.get("text", ""))
+        lang = fields.get("lang", "")
+        if lang and lang not in i18n.LANGS:
+            return fail("Til topilmadi.")
+        texts: dict[str, str] = {}   # har tilga alohida matn (bo'sh qolgani — umumiy matn)
+        if not lang and fields.get("texts"):
+            try:
+                raw = json.loads(fields["texts"])
+            except ValueError:
+                return fail("Matnlar noto'g'ri.")
+            texts = {c: _rich(str(v)[:4000]) for c, v in (raw or {}).items() if c in i18n.LANGS and str(v).strip()}
+            if texts and not text:   # umumiy matn yo'q — o'zbekchasi (yoki birinchisi) umumiy bo'ladi
+                text = texts.get("uz") or next(iter(texts.values()))
         if not text and not photo:
             return fail("Xabar matnini yozing.")
-        if photo and len(text) > 1024:
+        if photo and max([len(text)] + [len(v) for v in texts.values()]) > 1024:
             return fail("Rasmli xabar matni 1024 belgidan oshmasin.")
         segment = fields.get("segment", "all")
         if segment not in _SEGMENTS:
             return fail("Auditoriya topilmadi.")
         test = fields.get("test") == "1"
-        ids = [me.id] if test else await self.db.segment_ids(segment)
+        ids = [me.id] if test else await self.db.segment_ids(segment, lang)
         if not ids:
             return fail("Bu auditoriyada hech kim yo'q.")
         hung = 0
@@ -758,8 +773,13 @@ class AdminApi:
                 hung = len(rows)
                 asyncio.get_running_loop().create_task(
                     self.svc.log_app_wishes(rows, kind, wish, await self.svc.who(me.id), _SEGMENTS[segment]))
-        job = self.svc.start_broadcast(ids, text, photo, fields.get("button") == "1",
-                                       "Sinov" if test else _SEGMENTS[segment], test)
+        label = "Sinov" if test else _SEGMENTS[segment] + (f" · {i18n.FLAGS[lang]} {i18n.LANGS[lang]}" if lang else "")
+        if test:   # sinovda har tildagi matn adminning o'ziga ketma-ket keladi
+            targets = [(me.id, c) for c in i18n.LANGS if c in texts] or [(me.id, lang or await self.svc.lang(me.id))]
+        else:
+            langs = await self.db.langs_of(ids)
+            targets = [(u, lang or langs.get(u, i18n.DEFAULT)) for u in ids]
+        job = self.svc.start_broadcast(targets, text, photo, fields.get("button") == "1", label, test, texts)
         return ok(job=job, hung=hung)
 
     # ---------------------------------------------------------------- eksport

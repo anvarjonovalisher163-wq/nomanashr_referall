@@ -10,7 +10,7 @@
   var A = {
     ov: null, orders: null, ordersTab: 'review', wishes: null, wishQuery: '',
     set: null, aud: null, job: null, admins: null, text: null,
-    msg: { segment: 'all', text: '', button: true, file: null, preview: '', appWish: false, appKind: 'gold',
+    msg: { segment: 'all', text: '', lang: '', split: false, texts: {}, tab: 'uz', button: true, file: null, preview: '', appWish: false, appKind: 'gold',
       appText: "Archangiz bo'sh turmasin! Yangi yilingiz muborak bo'lsin, orzularingiz ushalsin. Endi havolani do'stlaringizga yuboring — ular ham tilak ossin 🎄" },
     kinds: null, appAuthor: '',
     timer: null, jobTimer: null
@@ -253,6 +253,7 @@
       (o.expense ? stat('pink', 'Sof foyda →', num(st.uzs - o.expense), num(st.uzs) + ' tushum<br>− ' + num(o.expense) + ' rasxod')
         : stat('pink', 'Daromad →', num(st.uzs), "so'm · " + num(st.packs) + ' paket')) + '</button>' : '') +
       '</div>' +
+      langCard(st.langs, st.users) +
       '<div class="card white list">' +
       (st.review ? action('yellow', I.receipt, 'Cheklarni tekshirish', 'To\'lov cheklari tasdiq kutmoqda', 'data-a="tab" data-to="orders"', num(st.review)) : '') +
       (o.boss ? action('pink', I.receipt, 'Savdo', 'Kim qayerda to\'xtayapti, chegirma va taymer', 'data-a="go-sales"') : '') +
@@ -379,6 +380,66 @@
       '</div>';
   }
 
+
+  // ---------------------------------------------------------------- tillar
+  var LANG_META = { uz: ['🇺🇿', "O'zbekcha"], ru: ['🇷🇺', 'Русский'], kk: ['🇰🇿', 'Қазақша'], ky: ['🇰🇬', 'Кыргызча'], kaa: ['🇺🇿', 'Qaraqalpaqsha'] };
+  var LANG_ORDER = ['uz', 'ru', 'kk', 'ky', 'kaa'];
+  function langCard(langs, total) {
+    if (!langs) return '';
+    var max = 0;
+    LANG_ORDER.forEach(function (c) { max = Math.max(max, langs[c] || 0); });
+    var rows = LANG_ORDER.slice().sort(function (a, b) { return (langs[b] || 0) - (langs[a] || 0); }).map(function (c) {
+      var n = langs[c] || 0;
+      return '<div class="langrow"><span class="lflag">' + LANG_META[c][0] + '</span>' +
+        '<span class="grow" style="min-width:0"><span class="between small" style="font-weight:600"><span>' + LANG_META[c][1] + '</span>' +
+        '<span><b class="num-light" style="font-size:18px">' + num(n) + '</b> <span class="muted tiny" style="margin-left:4px">' + pct(n, total) + '%</span></span></span>' +
+        '<span class="lbar"><i style="width:' + (max ? Math.max(n ? 2 : 0, Math.round(n / max * 100)) : 0) + '%"></i></span></span></div>';
+    }).join('');
+    return '<div class="card white" style="gap:10px"><div class="between"><span style="font-weight:600">Tillar bo\'yicha</span>' +
+      '<span class="tiny muted">tanlamaganlar — o\'zbekcha</span></div>' + rows + '</div>';
+  }
+  function curAud() {
+    var m = A.msg, a = null;
+    (A.aud || []).forEach(function (x) { if (x.key === m.segment) a = x; });
+    return a;
+  }
+  function audCount() {
+    var a = curAud(), m = A.msg;
+    if (!a) return 0;
+    return m.lang ? ((a.langs || {})[m.lang] || 0) : a.count;
+  }
+  function langPicker() {
+    var a = curAud(), m = A.msg;
+    if (!a) return '';
+    var L = a.langs || {};
+    var chip = function (code, label, n) {
+      var on = m.lang === code;
+      return '<button class="lchip' + (on ? ' on' : '') + '" data-a="msg-lang" data-k="' + code + '">' + label +
+        ' <span class="lcnt">' + num(n) + '</span></button>';
+    };
+    var chips = chip('', '🌐 Barcha tillar', a.count) + LANG_ORDER.filter(function (c) { return L[c]; }).map(function (c) {
+      return chip(c, LANG_META[c][0] + ' ' + LANG_META[c][1], L[c]);
+    }).join('');
+    return '<div class="label">Qaysi tilda?</div><div class="lchips">' + chips + '</div>' +
+      (m.lang ? '<div class="tiny muted" style="padding:0 6px">Faqat ilovani ' + LANG_META[m.lang][1].toLowerCase() + ' tanlaganlarga boradi.</div>'
+        : '<div class="between" style="padding:2px 4px"><span class="small" style="font-weight:600">Har tilga alohida matn</span>' + toggle(m.split, 'msg-split') + '</div>');
+  }
+  function textEditor() {
+    var m = A.msg, fieldCssT = fieldCss;
+    var ph = "Archangizga hali tilak osilmadimi? Havolani do'stlaringizga yuboring…";
+    if (m.lang || !m.split) return '<textarea data-m="text" rows="6" maxlength="3800" placeholder="' + ph + '" style="' + fieldCssT + '">' + esc(m.text) + '</textarea>';
+    var L = (curAud() || {}).langs || {};
+    var tabs = LANG_ORDER.filter(function (c) { return c === 'uz' || L[c] || (m.texts[c] || '').trim(); }).map(function (c) {
+      var on = m.tab === c, filled = (m.texts[c] || '').trim();
+      return '<button class="ltab' + (on ? ' on' : '') + '" data-a="msg-tab" data-k="' + c + '">' + LANG_META[c][0] + ' ' + c.toUpperCase() +
+        '<span class="ldot' + (filled ? ' ok' : '') + '"></span><span class="lcnt">' + num(L[c] || 0) + '</span></button>';
+    }).join('');
+    var fb = m.tab !== 'uz' && !(m.texts[m.tab] || '').trim();
+    return '<div class="ltabs">' + tabs + '</div>' +
+      '<textarea data-lt="' + m.tab + '" rows="6" maxlength="3800" placeholder="' + (m.tab === 'uz' ? ph : LANG_META[m.tab][1] + ' matni') + '" style="' + fieldCssT + '">' + esc(m.texts[m.tab] || '') + '</textarea>' +
+      '<div class="tiny muted" style="padding:0 6px">' + (fb ? 'Bo\'sh qolsa, bu tilga o\'zbekcha matn ketadi.' : 'Matni bo\'sh tilga o\'zbekcha matn ketadi. Tugma ham har kimga o\'z tilida.') + '</div>';
+  }
+
   function screenSend() {
     var m = A.msg, job = A.job;
     var aud = A.aud ? A.aud.map(function (a) {
@@ -389,8 +450,7 @@
         (on ? 'background:var(--ink);color:#fff' : 'border:2px solid #E6DACA') + '">' + (on ? I.check.replace(/18/g, '14') : '') + '</span></div>' +
         '<div class="small" style="font-weight:600;line-height:1.25">' + esc(a.label) + '</div><div class="tiny muted" style="line-height:1.3">' + esc(SEGMENTS_HELP[a.key] || '') + '</div></button>';
     }).join('') : '';
-    var count = 0;
-    (A.aud || []).forEach(function (a) { if (a.key === m.segment) count = a.count; });
+    var count = audCount();
     var minutes = Math.max(1, Math.ceil(count / 20 / 60));
     var progress = '';
     if (job) {
@@ -399,6 +459,7 @@
         '<div class="between"><span style="font-weight:600">' + (job.done ? (job.test ? 'Sinov yuborildi' : 'E\'lon yuborildi') : 'Yuborilmoqda…') + '</span>' +
         '<span class="small sub">' + esc(job.segment) + '</span></div>' +
         '<div class="progress" style="background:' + (job.done ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.15)') + '"><div style="background:' + (job.done ? 'var(--ink)' : 'var(--yellow)') + ';width:' + pct(done, job.total) + '%"></div></div>' +
+        (job.byLang && Object.keys(job.byLang).length > 1 ? '<div class="tiny sub">' + LANG_ORDER.filter(function (c) { return job.byLang[c]; }).map(function (c) { return LANG_META[c][0] + ' ' + num(job.byLang[c]); }).join(' · ') + '</div>' : '') +
         '<div class="small sub">' + num(job.sent) + ' yetdi · ' + num(job.blocked) + ' bloklagan · ' + num(job.failed) + ' xato · jami ' + num(job.total) + '</div></div>';
     }
     var busy = job && !job.done;
@@ -406,9 +467,9 @@
       '<h1 class="h-light" style="margin-top:6px">E\'lon</h1>' + progress +
       countdownCard(busy) +
       '<div class="label">Kimga?</div>' + (A.aud ? '<div class="grid2">' + aud + '</div>' : loading()) +
+      langPicker() +
       appWishCard(m) +
-      '<div class="label">Xabar</div>' +
-      '<textarea data-m="text" rows="6" maxlength="3800" placeholder="Archangizga hali tilak osilmadimi? Havolani do\'stlaringizga yuboring…" style="' + fieldCss + '">' + esc(m.text) + '</textarea>' +
+      '<div class="label">Xabar</div>' + textEditor() +
       '<div class="tiny muted" style="padding:0 6px">**qalin** va _qiya_ yozish mumkin.</div>' +
       (m.preview ? '<div style="position:relative"><img class="puzzle-img" src="' + esc(m.preview) + '" alt="">' +
         '<button class="round-btn" data-a="msg-img-del" aria-label="Rasmni olib tashlash" style="position:absolute;right:10px;top:10px;width:36px;height:36px">' + I.cross + '</button></div>' : '') +
@@ -1546,7 +1607,7 @@
     api('/api/admin/wishes' + (A.wishQuery ? '?id=' + encodeURIComponent(A.wishQuery) : '')).then(function (r) { if (r.ok) { A.wishes = r.items; rerender(); } else toast(r.message); });
   }
   function loadSettings(cb) { api('/api/admin/settings').then(function (r) { if (!r.ok) { toast(r.message); return; } A.set = r; if (cb) cb(); else rerender(); }); }
-  function loadAudiences() { api('/api/admin/audiences').then(function (r) { if (r.ok) { A.aud = r.items; A.kinds = r.kinds; A.appAuthor = r.author; rerender(); } }); }
+  function loadAudiences() { api('/api/admin/audiences').then(function (r) { if (r.ok) { A.aud = r.items; A.langs = r.langs; A.kinds = r.kinds; A.appAuthor = r.author; rerender(); } }); }
   function loadAdmins() { api('/api/admin/admins').then(function (r) { if (r.ok) { A.admins = r; rerender(); } else toast(r.message); }); }
   function loadCountdown() { api('/api/admin/countdown').then(function (r) { if (r.ok) { A.cd = r; if (S.screen === 'send') rerender(); } }); }
   function sendCountdown(test) {
@@ -1636,11 +1697,16 @@
   // ---------------------------------------------------------------- e'lon
   function sendBroadcast(test) {
     var m = A.msg;
-    if (!m.text.trim() && !m.file) { toast('Xabar matnini yozing.'); return; }
+    var split = !m.lang && m.split;
+    var hasText = split ? LANG_ORDER.some(function (c) { return (m.texts[c] || '').trim(); }) : m.text.trim();
+    if (!hasText && !m.file) { toast('Xabar matnini yozing.'); return; }
+    if (split && !(m.texts.uz || '').trim() && !m.file) { toast("O'zbekcha matnni ham yozing — u boshqa tillarga zaxira."); return; }
     var go = function () {
       var fd = new FormData();
       fd.append('segment', m.segment);
-      fd.append('text', m.text);
+      fd.append('lang', m.lang || '');
+      if (split) { fd.append('text', m.texts.uz || ''); fd.append('texts', JSON.stringify(m.texts)); }
+      else fd.append('text', m.text);
       fd.append('button', m.button ? '1' : '0');
       fd.append('test', test ? '1' : '0');
       if (m.appWish && m.segment !== 'no_tree') {
@@ -1652,22 +1718,22 @@
         if (!r.ok) { haptic('error'); toast(r.message); return; }
         A.job = r.job;
         if (r.hung) toast(num(r.hung) + ' ta archaga tilak osildi');
-        if (!test) { m.text = ''; m.file = null; m.preview = ''; }
+        if (!test) { m.text = ''; m.texts = {}; m.file = null; m.preview = ''; }
         haptic('success');
         rerender();
         pollJob();
       });
     };
     if (test) { go(); return; }
-    var count = 0;
-    (A.aud || []).forEach(function (a) { if (a.key === m.segment) count = a.count; });
-    confirmBox(num(count) + " kishiga e'lon yuborilsinmi?").then(function (ok) { if (ok) go(); });
+    var count = audCount();
+    confirmBox(num(count) + " kishiga" + (m.lang ? ' (' + LANG_META[m.lang][1] + ')' : '') + " e'lon yuborilsinmi?").then(function (ok) { if (ok) go(); });
   }
 
   // ---------------------------------------------------------------- hodisalar
   app.addEventListener('input', function (e) {
     var t = e.target;
     if (t.dataset.m) A.msg[t.dataset.m] = t.value;
+    if (t.dataset.lt) A.msg.texts[t.dataset.lt] = t.value;
     if (t.dataset.t && A.text) A.text.text = t.value;
     if (t.id === 'wish-q') A.wishQuery = t.value.trim();
   });
@@ -1795,6 +1861,9 @@
       // e'lon
       case 'seg': A.msg.segment = el.dataset.k; rerender(); break;
       case 'msg-btn': A.msg.button = !A.msg.button; rerender(); break;
+      case 'msg-lang': A.msg.lang = el.dataset.k; rerender(); break;
+      case 'msg-split': A.msg.split = !A.msg.split; if (A.msg.split && !A.msg.texts.uz) A.msg.texts.uz = A.msg.text; A.msg.tab = 'uz'; rerender(); break;
+      case 'msg-tab': A.msg.tab = el.dataset.k; rerender(); var ta = app.querySelector('textarea[data-lt]'); if (ta) ta.focus(); break;
       case 'app-wish': A.msg.appWish = !A.msg.appWish; rerender(); break;
       case 'app-kind': A.msg.appKind = el.dataset.k; rerender(); break;
       case 'msg-img':

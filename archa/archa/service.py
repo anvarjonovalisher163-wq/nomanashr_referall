@@ -889,26 +889,40 @@ class Service:
         return "fail"
 
     # ----------------------------------------------------------------- e'lon
-    def start_broadcast(self, ids: list[int], text: str, photo: bytes | None, button: bool,
-                        label: str, test: bool = False) -> dict:
-        job = {"total": len(ids), "sent": 0, "blocked": 0, "failed": 0, "done": False,
-               "segment": label, "test": test}
+    def start_broadcast(self, targets: list[tuple[int, str]], text: str, photo: bytes | None, button: bool,
+                        label: str, test: bool = False, texts: dict[str, str] | None = None) -> dict:
+        """targets — [(user_id, til)]; texts — har tilga alohida matn (yo'q tilga umumiy `text` ketadi).
+        Tugma har odamga o'z tilida."""
+        texts = texts or {}
+        job = {"total": len(targets), "sent": 0, "blocked": 0, "failed": 0, "done": False,
+               "segment": label, "test": test, "byLang": {}}
+        for _u, lg in targets:
+            job["byLang"][lg] = job["byLang"].get(lg, 0) + 1
         self.job = job
-        markup = self.app_kb("🎄 Archani ochish") if button else None
+        kbs: dict[str, InlineKeyboardMarkup] = {}
+
+        def markup(lg: str) -> InlineKeyboardMarkup | None:
+            if not button:
+                return None
+            if lg not in kbs:
+                kbs[lg] = self.app_kb(i18n.t(lg, "btn_open"))
+            return kbs[lg]
 
         pic: list = [photo]
         lock = asyncio.Lock()
 
-        async def one(uid: int) -> str:
+        async def one(target: tuple[int, str]) -> str:
+            uid, lg = target
+            body = texts.get(lg) or text
             if isinstance(pic[0], bytes):   # rasm bir marta yuklanadi, qolganlarga file_id
                 async with lock:
                     if isinstance(pic[0], bytes):
                         self.last_photo_id = None
-                        res = await self.deliver(uid, text, markup, pic[0])
+                        res = await self.deliver(uid, body, markup(lg), pic[0])
                         if res == "ok" and self.last_photo_id:
                             pic[0] = self.last_photo_id
                         return res
-            return await self.deliver(uid, text, markup, pic[0])
+            return await self.deliver(uid, body, markup(lg), pic[0])
 
         async def progress(_i: int, res: list[str]) -> None:
             for r in res:
@@ -916,7 +930,7 @@ class Service:
 
         async def run() -> None:
             try:
-                await self._pump(ids, one, progress)
+                await self._pump(targets, one, progress)
             except Exception:  # noqa: BLE001
                 log.exception("E'lon yuborishda xato")
             finally:

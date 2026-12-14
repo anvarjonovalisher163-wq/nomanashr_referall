@@ -1132,8 +1132,17 @@ class Database:
         await self.conn.commit()
         return rows
 
-    async def segment_ids(self, key: str) -> list[int]:
-        return [r[0] for r in await self._all(self._SEGMENTS[key])]
+    async def segment_ids(self, key: str, lang: str = "") -> list[int]:
+        if not lang:
+            return [r[0] for r in await self._all(self._SEGMENTS[key])]
+        return [r[0] for r in await self._all(
+            f"SELECT user_id FROM users WHERE user_id IN ({self._SEGMENTS[key]}) AND COALESCE(lang, 'uz') = ?", lang)]
+
+    async def lang_counts(self, key: str | None = None) -> dict[str, int]:
+        """{til: odam soni}; tilni tanlamaganlar — o'zbekcha. key — e'lon auditoriyasi (blokdagilarsiz), None — hamma."""
+        where = f"WHERE user_id IN ({self._SEGMENTS[key]})" if key else ""
+        return {r[0]: r[1] for r in await self._all(
+            f"SELECT COALESCE(lang, 'uz') AS l, COUNT(*) FROM users {where} GROUP BY l ORDER BY COUNT(*) DESC")}
 
     async def segment_count(self, key: str) -> int:
         return await self._scalar(f"SELECT COUNT(*) FROM ({self._SEGMENTS[key]})")
