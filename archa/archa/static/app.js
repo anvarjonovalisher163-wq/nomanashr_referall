@@ -991,6 +991,7 @@
       ['name', 'pen', 'Ismni o\'zgartirish', t.title],
       ['copy', 'link', 'Havolani nusxalash', "Guruh yoki chatga o'zingiz joylang"],
       ...(window.ArchaI18n ? [['lang', 'globe', 'Til · Language', ArchaI18n.langs[ArchaI18n.lang]]] : []),
+      ['reset', 'tree', "Archani o'chirish", "Butunlay o'chirib, yangisini noldan ochish"],
       ...(S.me.support ? [['help', 'help', 'Yordam', "Savol bo'lsa — @" + S.me.support + ' ga yozing']] : []),
       ...(S.me.admin && !S.preview ? [['preview', 'eye', "Sinov: ochib ko'rish", "1-yanvardagidek — faqat sizga ko'rinadi"]] : []),
       ...(S.me.admin ? [['admin', 'gear', 'Admin panel', 'Cheklar, statistika, sozlamalar']] : []),
@@ -1008,9 +1009,41 @@
       admin: () => { location.href = '/admin'; },
       lang: langSheet,
       name: () => renameSheet(moreScreen),
+      reset: resetSheet,
       cards: () => cardCreateSheet(),
     };
     el.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => act[b.dataset.m]()));
+  }
+
+  // Archani butunlay o'chirish: tilaklar, qutilar, test — hammasi o'chadi; xaridlar qoladi
+  function resetSheet() {
+    haptic('medium');
+    const w = S.myTree.count || 0;
+    const bg = sheet(`<h2 class="h2 center" style="margin:4px 0 8px">Archani butunlay o'chirasizmi?</h2>
+      <p class="muted center" style="margin:0 0 12px">Archangizdagi ${w ? `<b>${w} ta tilak</b>` : 'barcha tilaklar'}, sovg'a qutilari, test va girlyanda chiroqlari o'chadi. Buni qaytarib bo'lmaydi.</p>
+      <p class="muted center" style="margin:0 0 16px;font-size:13px">Sotib olgan o'yinchoq va temalaringiz saqlanib qoladi. Keyin yangi archani noldan ochasiz.</p>
+      <div class="err" data-err></div>
+      <button class="btn danger" data-ok disabled>O'chirish (3)</button>
+      <button class="link" style="width:100%" data-close>Bekor qilish</button>`);
+    const btn = bg.querySelector('[data-ok]');
+    let k = 3;
+    const tick = setInterval(() => {
+      k -= 1;
+      if (!document.body.contains(bg)) return clearInterval(tick);
+      if (k > 0) { btn.textContent = `O'chirish (${k})`; return; }
+      clearInterval(tick); btn.disabled = false; btn.textContent = "Ha, butunlay o'chirish";
+    }, 1000);
+    bg.querySelector('[data-close]').onclick = () => { clearInterval(tick); bg.remove(); };
+    btn.onclick = async () => {
+      btn.disabled = true;
+      const r = await api('POST', '/api/tree/delete', { confirm: 'delete' });
+      if (!r.ok) { btn.disabled = false; bg.querySelector('[data-err]').textContent = r.message || 'Xatolik'; return; }
+      notify('success');
+      bg.remove();
+      S.myTree = null;
+      toast("Archa o'chirildi. Yangisini oching 🎄");
+      load();
+    };
   }
 
   // Archadagi ism: do'stlar ko'radigan nom (archa tepasida, ulashish rasmida)

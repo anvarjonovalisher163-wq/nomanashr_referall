@@ -1473,3 +1473,5 @@ body.tabs-on .music-btn { top: calc(14px + var(--safe-t)); bottom: auto; right: 
 .garland .gb.me { outline-width: 1px; outline-offset: 1px; }
 .garland .gb.sel, .gb-more { z-index: 3; }
 .gb-more { font-size: 9.5px; padding: 2px 5px; }
+.btn.danger { width: 100%; background: #b8433a; color: #fff4ec; border: 0; }
+.btn.danger:disabled { background: rgba(184, 67, 58, .35); color: rgba(255, 244, 236, .7); }

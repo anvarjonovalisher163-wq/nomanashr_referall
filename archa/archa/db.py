@@ -894,6 +894,18 @@ class Database:
             "created_at = excluded.created_at", (owner_id, theme, json.dumps(items, ensure_ascii=False), now_iso()))
         await self.conn.commit()
 
+    async def delete_tree(self, owner_id: int) -> dict:
+        """Archani butunlay o'chiradi: tilaklar, sovg'a qutilari, test va natijalari, tashriflar.
+        Xaridlar (kreditlar, sotib olingan temalar) va foydalanuvchi o'zi boshqalarga yozgan tilaklar qoladi."""
+        n = await self._one("SELECT (SELECT COUNT(*) FROM wishes WHERE owner_id = ?) AS w, "
+                            "(SELECT COUNT(*) FROM boxes WHERE owner_id = ?) AS b", owner_id, owner_id)
+        for sql in ("DELETE FROM wishes WHERE owner_id = ?", "DELETE FROM boxes WHERE owner_id = ?",
+                    "DELETE FROM quiz_plays WHERE owner_id = ?", "DELETE FROM quizzes WHERE owner_id = ?",
+                    "DELETE FROM visits WHERE owner_id = ?", "DELETE FROM trees WHERE owner_id = ?"):
+            await self.conn.execute(sql, (owner_id,))
+        await self.conn.commit()
+        return {"wishes": n["w"] if n else 0, "boxes": n["b"] if n else 0}
+
     async def quiz_delete(self, owner_id: int) -> None:
         await self.conn.execute("DELETE FROM quiz_plays WHERE owner_id = ?", (owner_id,))
         await self.conn.execute("DELETE FROM quizzes WHERE owner_id = ?", (owner_id,))

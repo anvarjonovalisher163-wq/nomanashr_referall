@@ -2515,3 +2515,44 @@ def test_quiz(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_delete_tree(tmp_path, monkeypatch):
+    """Archani butunlay o'chirish: tilaklar, test, tashriflar o'chadi; keyin yangisi noldan ochiladi."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "d.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "archam_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                r = await (await c.post("/api/tree/delete", json={"confirm": "delete"}, headers=H(1))).json()
+                assert r["code"] == "notree"
+                await c.post("/api/tree", json={"title": "Alisher"}, headers=H(1))
+                await db.conn.execute("INSERT INTO wishes (owner_id,author_id,kind,premium,text,created_at) "
+                                      "VALUES (1,2,'red',0,'x',datetime('now'))")
+                await db.conn.execute("INSERT INTO wishes (owner_id,author_id,kind,premium,text,created_at) "
+                                      "VALUES (5,1,'red',0,'mening tilagim',datetime('now'))")
+                await db.conn.commit()
+                await db.quiz_save(1, "dostlar", [])
+                await db.own_theme(1, "bg:qor")
+                r = await (await c.post("/api/tree/delete", json={}, headers=H(1))).json()
+                assert r["code"] == "confirm" and await db.get_tree(1)
+                r = await (await c.post("/api/tree/delete", json={"confirm": "delete"}, headers=H(1))).json()
+                assert r["ok"] and r["wishes"] == 1
+                assert not await db.get_tree(1) and not await db.quiz(1)
+                st = await (await c.get("/api/state", headers=H(1))).json()
+                assert st["myTree"] is None
+                # o'zi boshqaga yozgan tilak va xaridlar qoladi
+                assert (await db._one("SELECT COUNT(*) AS n FROM wishes WHERE owner_id = 5"))["n"] == 1
+                assert "bg:qor" in await db.owned_themes(1)
+                await c.post("/api/tree", json={"title": "Alisher 2"}, headers=H(1))
+                st = await (await c.get("/api/state", headers=H(1))).json()
+                assert st["myTree"]["title"] == "Alisher 2" and st["myTree"]["count"] == 0
+        finally:
+            await db.close()
+
+    asyncio.run(run())

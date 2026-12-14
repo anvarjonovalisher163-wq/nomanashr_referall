@@ -129,6 +129,7 @@ class Api:
         app.router.add_post("/api/check-sub", self.check_sub)
         app.router.add_post("/api/tree", self.create_tree)
         app.router.add_post("/api/tree/title", self.rename_tree)
+        app.router.add_post("/api/tree/delete", self.delete_tree)
         app.router.add_get("/api/card", self.card_state)
         app.router.add_get("/api/quiz/bank", self.quiz_bank)
         app.router.add_get("/api/quiz", self.quiz_state)
@@ -1291,6 +1292,24 @@ class Api:
             return fail("bad", "Ismda nojo'ya so'z bor.")
         await self.db.create_tree(user.id, title)
         return ok(tree=await self._tree_view(user.id, user.id))
+
+    async def delete_tree(self, request: web.Request) -> web.Response:
+        """Archani butunlay o'chirish — keyin foydalanuvchi yangisini noldan ochadi."""
+        user = await self._user(request)
+        if not user:
+            return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
+        tree = await self.db.get_tree(user.id)
+        if not tree:
+            return fail("notree", "Archangiz yo'q.")
+        if (await self._body(request)).get("confirm") != "delete":
+            return fail("confirm", "O'chirishni tasdiqlang.")
+        if self._pf_limited(user.id):
+            return fail("limit", "Biroz kuting va qayta urinib ko'ring.", status=429)
+        n = await self.db.delete_tree(user.id)
+        asyncio.create_task(self.svc.log(
+            f"🗑 Archa o'chirildi: {html.escape(tree['title'])} (id {user.id}) · "
+            f"{n['wishes']} tilak, {n['boxes']} quti bilan"))
+        return ok(**n)
 
     # ------------------------------------------------------------------ wish
     def _start_error(self) -> web.Response:
