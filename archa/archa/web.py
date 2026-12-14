@@ -958,8 +958,9 @@ class Api:
         return ok(tree=await self._tree_view(user.id, user.id))
 
     # ------------------------------------------------------------------ «Meni qanchalik bilasan?»
-    async def quiz_bank(self, _: web.Request) -> web.Response:
-        return web.json_response({"ok": True, **quiz.BANK}, headers={"Cache-Control": "public, max-age=3600"})
+    async def quiz_bank(self, request: web.Request) -> web.Response:
+        return web.json_response({"ok": True, **quiz.bank(request.query.get("lang"))},
+                                 headers={"Cache-Control": "public, max-age=3600"})
 
     async def _quiz_summary(self, owner_id: int, viewer_id: int) -> dict | None:
         """Archa sahifasi uchun: girlyanda chiroqlari, nechta do'st o'ynagan, eng yaxshisi, ko'ruvchining natijasi."""

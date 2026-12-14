@@ -11,6 +11,14 @@ MAX_Q, MAX_A, MAX_TAG = 140, 70, 20
 BANK: dict = json.loads((Path(__file__).parent / "quiz_bank.json").read_text("utf-8"))
 THEMES = {t["key"]: t["title"] for t in BANK["themes"]}
 TITLES = {**THEMES, "aralash": "Aralash", "own": "O'z savollarim"}
+# Boshqa tillardagi to'plamlar (quiz_bank.<til>.json): tuzilishi va javob tartibi o'zbekchasi bilan bir xil
+BANKS: dict[str, dict] = {"uz": BANK}
+for _f in Path(__file__).parent.glob("quiz_bank.*.json"):
+    BANKS[_f.name.split(".")[1]] = json.loads(_f.read_text("utf-8"))
+
+
+def bank(lang: str | None) -> dict:
+    return BANKS.get(lang or "uz") or BANK
 
 
 def _emoji(v: object) -> str:

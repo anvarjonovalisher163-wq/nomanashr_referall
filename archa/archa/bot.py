@@ -115,13 +115,12 @@ async def start(message: Message, command: CommandObject, svc: Service, state: F
         return
     gift = (command.args or "").strip()
     if card:   # tabrik qutisi havolasi bot orqali ochildi — qutini ilovada ochish tugmasi
-        await svc.send(user.id, "🎁 Sizga Yangi yil sovg'asi bor! Qutini oching:", svc.app_kb("🎁 Sovg'ani ochish", gift=gift))
+        await svc.send(user.id, i18n.t(lang, "card_in"), svc.app_kb(i18n.t(lang, "card_btn"), gift=gift))
         return
     if quiz_owner and await svc.db.quiz(quiz_owner):   # «Meni qanchalik bilasan?» havolasi
         tree = await svc.db.get_tree(quiz_owner)
-        await svc.send(user.id, f"🎯 <b>{html.escape(tree['title'] if tree else '')}</b> sizni test qildi: "
-                                "«Meni qanchalik bilasan?» — 10 savol, 2 daqiqa.",
-                       InlineKeyboardMarkup(inline_keyboard=[[svc.app_button("🎯 Testni boshlash", f"m{quiz_owner}")]]))
+        await svc.send(user.id, i18n.t(lang, "quiz_in", title=html.escape(tree["title"] if tree else "")),
+                       InlineKeyboardMarkup(inline_keyboard=[[svc.app_button(i18n.t(lang, "quiz_btn"), f"m{quiz_owner}")]]))
         return
     if len(gift) == 13 and gift.startswith("g"):   # botda yo'q do'stga oldindan yozilgan tilak
         await svc.send(user.id, i18n.t(lang, "gift_in"), svc.app_kb(i18n.t(lang, "gift_btn"), gift=gift))

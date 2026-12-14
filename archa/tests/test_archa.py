@@ -2556,3 +2556,22 @@ def test_delete_tree(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_quiz_i18n():
+    """Test savollari to'plami har tilda o'zbekchasi bilan bir xil tuzilishda; bot xabarlari tarjima qilingan."""
+    from archa import i18n, quiz
+    base = quiz.BANKS["uz"]["themes"]
+    assert set(quiz.BANKS) == {"uz", "ru", "kk", "ky", "kaa"}
+    for lang, b in quiz.BANKS.items():
+        assert [t["key"] for t in b["themes"]] == [t["key"] for t in base]
+        for t, u in zip(b["themes"], base):
+            assert len(t["questions"]) == len(u["questions"])
+            for q, uq in zip(t["questions"], u["questions"]):
+                assert len(q["a"]) == len(uq["a"])
+                assert "{ism}" in q["q"] or "{ism}" not in uq["q"]
+                assert [a["e"] for a in q["a"]] == [a["e"] for a in uq["a"]]
+    assert quiz.bank("ru")["themes"][0]["title"] == "Друзья" and quiz.bank("xx") is quiz.BANK
+    for k in ("quiz_in", "quiz_done", "quiz_owner", "card_paid", "b:" + quiz.badge(10)):
+        for lang in i18n.LANGS:
+            assert i18n.T[k].get(lang), (k, lang)

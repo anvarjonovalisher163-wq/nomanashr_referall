@@ -696,38 +696,38 @@ class Service:
         return f"https://t.me/{self.bot_username}?start=m{owner_id}"
 
     async def quiz_done(self, owner_id: int, player_id: int, score: int, n: int, res: dict | None = None) -> None:
-        """Do'st testni tugatdi: o'ziga natija (reyting, tilak yozish taklifi), egasiga xabar va log."""
+        """Do'st testni tugatdi: o'ziga natija (reyting, tilak yozish taklifi), egasiga xabar va log — har biriga o'z tilida."""
         try:
             tree = await self.db.get_tree(owner_id)
-            title = html.escape(tree["title"] if tree else "Do'stingiz")
+            raw_title = tree["title"] if tree else "Do'stingiz"
+            title = html.escape(raw_title)
             res = res or {}
+            lang = await self.lang(player_id)
+            t = lambda k, **kw: i18n.t(lang, k, **kw)  # noqa: E731
             place = ""
             if res.get("total", 0) > 1:
-                place = f"\n🏆 Reyting: {res['total']} kishi ichida <b>{res['rank']}-o'rin</b>"
+                place = t("quiz_rank", total=res["total"], rank=res["rank"])
                 if res.get("ahead"):
-                    place += f" ({html.escape(res['ahead']['name'])}ga {res['ahead']['gap']} ball yetmadi)"
+                    place += t("quiz_ahead", name=html.escape(res["ahead"]["name"]), gap=res["ahead"]["gap"])
             elif res:
-                place = "\n🏆 Siz bu testni birinchi bo'lib yechdingiz!"
+                place = t("quiz_first")
             if self.config.webapp_url:
                 kb = InlineKeyboardMarkup(inline_keyboard=[
-                    [self.app_button(f"✨ {tree['title'] if tree else ''}ga tilak yozish".strip(), f"t{owner_id}")],
-                    [self.app_button("🎯 O'z testimni tuzaman", "o_quiz")]])
+                    [self.app_button(t("quiz_wish_btn", title=raw_title)[:60], f"t{owner_id}")],
+                    [self.app_button(t("quiz_own_btn"), "o_quiz")]])
             else:
                 kb = None
-            await self.send(player_id,
-                            f"🎯 Siz <b>{title}</b>ning «Meni qanchalik bilasan?» testini yechdingiz!\n\n"
-                            f"Natija: <b>{score}/{n}</b>" + (f" · 🏅 {html.escape(res['badge'])}" if res.get("badge") else "")
-                            + place + f"\n\n✨ {title}ning archasida sizning chirog'ingiz yondi. "
-                            "Endi unga yilda bir marta aytiladigan tilagingizni yozing — 1-yanvar 00:00 da ochiladi.", kb)
+            badge = (" · 🏅 " + html.escape(t("b:" + res["badge"]))) if res.get("badge") else ""
+            await self.send(player_id, t("quiz_done", title=title, score=score, n=n) + badge + place + t("quiz_lit", title=title), kb)
             plays = len(await self.db.quiz_board(owner_id))
             g = await self.db.quiz_growth()
             await self.log(f"🎯 <b>Test yechildi:</b> {await self.who(player_id)} → {await self.who(owner_id)} · {score}/{n}"
                            f"\n   ↳ bu testni {plays} kishi yechdi · jami yechimlar: {g['quiz_plays']} · bugun {g['quiz_plays_today']}")
             row = await self.db.get_user(player_id)
             name = html.escape((row["full_name"] if row else "") or "Do'stingiz")
-            await self.send(owner_id, f"🎯 <b>{name}</b> «Meni qanchalik bilasan?» testingizni yechdi: <b>{score}/{n}</b>\n"
-                                      "Natijalar va girlyandangiz archada.",
-                            self.app_kb("🎄 Natijalarni ko'rish"))
+            olang = await self.lang(owner_id)
+            await self.send(owner_id, i18n.t(olang, "quiz_owner", name=name, score=score, n=n),
+                            self.app_kb(i18n.t(olang, "quiz_owner_btn")))
         except Exception:  # noqa: BLE001
             log.exception("Test natijasi xabari yuborilmadi")
 
@@ -1673,10 +1673,10 @@ class Service:
         if order["kind"] == "tq":
             code = await self.make_card(order["buyer_id"], json.loads(order["draft"] or "{}"))
             link = self.gift_link(code)
-            share = "https://t.me/share/url?" + urlencode({"url": link, "text": "Sizga Yangi yil sovg'asi bor 🎁 Qutini oching:"})
-            await self.send(order["buyer_id"], "✅ To'lov tasdiqlandi! <b>Tabrik qutingiz tayyor</b> 🎁\n\n"
-                            f"Havola: {link}\nUni do'stlaringizga yuboring — ochgan har kim ismini yozib, qutini ochadi.",
-                            InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📤 Do'stlarga yuborish", url=share)]]))
+            lang = await self.lang(order["buyer_id"])
+            share = "https://t.me/share/url?" + urlencode({"url": link, "text": i18n.t(lang, "card_share")})
+            await self.send(order["buyer_id"], i18n.t(lang, "card_paid", link=link),
+                            InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=i18n.t(lang, "share_btn"), url=share)]]))
             return
         if order["pack_qty"]:
             await self.db.add_credits(order["buyer_id"], order["kind"], order["pack_qty"])

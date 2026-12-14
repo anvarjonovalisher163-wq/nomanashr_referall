@@ -1020,7 +1020,7 @@
     haptic('medium');
     const w = S.myTree.count || 0;
     const bg = sheet(`<h2 class="h2 center" style="margin:4px 0 8px">Archani butunlay o'chirasizmi?</h2>
-      <p class="muted center" style="margin:0 0 12px">Archangizdagi ${w ? `<b>${w} ta tilak</b>` : 'barcha tilaklar'}, sovg'a qutilari, test va girlyanda chiroqlari o'chadi. Buni qaytarib bo'lmaydi.</p>
+      <p class="muted center" style="margin:0 0 12px">${w ? `Archangizdagi ${w} ta tilak, sovg'a qutilari, test va girlyanda chiroqlari o'chadi.` : "Archangizdagi tilaklar, sovg'a qutilari, test va girlyanda chiroqlari o'chadi."} Buni qaytarib bo'lmaydi.</p>
       <p class="muted center" style="margin:0 0 16px;font-size:13px">Sotib olgan o'yinchoq va temalaringiz saqlanib qoladi. Keyin yangi archani noldan ochasiz.</p>
       <div class="err" data-err></div>
       <button class="btn danger" data-ok disabled>O'chirish (3)</button>
@@ -1870,7 +1870,7 @@
     const r = await api('GET', '/api/cards');
     if (!r.ok) { bg.remove(); return toast(r.message || 'Xatolik'); }
     const st = { mode: 'all', to: '', tpl: 'oila', text: '', box: r.boxes[0], toy: '', audio: null, photo: null,
-      call: "do'stim", big: HAND_BIGS[0], tiny: HAND_TINY[0], sign: (S.myTree && S.myTree.title) || (S.me && S.me.name) || '' };
+      call: tr("do'stim"), big: tr(HAND_BIGS[0]), tiny: tr(HAND_TINY[0]), sign: (S.myTree && S.myTree.title) || (S.me && S.me.name) || '' };
     const allBoxes = r.boxes.concat(r.hands || []);
     const credKinds = Object.keys(r.credits || {}).filter((k) => r.credits[k] > 0 && (S.catalog.premium || []).some((p) => p.kind === k));
     const render = () => {
@@ -1888,13 +1888,13 @@
         <div class="tq-boxes">${allBoxes.map((b) => `<button class="${st.box === b ? 'on' : ''}${HANDS[b] ? ' hand' : ''}" data-bx="${b}"><img src="${cardBoxSrc(b)}" alt=""><small>${GIFTS[b] ? GIFTS[b].name : HANDS[b] ? '🤏 ' + HANDS[b].name : ''}</small>${locked(b) ? '<em>🔒</em>' : ''}</button>`).join('')}</div>
         ${HANDS[st.box] ? `<p class="tq-price" style="margin-top:10px">🤏 «Kattalashtir»: qo'l mitti xatni ushlab turadi — oluvchi ekranni kattalashtirib o'qiydi</p>
         <div class="tq-lbl">MUROJAAT</div>
-        <div class="tq-chips">${HAND_CALLS.map((c) => `<button class="${st.call === c ? 'on' : ''}" data-callp="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+        <div class="tq-chips">${HAND_CALLS.map(tr).map((c) => `<button class="${st.call === c ? 'on' : ''}" data-callp="${esc(c)}">${esc(c)}</button>`).join('')}</div>
         <input class="dark-input tq-to" data-call maxlength="20" placeholder="Murojaat" value="${esc(st.call)}">
         <div class="tq-lbl">SARLAVHA</div>
-        <div class="tq-chips">${HAND_BIGS.map((c) => `<button class="${st.big === c ? 'on' : ''}" data-bigp="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+        <div class="tq-chips">${HAND_BIGS.map(tr).map((c) => `<button class="${st.big === c ? 'on' : ''}" data-bigp="${esc(c)}">${esc(c)}</button>`).join('')}</div>
         <input class="dark-input tq-to" data-big maxlength="18" placeholder="Sarlavha" value="${esc(st.big)}">
         <div class="tq-lbl">MITTI XAT · BARMOQLAR ORASIDA</div>
-        <div class="tq-chips">${HAND_TINY.map((c) => `<button class="${st.tiny === c ? 'on' : ''}" data-tinyp="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+        <div class="tq-chips">${HAND_TINY.map(tr).map((c) => `<button class="${st.tiny === c ? 'on' : ''}" data-tinyp="${esc(c)}">${esc(c)}</button>`).join('')}</div>
         <input class="dark-input tq-to" data-tiny maxlength="60" placeholder="Qisqa xat" value="${esc(st.tiny)}">
         <div class="tq-lbl">IMZO</div>
         <input class="dark-input tq-to" data-sign maxlength="30" placeholder="Ismingiz" value="${esc(st.sign)}">` : ''}
@@ -2832,7 +2832,7 @@
     const bulbs = [...g.querySelectorAll('.gb')];
     const show = (b) => {
       const i = Number(b.dataset.gi), p = pl[i];
-      tag.innerHTML = p ? `<span class="av">${esc((p.me ? 'S' : p.name || '?').slice(0, 1).toUpperCase())}</span><span><b>${esc(p.me ? 'Siz' : p.name)}</b> · <em>${p.score}/${view.quiz.n}</em><small>${esc(p.badge)} · ${agoText(p.at)}</small></span>`
+      tag.innerHTML = p ? `<span class="av">${esc((p.me ? 'S' : p.name || '?').slice(0, 1).toUpperCase())}</span><span><b>${esc(p.me ? 'Siz' : p.name)}</b> · <em>${p.score}/${view.quiz.n}</em><small><span>${esc(p.badge)}</span> · <span>${agoText(p.at)}</span></small></span>`
         : `<span>💡</span><span><b>${view.isMine ? 'Birinchi chiroqni kim yoqadi?' : 'Birinchi chiroqni siz yoqing!'}</b><small>${view.isMine ? "Test havolasini do'stlaringizga yuboring" : `${esc(view.title)}ning testini yeching`}</small></span>`;
       tag.style.left = b.style.left; tag.style.top = b.style.top; tag.style.setProperty('--sx', '0px');
       tag.classList.add('show');
@@ -2870,13 +2870,13 @@
       <p class="muted center" style="margin:0 0 12px;font-size:13px">${pl.length ? `O'rtacha ${avg}/${q.n} · har yangi do'st — yangi chiroq` : view.isMine ? "Testni yechgan har do'stingiz bitta chiroq yoqadi" : 'Testni yechsangiz — birinchi chiroq sizniki'}</p>
       ${pl.length ? `<div class="gs-strip"><svg viewBox="0 0 100 20" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="M0 4 Q25 18 50 8 T100 4"/></svg>${strip.map((p, i) => `<i class="gb ${qzTier(p.score, q.n)}" style="left:${(100 / (strip.length + 1)) * (i + 1)}%;top:${i % 2 ? 40 : 28}%"></i>`).join('')}</div>
       <div class="qz-board gs-list">${order.map((p) => `<div class="qz-br${p.me ? ' me' : ''}"><i class="gb ${qzTier(p.score, q.n)}"></i><span class="av">${esc((p.me ? 'S' : p.name || '?').slice(0, 1).toUpperCase())}</span>
-        <b>${esc(p.me ? 'Siz' : p.name)}<small>${esc(p.badge)} · ${agoText(p.at)}</small></b><em>${p.score}/${q.n}</em></div>`).join('')}</div>` : ''}
+        <b>${esc(p.me ? 'Siz' : p.name)}<small><span>${esc(p.badge)}</span> · <span>${agoText(p.at)}</span></small></b><em>${p.score}/${q.n}</em></div>`).join('')}</div>` : ''}
       ${view.isMine ? `<button class="btn gold" style="margin-top:14px" data-gs="share">${icon('send')}${pl.length ? 'Yana chiroq yoqish — havolani yuborish' : 'Havolani yuborish'}</button>
         <button class="link" style="width:100%" data-gs="res">Savollar va natijalar</button>`
         : `<button class="btn gold" style="margin-top:14px" data-gs="play">${mine ? `Natijam: ${q.mine.score}/${q.n}` : q.mine ? 'Testni davom ettirish' : '🎯 Men ham chiroq yoqaman'}</button>
         <button class="link" style="width:100%" data-gs="close">Yopish</button>`}`);
     const act = {
-      share: () => shareLink(q.link, `🎯 Meni qanchalik bilasan? ${q.n} ta savol — qani, sinab ko'r!`),
+      share: () => shareLink(q.link, tr(`🎯 Meni qanchalik bilasan? ${q.n} ta savol — qani, sinab ko'r!`)),
       res: () => quizOwnerScreen(), play: () => quizPlay(view.owner), close: () => {},
     };
     bg.querySelectorAll('[data-gs]').forEach((b) => (b.onclick = () => { bg.remove(); haptic(); act[b.dataset.gs](); }));
@@ -2895,7 +2895,7 @@
   }
   async function qzLoadBank() {
     if (qzBank) return qzBank;
-    const r = await api('GET', '/api/quiz/bank');
+    const r = await api('GET', '/api/quiz/bank?lang=' + ((window.ArchaI18n && ArchaI18n.lang) || 'uz'));
     if (r.ok) qzBank = r.themes;
     return qzBank;
   }
@@ -3023,7 +3023,7 @@
         <small>${esc(it.a[it.ans].e || '')} ${qzFill(it.a[it.ans].t, name)}${r.board.length ? ` · <em>${r.hits[k]}/${r.board.length} topdi</em>` : ''}</small></div></div>`).join('')}</div>
       <div class="qz-tools"><button data-new>↻ Yangi test</button><button data-del>Testni o'chirish</button></div>
     </div>`);
-    const share = () => shareLink(r.link, `🎯 Meni qanchalik bilasan? ${items.length} ta savol — qani, sinab ko'r!`);
+    const share = () => shareLink(r.link, tr(`🎯 Meni qanchalik bilasan? ${items.length} ta savol — qani, sinab ko'r!`));
     el.querySelector('[data-share]').onclick = () => { haptic(); share(); };
     el.querySelector('[data-qback]').onclick = () => load();
     el.querySelector('[data-new]').onclick = () => {
@@ -3137,7 +3137,7 @@
       ${qzBack()}
       <div class="eyebrow center">Natijangiz</div>
       <div class="qz-ring">${ring}<div class="qz-big"><b data-cnt>0</b><span>/${n}</span><small>To'g'ri</small></div></div>
-      <div class="qz-badge">🏅 ${esc(res.badge)}</div>
+      <div class="qz-badge">🏅 <span>${esc(res.badge)}</span></div>
       <p class="qz-lit">✨ ${esc(name)}ning archasida chirog'ingiz yondi</p>
       <p class="qz-p center">${line}${more}</p>
       ${qzBoard(res.board)}

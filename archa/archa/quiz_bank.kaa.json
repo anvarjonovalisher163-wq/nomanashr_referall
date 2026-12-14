@@ -1,0 +1,3334 @@
+{
+ "themes": [
+  {
+   "key": "dostlar",
+   "title": "Doslar",
+   "questions": [
+    {
+     "tag": "Bayram",
+     "q": "1-yanvar kúni azanda {ism} qayerde boladı?",
+     "a": [
+      {
+       "e": "😴",
+       "t": "Túske shekem kórpe astında"
+      },
+      {
+       "e": "🍲",
+       "t": "Asxanada, keshegi palawdı jılıtıp"
+      },
+      {
+       "e": "📱",
+       "t": "Qutlıqlawlarǵa juwap jazıp"
+      },
+      {
+       "e": "🏃",
+       "t": "Juwırıwǵa shıǵıp ketken"
+      }
+     ]
+    },
+    {
+     "tag": "Bayram",
+     "q": "Jańa jıl túni saat 00:00 de {ism} ne isleydi?",
+     "a": [
+      {
+       "e": "🎆",
+       "t": "Balkonnan salyut atadı"
+      },
+      {
+       "e": "🙏",
+       "t": "Kózin jumıp tilek tileydi"
+      },
+      {
+       "e": "📸",
+       "t": "Hámmeni súwretke túsiredi"
+      },
+      {
+       "e": "🍗",
+       "t": "Hesh nárseni sezbey awqat jep otır"
+      }
+     ]
+    },
+    {
+     "tag": "Bayram",
+     "q": "Bayram dasturxanında {ism} birinshi nege qol sozadı?",
+     "a": [
+      {
+       "e": "🥗",
+       "t": "Olive salatına"
+      },
+      {
+       "e": "🍖",
+       "t": "Gósh taǵamına"
+      },
+      {
+       "e": "🍰",
+       "t": "Tuwrı shiyrinlikke"
+      },
+      {
+       "e": "🍊",
+       "t": "Mandarinǵa"
+      }
+     ]
+    },
+    {
+     "tag": "Bayram",
+     "q": "Archa bezewde {ism} qalay qatnasadı?",
+     "a": [
+      {
+       "e": "⭐",
+       "t": "Tek juldızdı ózi qoyadı"
+      },
+      {
+       "e": "🎄",
+       "t": "Hámmesin ózi bezeydi"
+      },
+      {
+       "e": "🛋",
+       "t": "Divannan másláhát beredi"
+      },
+      {
+       "e": "📦",
+       "t": "Oyınshıqlardı qutıdan shıǵaradı, bolǵanı"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} lotereyada 100 mln sum utsa, birinshi ne isleydi?",
+     "a": [
+      {
+       "e": "🚗",
+       "t": "Mashina aladı"
+      },
+      {
+       "e": "✈️",
+       "t": "Sayaxatqa ketedi"
+      },
+      {
+       "e": "🤫",
+       "t": "Hesh kimge aytpaydı"
+      },
+      {
+       "e": "🎉",
+       "t": "Hámmeni toyǵa shaqıradı"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Toyda {ism} qaysı rolde boladı?",
+     "a": [
+      {
+       "e": "💃",
+       "t": "Biy maydanınıń juldızı"
+      },
+      {
+       "e": "🍽",
+       "t": "Dasturxan qorǵawshısı"
+      },
+      {
+       "e": "📸",
+       "t": "Hámmeni súwretke túsiredi"
+      },
+      {
+       "e": "🚪",
+       "t": "Úyge birinshi bolıp ketedi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Qaysı gáp {ism} ashıwın dárhal keltiredi?",
+     "a": [
+      {
+       "e": "⏰",
+       "t": "«5 minutta shıǵaman»"
+      },
+      {
+       "e": "📺",
+       "t": "«Serialdıń aqırın aytayın ba?»"
+      },
+      {
+       "e": "🍽",
+       "t": "«Awqat qalmadı»"
+      },
+      {
+       "e": "📶",
+       "t": "«Internet joq»"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} qaysı superkúshti tańlaydı?",
+     "a": [
+      {
+       "e": "👻",
+       "t": "Kórinbeytuǵın bolıw"
+      },
+      {
+       "e": "⏸",
+       "t": "Waqıttı toqtatıw"
+      },
+      {
+       "e": "🕊",
+       "t": "Ushıw"
+      },
+      {
+       "e": "🧠",
+       "t": "Pikirdi oqıw"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Doslar arasında {ism} kim?",
+     "a": [
+      {
+       "e": "😂",
+       "t": "Hámmeni kúldiretuǵın"
+      },
+      {
+       "e": "🧭",
+       "t": "Hámme isti shólkemlestiretuǵın"
+      },
+      {
+       "e": "🤝",
+       "t": "Sırlardı saqlaytuǵın"
+      },
+      {
+       "e": "🍕",
+       "t": "Hámme waqıt ash júretuǵın"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} keshigip qalsa, qanday sıltaw aytadı?",
+     "a": [
+      {
+       "e": "🚕",
+       "t": "«Taksi kelmedi»"
+      },
+      {
+       "e": "🚧",
+       "t": "«Tıǵın edi»"
+      },
+      {
+       "e": "😴",
+       "t": "«Oyatqısh shalmadı»"
+      },
+      {
+       "e": "🙃",
+       "t": "Sıltaw da aytpaydı, jılmayadı"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Topar chatında {ism} ádette ne isleydi?",
+     "a": [
+      {
+       "e": "📝",
+       "t": "Uzın-uzın xabar jazadı"
+      },
+      {
+       "e": "😂",
+       "t": "Tek stiker taslaydı"
+      },
+      {
+       "e": "👀",
+       "t": "Oqıydı, juwap bermeydi"
+      },
+      {
+       "e": "🎙",
+       "t": "Dawıslı xabar jiberedi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} qarızǵa pul berse…",
+     "a": [
+      {
+       "e": "📒",
+       "t": "Dápterge jazıp qoyadı"
+      },
+      {
+       "e": "🤷",
+       "t": "Umıtıp ketedi"
+      },
+      {
+       "e": "😅",
+       "t": "Erteńine eske saladı"
+      },
+      {
+       "e": "🎁",
+       "t": "«Qaytarma» deydi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Kewli túsip qalsa, {ism} kewlin ne kóteredi?",
+     "a": [
+      {
+       "e": "🍔",
+       "t": "Mazalı awqat"
+      },
+      {
+       "e": "🎶",
+       "t": "Súygen qosıq"
+      },
+      {
+       "e": "🛌",
+       "t": "Jaqsılap uyqılaw"
+      },
+      {
+       "e": "🗣",
+       "t": "Dos penen sóylesiw"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} eń qattı neden qorqadı?",
+     "a": [
+      {
+       "e": "🕷",
+       "t": "Órmekshiden"
+      },
+      {
+       "e": "🔋",
+       "t": "Telefon zaryadı tawsılıwınan"
+      },
+      {
+       "e": "🏢",
+       "t": "Biyiklikten"
+      },
+      {
+       "e": "🎤",
+       "t": "Kópshilik aldında sóylewden"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} kitap qaharmanı bolsa, qaysı janrda bolar edi?",
+     "a": [
+      {
+       "e": "🕵️",
+       "t": "Detektiv"
+      },
+      {
+       "e": "😂",
+       "t": "Komediya"
+      },
+      {
+       "e": "💘",
+       "t": "Romantika"
+      },
+      {
+       "e": "🧙",
+       "t": "Sárgúzesht"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} telefonında eń kóp qaysı qosımsha ashıq turadı?",
+     "a": [
+      {
+       "e": "✈️",
+       "t": "Telegram"
+      },
+      {
+       "e": "📸",
+       "t": "Instagram"
+      },
+      {
+       "e": "🎬",
+       "t": "YouTube"
+      },
+      {
+       "e": "🎮",
+       "t": "Oyın"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Uyqıdan turıp {ism} birinshi ne isleydi?",
+     "a": [
+      {
+       "e": "📱",
+       "t": "Telefondı tekseredi"
+      },
+      {
+       "e": "☕️",
+       "t": "Shay yamasa kofe"
+      },
+      {
+       "e": "🚿",
+       "t": "Juwınadı"
+      },
+      {
+       "e": "😴",
+       "t": "Jáne 5 minut uyqılaydı"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} qaysı shaydı jaqsı kóredi?",
+     "a": [
+      {
+       "e": "🍵",
+       "t": "Kók shay"
+      },
+      {
+       "e": "🫖",
+       "t": "Qara shay, limon menen"
+      },
+      {
+       "e": "☕️",
+       "t": "Shay emes, kofe"
+      },
+      {
+       "e": "🥤",
+       "t": "Hesh qaysısın, gazlı suw"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Keshki awqatqa {ism} qaysı taǵamdı tańlaydı?",
+     "a": [
+      {
+       "e": "🍚",
+       "t": "Palaw"
+      },
+      {
+       "e": "🥟",
+       "t": "Manti"
+      },
+      {
+       "e": "🍕",
+       "t": "Pitsa"
+      },
+      {
+       "e": "🍜",
+       "t": "Lagman"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Dem alıs kúnin {ism} qalay ótkeredi?",
+     "a": [
+      {
+       "e": "🛋",
+       "t": "Úyde serial"
+      },
+      {
+       "e": "🏞",
+       "t": "Tábiyatta"
+      },
+      {
+       "e": "🛍",
+       "t": "Bazarda yamasa sawda orayında"
+      },
+      {
+       "e": "💼",
+       "t": "Bárqulla isleydi"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} qaysı máwsimniń adamı?",
+     "a": [
+      {
+       "e": "❄️",
+       "t": "Qıs"
+      },
+      {
+       "e": "🌸",
+       "t": "Báhár"
+      },
+      {
+       "e": "☀️",
+       "t": "Jaz"
+      },
+      {
+       "e": "🍂",
+       "t": "Gúz"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} sumkasında yamasa qaltasında hámme waqıt ne boladı?",
+     "a": [
+      {
+       "e": "🔌",
+       "t": "Zaryadlawısh"
+      },
+      {
+       "e": "🍬",
+       "t": "Konfet"
+      },
+      {
+       "e": "🧴",
+       "t": "Krem yamasa atır"
+      },
+      {
+       "e": "🧾",
+       "t": "Keraksiz chekler"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} filmdi qalay kóredi?",
+     "a": [
+      {
+       "e": "🍿",
+       "t": "Popkorn menen, únsiz"
+      },
+      {
+       "e": "🗣",
+       "t": "Hár sahnanı túsindirip"
+      },
+      {
+       "e": "😴",
+       "t": "Yarımında uyqılap qaladı"
+      },
+      {
+       "e": "⏩",
+       "t": "Tezletip kóredi"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} xabarǵa qanshelli tez juwap beredi?",
+     "a": [
+      {
+       "e": "⚡️",
+       "t": "Dárhal"
+      },
+      {
+       "e": "⏳",
+       "t": "Bir saatta"
+      },
+      {
+       "e": "📅",
+       "t": "Erteńine"
+      },
+      {
+       "e": "👻",
+       "t": "Pútkilley juwap bermeydi"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "Birinshi tanısqanıńızda {ism} qanday tásir qaldırǵan?",
+     "a": [
+      {
+       "e": "😎",
+       "t": "Salmaqlı kóringen"
+      },
+      {
+       "e": "😂",
+       "t": "Dárhal kúldirgen"
+      },
+      {
+       "e": "🤐",
+       "t": "Júdá az sóyleytuǵın edi"
+      },
+      {
+       "e": "🤝",
+       "t": "Dárhal doslasıp ketkenbiz"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} balalıǵında kim bolıwdı ármanlaǵan?",
+     "a": [
+      {
+       "e": "👨‍🚀",
+       "t": "Kosmonavt"
+      },
+      {
+       "e": "⚽️",
+       "t": "Futbolshı"
+      },
+      {
+       "e": "👩‍⚕️",
+       "t": "Shıpaker"
+      },
+      {
+       "e": "🎤",
+       "t": "Qosıqshı"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} eń súygen multfilmi qaysı?",
+     "a": [
+      {
+       "e": "🐺",
+       "t": "«Nu, pogodi!»"
+      },
+      {
+       "e": "🐭",
+       "t": "«Tom hám Djerri»"
+      },
+      {
+       "e": "🦁",
+       "t": "«Arıslan patsha»"
+      },
+      {
+       "e": "🚗",
+       "t": "«Tachkalar»"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} mektepte qanday oqıwshı bolǵan?",
+     "a": [
+      {
+       "e": "📚",
+       "t": "Aǵlashı"
+      },
+      {
+       "e": "🎭",
+       "t": "Klastıń artisti"
+      },
+      {
+       "e": "🪑",
+       "t": "Aqırǵı partada"
+      },
+      {
+       "e": "⚽️",
+       "t": "Tek sport penen"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} qaysı qalaǵa sayaxat etiwdi ármanlaydı?",
+     "a": [
+      {
+       "e": "🗼",
+       "t": "Parij"
+      },
+      {
+       "e": "🏙",
+       "t": "Dubay"
+      },
+      {
+       "e": "🕌",
+       "t": "Stambul"
+      },
+      {
+       "e": "🗻",
+       "t": "Tokio"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} ózin bir sóz benen qalay táriyipleydi?",
+     "a": [
+      {
+       "e": "✨",
+       "t": "Qızıqlı"
+      },
+      {
+       "e": "🧠",
+       "t": "Aqıllı"
+      },
+      {
+       "e": "❤️",
+       "t": "Meyirbán"
+      },
+      {
+       "e": "😌",
+       "t": "Tınısh"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "sevgilim",
+   "title": "Súygenim",
+   "questions": [
+    {
+     "tag": "Júrek",
+     "q": "{ism} súyispenshilik tili qaysı?",
+     "a": [
+      {
+       "e": "🎁",
+       "t": "Sawǵalar"
+      },
+      {
+       "e": "⏳",
+       "t": "Birge waqıt"
+      },
+      {
+       "e": "💬",
+       "t": "Jıllı sózler"
+      },
+      {
+       "e": "🤲",
+       "t": "Ǵamxorlıq"
+      }
+     ]
+    },
+    {
+     "tag": "Júrek",
+     "q": "Urısıp qalsańız, {ism} birinshi bolıp ne isleydi?",
+     "a": [
+      {
+       "e": "📱",
+       "t": "Stiker jiberedi"
+      },
+      {
+       "e": "🍫",
+       "t": "Shiyrinlik alıp keledi"
+      },
+      {
+       "e": "🤐",
+       "t": "Únsiz júredi, kútedi"
+      },
+      {
+       "e": "🤗",
+       "t": "Dárhal qushaqlaydı"
+      }
+     ]
+    },
+    {
+     "tag": "Júrek",
+     "q": "{ism} ushın ideal ushırasıw qanday?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Shıraylı kafe"
+      },
+      {
+       "e": "🎬",
+       "t": "Kino"
+      },
+      {
+       "e": "🌃",
+       "t": "Keshki seyil"
+      },
+      {
+       "e": "🏠",
+       "t": "Úyde film hám shay"
+      }
+     ]
+    },
+    {
+     "tag": "Júrek",
+     "q": "{ism} sizge qanday at penen múrájat etedi?",
+     "a": [
+      {
+       "e": "💖",
+       "t": "Janım"
+      },
+      {
+       "e": "🌙",
+       "t": "Kúnim, Balım"
+      },
+      {
+       "e": "😄",
+       "t": "Kúlkili laqap penen"
+      },
+      {
+       "e": "🙂",
+       "t": "Ápiwayı atıńız benen"
+      }
+     ]
+    },
+    {
+     "tag": "Júrek",
+     "q": "Sizdi birinshi márte kórgende {ism} nege dıqqat awdarǵan?",
+     "a": [
+      {
+       "e": "👀",
+       "t": "Kózlerińizge"
+      },
+      {
+       "e": "😊",
+       "t": "Kúlkińizge"
+      },
+      {
+       "e": "🗣",
+       "t": "Sóylewińizge"
+      },
+      {
+       "e": "👗",
+       "t": "Kiyiniwińizge"
+      }
+     ]
+    },
+    {
+     "tag": "Júrek",
+     "q": "{ism} júregine eń tez jol qaysı?",
+     "a": [
+      {
+       "e": "🍲",
+       "t": "Mazalı awqat arqalı"
+      },
+      {
+       "e": "🎶",
+       "t": "Qosıq arqalı"
+      },
+      {
+       "e": "💌",
+       "t": "Xat hám sózler arqalı"
+      },
+      {
+       "e": "😂",
+       "t": "Kúldiriw arqalı"
+      }
+     ]
+    },
+    {
+     "tag": "Júrek",
+     "q": "{ism} sizden qaysı sawǵanı kóbirek kútedi?",
+     "a": [
+      {
+       "e": "💐",
+       "t": "Gúller"
+      },
+      {
+       "e": "⌚️",
+       "t": "Qımbat buyım"
+      },
+      {
+       "e": "✍️",
+       "t": "Qolda islengen nárse"
+      },
+      {
+       "e": "✈️",
+       "t": "Birge sayaxat"
+      }
+     ]
+    },
+    {
+     "tag": "Júrek",
+     "q": "{ism} qızǵansa, qalay bilinedi?",
+     "a": [
+      {
+       "e": "🙄",
+       "t": "Kózin oynatadı"
+      },
+      {
+       "e": "🤐",
+       "t": "Únsiz qaladı"
+      },
+      {
+       "e": "❓",
+       "t": "Kóp soraw beredi"
+      },
+      {
+       "e": "😌",
+       "t": "Pútkilley qızǵanbaydı"
+      }
+     ]
+    },
+    {
+     "tag": "Júrek",
+     "q": "Sizdiń qaysı ádetińiz {ism} kúldiredi?",
+     "a": [
+      {
+       "e": "😴",
+       "t": "Uyqıdaǵı gáplerińiz"
+      },
+      {
+       "e": "🍽",
+       "t": "Awqatlanıwıńız"
+      },
+      {
+       "e": "💃",
+       "t": "Biyińiz"
+      },
+      {
+       "e": "🤔",
+       "t": "Oylanıp qalıwıńız"
+      }
+     ]
+    },
+    {
+     "tag": "Júrek",
+     "q": "{ism} ushın eń romantik sóz qaysı?",
+     "a": [
+      {
+       "e": "❤️",
+       "t": "«Seni súyemen»"
+      },
+      {
+       "e": "🌍",
+       "t": "«Sen meniń dúnyamsań»"
+      },
+      {
+       "e": "🤝",
+       "t": "«Men saǵan isenemen»"
+      },
+      {
+       "e": "🍲",
+       "t": "«Awqat tayın»"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Keshte {ism} siz benen telefonda qansha sóylesedi?",
+     "a": [
+      {
+       "e": "⏱",
+       "t": "5 minut, qısqa hám anıq"
+      },
+      {
+       "e": "🕐",
+       "t": "Bir saattan kóp"
+      },
+      {
+       "e": "💬",
+       "t": "Tek jazısadı"
+      },
+      {
+       "e": "😴",
+       "t": "Sóylesip otırıp uyqılap qaladı"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} sizge eń kóp qaysı stikerdi jiberedi?",
+     "a": [
+      {
+       "e": "❤️",
+       "t": "Júreksheni"
+      },
+      {
+       "e": "😂",
+       "t": "Kúlkini"
+      },
+      {
+       "e": "🐱",
+       "t": "Pıshıqtı"
+      },
+      {
+       "e": "🌹",
+       "t": "Gúldi"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Kino tańlaǵanda {ism} qaysı janrdı tańlaydı?",
+     "a": [
+      {
+       "e": "💘",
+       "t": "Romantika"
+      },
+      {
+       "e": "😱",
+       "t": "Qorqınıshlı"
+      },
+      {
+       "e": "😂",
+       "t": "Komediya"
+      },
+      {
+       "e": "💥",
+       "t": "Ekshn"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Restoranda {ism} menyudan ne tańlaydı?",
+     "a": [
+      {
+       "e": "🍕",
+       "t": "Hámme waqıt bir taǵam"
+      },
+      {
+       "e": "🆕",
+       "t": "Jańa nárseni sınap kóredi"
+      },
+      {
+       "e": "🍰",
+       "t": "Aldın shiyrinlik"
+      },
+      {
+       "e": "🤷",
+       "t": "«Sen tańla» deydi"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} sizdi qanshelli jiyi súwretke túsiredi?",
+     "a": [
+      {
+       "e": "📸",
+       "t": "Hámme waqıt"
+      },
+      {
+       "e": "🤳",
+       "t": "Tek selfide"
+      },
+      {
+       "e": "🙈",
+       "t": "Derlik hesh qashan"
+      },
+      {
+       "e": "🎥",
+       "t": "Video túsiredi"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Sayaxatqa shıqsa, {ism} chemodanına birinshi ne saladı?",
+     "a": [
+      {
+       "e": "👗",
+       "t": "Kiyimler"
+      },
+      {
+       "e": "🔌",
+       "t": "Zaryadlawısh"
+      },
+      {
+       "e": "🧴",
+       "t": "Kosmetika hám atır"
+      },
+      {
+       "e": "📚",
+       "t": "Kitap"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} sizdi kútip qalsa, ne isleydi?",
+     "a": [
+      {
+       "e": "📞",
+       "t": "Qayta-qayta qońıraw etedi"
+      },
+      {
+       "e": "😌",
+       "t": "Sabır menen kútedi"
+      },
+      {
+       "e": "😤",
+       "t": "Ókpelep ketedi"
+      },
+      {
+       "e": "🍦",
+       "t": "Muzqaymaq alıp turadı"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Siz awırıp qalsańız, {ism} ne isleydi?",
+     "a": [
+      {
+       "e": "🍲",
+       "t": "Sorpa pisiredi"
+      },
+      {
+       "e": "💊",
+       "t": "Dárixanaǵa juwıradı"
+      },
+      {
+       "e": "📞",
+       "t": "Hár saatta qońıraw etedi"
+      },
+      {
+       "e": "🛌",
+       "t": "Qasıńızda otıradı"
+      }
+     ]
+    },
+    {
+     "tag": "Keleshek",
+     "q": "Keleshekte {ism} qayerde jasawdı ármanlaydı?",
+     "a": [
+      {
+       "e": "🏡",
+       "t": "Hawlılı úyde"
+      },
+      {
+       "e": "🏙",
+       "t": "Qala orayında"
+      },
+      {
+       "e": "🌊",
+       "t": "Teńiz jaǵasında"
+      },
+      {
+       "e": "⛰",
+       "t": "Tawda"
+      }
+     ]
+    },
+    {
+     "tag": "Keleshek",
+     "q": "{ism} siz benen qayaqqa sayaxat etkisi keledi?",
+     "a": [
+      {
+       "e": "🏝",
+       "t": "Maldiv atawlarına"
+      },
+      {
+       "e": "🗼",
+       "t": "Parijge"
+      },
+      {
+       "e": "🏔",
+       "t": "Chimgan tawlarına"
+      },
+      {
+       "e": "🕌",
+       "t": "Samarqandqa"
+      }
+     ]
+    },
+    {
+     "tag": "Keleshek",
+     "q": "{ism} toydı qalay kóz aldına keltiredi?",
+     "a": [
+      {
+       "e": "🎉",
+       "t": "Úlken, 500 adamlıq"
+      },
+      {
+       "e": "🌿",
+       "t": "Kishi hám shıraylı"
+      },
+      {
+       "e": "✈️",
+       "t": "Sayaxat penen"
+      },
+      {
+       "e": "🤫",
+       "t": "Ele oylamaǵan"
+      }
+     ]
+    },
+    {
+     "tag": "Keleshek",
+     "q": "{ism} eń úlken ármanı qaysı?",
+     "a": [
+      {
+       "e": "🌍",
+       "t": "Dúnyanı aylanıw"
+      },
+      {
+       "e": "🏠",
+       "t": "Óz úyi"
+      },
+      {
+       "e": "💼",
+       "t": "Óz biznesi"
+      },
+      {
+       "e": "👨‍👩‍👧",
+       "t": "Úlken shańaraq"
+      }
+     ]
+    },
+    {
+     "tag": "Keleshek",
+     "q": "{ism} birinshi perzentke qanday at qoyıwdı qáleydi?",
+     "a": [
+      {
+       "e": "📜",
+       "t": "Áyyemgi at"
+      },
+      {
+       "e": "✨",
+       "t": "Zamanagóy at"
+      },
+      {
+       "e": "👴",
+       "t": "Atası yamasa ájesiniń atı"
+      },
+      {
+       "e": "🤔",
+       "t": "Ele sır"
+      }
+     ]
+    },
+    {
+     "tag": "Keleshek",
+     "q": "10 jıldan keyin {ism} ózin qayerde kóredi?",
+     "a": [
+      {
+       "e": "💼",
+       "t": "Joqarı lawazımda"
+      },
+      {
+       "e": "🏡",
+       "t": "Úy-ruwzıger menen"
+      },
+      {
+       "e": "✈️",
+       "t": "Shet elde"
+      },
+      {
+       "e": "🎨",
+       "t": "Súygen jumısında"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} menen birinshi sáwbetińiz qayerde bolǵan?",
+     "a": [
+      {
+       "e": "💬",
+       "t": "Telegramda"
+      },
+      {
+       "e": "🏫",
+       "t": "Oqıwda"
+      },
+      {
+       "e": "☕️",
+       "t": "Kafede"
+      },
+      {
+       "e": "👥",
+       "t": "Doslar arqalı"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "Siz benen baylanıslı qaysı kúndi {ism} kóbirek eske aladı?",
+     "a": [
+      {
+       "e": "🎂",
+       "t": "Tuwılǵan kúnińizdi"
+      },
+      {
+       "e": "🌧",
+       "t": "Jawındaǵı seyildi"
+      },
+      {
+       "e": "🎁",
+       "t": "Birinshi sawǵanı"
+      },
+      {
+       "e": "😂",
+       "t": "Bir kúlkili waqıyanı"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} sizge birinshi sawǵa retinde ne bergen?",
+     "a": [
+      {
+       "e": "💐",
+       "t": "Gúl"
+      },
+      {
+       "e": "🍫",
+       "t": "Shokolad"
+      },
+      {
+       "e": "🧸",
+       "t": "Oyınshıq"
+      },
+      {
+       "e": "✉️",
+       "t": "Xat yamasa jazıw"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} súygen qosıǵı qaysı janrda?",
+     "a": [
+      {
+       "e": "🎻",
+       "t": "Ózbek estradası"
+      },
+      {
+       "e": "🎸",
+       "t": "Rok"
+      },
+      {
+       "e": "🎧",
+       "t": "Shet el popı"
+      },
+      {
+       "e": "🎼",
+       "t": "Klassik muzıka"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} qaysı filmde jılap jiberiwi múmkin?",
+     "a": [
+      {
+       "e": "🚢",
+       "t": "«Titanik»"
+      },
+      {
+       "e": "🐕",
+       "t": "«Xatiko»"
+      },
+      {
+       "e": "🎈",
+       "t": "«Joqarıǵa»"
+      },
+      {
+       "e": "😎",
+       "t": "Ol kinoda jılamaydı"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "Siz haqqıńızda {ism} doslarına birinshi ne degen?",
+     "a": [
+      {
+       "e": "😊",
+       "t": "«Júdá meyirbán»"
+      },
+      {
+       "e": "😂",
+       "t": "«Júdá kúlkili»"
+      },
+      {
+       "e": "🧠",
+       "t": "«Júdá aqıllı»"
+      },
+      {
+       "e": "🤫",
+       "t": "Hesh kimge aytpaǵan"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "oila",
+   "title": "Shańaraq",
+   "questions": [
+    {
+     "tag": "Úy",
+     "q": "Úyde televizor pultı kimniń qolında turadı?",
+     "a": [
+      {
+       "e": "👨",
+       "t": "Ákemniń"
+      },
+      {
+       "e": "👩",
+       "t": "Anamnıń"
+      },
+      {
+       "e": "🧒",
+       "t": "Inimniń"
+      },
+      {
+       "e": "📱",
+       "t": "Hesh kim kórmeydi, hámme telefonda"
+      }
+     ]
+    },
+    {
+     "tag": "Úy",
+     "q": "{ism} úyde qaysı isti hesh qashan islemeydi?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Idıs juwıw"
+      },
+      {
+       "e": "🧹",
+       "t": "Sıpırıw"
+      },
+      {
+       "e": "🧺",
+       "t": "Kir jayıw"
+      },
+      {
+       "e": "🛒",
+       "t": "Bazarǵa barıw"
+      }
+     ]
+    },
+    {
+     "tag": "Úy",
+     "q": "Dasturxanda {ism} qaysı taǵamǵa birinshi qol sozadı?",
+     "a": [
+      {
+       "e": "🍞",
+       "t": "Nan"
+      },
+      {
+       "e": "🥗",
+       "t": "Salat"
+      },
+      {
+       "e": "🍖",
+       "t": "Gósh"
+      },
+      {
+       "e": "🍬",
+       "t": "Shiyrinlik"
+      }
+     ]
+    },
+    {
+     "tag": "Úy",
+     "q": "{ism} úyde kóbinese qayerde otıradı?",
+     "a": [
+      {
+       "e": "🛋",
+       "t": "Divanda"
+      },
+      {
+       "e": "🍳",
+       "t": "Asxanada"
+      },
+      {
+       "e": "🛏",
+       "t": "Óz bólmesinde"
+      },
+      {
+       "e": "🌿",
+       "t": "Hawlıda"
+      }
+     ]
+    },
+    {
+     "tag": "Úy",
+     "q": "Miyman kelse, {ism} ne isleydi?",
+     "a": [
+      {
+       "e": "🫖",
+       "t": "Dárhal shay qoyadı"
+      },
+      {
+       "e": "🏃",
+       "t": "Bólmesine qashadı"
+      },
+      {
+       "e": "🗣",
+       "t": "Hámmeni gápke saladı"
+      },
+      {
+       "e": "🍬",
+       "t": "Shiyrinliklerdi jasıradı"
+      }
+     ]
+    },
+    {
+     "tag": "Úy",
+     "q": "Anası «Bazarǵa barıp kel» dese, {ism} ne deydi?",
+     "a": [
+      {
+       "e": "🏃",
+       "t": "«Házir!»"
+      },
+      {
+       "e": "📋",
+       "t": "«Dizim jazıp beriń»"
+      },
+      {
+       "e": "😩",
+       "t": "«Nege hámme waqıt men?»"
+      },
+      {
+       "e": "😴",
+       "t": "Uyqılap atırǵanday kórinedi"
+      }
+     ]
+    },
+    {
+     "tag": "Úy",
+     "q": "{ism} qaysı úy haywanın qáleydi?",
+     "a": [
+      {
+       "e": "🐱",
+       "t": "Pıshıq"
+      },
+      {
+       "e": "🐶",
+       "t": "Iyt"
+      },
+      {
+       "e": "🐦",
+       "t": "Tótiqus"
+      },
+      {
+       "e": "🐠",
+       "t": "Balıq"
+      }
+     ]
+    },
+    {
+     "tag": "Úy",
+     "q": "Shańaraq súwretinde {ism} hámme waqıt qalay shıǵadı?",
+     "a": [
+      {
+       "e": "😁",
+       "t": "Keń jılmayıp"
+      },
+      {
+       "e": "😑",
+       "t": "Salmaqlı"
+      },
+      {
+       "e": "🙈",
+       "t": "Kózin jumıp"
+      },
+      {
+       "e": "🤪",
+       "t": "Qılıq qılıp"
+      }
+     ]
+    },
+    {
+     "tag": "Úy",
+     "q": "Shańaraq sayaxatında {ism} ne isleydi?",
+     "a": [
+      {
+       "e": "🗺",
+       "t": "Jol kórsetedi"
+      },
+      {
+       "e": "😴",
+       "t": "Mashinada uyqılaydı"
+      },
+      {
+       "e": "🍪",
+       "t": "Jeńil awqatlardı jep tawısadı"
+      },
+      {
+       "e": "🎶",
+       "t": "Muzıka qoyıp beredi"
+      }
+     ]
+    },
+    {
+     "tag": "Balalıq",
+     "q": "{ism} balalıǵında qanday bala bolǵan?",
+     "a": [
+      {
+       "e": "😇",
+       "t": "Júdá tınısh"
+      },
+      {
+       "e": "🌪",
+       "t": "Júdá sotqar"
+      },
+      {
+       "e": "📚",
+       "t": "Kitapqumar"
+      },
+      {
+       "e": "😭",
+       "t": "Jılawıq"
+      }
+     ]
+    },
+    {
+     "tag": "Balalıq",
+     "q": "{ism} balalıqtaǵı súygen oyını qaysı?",
+     "a": [
+      {
+       "e": "⚽️",
+       "t": "Futbol"
+      },
+      {
+       "e": "🙈",
+       "t": "Jasırınbaq"
+      },
+      {
+       "e": "🏁",
+       "t": "Klassik"
+      },
+      {
+       "e": "🎮",
+       "t": "Kompyuter oyını"
+      }
+     ]
+    },
+    {
+     "tag": "Balalıq",
+     "q": "{ism} balalıǵında qaysı awqattı jemeytuǵın edi?",
+     "a": [
+      {
+       "e": "🥕",
+       "t": "Gezer"
+      },
+      {
+       "e": "🧅",
+       "t": "Piyaz"
+      },
+      {
+       "e": "🥛",
+       "t": "Sút ónimleri"
+      },
+      {
+       "e": "🍲",
+       "t": "Sorpa"
+      }
+     ]
+    },
+    {
+     "tag": "Balalıq",
+     "q": "{ism} mektepten qanday baha alıp keletuǵın edi?",
+     "a": [
+      {
+       "e": "5️⃣",
+       "t": "Tek «5»"
+      },
+      {
+       "e": "4️⃣",
+       "t": "«4» hám «5»"
+      },
+      {
+       "e": "🎲",
+       "t": "Hár qıylı"
+      },
+      {
+       "e": "🙊",
+       "t": "Kúndeligin kórsetpeytuǵın edi"
+      }
+     ]
+    },
+    {
+     "tag": "Balalıq",
+     "q": "{ism} balalıǵında neden qorqatuǵın edi?",
+     "a": [
+      {
+       "e": "🌑",
+       "t": "Qarańǵıdan"
+      },
+      {
+       "e": "💉",
+       "t": "Ukoldan"
+      },
+      {
+       "e": "🐕",
+       "t": "Iytten"
+      },
+      {
+       "e": "👻",
+       "t": "Hesh nárseden"
+      }
+     ]
+    },
+    {
+     "tag": "Balalıq",
+     "q": "{ism} birinshi sózi ne bolǵan?",
+     "a": [
+      {
+       "e": "👩",
+       "t": "«Ana»"
+      },
+      {
+       "e": "👨",
+       "t": "«Áke»"
+      },
+      {
+       "e": "🍞",
+       "t": "«Nan»"
+      },
+      {
+       "e": "🐈",
+       "t": "«Pıshıq»"
+      }
+     ]
+    },
+    {
+     "tag": "Balalıq",
+     "q": "Balalıǵında {ism} úlken bolsa kim bolmaqshı edi?",
+     "a": [
+      {
+       "e": "👮",
+       "t": "Miliciyoner"
+      },
+      {
+       "e": "👩‍🏫",
+       "t": "Muǵallim"
+      },
+      {
+       "e": "👨‍⚕️",
+       "t": "Shıpaker"
+      },
+      {
+       "e": "🚀",
+       "t": "Kosmonavt"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} ashıwlansa ne isleydi?",
+     "a": [
+      {
+       "e": "🚪",
+       "t": "Bólmesine kirip ketedi"
+      },
+      {
+       "e": "🗣",
+       "t": "Qattı dawıs penen sóyleydi"
+      },
+      {
+       "e": "🤐",
+       "t": "Únsiz qaladı"
+      },
+      {
+       "e": "🍫",
+       "t": "Shiyrinlik jeydi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Shańaraqta {ism} kimge kóbirek uqsaydı?",
+     "a": [
+      {
+       "e": "👨",
+       "t": "Ákesine"
+      },
+      {
+       "e": "👩",
+       "t": "Anasına"
+      },
+      {
+       "e": "👵",
+       "t": "Ájesine"
+      },
+      {
+       "e": "🤷",
+       "t": "Hesh kimge, ózi bólek"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} eń kúshli tárepi qaysı?",
+     "a": [
+      {
+       "e": "❤️",
+       "t": "Meyirbánlıq"
+      },
+      {
+       "e": "🧠",
+       "t": "Aqılı"
+      },
+      {
+       "e": "💪",
+       "t": "Miynetkeshlik"
+      },
+      {
+       "e": "😂",
+       "t": "Ázilkeshlik"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} qaysı nársege kóp pul jumsaydı?",
+     "a": [
+      {
+       "e": "👕",
+       "t": "Kiyim"
+      },
+      {
+       "e": "🍔",
+       "t": "Awqat"
+      },
+      {
+       "e": "📱",
+       "t": "Texnika"
+      },
+      {
+       "e": "🎁",
+       "t": "Basqalarǵa sawǵa"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Tuwılǵan kúninde {ism} neni qáleydi?",
+     "a": [
+      {
+       "e": "🎂",
+       "t": "Úlken toy"
+      },
+      {
+       "e": "🤫",
+       "t": "Tınısh, shańaraqta"
+      },
+      {
+       "e": "🎁",
+       "t": "Sawǵalar"
+      },
+      {
+       "e": "😴",
+       "t": "Jay ǵana dem alıw"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} túnde saat neshede uyqılaydı?",
+     "a": [
+      {
+       "e": "🌙",
+       "t": "22:00 ge shekem"
+      },
+      {
+       "e": "🕛",
+       "t": "Yarım túnde"
+      },
+      {
+       "e": "🌌",
+       "t": "Saat 2–3 lerde"
+      },
+      {
+       "e": "🌅",
+       "t": "Tań atqanda"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} azanda oyatılsa…",
+     "a": [
+      {
+       "e": "😊",
+       "t": "Dárhal turadı"
+      },
+      {
+       "e": "😤",
+       "t": "Ashıwı keledi"
+      },
+      {
+       "e": "🙏",
+       "t": "«Jáne 5 minut» deydi"
+      },
+      {
+       "e": "🛌",
+       "t": "Esitpeydi de"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} súygen bayramı qaysı?",
+     "a": [
+      {
+       "e": "🎄",
+       "t": "Jańa jıl"
+      },
+      {
+       "e": "🌷",
+       "t": "Nawrız"
+      },
+      {
+       "e": "🎂",
+       "t": "Tuwılǵan kúni"
+      },
+      {
+       "e": "🌙",
+       "t": "Hayt"
+      }
+     ]
+    },
+    {
+     "tag": "Dám",
+     "q": "{ism} eń súygen taǵamı qaysı?",
+     "a": [
+      {
+       "e": "🍚",
+       "t": "Palaw"
+      },
+      {
+       "e": "🥟",
+       "t": "Chuchpara"
+      },
+      {
+       "e": "🍢",
+       "t": "Shashlıq"
+      },
+      {
+       "e": "🥘",
+       "t": "Dımlama"
+      }
+     ]
+    },
+    {
+     "tag": "Dám",
+     "q": "{ism} qaysı miywenı jaqsı kóredi?",
+     "a": [
+      {
+       "e": "🍉",
+       "t": "Qarbız"
+      },
+      {
+       "e": "🍇",
+       "t": "Júzim"
+      },
+      {
+       "e": "🍑",
+       "t": "Shabdal"
+      },
+      {
+       "e": "🍎",
+       "t": "Alma"
+      }
+     ]
+    },
+    {
+     "tag": "Dám",
+     "q": "{ism} shaydı qalay ishedi?",
+     "a": [
+      {
+       "e": "🍬",
+       "t": "Shiyrin"
+      },
+      {
+       "e": "🍋",
+       "t": "Limon menen"
+      },
+      {
+       "e": "🍵",
+       "t": "Ashshı, qantsız"
+      },
+      {
+       "e": "🥛",
+       "t": "Sút penen"
+      }
+     ]
+    },
+    {
+     "tag": "Dám",
+     "q": "Asxanada {ism} qanday aspaz?",
+     "a": [
+      {
+       "e": "👨‍🍳",
+       "t": "Haqıyqıy usta"
+      },
+      {
+       "e": "🍳",
+       "t": "Tek máyek qowıradı"
+      },
+      {
+       "e": "🔥",
+       "t": "Hámmesin kúydiredi"
+      },
+      {
+       "e": "📞",
+       "t": "Jetkerip beriwge buyırtpa beredi"
+      }
+     ]
+    },
+    {
+     "tag": "Dám",
+     "q": "{ism} qaysı shiyrinlikke «yaq» dey almaydı?",
+     "a": [
+      {
+       "e": "🍫",
+       "t": "Shokolad"
+      },
+      {
+       "e": "🍰",
+       "t": "Tort"
+      },
+      {
+       "e": "🍦",
+       "t": "Muzqaymaq"
+      },
+      {
+       "e": "🍯",
+       "t": "Xalwa"
+      }
+     ]
+    },
+    {
+     "tag": "Dám",
+     "q": "{ism} qaysı ishimlikti tańlaydı?",
+     "a": [
+      {
+       "e": "🧃",
+       "t": "Shire"
+      },
+      {
+       "e": "🥤",
+       "t": "Gazlı suw"
+      },
+      {
+       "e": "🥛",
+       "t": "Ayran"
+      },
+      {
+       "e": "💧",
+       "t": "Ápiwayı suw"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "hamkasblar",
+   "title": "Kásiplesler",
+   "questions": [
+    {
+     "tag": "Jumıs",
+     "q": "Dúyshembi azanda {ism} birinshi gápi qanday boladı?",
+     "a": [
+      {
+       "e": "☕️",
+       "t": "«Kofe qayda?»"
+      },
+      {
+       "e": "😩",
+       "t": "«Dem alıs tez ótti»"
+      },
+      {
+       "e": "📋",
+       "t": "«Búgin rejemiz bar»"
+      },
+      {
+       "e": "🤐",
+       "t": "…únsiz"
+      }
+     ]
+    },
+    {
+     "tag": "Jumıs",
+     "q": "Májiliste {ism} ádette ne isleydi?",
+     "a": [
+      {
+       "e": "🗣",
+       "t": "Kóp sóyleydi"
+      },
+      {
+       "e": "📝",
+       "t": "Hámmesin jazıp baradı"
+      },
+      {
+       "e": "📱",
+       "t": "Telefonǵa qaraydı"
+      },
+      {
+       "e": "😴",
+       "t": "Kózin ashıp uyqılaydı"
+      }
+     ]
+    },
+    {
+     "tag": "Jumıs",
+     "q": "{ism} jumıs stolı qanday kórinedi?",
+     "a": [
+      {
+       "e": "✨",
+       "t": "Ideal tártipte"
+      },
+      {
+       "e": "📚",
+       "t": "Qaǵaz tawı"
+      },
+      {
+       "e": "🪴",
+       "t": "Gúl hám súwretler menen"
+      },
+      {
+       "e": "🍪",
+       "t": "Pechene qorı"
+      }
+     ]
+    },
+    {
+     "tag": "Jumıs",
+     "q": "{ism} jumısqa qanshelli óz waqtında keledi?",
+     "a": [
+      {
+       "e": "⏰",
+       "t": "Hámmeden aldın"
+      },
+      {
+       "e": "🕘",
+       "t": "Dál waqtında"
+      },
+      {
+       "e": "🏃",
+       "t": "5 minut keshigip"
+      },
+      {
+       "e": "🤷",
+       "t": "Hár kúni hár qıylı"
+      }
+     ]
+    },
+    {
+     "tag": "Jumıs",
+     "q": "Túslik waqtında {ism} ne isleydi?",
+     "a": [
+      {
+       "e": "🍱",
+       "t": "Úyden alıp kelgenin jeydi"
+      },
+      {
+       "e": "🍔",
+       "t": "Hámmeni kafege baslaydı"
+      },
+      {
+       "e": "💻",
+       "t": "Jumısın dawam etedi"
+      },
+      {
+       "e": "🛋",
+       "t": "Uyqılap aladı"
+      }
+     ]
+    },
+    {
+     "tag": "Jumıs",
+     "q": "{ism} qaysı xabarǵa dárhal juwap beredi?",
+     "a": [
+      {
+       "e": "💰",
+       "t": "«Aylıq tústi»"
+      },
+      {
+       "e": "🍰",
+       "t": "«Tort bar»"
+      },
+      {
+       "e": "📢",
+       "t": "«Májilis biykar»"
+      },
+      {
+       "e": "🎉",
+       "t": "«Búgin erte ketemiz»"
+      }
+     ]
+    },
+    {
+     "tag": "Jumıs",
+     "q": "{ism} dedlaynǵa qalay tayarlanadı?",
+     "a": [
+      {
+       "e": "📅",
+       "t": "Bir hápte aldın tamamlaydı"
+      },
+      {
+       "e": "🔥",
+       "t": "Aqırǵı túni"
+      },
+      {
+       "e": "⏳",
+       "t": "Múddetti uzaytıwdı soraydı"
+      },
+      {
+       "e": "🧘",
+       "t": "Tınısh, úlgeredi"
+      }
+     ]
+    },
+    {
+     "tag": "Jumıs",
+     "q": "Kásiplesler arasında {ism} kim?",
+     "a": [
+      {
+       "e": "🧠",
+       "t": "Hámme nárseni biletuǵın"
+      },
+      {
+       "e": "😂",
+       "t": "Kewil kóteretuǵın"
+      },
+      {
+       "e": "🤝",
+       "t": "Hámme waqıt járdemge keletuǵın"
+      },
+      {
+       "e": "🤫",
+       "t": "Hámme sırdan xabardar"
+      }
+     ]
+    },
+    {
+     "tag": "Jumıs",
+     "q": "{ism} súygen jumıs sózi qaysı?",
+     "a": [
+      {
+       "e": "📌",
+       "t": "«Anıqlap alayıq»"
+      },
+      {
+       "e": "👍",
+       "t": "«Boldı, isleymiz»"
+      },
+      {
+       "e": "🤔",
+       "t": "«Bir oylap kóreyin»"
+      },
+      {
+       "e": "⏰",
+       "t": "«Erteń sheshemiz»"
+      }
+     ]
+    },
+    {
+     "tag": "Jumıs",
+     "q": "{ism} jumıs kompyuterinde neshe bet ashıq turadı?",
+     "a": [
+      {
+       "e": "1️⃣",
+       "t": "Bir-ekewi"
+      },
+      {
+       "e": "🔟",
+       "t": "Onlaǵan"
+      },
+      {
+       "e": "💯",
+       "t": "Júzden aslam"
+      },
+      {
+       "e": "🖥",
+       "t": "Eki monitor da tolı"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Stress waqtında {ism} ne isleydi?",
+     "a": [
+      {
+       "e": "☕️",
+       "t": "Jáne bir kofe"
+      },
+      {
+       "e": "🚶",
+       "t": "Koridorda júredi"
+      },
+      {
+       "e": "🎧",
+       "t": "Qulaqshın taǵıp aladı"
+      },
+      {
+       "e": "🍫",
+       "t": "Shiyrinlik jeydi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Korporativte {ism} nesi menen ajıralıp turadı?",
+     "a": [
+      {
+       "e": "🎤",
+       "t": "Mikrofondı qoldan bermeydi"
+      },
+      {
+       "e": "💃",
+       "t": "Biyge birinshi shıǵadı"
+      },
+      {
+       "e": "📸",
+       "t": "Hámmeni súwretke túsiredi"
+      },
+      {
+       "e": "🏃",
+       "t": "Birinshi bolıp ketedi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} dem alıstı qalay ótkeredi?",
+     "a": [
+      {
+       "e": "✈️",
+       "t": "Shet elde"
+      },
+      {
+       "e": "🏖",
+       "t": "Teńizde"
+      },
+      {
+       "e": "🏡",
+       "t": "Úyde, telefonın óshirip"
+      },
+      {
+       "e": "💼",
+       "t": "Dem alısta da isleydi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} baslıq bolsa, birinshi ne isleydi?",
+     "a": [
+      {
+       "e": "🏠",
+       "t": "Aralıqtan islewge ruxsat"
+      },
+      {
+       "e": "🍕",
+       "t": "Hár juma pitsa"
+      },
+      {
+       "e": "⏰",
+       "t": "Jumıs kúnin qısqartadı"
+      },
+      {
+       "e": "📈",
+       "t": "Hámmege jańa reje beredi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} jumıs sumkasında hámme waqıt ne boladı?",
+     "a": [
+      {
+       "e": "💻",
+       "t": "Noutbuk"
+      },
+      {
+       "e": "🔌",
+       "t": "Zaryadlawısh"
+      },
+      {
+       "e": "📒",
+       "t": "Bloknot"
+      },
+      {
+       "e": "🍎",
+       "t": "Jeńil awqat"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} qaysı kásipti tańlawı múmkin edi?",
+     "a": [
+      {
+       "e": "🎨",
+       "t": "Súwretshi"
+      },
+      {
+       "e": "🍳",
+       "t": "Aspaz"
+      },
+      {
+       "e": "🎤",
+       "t": "Alıp barıwshı"
+      },
+      {
+       "e": "✈️",
+       "t": "Ushqısh"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Pul tapsa, {ism} birinshi nege jumsaydı?",
+     "a": [
+      {
+       "e": "📱",
+       "t": "Jańa telefon"
+      },
+      {
+       "e": "✈️",
+       "t": "Sayaxat"
+      },
+      {
+       "e": "💰",
+       "t": "Jıynaydı"
+      },
+      {
+       "e": "🎁",
+       "t": "Shańaraǵına sawǵa"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} qaysı haywanǵa uqsaydı?",
+     "a": [
+      {
+       "e": "🦉",
+       "t": "Ukı — aqıllı"
+      },
+      {
+       "e": "🐝",
+       "t": "Hárre — miynetkesh"
+      },
+      {
+       "e": "🦊",
+       "t": "Túlki — ayyar"
+      },
+      {
+       "e": "🐨",
+       "t": "Koala — tınısh"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Keńsede {ism} qayerden tabıwǵa boladı?",
+     "a": [
+      {
+       "e": "💻",
+       "t": "Óz ornında"
+      },
+      {
+       "e": "☕️",
+       "t": "Asxanada"
+      },
+      {
+       "e": "🗣",
+       "t": "Basqa bólimde sóylesip"
+      },
+      {
+       "e": "🫥",
+       "t": "Hesh qayerde, sırlı joǵalǵan"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} qátelesse…",
+     "a": [
+      {
+       "e": "🙋",
+       "t": "Dárhal moyınlaydı"
+      },
+      {
+       "e": "🔧",
+       "t": "Únsiz dúzetedi"
+      },
+      {
+       "e": "🤷",
+       "t": "«Kompyuter ayıplı» deydi"
+      },
+      {
+       "e": "😂",
+       "t": "Ázilge aylandıradı"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} jumısqa ne menen keledi?",
+     "a": [
+      {
+       "e": "🚇",
+       "t": "Metro"
+      },
+      {
+       "e": "🚗",
+       "t": "Mashina"
+      },
+      {
+       "e": "🚕",
+       "t": "Taksi"
+      },
+      {
+       "e": "🚶",
+       "t": "Piyada"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} qaysı kofeni tańlaydı?",
+     "a": [
+      {
+       "e": "☕️",
+       "t": "Espresso"
+      },
+      {
+       "e": "🥛",
+       "t": "Kapuchino"
+      },
+      {
+       "e": "🍵",
+       "t": "Kofe emes, shay"
+      },
+      {
+       "e": "🧋",
+       "t": "Muzlı ishimlik"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} telefonın qaysı rejimde saqlaydı?",
+     "a": [
+      {
+       "e": "🔕",
+       "t": "Hámme waqıt dawıssız"
+      },
+      {
+       "e": "🔔",
+       "t": "Eń qattı dawısta"
+      },
+      {
+       "e": "📳",
+       "t": "Vibraciyada"
+      },
+      {
+       "e": "🪫",
+       "t": "Ol hámme waqıt óshik"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Juma kúni keshte {ism} ne isleydi?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Doslar menen kafe"
+      },
+      {
+       "e": "🛋",
+       "t": "Úyde dem alıw"
+      },
+      {
+       "e": "⚽️",
+       "t": "Sport"
+      },
+      {
+       "e": "💼",
+       "t": "Ele de jumısta"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Jańa jılda {ism} ózine qanday maqset qoyadı?",
+     "a": [
+      {
+       "e": "🏋️",
+       "t": "Sportqa jazılıw"
+      },
+      {
+       "e": "📚",
+       "t": "Kóbirek kitap oqıw"
+      },
+      {
+       "e": "💰",
+       "t": "Pul jıynaw"
+      },
+      {
+       "e": "🙅",
+       "t": "Maqset qoymaydı"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} qanday muzıka menen isleydi?",
+     "a": [
+      {
+       "e": "🎧",
+       "t": "Lo-fi"
+      },
+      {
+       "e": "🎸",
+       "t": "Rok"
+      },
+      {
+       "e": "🇺🇿",
+       "t": "Ózbek qosıqları"
+      },
+      {
+       "e": "🤫",
+       "t": "Tınıshlıqta"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Jumıs chatında {ism} qalay jazadı?",
+     "a": [
+      {
+       "e": "📝",
+       "t": "Rásmiy hám tolıq"
+      },
+      {
+       "e": "😂",
+       "t": "Ázil hám stiker menen"
+      },
+      {
+       "e": "👍",
+       "t": "Tek «ok» yamasa 👍"
+      },
+      {
+       "e": "🎙",
+       "t": "Dawıslı xabar menen"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} eń úlken jumıs tabısı ne bolıwı múmkin?",
+     "a": [
+      {
+       "e": "🏆",
+       "t": "Jıldıń eń jaqsı xızmetkeri"
+      },
+      {
+       "e": "📈",
+       "t": "Úlken joybar"
+      },
+      {
+       "e": "🚀",
+       "t": "Óz biznesi"
+      },
+      {
+       "e": "😴",
+       "t": "Bir hápte keshikpey keliw"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "Jumıstan keyin {ism} birinshi ne isleydi?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Awqatlanadı"
+      },
+      {
+       "e": "🛌",
+       "t": "Uyqılaydı"
+      },
+      {
+       "e": "📱",
+       "t": "Telefonda otıradı"
+      },
+      {
+       "e": "🏃",
+       "t": "Sportqa baradı"
+      }
+     ]
+    },
+    {
+     "tag": "Ádetler",
+     "q": "{ism} qaysı kúni eń quwanıshlı boladı?",
+     "a": [
+      {
+       "e": "💰",
+       "t": "Aylıq kúni"
+      },
+      {
+       "e": "🎉",
+       "t": "Juma"
+      },
+      {
+       "e": "🎂",
+       "t": "Tuwılǵan kúninde"
+      },
+      {
+       "e": "🏖",
+       "t": "Dem alıs baslanǵanda"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "sinfdoshlar",
+   "title": "Klaslaslar",
+   "questions": [
+    {
+     "tag": "Mektep",
+     "q": "Klasta {ism} qaysı partada otırǵan?",
+     "a": [
+      {
+       "e": "1️⃣",
+       "t": "Birinshi partada"
+      },
+      {
+       "e": "🪟",
+       "t": "Áyne janında"
+      },
+      {
+       "e": "🔚",
+       "t": "Aqırǵı partada"
+      },
+      {
+       "e": "🔄",
+       "t": "Hár kúni basqa jerde"
+      }
+     ]
+    },
+    {
+     "tag": "Mektep",
+     "q": "{ism} eń súygen páni qaysı bolǵan?",
+     "a": [
+      {
+       "e": "➗",
+       "t": "Matematika"
+      },
+      {
+       "e": "📖",
+       "t": "Ádebiyat"
+      },
+      {
+       "e": "⚽️",
+       "t": "Dene tárbiyası"
+      },
+      {
+       "e": "🧪",
+       "t": "Ximiya"
+      }
+     ]
+    },
+    {
+     "tag": "Mektep",
+     "q": "{ism} úy tapsırmasın qalay isleytuǵın edi?",
+     "a": [
+      {
+       "e": "📚",
+       "t": "Hámme waqıt ózi"
+      },
+      {
+       "e": "📋",
+       "t": "Azanda kóshirip alatuǵın"
+      },
+      {
+       "e": "🤷",
+       "t": "Pútkilley islemeytuǵın"
+      },
+      {
+       "e": "🧠",
+       "t": "Sabaqta jazıp úlgeretuǵın"
+      }
+     ]
+    },
+    {
+     "tag": "Mektep",
+     "q": "{ism} qaysı muǵallimnen kóbirek qorqatuǵın edi?",
+     "a": [
+      {
+       "e": "➗",
+       "t": "Matematika muǵalliminen"
+      },
+      {
+       "e": "🏫",
+       "t": "Direktordan"
+      },
+      {
+       "e": "📚",
+       "t": "Klass basshısınan"
+      },
+      {
+       "e": "😎",
+       "t": "Hesh kimnen"
+      }
+     ]
+    },
+    {
+     "tag": "Mektep",
+     "q": "Tánepiste {ism} ne isleytuǵın edi?",
+     "a": [
+      {
+       "e": "🍩",
+       "t": "Asxanaǵa juwıratuǵın"
+      },
+      {
+       "e": "⚽️",
+       "t": "Futbol oynaytuǵın"
+      },
+      {
+       "e": "🗣",
+       "t": "Gáp satatuǵın"
+      },
+      {
+       "e": "📖",
+       "t": "Keyingi sabaqqa tayarlanatuǵın"
+      }
+     ]
+    },
+    {
+     "tag": "Mektep",
+     "q": "Klasta {ism} kim edi?",
+     "a": [
+      {
+       "e": "🎭",
+       "t": "Klastıń artisti"
+      },
+      {
+       "e": "🧠",
+       "t": "Aǵlashı"
+      },
+      {
+       "e": "😂",
+       "t": "Ázilkesh"
+      },
+      {
+       "e": "🤫",
+       "t": "Eń únsiz oqıwshı"
+      }
+     ]
+    },
+    {
+     "tag": "Mektep",
+     "q": "{ism} sabaqtan qashıp ketken be?",
+     "a": [
+      {
+       "e": "😇",
+       "t": "Hesh qashan"
+      },
+      {
+       "e": "🙈",
+       "t": "Bir-eki ret"
+      },
+      {
+       "e": "🏃",
+       "t": "Jiyi"
+      },
+      {
+       "e": "🤐",
+       "t": "Bul sır"
+      }
+     ]
+    },
+    {
+     "tag": "Mektep",
+     "q": "{ism} doskaǵa shıqsa ne bolatuǵın edi?",
+     "a": [
+      {
+       "e": "✍️",
+       "t": "Hámmesin sheshetuǵın"
+      },
+      {
+       "e": "😶",
+       "t": "Únsiz turıp qalatuǵın"
+      },
+      {
+       "e": "😂",
+       "t": "Hámmeni kúldiretuǵın"
+      },
+      {
+       "e": "🙏",
+       "t": "Birew sıbırlap járdem beretuǵın"
+      }
+     ]
+    },
+    {
+     "tag": "Mektep",
+     "q": "{ism} mektep formasın qalay kiyetuǵın edi?",
+     "a": [
+      {
+       "e": "👔",
+       "t": "Hámme waqıt ideal"
+      },
+      {
+       "e": "👕",
+       "t": "Tek tekseriw kúnleri"
+      },
+      {
+       "e": "🎨",
+       "t": "Ózgertip"
+      },
+      {
+       "e": "🧥",
+       "t": "Ústinen kurtka menen"
+      }
+     ]
+    },
+    {
+     "tag": "Mektep",
+     "q": "{ism} kúndeligi qanday edi?",
+     "a": [
+      {
+       "e": "✨",
+       "t": "Taza hám shıraylı"
+      },
+      {
+       "e": "📝",
+       "t": "Hár bette eskertiw"
+      },
+      {
+       "e": "🙊",
+       "t": "Hámme waqıt «úyde qalǵan»"
+      },
+      {
+       "e": "🎨",
+       "t": "Súwretlerge tolı"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "Pitkeriw keshesinde {ism} nesi menen esde qaldı?",
+     "a": [
+      {
+       "e": "💃",
+       "t": "Biyi menen"
+      },
+      {
+       "e": "🎤",
+       "t": "Qosıǵı menen"
+      },
+      {
+       "e": "😭",
+       "t": "Jılap jibergeni menen"
+      },
+      {
+       "e": "👗",
+       "t": "Kiyimi menen"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "Mektepte {ism} kimdi jaqsı kórgen?",
+     "a": [
+      {
+       "e": "🤫",
+       "t": "Bul úlken sır"
+      },
+      {
+       "e": "👀",
+       "t": "Hámme biletuǵın edi"
+      },
+      {
+       "e": "❌",
+       "t": "Hesh kimdi"
+      },
+      {
+       "e": "😂",
+       "t": "Pútkil klastı"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "Klass sayaxatında {ism} ne islegen?",
+     "a": [
+      {
+       "e": "📸",
+       "t": "Hámmeni súwretke túsirgen"
+      },
+      {
+       "e": "🍔",
+       "t": "Hámmeden kóp jegen"
+      },
+      {
+       "e": "🗺",
+       "t": "Adasıp qalǵan"
+      },
+      {
+       "e": "🎶",
+       "t": "Avtobusta qosıq aytqan"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "Mekteptegi {ism} laqabı qanday bolǵan?",
+     "a": [
+      {
+       "e": "🦊",
+       "t": "Haywan atı menen"
+      },
+      {
+       "e": "📏",
+       "t": "Boyı menen baylanıslı"
+      },
+      {
+       "e": "😂",
+       "t": "Kúlkili waqıya sebepli"
+      },
+      {
+       "e": "🙅",
+       "t": "Laqabı bolmaǵan"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} mekteptegi eń úlken sotqarlıǵı ne bolǵan?",
+     "a": [
+      {
+       "e": "🔔",
+       "t": "Qońırawdı erte shalǵan"
+      },
+      {
+       "e": "✏️",
+       "t": "Doskaǵa súwret salǵan"
+      },
+      {
+       "e": "🚪",
+       "t": "Pútkil klastı sabaqtan alıp shıqqan"
+      },
+      {
+       "e": "😇",
+       "t": "Hesh qashan sotqarlıq etpegen"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "{ism} olimpiadaǵa qatnasqan ba?",
+     "a": [
+      {
+       "e": "🏆",
+       "t": "Awa, jeńimpaz bolǵan"
+      },
+      {
+       "e": "🎖",
+       "t": "Awa, qatnasqan"
+      },
+      {
+       "e": "🙈",
+       "t": "Májbúrlep jiberisken"
+      },
+      {
+       "e": "❌",
+       "t": "Hesh qashan"
+      }
+     ]
+    },
+    {
+     "tag": "Estelik",
+     "q": "Qadaǵalaw jumısında {ism} ne isleytuǵın edi?",
+     "a": [
+      {
+       "e": "✍️",
+       "t": "Hámmesin ózi sheshetuǵın"
+      },
+      {
+       "e": "👀",
+       "t": "Qońsısınan kóshiretuǵın"
+      },
+      {
+       "e": "🤝",
+       "t": "Basqalarǵa járdem beretuǵın"
+      },
+      {
+       "e": "🙏",
+       "t": "Sáttilik tileytuǵın"
+      }
+     ]
+    },
+    {
+     "tag": "Házir",
+     "q": "Házir klass chatında {ism} qanday?",
+     "a": [
+      {
+       "e": "📢",
+       "t": "Eń belsendi"
+      },
+      {
+       "e": "👀",
+       "t": "Tek oqıydı"
+      },
+      {
+       "e": "🎂",
+       "t": "Tek tuwılǵan kúnde jazadı"
+      },
+      {
+       "e": "🚪",
+       "t": "Shıǵıp ketken"
+      }
+     ]
+    },
+    {
+     "tag": "Házir",
+     "q": "Klaslaslar ushırasıwında {ism} birinshi ne deydi?",
+     "a": [
+      {
+       "e": "😮",
+       "t": "«Pútkilley ózgermepsen!»"
+      },
+      {
+       "e": "💼",
+       "t": "«Qayerde isleysiń?»"
+      },
+      {
+       "e": "😂",
+       "t": "Eski waqıyanı eske aladı"
+      },
+      {
+       "e": "📸",
+       "t": "«Júriń, súwretke túsemiz»"
+      }
+     ]
+    },
+    {
+     "tag": "Házir",
+     "q": "10 jıldan keyin {ism} klaslaslardı qayerge jıynaydı?",
+     "a": [
+      {
+       "e": "🍽",
+       "t": "Restoranǵa"
+      },
+      {
+       "e": "🏫",
+       "t": "Mektepke"
+      },
+      {
+       "e": "🏞",
+       "t": "Tábiyatqa"
+      },
+      {
+       "e": "📱",
+       "t": "Tek Zoom-da"
+      }
+     ]
+    },
+    {
+     "tag": "Házir",
+     "q": "Mektepten keyin {ism} kim boldı dep oylaysız?",
+     "a": [
+      {
+       "e": "💼",
+       "t": "Úlken baslıq"
+      },
+      {
+       "e": "🎨",
+       "t": "Dóretiwshi adam"
+      },
+      {
+       "e": "🌍",
+       "t": "Shet elde"
+      },
+      {
+       "e": "🏠",
+       "t": "Shańaraq baslıǵı"
+      }
+     ]
+    },
+    {
+     "tag": "Házir",
+     "q": "{ism} házir de saqlap júrgen mektep ádeti?",
+     "a": [
+      {
+       "e": "⏰",
+       "t": "Keshigiw"
+      },
+      {
+       "e": "📝",
+       "t": "Hámme nárseni jazıp alıw"
+      },
+      {
+       "e": "😂",
+       "t": "Sabaqta kúliw"
+      },
+      {
+       "e": "🍩",
+       "t": "Tánepiste jew"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} qaysı superkúsh penen mektepte jasaǵan bolar edi?",
+     "a": [
+      {
+       "e": "👻",
+       "t": "Kórinbeytuǵın bolıw — sabaqta"
+      },
+      {
+       "e": "⏸",
+       "t": "Waqıttı toqtatıw — qadaǵalawda"
+      },
+      {
+       "e": "🧠",
+       "t": "Muǵallimniń pikirin oqıw"
+      },
+      {
+       "e": "🏃",
+       "t": "Tánepiske birinshi jetiw"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} muǵallim bolsa, qanday bolar edi?",
+     "a": [
+      {
+       "e": "😇",
+       "t": "Hámmege «5» qoyadı"
+      },
+      {
+       "e": "😈",
+       "t": "Júdá qatań"
+      },
+      {
+       "e": "😂",
+       "t": "Sabaqtı ázilge aylandıradı"
+      },
+      {
+       "e": "📚",
+       "t": "Úy tapsırmasın kóp beredi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} súygen tánepis awqatı qaysı?",
+     "a": [
+      {
+       "e": "🥐",
+       "t": "Samsa"
+      },
+      {
+       "e": "🍫",
+       "t": "Shokolad"
+      },
+      {
+       "e": "🥤",
+       "t": "Gazlı suw"
+      },
+      {
+       "e": "🍪",
+       "t": "Pechene"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "{ism} qaysı sport túrinde klass ar-namısın qorǵaǵan?",
+     "a": [
+      {
+       "e": "⚽️",
+       "t": "Futbol"
+      },
+      {
+       "e": "🏀",
+       "t": "Basketbol"
+      },
+      {
+       "e": "🏐",
+       "t": "Voleybol"
+      },
+      {
+       "e": "♟",
+       "t": "Shaxmat"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Mektepte {ism} qaysı dógerekke qatnasqan?",
+     "a": [
+      {
+       "e": "🎨",
+       "t": "Súwret"
+      },
+      {
+       "e": "🎤",
+       "t": "Qosıq"
+      },
+      {
+       "e": "🤸",
+       "t": "Sport"
+      },
+      {
+       "e": "💻",
+       "t": "Informatika"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Sońǵı qońırawda {ism} ne sezgen?",
+     "a": [
+      {
+       "e": "😭",
+       "t": "Jılaǵan"
+      },
+      {
+       "e": "🎉",
+       "t": "Júdá quwanǵan"
+      },
+      {
+       "e": "😌",
+       "t": "Tınısh bolǵan"
+      },
+      {
+       "e": "🤔",
+       "t": "Keleshekten qorıqqan"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Mektepke qaytsa, {ism} birinshi ne isler edi?",
+     "a": [
+      {
+       "e": "🏫",
+       "t": "Klasına kiredi"
+      },
+      {
+       "e": "👩‍🏫",
+       "t": "Muǵallimin qushaqlaydı"
+      },
+      {
+       "e": "🍩",
+       "t": "Asxanaǵa baradı"
+      },
+      {
+       "e": "📸",
+       "t": "Hámme jerdi súwretke túsiredi"
+      }
+     ]
+    },
+    {
+     "tag": "Minez",
+     "q": "Mektep dáwirindegi qaysı qosıqtı {ism} ele de yadtan biledi?",
+     "a": [
+      {
+       "e": "🇺🇿",
+       "t": "Ózbek estradasınan"
+      },
+      {
+       "e": "🎤",
+       "t": "Shet el xitin"
+      },
+      {
+       "e": "🏫",
+       "t": "Mektep gimnin"
+      },
+      {
+       "e": "🎶",
+       "t": "Hámmesin"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
