@@ -28,7 +28,7 @@ from bot.services.broadcast import BroadcastResult, _send_one
 from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons
 from bot.services.contest import (
     DATE_FORMAT, draw_at, draw_at_text, has_results, parse_date, results_text, rounds_done, rounds_total,
-    announce_round, live_pick, live_state, schedule_text, test_draw, total_winners,
+    announce_round, live_pick, live_state, live_test_pick, schedule_text, test_draw, total_winners,
 )
 from bot.services.rich import send_rich
 from bot.webapp.admin_bot import BotSettingsAPI
@@ -92,6 +92,7 @@ class AdminAPI:
         r.add_post("/api/admin/contest/test-draw", self.test_draw)
         r.add_get("/api/admin/contest/live", self.live)
         r.add_post("/api/admin/contest/live-pick", self.live_pick)
+        r.add_post("/api/admin/contest/live-test-pick", self.live_test_pick)
         r.add_get("/api/admin/avatar/{uid:\\d+}", self.avatar)
         r.add_post("/api/admin/contest/new", self.new_contest)
         r.add_post("/api/admin/contest/export-pool", self.export_pool)
@@ -232,8 +233,15 @@ class AdminAPI:
         user, err = await self._admin(request)
         if err:
             return err
+        data = await self.w._json(request)
+        winners = None
+        if isinstance(data.get("winners"), list):
+            try:
+                winners = [int(x) for x in data["winners"]][:1000]
+            except (TypeError, ValueError):
+                return _fail("So'rov noto'g'ri.")
         try:
-            res = await test_draw(self.bot, self.db, self.config, user.id)
+            res = await test_draw(self.bot, self.db, self.config, user.id, winners)
         except TelegramAPIError:
             return _fail("Bot sizga yoza olmadi — botga /start bosing.")
         return _ok(**res)
@@ -262,6 +270,21 @@ class AdminAPI:
             return _fail("Tanlash uchun ishtirokchi qolmadi.")
         if res.get("finished"):
             self._spawn(announce_round(self.bot, self.db, self.config, res["round"], res["pool"]))
+        return _ok(**res)
+
+    async def live_test_pick(self, request: web.Request) -> web.Response:
+        """Sinov g'ildiragi: bitta nomzod, hech narsa saqlanmaydi."""
+        _, err = await self._admin(request)
+        if err:
+            return err
+        data = await self.w._json(request)
+        try:
+            exclude = [int(x) for x in data.get("exclude") or []][:1000]
+        except (TypeError, ValueError):
+            return _fail("So'rov noto'g'ri.")
+        res = await live_test_pick(self.bot, self.db, exclude)
+        if res["status"] == "empty":
+            return _fail("Tanlash uchun ishtirokchi qolmadi.")
         return _ok(**res)
 
     async def avatar(self, request: web.Request) -> web.Response:

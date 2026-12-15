@@ -348,8 +348,8 @@
       '<button class="pill-btn tall" data-a="go-live" style="background:var(--ember)">🎰<span class="grow" style="text-align:left;margin-left:8px">' +
       (multi ? nextRound + '-kun: jonli o\'yinni ochish' : 'Jonli o\'yinni ochish') + '</span><span class="arrow">' + I.arrow + '</span></button>' +
       '<div class="tiny muted" style="padding:0 6px;line-height:1.4">G\'oliblar faqat shu yerda, siz tugmani bosganda bittadan tanlanadi. Bot vaqt kelganda o\'zi tanlamaydi.</div>' +
-      '<button class="soft-btn" data-a="ct-test" style="gap:6px">🧪 Sinov o\'yini — faqat menga</button>' +
-      '<div class="tiny muted" style="padding:0 6px;line-height:1.4">Sinovda g\'oliblar xuddi haqiqiydek tanlanadi, lekin hech narsa saqlanmaydi va hech kimga yuborilmaydi: g\'olibga, hammaga va adminga boradigan xabarlar faqat sizga keladi.</div>';
+      '<button class="soft-btn" data-a="ct-test" style="gap:6px">🧪 Sinov o\'yini — g\'ildirak bilan</button>' +
+      '<div class="tiny muted" style="padding:0 6px;line-height:1.4">Sinovda g\'ildirak xuddi haqiqiydek aylanadi, lekin hech narsa saqlanmaydi va hech kimga yuborilmaydi. Oxirida g\'olibga, hammaga va adminga boradigan xabarlar namunasi faqat sizga keladi.</div>';
 
     var winners = '';
     if (c.winners.length) {
@@ -424,19 +424,23 @@
           return '<div class="lv-row">' + avHtml(p) + '<span class="grow" style="min-width:0"><b>' + esc(p.name) + '</b><span>' +
             (p.username ? '@' + esc(p.username) : 'username yo\'q') + (p.refs != null ? ' · ' + p.refs + ' taklif' : '') + '</span></span><span class="lv-tag">' + (i + 1) + '-g\'olib</span></div>';
         }).join('') + '</div>' +
-        (finished ? '<div class="lv-ok">🏁 Konkurs yakunlangan — barcha o\'yinlar o\'tkazilgan.</div>'
+        (L.test ? '<div class="lv-ok">🧪 Sinov tugadi — hech narsa saqlanmadi, hech kimga yuborilmadi.</div><div class="lv-ok">📩 ' + (L.testSent || 'Namunaviy xabarlar botda sizga yuborilmoqda…') + '</div>'
+          : finished ? '<div class="lv-ok">🏁 Konkurs yakunlangan — barcha o\'yinlar o\'tkazilgan.</div>'
           : '<div class="lv-ok">📣 E\'lon hammaga yuborilmoqda</div><div class="lv-ok">🎁 G\'oliblarga tabrik xabari ketdi</div>')
       : '<div class="lv-wheel" id="lvWheel"><div class="lv-arc"></div><div class="lv-tick"></div><div class="lv-focus" id="lvFocus"></div><div class="lv-badge" id="lvBadge">✓</div></div>';
-    var foot = full || finished
+    var foot = L.test && full
+      ? '<button class="pill-btn tall" data-a="live-retest" style="justify-content:center">🧪 Yana sinab ko\'rish</button>'
+      : full || finished
       ? (L.round < L.rounds && !finished ? '<button class="pill-btn tall" data-a="live-next" style="justify-content:center">' + (L.round + 1) + '-kunga o\'tish ›</button>' : '<div class="lv-ok">🏆 Konkurs yakunlandi.</div>')
       : '<div class="lv-slots"><span class="grow"><b>' + n + ' / ' + per + '</b>bugungi g\'oliblar</span>' + slots + '</div>' +
         '<button class="pill-btn tall lv-go" data-a="live-spin" style="justify-content:center"' + (L.pool_left ? '' : ' disabled') + '>🎰 ' + (n + 1) + '-g\'olibni tanlash</button>' +
         '<div class="tiny muted center">' + (L.pool_left ? per + '-g\'olibdan keyin e\'lon hammaga avtomatik ketadi' : 'Tanlash uchun ishtirokchi qolmadi') + '</div>';
+    if (L.test && !full) foot = foot.replace(/<div class="tiny muted center">[^<]*<\/div>$/, '<div class="tiny muted center">Sinov: hech narsa saqlanmaydi, g\'olib va foydalanuvchilarga hech narsa ketmaydi</div>');
     return '<div class="screen lv">' +
       '<div class="between"><button class="lv-back" data-a="live-back">‹ Konkurs</button>' +
-      (full || finished ? '<span class="lv-live done"><i></i>YAKUNLANDI</span>' : '<span class="lv-live"><i></i>JONLI</span>') + '</div>' +
+      (L.test ? '<span class="lv-live test"><i></i>SINOV</span>' : full || finished ? '<span class="lv-live done"><i></i>YAKUNLANDI</span>' : '<span class="lv-live"><i></i>JONLI</span>') + '</div>' +
       '<div><h1 class="lv-h">' + (L.rounds > 1 ? L.round + '-kun ' : '') + '<span>' + (full ? 'g\'oliblari' : 'o\'yini') + '</span></h1>' +
-      '<div class="small muted" style="margin-top:6px">' + (full ? 'jami ' + (L.rounds * per) + ' tadan ' + L.total_picked + ' tasi tanlandi' : 'Ishtirokchilar: ' + num(L.pool_left) + ' kishi · bugun ' + per + ' ta g\'olib') + '</div></div>' +
+      '<div class="small muted" style="margin-top:6px">' + (L.test ? 'Sinov o\'yini · ishtirokchilar: ' + num(L.pool_left) + ' kishi' : full ? 'jami ' + (L.rounds * per) + ' tadan ' + L.total_picked + ' tasi tanlandi' : 'Ishtirokchilar: ' + num(L.pool_left) + ' kishi · bugun ' + per + ' ta g\'olib') + '</div></div>' +
       body + '<div class="lv-bottom">' + foot + '</div></div>';
   }
 
@@ -487,7 +491,7 @@
     var u = res.user, ok = res.status === 'ok', L = A.live;
     var el = document.createElement('div');
     el.className = 'lv-sheet';
-    el.innerHTML = '<div class="lv-card">' + avHtml(u, 'big') +
+    el.innerHTML = '<div class="lv-card">' + (L.test ? '<div class="lv-live test" style="align-self:center;margin:-8px 0 12px"><i></i>SINOV — saqlanmaydi</div>' : '') + avHtml(u, 'big') +
       '<div class="lv-big">' + esc(u.name) + '</div>' +
       '<div class="muted" style="margin:2px 0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (u.username ? '@' + esc(u.username) : 'username yo\'q') + '</div>' +
       '<div class="lv-stats"><span><b>' + (u.refs || 0) + '</b>taklif</span><span><b>' + (ok ? L.picked.length : '—') + '</b>g\'olib №</span><span><b>' + L.round + '</b>kun</span></div>' +
@@ -528,7 +532,11 @@
       v = Math.min(0.22, v + 0.006); WH.s += v; wheelDraw();
       requestAnimationFrame(pre);
     })(t0);
-    api('/api/admin/contest/live-pick', { round: L.round, index: L.picked.length + 1 }).then(function (r) {
+    var req = L.test
+      ? api('/api/admin/contest/live-test-pick', { exclude: L.picked.map(function (x) { return x.id; }).concat(L.testSkip || []) })
+      : api('/api/admin/contest/live-pick', { round: L.round, index: L.picked.length + 1 });
+    req.then(function (r) {
+      if (r.ok && L.test) { r.finished = r.status === 'ok' && L.picked.length + 1 >= L.per_round; if (r.status !== 'ok') (L.testSkip = L.testSkip || []).push(r.user.id); }
       got = r;
       if (!r.ok) { haptic('error'); toast(r.message); WH.spin = false; load('/api/admin/contest/live', 'live'); return; }
       var P = wheelPeople(), w = -1;
@@ -550,9 +558,17 @@
         setTimeout(function () {
           WH.spin = false;
           if (ok) {
-            L.picked.push(r.user); L.pop = L.picked.length - 1; L.total_picked++;
-            L.days[L.round - 1] = L.picked.length;
-            if (r.finished) { L.closed = true; if (L.round >= L.rounds) L.drawn = true; }
+            L.picked.push(r.user); L.pop = L.picked.length - 1;
+            if (!L.test) {
+              L.total_picked++; L.days[L.round - 1] = L.picked.length;
+              if (r.finished) { L.closed = true; if (L.round >= L.rounds) L.drawn = true; }
+            } else if (r.finished) {
+              // Sinov tugadi: haqiqiy o'yinda ketadigan xabarlar namunasi faqat shu adminga
+              api('/api/admin/contest/test-draw', { winners: L.picked.map(function (x) { return x.id; }) }).then(function (t) {
+                L.testSent = t.ok ? 'Namunaviy xabarlar botda — g\'olibga, hammaga va adminlarga boradigan matnlar' : t.message;
+                if (S.screen === 'live' && !document.querySelector('.lv-sheet')) rerender();
+              });
+            }
           }
           L.pool_left = Math.max(0, L.pool_left - 1);
           L.people = L.people.filter(function (x) { return x.id !== r.user.id; });
@@ -827,7 +843,12 @@
   function open(screen) {
     if (screen === 'home') { A.ov = null; load('/api/admin/overview', 'ov'); load('/api/admin/activity', 'act'); }
     if (screen === 'contest') { load('/api/admin/contest', 'ct'); }
-    if (screen === 'live') { load('/api/admin/contest/live', 'live'); }
+    if (screen === 'live') {
+      load('/api/admin/contest/live', 'live', function () {
+        if (A.liveTest) { A.live.test = true; A.live.picked = []; A.live.closed = false; A.live.drawn = false; }
+        rerender();
+      });
+    }
     if (screen === 'send') { load('/api/admin/audiences', 'aud'); pollJob(); loadDraft(); }
     if (screen === 'settings') { load('/api/admin/channels', 'ch'); load('/api/admin/bot', 'bot'); }
     if (screen === 'texts') { load('/api/admin/texts', 'texts'); }
@@ -953,20 +974,12 @@
       case 'ct-export':
         api('/api/admin/contest/export-pool', {}).then(function (r) { toast(r.ok ? 'Fayl botga yuborildi (' + num(r.total) + ' kishi)' : r.message); });
         break;
-      case 'go-live': A.live = null; open('live'); break;
+      case 'go-live': A.live = null; A.liveTest = false; open('live'); break;
       case 'live-back': open('contest'); break;
       case 'live-spin': liveSpin(el); break;
       case 'live-next': A.live = null; open('live'); break;
-      case 'ct-test':
-        el.disabled = true;
-        toast('Sinov o\'tkazilmoqda…');
-        api('/api/admin/contest/test-draw', {}).then(function (r) {
-          el.disabled = false;
-          if (!r.ok) { haptic('error'); toast(r.message); return; }
-          haptic('success');
-          toast(r.winners ? 'Sinov tayyor: ' + r.winners + ' ta g\'olib tanlandi (' + num(r.pool) + ' kishidan). Xabarlar botda.' : 'Ishtirokchilar yo\'q — botga izoh yuborildi');
-        });
-        break;
+      case 'ct-test': A.live = null; A.liveTest = true; open('live'); break;
+      case 'live-retest': A.live = null; open('live'); break;
       case 'ct-new':
         confirmBox('Joriy konkurs arxivlanadi, takliflar hisobi 0 dan boshlanadi. Sozlamalar saqlanadi, sana qayta belgilanadi. Davom etamizmi?').then(function (ok) {
           if (!ok) return;

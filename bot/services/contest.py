@@ -153,12 +153,20 @@ async def _pick(
     return winners, skipped, len(candidates)
 
 
-async def test_draw(bot: Bot, db: Database, config: Config, admin_id: int) -> dict:
+async def test_draw(
+    bot: Bot, db: Database, config: Config, admin_id: int, winners: list[int] | None = None
+) -> dict:
     """SINOV: g'oliblarni xuddi haqiqiy o'yindagidek tanlaydi, lekin hech narsani saqlamaydi va hech kimga
-    yubormaydi. Haqiqiy o'yinda ketadigan 3 xabar faqat shu adminga keladi."""
+    yubormaydi. Haqiqiy o'yinda ketadigan 3 xabar faqat shu adminga keladi.
+    `winners` berilsa (g'ildirakli sinovda tanlanganlar) — qayta tanlanmaydi."""
     contest_id = db.contest_id
     round_no = rounds_done(db) + 1
-    winners, skipped, pool_size = await _pick(bot, db, contest_id)
+    if winners is None:
+        winners, skipped, pool_size = await _pick(bot, db, contest_id)
+    else:
+        won = {r["user_id"] for r in await db.winners(contest_id)}
+        skipped = []
+        pool_size = len([u for u in await db.pool(contest_id, db.get_int("required_refs")) if u not in won])
     users = [await db.get_user(uid) for uid in winners]
     multi = rounds_total(db) > 1
     head = (f"🧪 <b>SINOV O'YINI</b>" + (f" — {round_no}-o'yin" if multi else "") + "\n\n"
@@ -263,6 +271,24 @@ async def live_pick(bot: Bot, db: Database, config: Config, round_no: int, index
             _live_skipped.pop((contest_id, round_no), None)
     log.info("Jonli o'yin #%s, %s-kun, %s-g'olib: %s", contest_id, round_no, index, uid)
     return {"status": "ok", "user": person, "finished": finished, "pool": pool_size, "round": round_no}
+
+
+async def live_test_pick(bot: Bot, db: Database, exclude: list[int]) -> dict:
+    """SINOV uchun g'ildirak: bitta nomzod tanlaydi va obunasini tekshiradi, lekin hech narsa saqlamaydi.
+    `exclude` — shu sinovda allaqachon tanlangan yoki o'tkazib yuborilganlar."""
+    contest_id = db.contest_id
+    won = {r["user_id"] for r in await db.winners(contest_id)}
+    skip = set(exclude)
+    candidates = [u for u in await db.pool(contest_id, db.get_int("required_refs")) if u not in won and u not in skip]
+    if not candidates:
+        return {"status": "empty"}
+    uid = random.SystemRandom().choice(candidates)
+    user = await db.get_user(uid)
+    row = {"user_id": uid, "full_name": user.full_name if user else None, "username": user.username if user else None}
+    person = _person(row, await db.ref_count(uid, contest_id))
+    if db.get_bool("check_sub_on_draw") and await subscription.unsubscribed_channels(bot, db, uid, use_cache=False):
+        return {"status": "skipped", "user": person}
+    return {"status": "ok", "user": person}
 
 
 async def announce_round(bot: Bot, db: Database, config: Config, round_no: int, pool_size: int) -> None:
