@@ -376,54 +376,128 @@
   }
 
   // ===================================================== JONLI O'YIN
-  // Har bosishda server bitta g'olibni tanlaydi va saqlaydi, keyin baraban aynan shu ismda to'xtaydi.
+  // Har bosishda server bitta g'olibni tanlaydi va saqlaydi, keyin g'ildirak aynan shu odamda to'xtaydi.
+  // Ishtirokchilar egri yoy bo'ylab aylanadi; har birida Telegram profil rasmi (yo'q bo'lsa — bosh harflar).
+  var AVC = {}, AVQ = [], AVN = 0;
+  var AVG = [['#F7B7C9', '#E6789B'], ['#9EC5FF', '#5B86E5'], ['#FFD3A5', '#F39B5B'], ['#B8E8D2', '#4DB38A'], ['#CDB8FF', '#8C6BE8'], ['#FFE29A', '#E5B33B'], ['#A8E3F0', '#3FA5C4'], ['#F3C2F0', '#C46BC0']];
+  function initials(n) { return String(n || '?').trim().split(/\s+/).map(function (x) { return x.charAt(0); }).join('').slice(0, 2).toUpperCase(); }
+  function avBg(p) { var g = AVG[Math.abs(p.id) % AVG.length]; return 'linear-gradient(150deg,' + g[0] + ',' + g[1] + ')'; }
+  function avHtml(p, cls) {
+    return '<span class="lv-av ' + (cls || '') + '" data-av="' + p.id + '" style="background:' + avBg(p) + '">' + esc(initials(p.name)) + '</span>';
+  }
+  // Rasm kelgach — shu odamning barcha belgilariga qo'yiladi
+  function avPaint(el, id) {
+    var u = AVC[id];
+    if (u) { el.style.backgroundImage = 'url(' + u + ')'; el.classList.add('img'); }
+    else if (u === undefined) avFetch(id);
+  }
+  function avFetch(id) {
+    if (AVC.hasOwnProperty(id) || AVQ.indexOf(id) >= 0) return;
+    AVQ.push(id); avPump();
+  }
+  function avPump() {
+    while (AVN < 4 && AVQ.length) {
+      (function (id) {
+        AVN++;
+        fetch('/api/admin/avatar/' + id, { headers: auth() }).then(function (r) { return r.ok ? r.blob() : null; })
+          .catch(function () { return null; }).then(function (blob) {
+            AVN--; AVC[id] = blob ? URL.createObjectURL(blob) : null;
+            if (blob) document.querySelectorAll('[data-av="' + id + '"]').forEach(function (el) { avPaint(el, id); });
+            avPump();
+          });
+      })(AVQ.shift());
+    }
+  }
+  function avHydrate() { document.querySelectorAll('[data-av]').forEach(function (el) { avPaint(el, +el.dataset.av); }); }
+
   function screenLive() {
     var L = A.live;
     if (!L) return '<div class="screen">' + loading() + '</div>';
     var n = L.picked.length, per = L.per_round, full = n >= per || L.closed;
-    var days = '';
-    for (var d = 1; d <= L.rounds; d++) {
-      var cnt = L.days[d - 1] || 0, cls = d < L.round || (d === L.round && full) ? ' done' : d === L.round ? ' now' : '';
-      days += '<div class="lv-day' + cls + '"><b>' + d + '</b>' + (d <= L.round ? (d === L.round ? n : cnt) + '/' + per : '—') + '</div>';
-    }
     var slots = '';
     for (var i = 0; i < per; i++) {
       var p = L.picked[i];
-      slots += '<div class="lv-slot' + (p ? ' f' : '') + (p && i === L.pop ? ' pop' : '') + '"><span class="tiny muted">' + (i + 1) + '-g\'olib</span><span class="lv-w">' + (p ? esc(p.name) : '?') + '</span></div>';
+      slots += p ? avHtml(p, 'lv-sl f' + (i === L.pop ? ' pop' : '')) : '<span class="lv-sl">' + (i + 1) + '</span>';
     }
     var finished = L.drawn && !L.closed;
-    var btn = finished
-      ? '<div class="lv-ok">🏁 Konkurs yakunlangan — barcha o\'yinlar o\'tkazilgan.</div>'
-      : full
-        ? '<div class="lv-ok">📣 E\'lon hammaga yuborilmoqda · 🎁 g\'oliblarga tabrik ketdi</div>' +
-          (L.round < L.rounds ? '<button class="pill-btn tall" data-a="live-next">' + (L.round + 1) + '-kunga o\'tish<span class="arrow">' + I.arrow + '</span></button>' : '<div class="lv-ok">🏆 Bu oxirgi kun edi — konkurs yakunlandi.</div>')
-        : '<button class="pill-btn tall lv-go" data-a="live-spin"' + (L.pool_left ? '' : ' disabled') + '>🎰<span class="grow" style="text-align:left;margin-left:8px">' + (n + 1) + '-g\'olibni tanlash</span></button>';
+    var body = full || finished
+      ? '<div class="lv-list">' + L.picked.map(function (p, i) {
+          return '<div class="lv-row">' + avHtml(p) + '<span class="grow" style="min-width:0"><b>' + esc(p.name) + '</b><span>' +
+            (p.username ? '@' + esc(p.username) : 'username yo\'q') + (p.refs != null ? ' · ' + p.refs + ' taklif' : '') + '</span></span><span class="lv-tag">' + (i + 1) + '-g\'olib</span></div>';
+        }).join('') + '</div>' +
+        (finished ? '<div class="lv-ok">🏁 Konkurs yakunlangan — barcha o\'yinlar o\'tkazilgan.</div>'
+          : '<div class="lv-ok">📣 E\'lon hammaga yuborilmoqda</div><div class="lv-ok">🎁 G\'oliblarga tabrik xabari ketdi</div>')
+      : '<div class="lv-wheel" id="lvWheel"><div class="lv-arc"></div><div class="lv-tick"></div><div class="lv-focus" id="lvFocus"></div><div class="lv-badge" id="lvBadge">✓</div></div>';
+    var foot = full || finished
+      ? (L.round < L.rounds && !finished ? '<button class="pill-btn tall" data-a="live-next" style="justify-content:center">' + (L.round + 1) + '-kunga o\'tish ›</button>' : '<div class="lv-ok">🏆 Konkurs yakunlandi.</div>')
+      : '<div class="lv-slots"><span class="grow"><b>' + n + ' / ' + per + '</b>bugungi g\'oliblar</span>' + slots + '</div>' +
+        '<button class="pill-btn tall lv-go" data-a="live-spin" style="justify-content:center"' + (L.pool_left ? '' : ' disabled') + '>🎰 ' + (n + 1) + '-g\'olibni tanlash</button>' +
+        '<div class="tiny muted center">' + (L.pool_left ? per + '-g\'olibdan keyin e\'lon hammaga avtomatik ketadi' : 'Qozonda hech kim qolmadi') + '</div>';
     return '<div class="screen lv">' +
-      '<div class="between"><button class="soft-btn" data-a="live-back" style="width:auto;padding:8px 14px">' + I.back + 'Konkurs</button><span class="lv-live"><i></i>JONLI</span></div>' +
-      '<div><h1 class="h-light">' + (L.rounds > 1 ? L.round + '-kun o\'yini' : 'G\'oliblar o\'yini') + '</h1>' +
-      '<div class="small muted" style="margin-top:4px">Bugun ' + per + ' ta g\'olib · jami ' + (L.rounds * per) + ' tadan <b style="color:var(--ink)">' + L.total_picked + '</b> tasi tanlandi</div></div>' +
-      (L.rounds > 1 ? '<div class="lv-days">' + days + '</div>' : '') +
-      '<div class="lv-stage"><div class="between small"><span>🎲 Qozonda <b>' + num(L.pool_left) + '</b> kishi</span><span>' + (full ? per + '/' + per : (n + 1) + '-g\'olib') + '</span></div>' +
-      '<div class="lv-reel"><div class="lv-strip" id="lvStrip"><div class="lv-name">' + (L.last ? esc(L.last) : '🎁') + '</div></div><div class="lv-win" id="lvWin"></div></div>' +
-      '<div class="lv-foot" id="lvFoot">' + (full ? 'Bugungi g\'oliblar aniqlandi' : L.pool_left ? 'Tugmani bosing — baraban aylanadi' : 'Qozon bo\'sh') + '</div></div>' +
-      '<div class="lv-slots" style="grid-template-columns:repeat(' + Math.min(per, 4) + ',1fr)">' + slots + '</div>' + btn +
-      (full ? '' : '<div class="tiny muted center" style="line-height:1.4">Har bosishda bitta odam tanlanadi. ' + per + '-g\'olib chiqqach, e\'lon hammaga avtomatik ketadi.</div>') +
-      '</div>';
+      '<div class="between"><button class="lv-back" data-a="live-back">‹ Konkurs</button>' +
+      (full || finished ? '<span class="lv-live done"><i></i>YAKUNLANDI</span>' : '<span class="lv-live"><i></i>JONLI</span>') + '</div>' +
+      '<div><h1 class="lv-h">' + (L.rounds > 1 ? L.round + '-kun ' : '') + '<span>' + (full ? 'g\'oliblari' : 'o\'yini') + '</span></h1>' +
+      '<div class="small muted" style="margin-top:6px">' + (full ? 'jami ' + (L.rounds * per) + ' tadan ' + L.total_picked + ' tasi tanlandi' : 'Qozonda ' + num(L.pool_left) + ' kishi · bugun ' + per + ' ta g\'olib') + '</div></div>' +
+      body + '<div class="lv-bottom">' + foot + '</div></div>';
+  }
+
+  // --- g'ildirak
+  var WH = { s: 0, els: [], spin: false, raf: 0 };
+  function wheelPeople() { var L = A.live; return L.people.length ? L.people : L.picked.length ? L.picked : [{ id: 0, name: '?' }]; }
+  function wheelInit() {
+    var box = document.getElementById('lvWheel');
+    avHydrate();
+    if (!box) { cancelAnimationFrame(WH.raf); return; }
+    WH.els = [];
+    for (var k = -6; k <= 6; k++) {
+      var e = document.createElement('div');
+      e.className = 'lv-it';
+      e.innerHTML = '<span class="lv-av"></span><span class="lv-nm"><b></b><span></span></span>';
+      box.appendChild(e); WH.els.push(e);
+    }
+    wheelDraw();
+    cancelAnimationFrame(WH.raf);
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (function idle() {
+      if (!document.getElementById('lvWheel')) return;
+      if (!WH.spin && !reduce && !WH.hold) { WH.s += 0.0016; wheelDraw(); }
+      WH.raf = requestAnimationFrame(idle);
+    })();
+  }
+  function wheelDraw() {
+    var box = document.getElementById('lvWheel');
+    if (!box) return;
+    var P = wheelPeople(), cy = box.clientHeight / 2, H = 96, base = Math.floor(WH.s), fr = WH.s - base;
+    WH.els.forEach(function (e, j) {
+      var k = j - 6, d = k - fr, idx = ((base + k) % P.length + P.length) % P.length, p = P[idx];
+      if (e._id !== p.id) {
+        e._id = p.id;
+        var av = e.firstChild;
+        av.dataset.av = p.id; av.textContent = initials(p.name); av.className = 'lv-av'; av.style.backgroundImage = ''; av.style.background = avBg(p);
+        avPaint(av, p.id);
+        e.lastChild.firstChild.textContent = p.name;
+        e.lastChild.lastChild.textContent = p.username ? '@' + p.username : 'username yo\'q';
+      }
+      var ad = Math.abs(d), x = 26 + ad * ad * 13 + ad * 10, y = cy + d * H * (1 - ad * 0.03) - 32, sc = 1 - Math.min(ad, 4) * 0.07;
+      e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + (d * 11).toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
+      e.style.opacity = Math.max(0, 1 - ad * 0.24).toFixed(3);
+    });
   }
 
   function liveSheet(res) {
-    var u = res.user, ok = res.status === 'ok';
+    var u = res.user, ok = res.status === 'ok', L = A.live;
     var el = document.createElement('div');
     el.className = 'lv-sheet';
-    el.innerHTML = '<div class="lv-sheet-b">' +
-      (ok ? '<div class="small muted">G\'olib № ' + A.live.picked.length + '</div>' : '<div class="small" style="color:var(--ember);font-weight:600">Bu nomzod hisobga olinmaydi</div>') +
+    el.innerHTML = '<div class="lv-card">' + avHtml(u, 'big') +
       '<div class="lv-big">' + esc(u.name) + '</div>' +
-      '<div class="small muted">' + (u.username ? '@' + esc(u.username) : 'username yo\'q') + ' · ' + (u.refs || 0) + ' ta taklif</div>' +
+      '<div class="muted" style="margin:2px 0 14px">' + (u.username ? '@' + esc(u.username) : 'username yo\'q') + '</div>' +
+      '<div class="lv-stats"><span><b>' + (u.refs || 0) + '</b>taklif</span><span><b>' + (ok ? L.picked.length : '—') + '</b>-g\'olib</span><span><b>' + L.round + '</b>-kun</span></div>' +
       (ok ? '<div class="lv-ok" style="justify-content:center">✅ Kanallarga obuna — tekshirildi</div>'
-          : '<div class="lv-ok bad" style="justify-content:center">❌ Kanaldan chiqib ketgan — qayta aylantiring</div>') +
-      '<button class="pill-btn tall" style="justify-content:center">' + (ok ? 'Davom etish' : 'Qayta aylantirish') + '</button></div>';
+          : '<div class="lv-ok bad" style="justify-content:center">❌ Kanaldan chiqib ketgan — hisobga olinmaydi</div>') +
+      '<button class="pill-btn tall" style="justify-content:center;width:100%">' + (ok ? 'Davom etish' : 'Qayta aylantirish') + '</button></div>';
     document.body.appendChild(el);
-    el.querySelector('button').onclick = function () { el.remove(); rerender(); };
+    avHydrate();
+    el.querySelector('button').onclick = function () { el.remove(); WH.hold = false; rerender(); };
     if (ok) confetti();
   }
 
@@ -431,11 +505,11 @@
     var cv = document.createElement('canvas'), W = cv.width = window.innerWidth, H = cv.height = window.innerHeight;
     cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:60';
     document.body.appendChild(cv);
-    var g = cv.getContext('2d'), cols = ['#4BAFCB', '#F68FB0', '#F4B37E', '#8E7CE6', '#2F62E0', '#E0533D'], P = [];
-    for (var i = 0; i < 160; i++) P.push({ x: W / 2, y: H * 0.55, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 16 - 4, c: cols[i % 6], r: Math.random() * 6.3, s: 5 + Math.random() * 5, l: 1 });
+    var g = cv.getContext('2d'), cols = ['#E6789B', '#5B86E5', '#F39B5B', '#4DB38A', '#8C6BE8', '#E5B33B'], P = [];
+    for (var i = 0; i < 150; i++) P.push({ x: W / 2, y: H * 0.42, vx: (Math.random() - 0.5) * 13, vy: -Math.random() * 15 - 4, c: cols[i % 6], r: Math.random() * 6.3, s: 5 + Math.random() * 5, l: 1 });
     (function f() {
       g.clearRect(0, 0, W, H);
-      P.forEach(function (p) { p.x += p.vx; p.y += p.vy; p.vy += 0.45; p.vx *= 0.99; p.r += 0.2; p.l -= 0.007;
+      P.forEach(function (p) { p.x += p.vx; p.y += p.vy; p.vy += 0.42; p.vx *= 0.99; p.r += 0.2; p.l -= 0.008;
         g.save(); g.globalAlpha = Math.max(0, p.l); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); });
       P = P.filter(function (p) { return p.l > 0 && p.y < H + 20; });
       if (P.length) requestAnimationFrame(f); else cv.remove();
@@ -444,40 +518,48 @@
 
   function liveSpin(btn) {
     var L = A.live;
-    if (L.spinning) return;
-    L.spinning = true; btn.disabled = true;
-    var strip = document.getElementById('lvStrip'), foot = document.getElementById('lvFoot'), win = document.getElementById('lvWin');
-    foot.textContent = 'Tanlanmoqda…';
-    strip.classList.add('lv-shake');
+    if (WH.spin) return;
+    WH.spin = true; btn.disabled = true;
+    var focus = document.getElementById('lvFocus'), badge = document.getElementById('lvBadge'), box = document.getElementById('lvWheel');
+    focus.className = 'lv-focus spin'; badge.className = 'lv-badge';
+    // So'rov ketguncha g'ildirak tezlashib aylanadi
+    var v = 0.002, t0 = performance.now(), got = null;
+    (function pre(now) {
+      if (got) return;
+      v = Math.min(0.22, v + 0.006); WH.s += v; wheelDraw();
+      requestAnimationFrame(pre);
+    })(t0);
     api('/api/admin/contest/live-pick', { round: L.round, index: L.picked.length + 1 }).then(function (r) {
-      strip.classList.remove('lv-shake');
-      if (!r.ok) { haptic('error'); toast(r.message); L.spinning = false; load('/api/admin/contest/live', 'live'); return; }
-      var names = L.names.length ? L.names : [r.user.name], H = 56, N = 64, html = '';
-      for (var i = 0; i < N; i++) html += '<div class="lv-name">' + esc(i === N - 2 ? r.user.name : names[Math.floor(Math.random() * names.length)]) + '</div>';
-      strip.innerHTML = html;
-      foot.textContent = 'Aylanmoqda…';
-      var end = -((N - 2) * H), T = 5200, t0 = performance.now();
+      got = r;
+      if (!r.ok) { haptic('error'); toast(r.message); WH.spin = false; load('/api/admin/contest/live', 'live'); return; }
+      var P = wheelPeople(), w = -1;
+      P.forEach(function (p, i) { if (p.id === r.user.id) w = i; });
+      if (w < 0) { P.push(r.user); w = P.length - 1; }
+      var start = WH.s, target = Math.ceil(start) + P.length * 3;
+      target += ((w - target) % P.length + P.length) % P.length;
+      var T = 5600, t1 = performance.now();
       (function f(now) {
-        var p = Math.min(1, (now - t0) / T), e = 1 - Math.pow(1 - p, 4);
-        strip.style.transform = 'translateY(' + (end * e) + 'px)';
-        strip.style.filter = p < 0.85 ? 'blur(' + ((1 - p) * 2.2).toFixed(2) + 'px)' : 'none';
+        var p = Math.min(1, (now - t1) / T), e = 1 - Math.pow(1 - p, 4);
+        WH.s = start + (target - start) * e; wheelDraw();
+        box.style.filter = p < 0.8 ? 'blur(' + ((1 - p) * 1.4).toFixed(2) + 'px)' : '';
         if (p < 1) { requestAnimationFrame(f); return; }
-        win.classList.add('hit');
-        foot.textContent = r.status === 'ok' ? 'Obuna tekshirildi ✓' : 'Obuna yo\'q ✗';
-        haptic(r.status === 'ok' ? 'success' : 'error');
+        var ok = r.status === 'ok';
+        WH.hold = true;
+        focus.className = 'lv-focus on';
+        badge.textContent = ok ? '✓' : '✕'; badge.className = 'lv-badge on' + (ok ? '' : ' bad');
+        haptic(ok ? 'success' : 'error');
         setTimeout(function () {
-          L.spinning = false;
-          L.last = r.user.name;
-          if (r.status === 'ok') {
+          WH.spin = false;
+          if (ok) {
             L.picked.push(r.user); L.pop = L.picked.length - 1; L.total_picked++;
             L.days[L.round - 1] = L.picked.length;
             if (r.finished) { L.closed = true; if (L.round >= L.rounds) L.drawn = true; }
           }
           L.pool_left = Math.max(0, L.pool_left - 1);
-          L.names = L.names.filter(function (x) { return x !== r.user.name; });
+          L.people = L.people.filter(function (x) { return x.id !== r.user.id; });
           liveSheet(r);
-        }, 700);
-      })(t0);
+        }, 650);
+      })(t1);
     });
   }
 
@@ -769,7 +851,7 @@
   function back() {
     if (S.screen === 'text') { open(A.textBack || 'texts'); return; }
     if (S.screen === 'texts' || S.screen === 'admins') { open('settings'); return; }
-    if (S.screen === 'live') { if (!A.live || !A.live.spinning) open('contest'); return; }
+    if (S.screen === 'live') { if (!WH.spin) open('contest'); return; }
     if (tg) tg.close();
   }
 
@@ -1094,6 +1176,7 @@
       default: html = screenHome();
     }
     app.innerHTML = html;
+    if (S.screen === 'live') wheelInit();
     if (tg && tg.BackButton) {
       if (['texts', 'text', 'admins', 'live'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
     }

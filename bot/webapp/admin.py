@@ -80,6 +80,7 @@ class AdminAPI:
         self.uploads = Path(self.config.db_path).resolve().parent / "uploads"
         self.job: dict | None = None
         self._tasks: set[asyncio.Task] = set()
+        self._avatars: dict[int, bytes | None] = {}  # profil rasmlari keshi
 
     def routes(self, app: web.Application) -> None:
         r = app.router
@@ -92,6 +93,7 @@ class AdminAPI:
         r.add_post("/api/admin/contest/test-draw", self.test_draw)
         r.add_get("/api/admin/contest/live", self.live)
         r.add_post("/api/admin/contest/live-pick", self.live_pick)
+        r.add_get("/api/admin/avatar/{uid:\\d+}", self.avatar)
         r.add_post("/api/admin/contest/new", self.new_contest)
         r.add_post("/api/admin/contest/export-pool", self.export_pool)
         r.add_post("/api/admin/contest/post", self.post_results)
@@ -276,6 +278,30 @@ class AdminAPI:
         if res.get("finished"):
             self._spawn(announce_round(self.bot, self.db, self.config, res["round"], res["pool"]))
         return _ok(**res)
+
+    async def avatar(self, request: web.Request) -> web.Response:
+        """Foydalanuvchining Telegram profil rasmi (kichik o'lcham). Rasm yo'q bo'lsa — 404."""
+        _, err = await self._admin(request)
+        if err:
+            return err
+        uid = int(request.match_info["uid"])
+        if uid not in self._avatars:
+            data = None
+            try:
+                photos = await self.bot.get_user_profile_photos(uid, limit=1)
+                if photos.photos:
+                    sizes = photos.photos[0]
+                    size = next((p for p in sizes if p.width >= 160), sizes[-1])
+                    data = (await self.bot.download(size.file_id)).getvalue()
+            except TelegramAPIError:
+                data = None
+            if len(self._avatars) > 3000:
+                self._avatars.clear()
+            self._avatars[uid] = data
+        data = self._avatars[uid]
+        if not data:
+            raise web.HTTPNotFound()
+        return web.Response(body=data, content_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
     async def new_contest(self, request: web.Request) -> web.Response:
         _, err = await self._admin(request)
