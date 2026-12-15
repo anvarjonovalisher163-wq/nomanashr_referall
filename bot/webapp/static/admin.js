@@ -461,11 +461,20 @@
     wheelDraw();
     cancelAnimationFrame(WH.raf);
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    (function idle() {
+    // Kutish holati: g'ildirak bittadan qadam tashlaydi — 0,6 s siljiydi, 1,4 s to'xtab turadi
+    WH.s = Math.round(WH.s);
+    var from = WH.s, t0 = performance.now(), STEP = 600, PAUSE = 1400;
+    (function idle(now) {
       if (!document.getElementById('lvWheel')) return;
-      if (!WH.spin && !reduce && !WH.hold) { WH.s += 0.0016; wheelDraw(); }
+      if (WH.spin || WH.hold || reduce) { from = Math.round(WH.s); t0 = now; }
+      else {
+        var t = now - t0;
+        if (t >= STEP + PAUSE) { from = Math.round(from + 1); t0 = now; t = 0; }
+        var p = Math.min(1, t / STEP), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        WH.s = from + e; wheelDraw();
+      }
       WH.raf = requestAnimationFrame(idle);
-    })();
+    })(t0);
   }
   function wheelDraw() {
     var box = document.getElementById('lvWheel');
