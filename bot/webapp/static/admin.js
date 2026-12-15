@@ -345,7 +345,9 @@
       '<button class="soft-btn" data-a="ct-export" style="gap:6px;background:var(--bg);box-shadow:none">' + I.file + 'Qozon ro\'yxati (CSV)</button></div>';
 
     var draw = drawn ? '' : '<button class="pill-btn tall" data-a="ct-draw">' + I.dice + '<span class="grow" style="text-align:left;margin-left:8px">' +
-      (multi ? nextRound + '-o\'yinni hozir o\'tkazish' : 'G\'oliblarni hozir aniqlash') + '</span><span class="arrow">' + I.arrow + '</span></button>';
+      (multi ? nextRound + '-o\'yinni hozir o\'tkazish' : 'G\'oliblarni hozir aniqlash') + '</span><span class="arrow">' + I.arrow + '</span></button>' +
+      '<button class="soft-btn" data-a="ct-test" style="gap:6px">🧪 Sinov o\'yini — faqat menga</button>' +
+      '<div class="tiny muted" style="padding:0 6px;line-height:1.4">Sinovda g\'oliblar xuddi haqiqiydek tanlanadi, lekin hech narsa saqlanmaydi va hech kimga yuborilmaydi: g\'olibga, hammaga va adminga boradigan xabarlar faqat sizga keladi.</div>';
 
     var winners = '';
     if (c.winners.length) {
@@ -770,6 +772,16 @@
             toast('G\'oliblar aniqlanmoqda…');
             setTimeout(function () { load('/api/admin/contest', 'ct', function () { haptic('success'); rerender(); }); }, 2500);
           });
+        });
+        break;
+      case 'ct-test':
+        el.disabled = true;
+        toast('Sinov o\'tkazilmoqda…');
+        api('/api/admin/contest/test-draw', {}).then(function (r) {
+          el.disabled = false;
+          if (!r.ok) { haptic('error'); toast(r.message); return; }
+          haptic('success');
+          toast(r.winners ? 'Sinov tayyor: ' + r.winners + ' ta g\'olib tanlandi (' + num(r.pool) + ' kishidan). Xabarlar botda.' : 'Qozon bo\'sh — botga izoh yuborildi');
         });
         break;
       case 'ct-new':

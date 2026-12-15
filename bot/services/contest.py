@@ -129,27 +129,13 @@ async def run_draw(
             return None
 
         contest_id = db.contest_id
-        required = db.get_int("required_refs")
-        winners_count = max(db.get_int("winners_count"), 1)
-        already = {r["user_id"] for r in await db.winners(contest_id)}
-        candidates = [uid for uid in await db.pool(contest_id, required) if uid not in already]
-
-        rng = random.SystemRandom()
-        rng.shuffle(candidates)
-
-        check_sub = db.get_bool("check_sub_on_draw")
-        winners: list[int] = []
-        for uid in candidates:
-            if len(winners) >= winners_count:
-                break
-            if check_sub and await subscription.unsubscribed_channels(bot, db, uid, use_cache=False):
-                log.info("Nomzod %s kanallardan chiqib ketgan — o'tkazib yuborildi", uid)
-                continue
-            winners.append(uid)
+        winners, skipped, pool_size = await _pick(bot, db, contest_id)
+        for uid in skipped:
+            log.info("Nomzod %s kanallardan chiqib ketgan — o'tkazib yuborildi", uid)
 
         await db.add_winners(contest_id, round_no, winners)
         await db.set("round_done", round_no)
-        await db.set("last_pool_size", len(candidates))
+        await db.set("last_pool_size", pool_size)
         if round_no >= rounds_total(db):
             await db.set("contest_drawn", True)
             await db.set("contest_active", False)
@@ -160,10 +146,76 @@ async def run_draw(
                 await db.set("draw_at", (when + timedelta(days=1)).strftime(DATE_FORMAT))
 
     log.info(
-        "Konkurs #%s, %s-o'yin: qozonda %s, g'oliblar: %s", contest_id, round_no, len(candidates), winners
+        "Konkurs #%s, %s-o'yin: qozonda %s, g'oliblar: %s", contest_id, round_no, pool_size, winners
     )
-    await _announce(bot, db, config, contest_id, round_no, len(candidates), winners)
+    await _announce(bot, db, config, contest_id, round_no, pool_size, winners)
     return winners
+
+
+async def _pick(bot: Bot, db: Database, contest_id: int) -> tuple[list[int], list[int], int]:
+    """Navbatdagi o'yin nomzodlarini tasodifiy tanlaydi (bazaga yozmaydi).
+    -> (g'oliblar, kanaldan chiqib ketgani uchun o'tkazib yuborilganlar, qozondagi yutmaganlar soni)"""
+    required = db.get_int("required_refs")
+    winners_count = max(db.get_int("winners_count"), 1)
+    already = {r["user_id"] for r in await db.winners(contest_id)}
+    candidates = [uid for uid in await db.pool(contest_id, required) if uid not in already]
+    random.SystemRandom().shuffle(candidates)
+    check_sub = db.get_bool("check_sub_on_draw")
+    winners: list[int] = []
+    skipped: list[int] = []
+    for uid in candidates:
+        if len(winners) >= winners_count:
+            break
+        if check_sub and await subscription.unsubscribed_channels(bot, db, uid, use_cache=False):
+            skipped.append(uid)
+            continue
+        winners.append(uid)
+    return winners, skipped, len(candidates)
+
+
+async def test_draw(bot: Bot, db: Database, config: Config, admin_id: int) -> dict:
+    """SINOV: g'oliblarni xuddi haqiqiy o'yindagidek tanlaydi, lekin hech narsani saqlamaydi va hech kimga
+    yubormaydi. Haqiqiy o'yinda ketadigan 3 xabar faqat shu adminga keladi."""
+    contest_id = db.contest_id
+    round_no = rounds_done(db) + 1
+    winners, skipped, pool_size = await _pick(bot, db, contest_id)
+    users = [await db.get_user(uid) for uid in winners]
+    multi = rounds_total(db) > 1
+    head = (f"🧪 <b>SINOV O'YINI</b>" + (f" — {round_no}-o'yin" if multi else "") + "\n\n"
+            "Hech narsa saqlanmadi, g'oliblarga va foydalanuvchilarga hech narsa yuborilmadi. "
+            "Haqiqiy o'yinda ketadigan xabarlar quyida — faqat sizga.\n\n"
+            f"🎲 Qozonda (hali yutmaganlar): <b>{pool_size}</b> kishi")
+    if skipped:
+        head += f"\n🚪 Kanaldan chiqib ketgani uchun o'tkazib yuborildi: <b>{len(skipped)}</b> kishi"
+    await bot.send_message(admin_id, head)
+    if not winners:
+        await bot.send_message(admin_id, "😔 Qozon bo'sh — haqiqiy o'yinda ham g'olib aniqlanmas edi.")
+        return {"pool": pool_size, "winners": 0, "skipped": len(skipped)}
+
+    await bot.send_message(admin_id, "1️⃣ <b>G'olibga boradigan xabar</b> (har bir g'olibga):")
+    await send_rich(bot, admin_id, db, "winner_dm", prize=texts.get(db, "prize_text"))
+
+    header = texts.get(db, "winners_header")
+    if multi:
+        header += "\n" + _round_title(db, round_no)
+    lines = [texts.render(db, "winner_line", user=user_mention(u.user_id, u.full_name, u.username))
+             for u in users if u]
+    result = header + "\n\n" + "\n".join(lines) + "\n\n" + texts.render(db, "results_footer", pool=pool_size)
+    on = db.get_bool("announce_results")
+    await bot.send_message(admin_id, "2️⃣ <b>Hammaga e'lon</b>" + ("" if on else " — <i>sozlamada o'chirilgan, haqiqiy o'yinda ketmaydi</i>") + ":")
+    await send_rich(bot, admin_id, db, "winners_header", text=result)
+
+    admin_lines = []
+    for i, u in enumerate(users, start=1):
+        if not u:
+            continue
+        line = f'{i}. <a href="tg://user?id={u.user_id}">{html.escape(u.full_name or str(u.user_id))}</a>'
+        line += f" — @{html.escape(u.username)}" if u.username else " — <i>username yo'q</i>"
+        admin_lines.append(line + f"\n    ID: <code>{u.user_id}</code>")
+    await bot.send_message(admin_id, "3️⃣ <b>Adminlarga</b>:\n\n🔔 <b>G'oliblar aniqlandi</b>\n\n" + "\n".join(admin_lines)
+                           + f"\n\n🎲 Qozonda: <b>{pool_size}</b> kishi")
+    log.info("Sinov o'yini (admin %s): qozonda %s, tanlandi %s", admin_id, pool_size, winners)
+    return {"pool": pool_size, "winners": len(winners), "skipped": len(skipped)}
 
 
 def _round_title(db: Database, round_no: int) -> str:

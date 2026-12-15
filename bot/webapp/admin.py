@@ -28,7 +28,7 @@ from bot.services.broadcast import BroadcastResult, _send_one
 from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons
 from bot.services.contest import (
     DATE_FORMAT, draw_at, draw_at_text, has_results, parse_date, results_text, rounds_done, rounds_total,
-    run_draw, schedule_text, total_winners,
+    run_draw, schedule_text, test_draw, total_winners,
 )
 from bot.services.rich import send_rich
 from bot.webapp.admin_bot import BotSettingsAPI
@@ -89,6 +89,7 @@ class AdminAPI:
         r.add_post("/api/admin/contest", self.save_contest)
         r.add_post("/api/admin/contest/toggle", self.toggle_contest)
         r.add_post("/api/admin/contest/draw", self.draw)
+        r.add_post("/api/admin/contest/test-draw", self.test_draw)
         r.add_post("/api/admin/contest/new", self.new_contest)
         r.add_post("/api/admin/contest/export-pool", self.export_pool)
         r.add_post("/api/admin/contest/post", self.post_results)
@@ -233,6 +234,17 @@ class AdminAPI:
         # G'oliblarga xabar va e'lonlar fon rejimida ketadi; panel natijani qayta so'raydi
         self._spawn(run_draw(self.bot, self.db, self.config, expected_round=int(expected)))
         return _ok()
+
+    async def test_draw(self, request: web.Request) -> web.Response:
+        """Sinov o'yini: hech narsa saqlanmaydi, xabarlar faqat shu adminga keladi."""
+        user, err = await self._admin(request)
+        if err:
+            return err
+        try:
+            res = await test_draw(self.bot, self.db, self.config, user.id)
+        except TelegramAPIError:
+            return _fail("Bot sizga yoza olmadi — botga /start bosing.")
+        return _ok(**res)
 
     async def new_contest(self, request: web.Request) -> web.Response:
         _, err = await self._admin(request)
