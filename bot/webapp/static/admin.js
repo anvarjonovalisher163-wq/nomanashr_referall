@@ -451,6 +451,10 @@
     var box = document.getElementById('lvWheel');
     avHydrate();
     if (!box) { cancelAnimationFrame(WH.raf); return; }
+    // Har safar ro'yxat aralashtiriladi va g'ildirak tasodifiy joydan boshlanadi
+    var P0 = A.live.people;
+    for (var q = P0.length - 1; q > 0; q--) { var z = Math.floor(Math.random() * (q + 1)), tmp = P0[q]; P0[q] = P0[z]; P0[z] = tmp; }
+    WH.s = Math.floor(Math.random() * Math.max(P0.length, 1));
     WH.els = [];
     for (var k = -6; k <= 6; k++) {
       var e = document.createElement('div');
@@ -528,6 +532,18 @@
     })();
   }
 
+  // Aylanish egri chizig'i: tezlik r ulushida o'sadi, keyin (1-q)^k bo'lib sekin so'nadi.
+  // Jadvaldan yig'indi olinib 0..1 ga keltiriladi — boshi silliq, oxiri juda sekin to'xtaydi.
+  function spinCurve(r, k) {
+    var N = 400, acc = [0], sum = 0;
+    for (var i = 1; i <= N; i++) {
+      var p = (i - 0.5) / N, v;
+      if (p < r) { var u = p / r; v = 0.08 + 0.92 * u * u * (3 - 2 * u); } else v = Math.pow(1 - (p - r) / (1 - r), k);
+      sum += v; acc.push(sum);
+    }
+    return function (p) { var x = p * N, i = Math.floor(x); if (i >= N) return 1; return (acc[i] + (acc[i + 1] - acc[i]) * (x - i)) / sum; };
+  }
+
   function liveSpin(btn) {
     var L = A.live;
     if (WH.spin) return;
@@ -552,14 +568,17 @@
       P.forEach(function (p, i) { if (p.id === r.user.id) w = i; });
       // G'olib g'ildirakdagi ro'yxatda bo'lmasa — tasodifiy joyga qo'yiladi (har safar qo'shnilari boshqa bo'lsin)
       if (w < 0) { w = Math.floor(Math.random() * (P.length + 1)); P.splice(w, 0, r.user); }
-      // To'xtash joyi ham tasodifiy: 2–4 aylanadan keyin
-      var start = WH.s, target = Math.ceil(start) + P.length * (2 + Math.floor(Math.random() * 3));
+      // Har safar boshqacha: 100–1000 ta odam o'tadi, 10–15 soniya. Qancha ko'p o'tsa — shuncha tez aylanadi.
+      var start = WH.s, dist = 100 + Math.floor(Math.random() * 901);
+      var target = Math.ceil(start) + dist;
       target += ((w - target) % P.length + P.length) % P.length;
-      var T = 5600, t1 = performance.now();
+      var T = 10000 + Math.random() * 5000, t1 = performance.now(), prev = start;
+      var curve = spinCurve(0.12 + Math.random() * 0.08, 2 + Math.random() * 0.8);
       (function f(now) {
-        var p = Math.min(1, (now - t1) / T), e = 1 - Math.pow(1 - p, 4);
-        WH.s = start + (target - start) * e; wheelDraw();
-        box.style.filter = p < 0.8 ? 'blur(' + ((1 - p) * 1.4).toFixed(2) + 'px)' : '';
+        var p = Math.min(1, (now - t1) / T);
+        WH.s = start + (target - start) * curve(p); wheelDraw();
+        var ds = WH.s - prev; prev = WH.s;
+        box.style.filter = ds > 0.6 ? 'blur(' + Math.min(3, ds * 0.45).toFixed(2) + 'px)' : '';
         if (p < 1) { requestAnimationFrame(f); return; }
         var ok = r.status === 'ok';
         WH.hold = true;
