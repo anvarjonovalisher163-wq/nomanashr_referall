@@ -221,13 +221,12 @@ async def live_state(db: Database) -> dict:
     skipped = _live_skipped.get((contest_id, round_no), set())
     left = [r for r in await db.pool_details(contest_id, db.get_int("required_refs"))
             if r["user_id"] not in won and r["user_id"] not in skipped]
-    sample = random.sample(left, min(len(left), 80))
     return {
         "round": round_no, "rounds": rounds_total(db), "per_round": max(db.get_int("winners_count"), 1),
         "drawn": db.get_bool("contest_drawn"), "total_picked": len(all_rows),
         "days": [len([r for r in all_rows if r["round"] == n]) for n in range(1, rounds_total(db) + 1)],
         "picked": [_person(r, None) for r in all_rows if r["round"] == round_no],
-        "pool_left": len(left), "people": [_person(r, None) for r in sample],
+        "pool_left": len(left), "people": [_person(r, None) for r in left],  # g'ildirakda — barcha ishtirokchilar
     }
 
 

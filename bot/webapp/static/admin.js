@@ -490,9 +490,15 @@
         e._id = p.id;
         var av = e.firstChild;
         av.dataset.av = p.id; av.textContent = initials(p.name); av.className = 'lv-av'; av.style.backgroundImage = ''; av.style.background = avBg(p);
-        avPaint(av, p.id);
+        e._painted = null;
         e.lastChild.firstChild.textContent = p.name;
         e.lastChild.lastChild.textContent = p.username ? '@' + p.username : 'username yo\'q';
+      }
+      // Rasm: keshda bo'lsa darhol; yo'q bo'lsa — faqat g'ildirak sekin yurganda so'raladi
+      // (tez aylanishda yuzlab odam o'tadi, hammasining rasmini so'rash serverni band qiladi)
+      if (e._painted !== p.id) {
+        if (AVC[p.id]) { avPaint(e.firstChild, p.id); e._painted = p.id; }
+        else if (!WH.fast) { avPaint(e.firstChild, p.id); e._painted = p.id; }
       }
       var ad = Math.abs(d), x = 26 + ad * ad * 13 + ad * 10, y = cy + d * H * (1 - ad * 0.03) - 32, sc = 1 - Math.min(ad, 4) * 0.07;
       e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + (d * 11).toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
@@ -566,18 +572,20 @@
       if (!r.ok) { haptic('error'); toast(r.message); WH.spin = false; load('/api/admin/contest/live', 'live'); return; }
       var P = L.people, w = -1;
       P.forEach(function (p, i) { if (p.id === r.user.id) w = i; });
-      // G'olib g'ildirakdagi ro'yxatda bo'lmasa — tasodifiy joyga qo'yiladi (har safar qo'shnilari boshqa bo'lsin)
+      // G'olib ro'yxatda bo'lmasa (ro'yxat eskirgan bo'lsa) — tasodifiy joyga qo'yiladi
       if (w < 0) { w = Math.floor(Math.random() * (P.length + 1)); P.splice(w, 0, r.user); }
       // Har safar boshqacha: 100–1000 ta odam o'tadi, 6,5–9 soniya (to'xtash bilan 10 gacha). Qancha ko'p o'tsa — shuncha tez aylanadi.
+      // G'olib ro'yxatda qayerda tursa, g'ildirak o'shangacha boradi (kamida 100 kishi, ro'yxat kichik bo'lsa — bir necha aylana)
       var start = WH.s, dist = 100 + Math.floor(Math.random() * 901);
-      var target = Math.ceil(start) + dist;
+      var target = Math.ceil(start) + 100;
       target += ((w - target) % P.length + P.length) % P.length;
+      while (target - start < dist && P.length > 1) target += P.length;
       var T = 6500 + Math.random() * 2500, t1 = performance.now(), prev = start;
       var curve = spinCurve(0.12 + Math.random() * 0.08, 2 + Math.random() * 0.8);
       (function f(now) {
         var p = Math.min(1, (now - t1) / T);
         WH.s = start + (target - start) * curve(p); wheelDraw();
-        var ds = WH.s - prev; prev = WH.s;
+        var ds = WH.s - prev; prev = WH.s; WH.fast = ds > 0.25 && p < 1;
         box.style.filter = ds > 0.6 ? 'blur(' + Math.min(3, ds * 0.45).toFixed(2) + 'px)' : '';
         if (p < 1) { requestAnimationFrame(f); return; }
         var ok = r.status === 'ok';
