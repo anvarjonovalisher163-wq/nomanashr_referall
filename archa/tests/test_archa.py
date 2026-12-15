@@ -2682,3 +2682,27 @@ def test_revoke_order(tmp_path, monkeypatch):
 
     asyncio.run(run())
 
+
+
+def test_public_stats(tmp_path, monkeypatch):
+    """Vidjet uchun ochiq statistika: faqat sonlar, pul yo'q, avtorizatsiyasiz."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Vali"}, headers=H(2))
+                await db.set_lang(2, "ru")
+                st = await (await c.get("/api/public/stats")).json()
+                assert st["ok"] and st["users"] == 1 and st["trees"] == 1 and st["langs"] == {"ru": 1}
+                assert len(st["week"]) == 7 and st["week"][-1]["n"] == 1
+                assert not {"uzs", "stars", "review", "expense"} & set(st)
+        finally:
+            await db.close()
+
+    asyncio.run(run())

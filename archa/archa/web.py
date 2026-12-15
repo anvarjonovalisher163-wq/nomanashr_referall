@@ -173,6 +173,7 @@ class Api:
         app.router.add_post("/api/admin/order/{id:\\d+}", self.admin_decide)
         app.router.add_post("/api/admin/wish/{id:\\d+}/hide", self.admin_hide)
         app.router.add_get("/healthz", self.health)
+        app.router.add_get("/api/public/stats", self.public_stats)
         app.router.add_get("/themes/{name}", self.theme_file)
         app.router.add_get("/share/{owner:\\d+}.jpg", self.share_image)
         app.router.add_get("/story/{owner:\\d+}.jpg", self.story_image)
@@ -1979,6 +1980,24 @@ class Api:
         if not path or not path.is_file() or path.parent != self._receipts_dir():
             return fail("file", "Chek topilmadi.", status=404)
         return web.FileResponse(path, headers={"Cache-Control": "no-store"})
+
+    async def public_stats(self, request: web.Request) -> web.Response:
+        """Vidjet uchun ochiq, faqat o'qiladigan sonlar (pul, ism va cheklarsiz). 1 daqiqa keshlanadi."""
+        from datetime import timedelta
+        now = asyncio.get_running_loop().time()
+        cached = getattr(self, "_pub", None)
+        if cached and now - cached[0] < 60:
+            return web.json_response(cached[1], headers={"Cache-Control": "public, max-age=60"})
+        st = await self.db.stats()
+        daily = await self.db.users_daily(7)
+        today = datetime.now(self.svc.config.tz).date()
+        days = [(today - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+        data = {"ok": True, "users": st["users"], "usersToday": st["users_today"], "trees": st["trees"],
+                "treesToday": st["trees_today"], "wishes": st["wishes"], "wishesToday": st["wishes_today"],
+                "premium": st["premium"], "langs": await self.db.lang_counts(),
+                "week": [{"day": d, "n": daily.get(d, 0)} for d in days], "online": self.svc.online_now()["total"]}
+        self._pub = (now, data)
+        return web.json_response(data, headers={"Cache-Control": "public, max-age=60"})
 
     async def admin_decide(self, request: web.Request) -> web.Response:
         if not await self._boss(request):
