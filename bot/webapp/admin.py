@@ -45,7 +45,7 @@ SEGMENTS = {
     "unsub": "Kanallarga obuna bo'lmaganlar",
     "noref": "Obuna bo'lgan, hech kimni taklif qilmagan",
     "partial": "Taklif qilgan, lekin {n} taga yetmagan",
-    "pool": "Random qozondagilar",
+    "pool": "Konkurs ishtirokchilari",
 }
 INSTAGRAM_RE = re.compile(
     r"^(?:https?://)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)/([A-Za-z0-9._]{1,30})/?(?:\?.*)?$",
@@ -259,7 +259,7 @@ class AdminAPI:
         if res["status"] == "stale":
             return _fail("Bu g'olib allaqachon tanlangan — sahifa yangilandi.")
         if res["status"] == "empty":
-            return _fail("Qozonda tanlash uchun hech kim qolmadi.")
+            return _fail("Tanlash uchun ishtirokchi qolmadi.")
         if res.get("finished"):
             self._spawn(announce_round(self.bot, self.db, self.config, res["round"], res["pool"]))
         return _ok(**res)
@@ -306,15 +306,15 @@ class AdminAPI:
             return err
         rows = await self.db.pool_details(self.db.contest_id, self.db.get_int("required_refs"))
         if not rows:
-            return _fail("Qozon hozircha bo'sh.")
+            return _fail("Hozircha konkurs ishtirokchilari yo'q.")
         buffer = io.StringIO()
         writer = csv.writer(buffer, delimiter=";")
         writer.writerow(["ID", "Ism", "Username", "Takliflar"])
         for r in rows:
             writer.writerow([r["user_id"], r["full_name"], f"@{r['username']}" if r["username"] else "", r["cnt"]])
-        file = BufferedInputFile(buffer.getvalue().encode("utf-8-sig"), filename=f"qozon_konkurs_{self.db.contest_id}.csv")
+        file = BufferedInputFile(buffer.getvalue().encode("utf-8-sig"), filename=f"ishtirokchilar_konkurs_{self.db.contest_id}.csv")
         try:
-            await self.bot.send_document(user.id, file, caption=f"🎲 Random qozon: {len(rows)} kishi")
+            await self.bot.send_document(user.id, file, caption=f"👥 Konkurs ishtirokchilari: {len(rows)} kishi")
         except TelegramAPIError:
             return _fail("Botga fayl yuborib bo'lmadi. Avval botga /start yozing.")
         return _ok(total=len(rows))

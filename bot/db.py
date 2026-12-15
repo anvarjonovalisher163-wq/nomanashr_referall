@@ -310,7 +310,7 @@ class Database:
         unsub   — kanallarga obuna bo'lmagan yoki holati noma'lum (yuborishda qayta tekshiriladi)
         noref   — obuna bo'lgan, lekin hech kimni taklif qilmagan
         partial — taklif qilgan, lekin N ga yetmagan
-        pool    — N ga yetgan (random qozonda)
+        pool    — N ga yetgan (konkurs ishtirokchisi)
         """
         refs = (
             "(SELECT COUNT(*) FROM referrals x WHERE x.referrer_id = u.user_id "
@@ -400,7 +400,7 @@ class Database:
         return int(row[0])
 
     async def pool(self, contest_id: int, required: int) -> list[int]:
-        """Random qozon: kamida `required` ta tasdiqlangan do'st taklif qilganlar."""
+        """Konkurs ishtirokchilari: kamida `required` ta tasdiqlangan do'st taklif qilganlar."""
         async with self.conn.execute(
             "SELECT r.referrer_id FROM referrals r JOIN users u ON u.user_id = r.referrer_id "
             "WHERE r.contest_id = ? AND r.confirmed = 1 "

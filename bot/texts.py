@@ -44,7 +44,7 @@ _DEFS: list[TextDef] = [
         "Start xabari",
         "👋 Assalomu alaykum, {name}!\n\n"
         "Do'stlaringizni taklif qiling va konkursda ishtirok eting. "
-        "Belgilangan miqdordagi do'stni taklif qilganlar random qozonga qo'shiladi, "
+        "Belgilangan miqdordagi do'stni taklif qilganlar konkurs ishtirokchisi bo'ladi, "
         "g'oliblar esa belgilangan sanada tasodifiy tanlanadi. 🍀",
         placeholders=("name",), rich=True),
     TextDef("menu_hint", "Noma'lum xabarga javob", "👇 Quyidagi menyudan foydalaning.", rich=True),
@@ -63,7 +63,7 @@ _DEFS: list[TextDef] = [
         "Taklif havolasi xabari",
         "🔗 <b>Sizning shaxsiy taklif havolangiz:</b>\n<code>{link}</code>\n\n"
         "Havolani do'stlaringizga yuboring. <b>{required}</b> ta do'stingiz shu havola orqali "
-        "botga kirsa — siz random qozonga qo'shilasiz! 🎲\n\n{rule}",
+        "botga kirsa — siz konkurs ishtirokchisiga aylanasiz! 🎲\n\n{rule}",
         placeholders=("link", "required", "rule"), rich=True),
     TextDef("share_text", "Ulashish matni", "Konkursda ishtirok et va sovg'a yut! 🎁", "plain"),
     TextDef(
@@ -73,8 +73,8 @@ _DEFS: list[TextDef] = [
         placeholders=("name", "count", "required"), rich=True),
     TextDef(
         "ref_pool_joined",
-        "Qozonga qo'shilganda",
-        "✅ Tabriklaymiz! Siz <b>random qozonga</b> qo'shildingiz. G'oliblar belgilangan sanada tasodifiy tanlanadi. 🍀",
+        "Ishtirokchi bo'lganda",
+        "✅ Tabriklaymiz! Siz endi <b>konkurs ishtirokchisisiz</b>. G'oliblar belgilangan sanada tasodifiy tanlanadi. 🍀",
     ),
     # ------------------------------------------------------------- konkurs haqida
     TextDef(
@@ -82,7 +82,7 @@ _DEFS: list[TextDef] = [
         "Konkurs haqida",
         "ℹ️ <b>Konkurs haqida</b>\n\n"
         "Holat: {status}\n"
-        "👥 Qozonga kirish sharti: <b>{required}</b> ta do'st taklif qilish\n"
+        "👥 Ishtirokchi bo'lish sharti: <b>{required}</b> ta do'st taklif qilish\n"
         "🏆 G'oliblar soni: <b>{winners}</b> ta\n"
         "📅 G'oliblar aniqlanadigan sana: <b>{date}</b>\n\n"
         "{prize}\n\n"
@@ -116,11 +116,11 @@ _DEFS: list[TextDef] = [
     TextDef("winner_line", "G'olib qatori", "🎉 {user}", placeholders=("user",)),
     TextDef(
         "winners_none", "G'olib yo'q",
-        "😔 Qozonda ishtirokchilar bo'lmagani sababli g'oliblar aniqlanmadi.",
+        "😔 Konkurs ishtirokchilari bo'lmagani sababli g'oliblar aniqlanmadi.",
     ),
     TextDef(
         "results_footer", "Natija oxiri",
-        "🎲 Random qozondagi ishtirokchilar: <b>{pool}</b> ta", placeholders=("pool",),
+        "👥 Konkurs ishtirokchilari: <b>{pool}</b> ta", placeholders=("pool",),
     ),
     TextDef(
         "winner_dm",

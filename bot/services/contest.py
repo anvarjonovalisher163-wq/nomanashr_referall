@@ -1,4 +1,4 @@
-"""Konkurs mantiqi: taklifni tasdiqlash, random qozon, g'oliblarni aniqlash va rejalashtiruvchi."""
+"""Konkurs mantiqi: taklifni tasdiqlash, konkurs ishtirokchilari, g'oliblarni jonli aniqlash."""
 from __future__ import annotations
 
 import asyncio
@@ -134,7 +134,7 @@ async def _pick(
     bot: Bot, db: Database, contest_id: int, need: int | None = None
 ) -> tuple[list[int], list[int], int]:
     """Navbatdagi o'yin nomzodlarini tasodifiy tanlaydi (bazaga yozmaydi).
-    -> (g'oliblar, kanaldan chiqib ketgani uchun o'tkazib yuborilganlar, qozondagi yutmaganlar soni)"""
+    -> (g'oliblar, kanaldan chiqib ketgani uchun o'tkazib yuborilganlar, hali yutmagan ishtirokchilar soni)"""
     required = db.get_int("required_refs")
     winners_count = max(db.get_int("winners_count"), 1) if need is None else max(need, 0)
     already = {r["user_id"] for r in await db.winners(contest_id)}
@@ -164,12 +164,12 @@ async def test_draw(bot: Bot, db: Database, config: Config, admin_id: int) -> di
     head = (f"🧪 <b>SINOV O'YINI</b>" + (f" — {round_no}-o'yin" if multi else "") + "\n\n"
             "Hech narsa saqlanmadi, g'oliblarga va foydalanuvchilarga hech narsa yuborilmadi. "
             "Haqiqiy o'yinda ketadigan xabarlar quyida — faqat sizga.\n\n"
-            f"🎲 Qozonda (hali yutmaganlar): <b>{pool_size}</b> kishi")
+            f"👥 Konkurs ishtirokchilari (hali yutmaganlar): <b>{pool_size}</b> kishi")
     if skipped:
         head += f"\n🚪 Kanaldan chiqib ketgani uchun o'tkazib yuborildi: <b>{len(skipped)}</b> kishi"
     await bot.send_message(admin_id, head)
     if not winners:
-        await bot.send_message(admin_id, "😔 Qozon bo'sh — haqiqiy o'yinda ham g'olib aniqlanmas edi.")
+        await bot.send_message(admin_id, "😔 Hozircha konkurs ishtirokchilari yo'q — haqiqiy o'yinda ham g'olib aniqlanmas edi.")
         return {"pool": pool_size, "winners": 0, "skipped": len(skipped)}
 
     await bot.send_message(admin_id, "1️⃣ <b>G'olibga boradigan xabar</b> (har bir g'olibga):")
@@ -193,8 +193,8 @@ async def test_draw(bot: Bot, db: Database, config: Config, admin_id: int) -> di
         line += f" — @{html.escape(u.username)}" if u.username else " — <i>username yo'q</i>"
         admin_lines.append(line + f"\n    ID: <code>{u.user_id}</code>")
     await bot.send_message(admin_id, "3️⃣ <b>Adminlarga</b>:\n\n🔔 <b>G'oliblar aniqlandi</b>\n\n" + "\n".join(admin_lines)
-                           + f"\n\n🎲 Qozonda: <b>{pool_size}</b> kishi")
-    log.info("Sinov o'yini (admin %s): qozonda %s, tanlandi %s", admin_id, pool_size, winners)
+                           + f"\n\n👥 Konkurs ishtirokchilari: <b>{pool_size}</b> kishi")
+    log.info("Sinov o'yini (admin %s): ishtirokchilar %s, tanlandi %s", admin_id, pool_size, winners)
     return {"pool": pool_size, "winners": len(winners), "skipped": len(skipped)}
 
 
@@ -257,7 +257,7 @@ async def live_pick(bot: Bot, db: Database, config: Config, round_no: int, index
             return {"status": "skipped", "user": person, "pool": len(candidates) - 1}
         await db.add_winners(contest_id, round_no, [uid])
         finished = len(current) + 1 >= per_round
-        pool_size = len(candidates) + len(current)  # kun boshidagi qozon
+        pool_size = len(candidates) + len(current)  # kun boshidagi ishtirokchilar soni
         if finished:
             await _close_round(db, config, round_no, pool_size)
             _live_skipped.pop((contest_id, round_no), None)
@@ -338,7 +338,7 @@ async def admin_winners_message(db: Database, contest_id: int, pool_size: int, r
     if multi and round_no is not None:
         title += f" — <b>{round_no}-o'yin</b> ({round_no}/{rounds_total(db)})"
     if not rows:
-        return title.replace("aniqlandi", "aniqlanmadi") + "\n\nQozon bo'sh edi (yoki hamma allaqachon yutgan).", None
+        return title.replace("aniqlandi", "aniqlanmadi") + "\n\nKonkurs ishtirokchilari yo'q edi (yoki hammasi allaqachon yutgan).", None
     lines = []
     buttons = []
     for i, r in enumerate(rows, start=1):
@@ -355,7 +355,7 @@ async def admin_winners_message(db: Database, contest_id: int, pool_size: int, r
         lines.append(line)
     text = title + "\n\n" + "\n".join(lines)
     if round_no is not None:
-        text += f"\n\n🎲 Qozonda: <b>{pool_size}</b> kishi"
+        text += f"\n\n👥 Konkurs ishtirokchilari: <b>{pool_size}</b> kishi"
         if multi:
             left = rounds_total(db) - round_no
             text += f"\n🔁 Qolgan o'yinlar: <b>{left}</b>" if left > 0 else "\n🏁 Bu oxirgi o'yin edi — konkurs yakunlandi."
@@ -373,7 +373,7 @@ async def admin_winners_message(db: Database, contest_id: int, pool_size: int, r
 async def results_text(
     db: Database, contest_id: int, pool_size: int | None = None, round_no: int | None = None
 ) -> str:
-    """G'oliblar ro'yxati + qozondagilar soni (foydalanuvchilar va kanal uchun)."""
+    """G'oliblar ro'yxati + ishtirokchilar soni (foydalanuvchilar va kanal uchun)."""
     if pool_size is None:
         pool_size = db.get_int("last_pool_size")
     return (

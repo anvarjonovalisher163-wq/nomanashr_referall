@@ -239,7 +239,7 @@
     var hero = '<div class="card lg black" style="gap:14px">' +
       '<div class="between">' + statusChip(o.status) + '<span class="small sub">Konkurs #' + o.contest_id + '</span></div>' +
       '<div class="row" style="align-items:baseline;gap:8px"><span class="num-light" style="font-size:44px">' + num(o.pool) + '</span>' +
-      '<span class="sub small">kishi random qozonda<br>(' + o.required + '+ taklif)</span></div>' +
+      '<span class="sub small">konkurs ishtirokchisi<br>(' + o.required + '+ taklif)</span></div>' +
       (o.rounds > 1 ? '<div class="progress" style="background:rgba(255,255,255,0.25)"><div style="background:#fff;width:' + pct(o.done, o.rounds) + '%"></div></div>' +
         '<div class="tiny sub">' + o.done + ' / ' + o.rounds + ' o\'yin o\'tkazildi</div>' : '') +
       (o.draw_at
@@ -260,7 +260,7 @@
       stat('blue', I.users.replace(/18/g, '20'), 'Obunachilar', num(o.users), '<b style="color:var(--mint-ink)">+' + num(o.today) + '</b> bugun') +
       stat('rose', I.bolt, 'Faol', num(o.dau), 'oxirgi 24 soatda') +
       stat('amber', I.share, 'Takliflar', num(o.refs), num(o.refs_pending) + ' ta obunani kutmoqda') +
-      stat('violet', I.dice, 'Qozonda', num(o.pool), o.required + '+ taklif qilganlar', 'data-a="tab" data-to="contest"') +
+      stat('violet', I.dice, 'Ishtirokchilar', num(o.pool), o.required + '+ taklif qilganlar', 'data-a="tab" data-to="contest"') +
       '</div>' + funnelCard(o) +
       '<div class="card white list">' +
       action('blue', I.trophy, 'Konkurs', 'sana, shartlar, g\'oliblarni aniqlash', 'data-a="tab" data-to="contest"') +
@@ -269,10 +269,10 @@
       '</div>' + activityCard() + '</div>' + nav('home');
   }
 
-  // «Visitors Overview» uslubi: konsentrik yoylar — obunachi → taklif qilgan → qozon
+  // «Visitors Overview» uslubi: konsentrik yoylar — obunachi → taklif qilgan → ishtirokchi
   function funnelCard(o) {
     var max = Math.max(o.users, 1);
-    var rows = [['Obunachilar', o.users, '#4BAFCB'], ['Takliflar', o.refs, '#8E7CE6'], ['Qozonda', o.pool, '#F68FB0']];
+    var rows = [['Obunachilar', o.users, '#4BAFCB'], ['Takliflar', o.refs, '#8E7CE6'], ['Ishtirokchilar', o.pool, '#F68FB0']];
     var arcs = rows.map(function (r, i) {
       var rad = 62 - i * 14, len = Math.PI * 1.5 * rad, part = r[1] ? Math.max(Math.sqrt(Math.min(r[1] / max, 1)), 0.15) : 0.02;
       return '<circle cx="75" cy="75" r="' + rad + '" fill="none" stroke="#EEF0F3" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + len + ' 999" transform="rotate(135 75 75)"></circle>' +
@@ -283,7 +283,7 @@
       '<div class="grow" style="display:flex;flex-direction:column;gap:10px">' + rows.map(function (r) {
         return '<div class="legend"><i style="background:' + r[2] + '"></i><span class="grow muted">' + r[0] + '</span><b>' + num(r[1]) + '</b></div>';
       }).join('') +
-      '<div><span class="num-light" style="font-size:30px">' + pct(o.pool, o.users) + '%</span> <span class="tiny muted">qozonga kirgan</span></div></div></div></div>';
+      '<div><span class="num-light" style="font-size:30px">' + pct(o.pool, o.users) + '%</span> <span class="tiny muted">ishtirokchi bo\'lgan</span></div></div></div></div>';
   }
 
   // «Recent Earning» uslubi: vertikal kapsulalar
@@ -331,7 +331,7 @@
       '</div>';
 
     var settings = '<div class="card white list">' + head('Shartlar') +
-      row('Takliflar soni (N)', stepper('required', c.required), 'qozonga kirish uchun') +
+      row('Takliflar soni (N)', stepper('required', c.required), 'ishtirokchi bo\'lish uchun') +
       row('Kunlar soni', stepper('rounds', c.rounds), 'g\'oliblar necha kun aniqlanadi') +
       row(multi ? 'Har kuni g\'oliblar' : 'G\'oliblar soni', stepper('winners_count', c.winners_count), multi ? 'jami ' + c.total_winners + ' ta' : '') +
       (drawn ? '' : row('Sana va vaqt', '<input type="datetime-local" data-c="draw_at" value="' + esc(c.draw_at) + '" style="' + inputCss + ';max-width:min(205px,50vw);font-size:14px">', multi ? 'birinchi (keyingi) o\'yin' : 'g\'oliblar aniqlanadigan vaqt')) +
@@ -339,10 +339,10 @@
       '</div>';
 
     var pool = '<div class="card peach" style="gap:12px">' +
-      '<div class="between"><span style="font-weight:600">Random qozon</span><span class="chip">' + c.required + '+ taklif</span></div>' +
+      '<div class="between"><span style="font-weight:600">Konkurs ishtirokchilari</span><span class="chip">' + c.required + '+ taklif</span></div>' +
       '<div class="row" style="align-items:baseline;gap:8px"><span class="num-light" style="font-size:40px">' + num(c.pool) + '</span><span class="sub small">kishi' +
       (c.winners.length ? ' · yutmaganlar ' + num(c.pool_left) : '') + '</span></div>' +
-      '<button class="soft-btn" data-a="ct-export" style="gap:6px;background:var(--bg);box-shadow:none">' + I.file + 'Qozon ro\'yxati (CSV)</button></div>';
+      '<button class="soft-btn" data-a="ct-export" style="gap:6px;background:var(--bg);box-shadow:none">' + I.file + 'Ishtirokchilar ro\'yxati (CSV)</button></div>';
 
     var draw = drawn ? '' :
       '<button class="pill-btn tall" data-a="go-live" style="background:var(--ember)">🎰<span class="grow" style="text-align:left;margin-left:8px">' +
@@ -431,12 +431,12 @@
       ? (L.round < L.rounds && !finished ? '<button class="pill-btn tall" data-a="live-next" style="justify-content:center">' + (L.round + 1) + '-kunga o\'tish ›</button>' : '<div class="lv-ok">🏆 Konkurs yakunlandi.</div>')
       : '<div class="lv-slots"><span class="grow"><b>' + n + ' / ' + per + '</b>bugungi g\'oliblar</span>' + slots + '</div>' +
         '<button class="pill-btn tall lv-go" data-a="live-spin" style="justify-content:center"' + (L.pool_left ? '' : ' disabled') + '>🎰 ' + (n + 1) + '-g\'olibni tanlash</button>' +
-        '<div class="tiny muted center">' + (L.pool_left ? per + '-g\'olibdan keyin e\'lon hammaga avtomatik ketadi' : 'Qozonda hech kim qolmadi') + '</div>';
+        '<div class="tiny muted center">' + (L.pool_left ? per + '-g\'olibdan keyin e\'lon hammaga avtomatik ketadi' : 'Tanlash uchun ishtirokchi qolmadi') + '</div>';
     return '<div class="screen lv">' +
       '<div class="between"><button class="lv-back" data-a="live-back">‹ Konkurs</button>' +
       (full || finished ? '<span class="lv-live done"><i></i>YAKUNLANDI</span>' : '<span class="lv-live"><i></i>JONLI</span>') + '</div>' +
       '<div><h1 class="lv-h">' + (L.rounds > 1 ? L.round + '-kun ' : '') + '<span>' + (full ? 'g\'oliblari' : 'o\'yini') + '</span></h1>' +
-      '<div class="small muted" style="margin-top:6px">' + (full ? 'jami ' + (L.rounds * per) + ' tadan ' + L.total_picked + ' tasi tanlandi' : 'Qozonda ' + num(L.pool_left) + ' kishi · bugun ' + per + ' ta g\'olib') + '</div></div>' +
+      '<div class="small muted" style="margin-top:6px">' + (full ? 'jami ' + (L.rounds * per) + ' tadan ' + L.total_picked + ' tasi tanlandi' : 'Ishtirokchilar: ' + num(L.pool_left) + ' kishi · bugun ' + per + ' ta g\'olib') + '</div></div>' +
       body + '<div class="lv-bottom">' + foot + '</div></div>';
   }
 
@@ -964,7 +964,7 @@
           el.disabled = false;
           if (!r.ok) { haptic('error'); toast(r.message); return; }
           haptic('success');
-          toast(r.winners ? 'Sinov tayyor: ' + r.winners + ' ta g\'olib tanlandi (' + num(r.pool) + ' kishidan). Xabarlar botda.' : 'Qozon bo\'sh — botga izoh yuborildi');
+          toast(r.winners ? 'Sinov tayyor: ' + r.winners + ' ta g\'olib tanlandi (' + num(r.pool) + ' kishidan). Xabarlar botda.' : 'Ishtirokchilar yo\'q — botga izoh yuborildi');
         });
         break;
       case 'ct-new':
