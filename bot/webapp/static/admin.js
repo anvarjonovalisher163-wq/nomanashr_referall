@@ -548,10 +548,12 @@
       if (r.ok && L.test) { r.finished = r.status === 'ok' && L.picked.length + 1 >= L.per_round; if (r.status !== 'ok') (L.testSkip = L.testSkip || []).push(r.user.id); }
       got = r;
       if (!r.ok) { haptic('error'); toast(r.message); WH.spin = false; load('/api/admin/contest/live', 'live'); return; }
-      var P = wheelPeople(), w = -1;
+      var P = L.people, w = -1;
       P.forEach(function (p, i) { if (p.id === r.user.id) w = i; });
-      if (w < 0) { P.push(r.user); w = P.length - 1; }
-      var start = WH.s, target = Math.ceil(start) + P.length * 3;
+      // G'olib g'ildirakdagi ro'yxatda bo'lmasa — tasodifiy joyga qo'yiladi (har safar qo'shnilari boshqa bo'lsin)
+      if (w < 0) { w = Math.floor(Math.random() * (P.length + 1)); P.splice(w, 0, r.user); }
+      // To'xtash joyi ham tasodifiy: 2–4 aylanadan keyin
+      var start = WH.s, target = Math.ceil(start) + P.length * (2 + Math.floor(Math.random() * 3));
       target += ((w - target) % P.length + P.length) % P.length;
       var T = 5600, t1 = performance.now();
       (function f(now) {
