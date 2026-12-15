@@ -2636,3 +2636,49 @@ def test_broadcast_langs(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_revoke_order(tmp_path, monkeypatch):
+    """Chek kelmasdan xato tasdiqlangan karta to'lovi qaytariladi: berilgan narsa olinadi, odamga xabar."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("CARD_NUMBER", "8600 1234 5678 9012")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "test_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                await c.post("/api/tree", json={"title": "Vali"}, headers=H(2))
+                r = await (await c.post("/api/wish", json={"owner": 2, "kind": "kristall", "text": "Omad!", "pay": "card"},
+                                        headers=H(3))).json()
+                assert r["ok"] and await svc.approve_order(r["order"])
+                st = await (await c.get("/api/state", headers=H(2))).json()
+                assert any(o["kind"] == "kristall" for o in st["myTree"]["ornaments"])
+                pk = await (await c.post("/api/pack", json={"pack": svc.packs[0].id}, headers=H(3))).json()
+                assert await svc.approve_order(pk["order"])
+                th = await (await c.post("/api/theme", json={"item": "bg:kamin"}, headers=H(2))).json()
+                assert await svc.approve_order(th["order"])
+                assert (await db.get_tree(2))["bg"] == "kamin"
+                assert (await c.post(f"/api/admin/order/{r['order']}", json={"decision": "revoke"}, headers=H(2))).status == 403
+                rv = await (await c.post(f"/api/admin/order/{r['order']}", json={"decision": "revoke"}, headers=H(1))).json()
+                assert rv["ok"] and rv["took"]["wish"] == 1
+                st = await (await c.get("/api/state", headers=H(2))).json()
+                assert not any(o["kind"] == "kristall" for o in st["myTree"]["ornaments"])
+                assert (await c.post(f"/api/admin/order/{r['order']}", json={"decision": "revoke"}, headers=H(1))).status == 409
+                rv = await (await c.post(f"/api/admin/order/{pk['order']}", json={"decision": "revoke"}, headers=H(1))).json()
+                assert rv["took"]["credits"] == svc.packs[0].qty and await db.credits(3) == {}
+                rv = await (await c.post(f"/api/admin/order/{th['order']}", json={"decision": "revoke"}, headers=H(1))).json()
+                assert rv["took"]["themes"] == 1 and "bg:kamin" not in await db.owned_themes(2)
+                assert (await db.get_tree(2))["bg"] == "xona"
+                hist = await (await c.get("/api/admin/orders", headers=H(1))).json()
+                assert all(o["revoked"] and o["status"] == "rejected" for o in hist["history"])
+                assert (await db.stats())["uzs"] == 0
+        finally:
+            await db.close()
+
+    asyncio.run(run())
+

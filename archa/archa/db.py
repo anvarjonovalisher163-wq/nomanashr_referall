@@ -643,6 +643,53 @@ class Database:
         await self.conn.commit()
         return cur.rowcount > 0
 
+    async def revoke_effects(self, order) -> dict:
+        """Xato tasdiqlangan buyurtmaning natijasini qaytarib oladi. -> nima olindi (admin uchun)."""
+        out: dict = {"wish": 0, "credits": 0, "themes": 0, "box": 0, "card": 0}
+        d = json.loads(order["draft"] or "{}")
+        uid, kind = order["buyer_id"], order["kind"]
+
+        async def take(k: str, q: int) -> None:
+            out["credits"] += await self.take_credits(uid, k, q)
+
+        async def unown(item: str) -> None:
+            cur = await self.conn.execute("DELETE FROM owned_themes WHERE user_id = ? AND item = ?", (uid, item))
+            out["themes"] += cur.rowcount
+            part, _, tid = item.partition(":")
+            if part in ("bg", "tree"):   # qo'yilgan bo'lsa — bepul standartga qaytadi
+                col = "bg" if part == "bg" else "style"
+                from archa.logic import DEFAULT_THEME
+                await self.conn.execute(f"UPDATE trees SET {col} = ? WHERE owner_id = ? AND {col} = ?",
+                                        (DEFAULT_THEME[part], uid, tid))
+
+        if kind == "bundle":
+            for k, q in (d.get("items") or {}).items():
+                await take(k, int(q))
+        elif kind == "tbundle":
+            for item in d.get("themes") or []:
+                await unown(item)
+        elif kind == "box":
+            cur = await self.conn.execute("DELETE FROM boxes WHERE order_id = ?", (order["id"],))
+            out["box"] = cur.rowcount
+        elif kind == "tq":
+            card = await self._one("SELECT toy FROM cards WHERE code = ?", d.get("code") or "")
+            if card:
+                await self.conn.execute("DELETE FROM cards WHERE code = ?", (d["code"],))
+                out["card"] = 1
+                if card["toy"]:   # qutiga solingan o'z o'yinchog'i egasiga qaytadi
+                    await self.conn.execute(
+                        "INSERT INTO credits (user_id, kind, qty) VALUES (?, ?, 1) "
+                        "ON CONFLICT(user_id, kind) DO UPDATE SET qty = qty + 1", (uid, card["toy"]))
+        elif order["pack_qty"]:
+            await take(kind, order["pack_qty"])
+        elif ":" in kind:
+            await unown(kind)
+        elif order["wish_id"]:
+            cur = await self.conn.execute("DELETE FROM wishes WHERE id = ?", (order["wish_id"],))
+            out["wish"] = cur.rowcount
+        await self.conn.commit()
+        return out
+
     async def take_credits(self, user_id: int, kind: str, qty: int) -> int:
         """Ishlatilmagan sharlardan ko'pi bilan qty tasini oladi; nechtasi olinganini qaytaradi."""
         have = await self._scalar("SELECT qty FROM credits WHERE user_id = ? AND kind = ?", user_id, kind) or 0

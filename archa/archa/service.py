@@ -1748,6 +1748,37 @@ class Service:
         self._people = None
         return box_id
 
+    async def revoke_order(self, order_id: int, note: str = "") -> dict | None:
+        """Ehtiyotsizlikda tasdiqlangan karta to'lovini qaytaradi: buyurtma rad etilganga o'tadi,
+        berilgan narsa (o'yinchoq, paket, bezak, quti, tabrik qutisi) olib qo'yiladi, odamga xabar boradi."""
+        order = await self.db.order(order_id)
+        if not order or order["method"] != "card":
+            return None
+        if not await self.db.claim_order(order_id, ("paid",), status="rejected", reject_reason="revoked"):
+            return None
+        took = await self.db.revoke_effects(order)
+        self._people = None
+        title = PREMIUM_TITLES.get(order["kind"]) or {"tbundle": "Bezaklar to'plami", "bundle": "To'plam",
+                                                      "box": "Sovg'a qutisi", "tq": "Tabrik qutisi"}.get(order["kind"], "Buyurtma")
+        if order["pack_qty"]:
+            title = f"{order['pack_qty']} ta {title.lower()} paketi"
+        text = (f"⚠️ <b>Kechirasiz, {html.escape(title)} xato tasdiqlanib ketgan edi</b>\n\n"
+                "Bu buyurtma uchun to'lov cheki kelmagan, shuning uchun tasdiq bekor qilindi.\n"
+                + (f"\n<i>{html.escape(note.strip()[:300])}</i>\n" if note.strip() else "")
+                + "\nAgar pul o'tkazgan bo'lsangiz — chekni yuboring yoki adminga yozing, darhol tiklaymiz.")
+        row = []
+        if self.config.webapp_url:
+            row.append(self.app_button("🎄 Qayta urinish", ""))
+        if self.support:
+            row.append(InlineKeyboardButton(text="💬 Adminga yozish", url=f"https://t.me/{self.support}"))
+        await self.send(order["buyer_id"], text, InlineKeyboardMarkup(inline_keyboard=[row]) if row else None)
+        try:
+            await self.log(f"↩️ <b>Tasdiq bekor qilindi:</b> {await self.who(order['buyer_id'])} · {html.escape(title)} · "
+                           f"{format_uzs(order['amount'])} so'm · #{order_id}")
+        except Exception:  # noqa: BLE001
+            log.exception("Qaytarish logi yozilmadi")
+        return took
+
     REJECT_REASONS = ("money", "notreceipt", "unclear", "amount", "reused", "other")
 
     async def reject_order(self, order_id: int, reason: str = "money", note: str = "") -> bool:

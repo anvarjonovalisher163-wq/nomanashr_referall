@@ -368,7 +368,8 @@ class AdminApi:
                     "method": o["method"], "status": o["status"],
                     "title": order_title(o["kind"], o["pack_qty"], o["draft"]), "bundle": o["kind"] == "bundle",
                     "buyer": o["buyer_name"] or str(o["buyer_id"]), "username": o["buyer_username"],
-                    "tree": o["tree_title"], "created": o["created_at"], "receipt": bool(o["receipt"])}
+                    "tree": o["tree_title"], "created": o["created_at"], "receipt": bool(o["receipt"]),
+                    "revoked": o["reject_reason"] == "revoked"}
         return ok(review=[row(o) for o in await self.db.orders_for_review()],
                   history=[row(o) for o in await self.db.orders_history()])
 

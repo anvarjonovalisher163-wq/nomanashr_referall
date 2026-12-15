@@ -268,7 +268,8 @@
   // =================================================== CHEKLAR
   function orderCard(o, review) {
     var what = o.bundle ? '<b>' + esc(o.title) + '</b> (' + o.pack + ' ta o\'yinchoq)' : o.pack ? '<b>' + o.pack + ' × ' + esc(o.title.toLowerCase()) + '</b> paketi' : '<b>' + esc(o.title) + '</b> → «' + esc(o.tree || '') + '» archasi';
-    var status = { paid: '<span class="chip mint">Tasdiqlangan</span>', rejected: '<span class="chip pink">Rad etilgan</span>' }[o.status] || '';
+    var status = o.revoked ? '<span class="chip pink">Qaytarilgan</span>' : ({ paid: '<span class="chip mint">Tasdiqlangan</span>', rejected: '<span class="chip pink">Rad etilgan</span>' }[o.status] || '');
+    var canRevoke = !review && o.status === 'paid' && o.method === 'card';
     return '<div class="card white" style="gap:12px">' +
       '<div class="between"><span class="chip bg">#' + o.id + ' · ' + esc(when(o.created)) + '</span>' +
       '<span class="num-light" style="font-size:22px">' + (o.method === 'stars' ? num(o.amount) + ' ⭐' : som(o.amount)) + '</span></div>' +
@@ -278,6 +279,8 @@
       (review && o.receipt ? '<img class="puzzle-img" data-receipt="' + o.id + '" alt="Chek" style="max-height:340px;object-fit:contain;background:var(--bg);cursor:zoom-in">' : '') +
       (review ? '<div class="grid2"><button class="soft-btn" data-a="order-no" data-id="' + o.id + '" style="background:var(--bg);color:var(--ember)">Rad etish</button>' +
         '<button class="pill-btn" data-a="order-ok" data-id="' + o.id + '" style="justify-content:center;padding:0">Tasdiqlash</button></div>' : '') +
+      (canRevoke ? '<div class="between" style="gap:10px"><span class="tiny ' + (o.receipt ? 'muted' : '') + '" style="' + (o.receipt ? '' : 'color:var(--ember);font-weight:700') + '">' + (o.receipt ? '🧾 Chek bor' : '⚠️ Chek yuborilmagan') + '</span>' +
+        '<button class="soft-btn" data-a="order-revoke" data-id="' + o.id + '" style="width:auto;padding:8px 14px;background:var(--bg);color:var(--ember)">↩️ Tasdiqni qaytarish</button></div>' : '') +
       '</div>';
   }
   function screenOrders() {
@@ -1833,6 +1836,22 @@
       // cheklar
       case 'otab': A.ordersTab = el.dataset.t; rerender(); break;
       case 'order-no': rejectSheet(el); break;
+      case 'order-revoke':
+        confirmBox("Tasdiq bekor qilinsinmi? Berilgan o'yinchoq yoki bezak olib qo'yiladi, odamga «chek kelmagan» degan xabar boradi.").then(function (yes) {
+          if (!yes) return;
+          el.disabled = true;
+          api('/api/admin/order/' + el.dataset.id, { decision: 'revoke' }).then(function (r) {
+            if (!r.ok) { toast(r.message); el.disabled = false; return; }
+            var t = r.took || {}, bits = [];
+            if (t.wish) bits.push("o'yinchoq archadan olindi");
+            if (t.credits) bits.push(t.credits + " ta o'yinchoq hisobdan olindi");
+            if (t.themes) bits.push(t.themes + ' ta bezak olindi');
+            if (t.box) bits.push('quti olindi');
+            if (t.card) bits.push("tabrik qutisi o'chirildi");
+            haptic('success'); toast('Qaytarildi' + (bits.length ? ': ' + bits.join(', ') : '')); loadOrders();
+          });
+        });
+        break;
       case 'order-ok':
         var ok = true;
         confirmBox(ok ? "To'lov tasdiqlansinmi? O'yinchoq darhol archaga osiladi." : "To'lov rad etilsinmi? Odamga xabar boradi.").then(function (yes) {

@@ -1986,6 +1986,11 @@ class Api:
         order_id = int(request.match_info["id"])
         body = await self._body(request)
         decision = body.get("decision")
+        if decision == "revoke":
+            took = await self.svc.revoke_order(order_id, str(body.get("note") or ""))
+            if took is None:
+                return fail("state", "Faqat tasdiqlangan karta to'lovini qaytarish mumkin.", status=409)
+            return ok(took=took)
         done = await (self.svc.approve_order(order_id) if decision == "ok" else
                       self.svc.reject_order(order_id, str(body.get("reason") or "money"), str(body.get("note") or "")))
         if not done:
