@@ -568,11 +568,11 @@
       P.forEach(function (p, i) { if (p.id === r.user.id) w = i; });
       // G'olib g'ildirakdagi ro'yxatda bo'lmasa — tasodifiy joyga qo'yiladi (har safar qo'shnilari boshqa bo'lsin)
       if (w < 0) { w = Math.floor(Math.random() * (P.length + 1)); P.splice(w, 0, r.user); }
-      // Har safar boshqacha: 100–1000 ta odam o'tadi, 10–15 soniya. Qancha ko'p o'tsa — shuncha tez aylanadi.
+      // Har safar boshqacha: 100–1000 ta odam o'tadi, 6,5–9 soniya (to'xtash bilan 10 gacha). Qancha ko'p o'tsa — shuncha tez aylanadi.
       var start = WH.s, dist = 100 + Math.floor(Math.random() * 901);
       var target = Math.ceil(start) + dist;
       target += ((w - target) % P.length + P.length) % P.length;
-      var T = 10000 + Math.random() * 5000, t1 = performance.now(), prev = start;
+      var T = 6500 + Math.random() * 2500, t1 = performance.now(), prev = start;
       var curve = spinCurve(0.12 + Math.random() * 0.08, 2 + Math.random() * 0.8);
       (function f(now) {
         var p = Math.min(1, (now - t1) / T);
