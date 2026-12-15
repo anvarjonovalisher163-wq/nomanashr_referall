@@ -28,7 +28,7 @@ from bot.services.broadcast import BroadcastResult, _send_one
 from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons
 from bot.services.contest import (
     DATE_FORMAT, draw_at, draw_at_text, has_results, parse_date, results_text, rounds_done, rounds_total,
-    announce_round, live_pick, live_state, run_draw, schedule_text, test_draw, total_winners,
+    announce_round, live_pick, live_state, schedule_text, test_draw, total_winners,
 )
 from bot.services.rich import send_rich
 from bot.webapp.admin_bot import BotSettingsAPI
@@ -89,7 +89,6 @@ class AdminAPI:
         r.add_get("/api/admin/contest", self.contest)
         r.add_post("/api/admin/contest", self.save_contest)
         r.add_post("/api/admin/contest/toggle", self.toggle_contest)
-        r.add_post("/api/admin/contest/draw", self.draw)
         r.add_post("/api/admin/contest/test-draw", self.test_draw)
         r.add_get("/api/admin/contest/live", self.live)
         r.add_post("/api/admin/contest/live-pick", self.live_pick)
@@ -162,7 +161,6 @@ class AdminAPI:
             "pool": len(pool), "pool_left": len([u for u in pool if u not in won]),
             "has_results": has_results(db), "last_pool": db.get_int("last_pool_size"),
             "prize_text": texts.get(db, "prize_text"),
-            "live_draw": db.get_bool("live_draw"),
             "winners": [{"round": r["round"], "id": r["user_id"], "name": r["full_name"] or str(r["user_id"]),
                          "username": r["username"]} for r in rows],
             "channels": channels,
@@ -205,8 +203,6 @@ class AdminAPI:
                     note = "Barcha o'yinlar o'tkazilgan — konkurs yakunlandi."
         except ValueError as exc:
             return _fail(str(exc))
-        if "live_draw" in data:
-            await db.set("live_draw", bool(data["live_draw"]))
         if "draw_at" in data:
             raw = str(data["draw_at"] or "").replace("T", " ")
             when = parse_date(raw, self.config)
@@ -230,17 +226,6 @@ class AdminAPI:
                 return _fail("Avval kelajakdagi sanani belgilang.")
         await self.db.set("contest_active", activate)
         return _ok(**await self._contest_data())
-
-    async def draw(self, request: web.Request) -> web.Response:
-        _, err = await self._admin(request)
-        if err:
-            return err
-        expected = (await self.w._json(request)).get("round")
-        if self.db.get_bool("contest_drawn") or expected != rounds_done(self.db) + 1:
-            return _fail("Bu o'yin g'oliblari allaqachon aniqlangan.")
-        # G'oliblarga xabar va e'lonlar fon rejimida ketadi; panel natijani qayta so'raydi
-        self._spawn(run_draw(self.bot, self.db, self.config, expected_round=int(expected)))
-        return _ok()
 
     async def test_draw(self, request: web.Request) -> web.Response:
         """Sinov o'yini: hech narsa saqlanmaydi, xabarlar faqat shu adminga keladi."""

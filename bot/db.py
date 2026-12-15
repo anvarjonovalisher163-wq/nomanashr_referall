@@ -93,7 +93,6 @@ DEFAULT_SETTINGS: dict[str, str] = {
     # 0 — do'st havola orqali botga kirishi bilan taklif sanaladi; 1 — kanallarga obuna bo'lgach
     "ref_requires_sub": "0",
     "announce_results": "1",
-    "live_draw": "0",  # 1 — g'oliblar admin panelda jonli, bittadan qo'lda tanlanadi (avtomatik o'yin o'chadi)
 }
 
 

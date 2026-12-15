@@ -113,41 +113,6 @@ async def on_user_verified(bot: Bot, db: Database, user_id: int) -> None:
 
 
 # -------------------------------------------------------------- g'oliblar
-async def run_draw(
-    bot: Bot, db: Database, config: Config, expected_round: int | None = None
-) -> list[int] | None:
-    """Navbatdagi o'yin g'oliblarini tasodifiy tanlaydi.
-
-    Konkurs yakunlangan bo'lsa (yoki `expected_round` navbatdagi o'yin bo'lmasa — masalan, tugma
-    ikki marta bosilganda) None qaytaradi. Oldingi o'yinlarda yutganlar qayta tanlanmaydi.
-    """
-    async with _draw_lock:
-        if db.get_bool("contest_drawn"):
-            return None
-        round_no = rounds_done(db) + 1
-        if expected_round is not None and expected_round != round_no:
-            return None
-
-        contest_id = db.contest_id
-        # Jonli o'yinda shu kunning bir qismi qo'lda tanlangan bo'lishi mumkin — qolganini to'ldiramiz
-        partial = await db.winners(contest_id, round_no)
-        need = max(db.get_int("winners_count"), 1) - len(partial)
-        winners, skipped, pool_size = await _pick(bot, db, contest_id, need)
-        for uid in skipped:
-            log.info("Nomzod %s kanallardan chiqib ketgan — o'tkazib yuborildi", uid)
-
-        await db.add_winners(contest_id, round_no, winners)
-        pool_size += len(partial)
-        winners = [r["user_id"] for r in partial] + winners
-        await _close_round(db, config, round_no, pool_size)
-
-    log.info(
-        "Konkurs #%s, %s-o'yin: qozonda %s, g'oliblar: %s", contest_id, round_no, pool_size, winners
-    )
-    await _announce(bot, db, config, contest_id, round_no, pool_size, winners)
-    return winners
-
-
 async def _close_round(db: Database, config: Config, round_no: int, pool_size: int) -> None:
     """O'yin (kun) yopiladi: hisob oshadi, keyingi sana ertaga, oxirgisi bo'lsa konkurs yakunlanadi."""
     await db.set("round_done", round_no)
@@ -234,12 +199,9 @@ async def test_draw(bot: Bot, db: Database, config: Config, admin_id: int) -> di
 
 
 # ------------------------------------------------------------- jonli o'yin
-# Admin panelda har bosishda bitta g'olib tanlanadi; kunning oxirgi g'olibidan keyin e'lon ketadi.
+# G'oliblar faqat shu yerda aniqlanadi: admin panelda har bosishda bitta g'olib tanlanadi, kunning oxirgi
+# g'olibidan keyin e'lon ketadi. Avtomatik (vaqt bo'yicha) tanlash yo'q.
 _live_skipped: dict[tuple[int, int], set[int]] = {}
-
-
-def live_mode(db: Database) -> bool:
-    return db.get_bool("live_draw")
 
 
 async def live_state(db: Database) -> dict:
@@ -418,20 +380,3 @@ async def results_text(
         await winners_text(db, contest_id, round_no) + "\n\n" + texts.render(db, "results_footer", pool=pool_size)
     )
 
-
-async def scheduler_loop(bot: Bot, db: Database, config: Config, interval: int = 20) -> None:
-    """Belgilangan sanada g'oliblarni avtomatik aniqlaydi."""
-    while True:
-        try:
-            when = draw_at(db, config)
-            if (
-                when
-                and db.get_bool("contest_active")
-                and not db.get_bool("contest_drawn")
-                and not live_mode(db)  # jonli o'yinda g'oliblar admin panelda qo'lda tanlanadi
-                and datetime.now(config.tz) >= when
-            ):
-                await run_draw(bot, db, config)
-        except Exception:  # noqa: BLE001 — rejalashtiruvchi to'xtab qolmasligi kerak
-            log.exception("Rejalashtiruvchida xato")
-        await asyncio.sleep(interval)

@@ -17,7 +17,6 @@ from bot.handlers import setup_routers
 from bot.middlewares import AccessMiddleware
 from bot import keyboards
 from bot.services import rich
-from bot.services.contest import scheduler_loop
 from bot.services.notifier import notifier_loop
 from bot.services.export import export_loop
 from bot.webapp.server import start_webapp
@@ -62,7 +61,6 @@ async def main() -> None:
             except TelegramAPIError:
                 pass  # admin hali botga /start bosmagan
 
-    scheduler = asyncio.create_task(scheduler_loop(bot, db, config))
     notifier = asyncio.create_task(notifier_loop(bot, db, config))
     exporter = asyncio.create_task(export_loop(bot, db, config))
     logging.info("Bot ishga tushdi: @%s", me.username)
@@ -70,7 +68,6 @@ async def main() -> None:
         await bot.delete_webhook(drop_pending_updates=False)
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
-        scheduler.cancel()
         notifier.cancel()
         exporter.cancel()
         await runner.cleanup()

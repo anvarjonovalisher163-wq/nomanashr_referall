@@ -335,7 +335,6 @@
       row('Kunlar soni', stepper('rounds', c.rounds), 'g\'oliblar necha kun aniqlanadi') +
       row(multi ? 'Har kuni g\'oliblar' : 'G\'oliblar soni', stepper('winners_count', c.winners_count), multi ? 'jami ' + c.total_winners + ' ta' : '') +
       (drawn ? '' : row('Sana va vaqt', '<input type="datetime-local" data-c="draw_at" value="' + esc(c.draw_at) + '" style="' + inputCss + ';max-width:min(205px,50vw);font-size:14px">', multi ? 'birinchi (keyingi) o\'yin' : 'g\'oliblar aniqlanadigan vaqt')) +
-      (drawn ? '' : row('Jonli o\'yin', toggle(c.live_draw, 'ct-live'), c.live_draw ? 'g\'oliblar efirda bittadan tanlanadi, avtomatik o\'yin o\'chiq' : 'yoqilsa, bot o\'zi tanlamaydi — siz efirda tanlaysiz')) +
       linkRow('ct-prize', 'Sovg\'a matni', '', esc(c.prize_text.replace(/<[^>]+>/g, '')).slice(0, 60)) +
       '</div>';
 
@@ -345,10 +344,10 @@
       (c.winners.length ? ' · yutmaganlar ' + num(c.pool_left) : '') + '</span></div>' +
       '<button class="soft-btn" data-a="ct-export" style="gap:6px;background:var(--bg);box-shadow:none">' + I.file + 'Qozon ro\'yxati (CSV)</button></div>';
 
-    var draw = drawn ? '' : (c.live_draw
-      ? '<button class="pill-btn tall" data-a="go-live" style="background:var(--ember)">🎰<span class="grow" style="text-align:left;margin-left:8px">Jonli o\'yinni ochish</span><span class="arrow">' + I.arrow + '</span></button>'
-      : '<button class="pill-btn tall" data-a="ct-draw">' + I.dice + '<span class="grow" style="text-align:left;margin-left:8px">' +
-      (multi ? nextRound + '-o\'yinni hozir o\'tkazish' : 'G\'oliblarni hozir aniqlash') + '</span><span class="arrow">' + I.arrow + '</span></button>') +
+    var draw = drawn ? '' :
+      '<button class="pill-btn tall" data-a="go-live" style="background:var(--ember)">🎰<span class="grow" style="text-align:left;margin-left:8px">' +
+      (multi ? nextRound + '-kun: jonli o\'yinni ochish' : 'Jonli o\'yinni ochish') + '</span><span class="arrow">' + I.arrow + '</span></button>' +
+      '<div class="tiny muted" style="padding:0 6px;line-height:1.4">G\'oliblar faqat shu yerda, siz tugmani bosganda bittadan tanlanadi. Bot vaqt kelganda o\'zi tanlamaydi.</div>' +
       '<button class="soft-btn" data-a="ct-test" style="gap:6px">🧪 Sinov o\'yini — faqat menga</button>' +
       '<div class="tiny muted" style="padding:0 6px;line-height:1.4">Sinovda g\'oliblar xuddi haqiqiydek tanlanadi, lekin hech narsa saqlanmaydi va hech kimga yuborilmaydi: g\'olibga, hammaga va adminga boradigan xabarlar faqat sizga keladi.</div>';
 
@@ -953,27 +952,6 @@
       case 'ct-prize': openText('prize_text', 'contest'); break;
       case 'ct-export':
         api('/api/admin/contest/export-pool', {}).then(function (r) { toast(r.ok ? 'Fayl botga yuborildi (' + num(r.total) + ' kishi)' : r.message); });
-        break;
-      case 'ct-draw':
-        var round = c.done + 1;
-        var candidates = c.winners.length ? c.pool_left : c.pool;
-        confirmBox('Qozonda ' + candidates + ' ta hali yutmagan ishtirokchi bor. ' + (c.rounds > 1 ? round + '-o\'yin: ' : '') +
-          'hozir ' + c.winners_count + ' ta g\'olib tasodifiy tanlansinmi? Bu amalni qaytarib bo\'lmaydi.').then(function (ok) {
-          if (!ok) return;
-          api('/api/admin/contest/draw', { round: round }).then(function (r) {
-            if (!r.ok) { toast(r.message); return; }
-            toast('G\'oliblar aniqlanmoqda…');
-            setTimeout(function () { load('/api/admin/contest', 'ct', function () { haptic('success'); rerender(); }); }, 2500);
-          });
-        });
-        break;
-      case 'ct-live':
-        var lv = !c.live_draw;
-        confirmBox(lv ? 'Jonli o\'yin yoqilsinmi? Bot belgilangan vaqtda o\'zi g\'olib tanlamaydi — g\'oliblarni admin panelda bittadan tanlaysiz.'
-                      : 'Jonli o\'yin o\'chirilsinmi? Bot belgilangan vaqtda g\'oliblarni o\'zi tanlaydi.').then(function (ok) {
-          if (!ok) return;
-          c.live_draw = lv; rerender(); saveContest({ live_draw: lv }, lv ? 'Jonli o\'yin yoqildi' : 'Avtomatik o\'yin yoqildi');
-        });
         break;
       case 'go-live': A.live = null; open('live'); break;
       case 'live-back': open('contest'); break;
