@@ -334,7 +334,7 @@
       row('Takliflar soni (N)', stepper('required', c.required), 'qozonga kirish uchun') +
       row('Kunlar soni', stepper('rounds', c.rounds), 'g\'oliblar necha kun aniqlanadi') +
       row(multi ? 'Har kuni g\'oliblar' : 'G\'oliblar soni', stepper('winners_count', c.winners_count), multi ? 'jami ' + c.total_winners + ' ta' : '') +
-      (drawn ? '' : row('Sana va vaqt', '<input type="datetime-local" data-c="draw_at" value="' + esc(c.draw_at) + '" style="' + inputCss + ';max-width:205px;font-size:14px">', multi ? 'birinchi (keyingi) o\'yin' : 'g\'oliblar aniqlanadigan vaqt')) +
+      (drawn ? '' : row('Sana va vaqt', '<input type="datetime-local" data-c="draw_at" value="' + esc(c.draw_at) + '" style="' + inputCss + ';max-width:min(205px,50vw);font-size:14px">', multi ? 'birinchi (keyingi) o\'yin' : 'g\'oliblar aniqlanadigan vaqt')) +
       (drawn ? '' : row('Jonli o\'yin', toggle(c.live_draw, 'ct-live'), c.live_draw ? 'g\'oliblar efirda bittadan tanlanadi, avtomatik o\'yin o\'chiq' : 'yoqilsa, bot o\'zi tanlamaydi — siz efirda tanlaysiz')) +
       linkRow('ct-prize', 'Sovg\'a matni', '', esc(c.prize_text.replace(/<[^>]+>/g, '')).slice(0, 60)) +
       '</div>';
@@ -362,7 +362,7 @@
             byRound[r].map(function (w) {
               return '<div class="lrow"><span class="avatar" style="background:var(--mint)">' + esc(w.name[0] || '?') + '</span>' +
                 '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(w.name) + '</span>' +
-                '<span class="tiny muted">ID ' + w.id + (w.username ? ' · @' + esc(w.username) : ' · username yo\'q') + '</span></span>' +
+                '<span class="tiny muted" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">ID ' + w.id + (w.username ? ' · @' + esc(w.username) : ' · username yo\'q') + '</span></span>' +
                 (w.username ? '<button class="chip yellow" data-a="write" data-u="' + esc(w.username) + '" style="border:0;cursor:pointer;height:32px">Yozish</button>' : '') + '</div>';
             }).join('');
         }).join('') + '</div>' +
@@ -490,8 +490,8 @@
     el.className = 'lv-sheet';
     el.innerHTML = '<div class="lv-card">' + avHtml(u, 'big') +
       '<div class="lv-big">' + esc(u.name) + '</div>' +
-      '<div class="muted" style="margin:2px 0 14px">' + (u.username ? '@' + esc(u.username) : 'username yo\'q') + '</div>' +
-      '<div class="lv-stats"><span><b>' + (u.refs || 0) + '</b>taklif</span><span><b>' + (ok ? L.picked.length : '—') + '</b>-g\'olib</span><span><b>' + L.round + '</b>-kun</span></div>' +
+      '<div class="muted" style="margin:2px 0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (u.username ? '@' + esc(u.username) : 'username yo\'q') + '</div>' +
+      '<div class="lv-stats"><span><b>' + (u.refs || 0) + '</b>taklif</span><span><b>' + (ok ? L.picked.length : '—') + '</b>g\'olib №</span><span><b>' + L.round + '</b>kun</span></div>' +
       (ok ? '<div class="lv-ok" style="justify-content:center">✅ Kanallarga obuna — tekshirildi</div>'
           : '<div class="lv-ok bad" style="justify-content:center">❌ Kanaldan chiqib ketgan — hisobga olinmaydi</div>') +
       '<button class="pill-btn tall" style="justify-content:center;width:100%">' + (ok ? 'Davom etish' : 'Qayta aylantirish') + '</button></div>';
