@@ -28,7 +28,7 @@ from bot.services.broadcast import BroadcastResult, _send_one
 from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons
 from bot.services.contest import (
     DATE_FORMAT, draw_at, draw_at_text, has_results, parse_date, results_text, rounds_done, rounds_total,
-    run_draw, schedule_text, test_draw, total_winners,
+    announce_round, live_pick, live_state, run_draw, schedule_text, test_draw, total_winners,
 )
 from bot.services.rich import send_rich
 from bot.webapp.admin_bot import BotSettingsAPI
@@ -90,6 +90,8 @@ class AdminAPI:
         r.add_post("/api/admin/contest/toggle", self.toggle_contest)
         r.add_post("/api/admin/contest/draw", self.draw)
         r.add_post("/api/admin/contest/test-draw", self.test_draw)
+        r.add_get("/api/admin/contest/live", self.live)
+        r.add_post("/api/admin/contest/live-pick", self.live_pick)
         r.add_post("/api/admin/contest/new", self.new_contest)
         r.add_post("/api/admin/contest/export-pool", self.export_pool)
         r.add_post("/api/admin/contest/post", self.post_results)
@@ -158,6 +160,7 @@ class AdminAPI:
             "pool": len(pool), "pool_left": len([u for u in pool if u not in won]),
             "has_results": has_results(db), "last_pool": db.get_int("last_pool_size"),
             "prize_text": texts.get(db, "prize_text"),
+            "live_draw": db.get_bool("live_draw"),
             "winners": [{"round": r["round"], "id": r["user_id"], "name": r["full_name"] or str(r["user_id"]),
                          "username": r["username"]} for r in rows],
             "channels": channels,
@@ -200,6 +203,8 @@ class AdminAPI:
                     note = "Barcha o'yinlar o'tkazilgan — konkurs yakunlandi."
         except ValueError as exc:
             return _fail(str(exc))
+        if "live_draw" in data:
+            await db.set("live_draw", bool(data["live_draw"]))
         if "draw_at" in data:
             raw = str(data["draw_at"] or "").replace("T", " ")
             when = parse_date(raw, self.config)
@@ -244,6 +249,32 @@ class AdminAPI:
             res = await test_draw(self.bot, self.db, self.config, user.id)
         except TelegramAPIError:
             return _fail("Bot sizga yoza olmadi — botga /start bosing.")
+        return _ok(**res)
+
+    async def live(self, request: web.Request) -> web.Response:
+        """Jonli o'yin ekrani: joriy kun, tanlanganlar, baraban uchun ismlar."""
+        _, err = await self._admin(request)
+        if err:
+            return err
+        return _ok(**await live_state(self.db))
+
+    async def live_pick(self, request: web.Request) -> web.Response:
+        """Jonli o'yin: bitta g'olib. Kunning oxirgi g'olibidan keyin e'lon fon rejimida ketadi."""
+        _, err = await self._admin(request)
+        if err:
+            return err
+        data = await self.w._json(request)
+        try:
+            round_no, index = int(data.get("round")), int(data.get("index"))
+        except (TypeError, ValueError):
+            return _fail("So'rov noto'g'ri.")
+        res = await live_pick(self.bot, self.db, self.config, round_no, index)
+        if res["status"] == "stale":
+            return _fail("Bu g'olib allaqachon tanlangan — sahifa yangilandi.")
+        if res["status"] == "empty":
+            return _fail("Qozonda tanlash uchun hech kim qolmadi.")
+        if res.get("finished"):
+            self._spawn(announce_round(self.bot, self.db, self.config, res["round"], res["pool"]))
         return _ok(**res)
 
     async def new_contest(self, request: web.Request) -> web.Response:

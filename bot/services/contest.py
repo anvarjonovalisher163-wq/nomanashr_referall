@@ -129,21 +129,17 @@ async def run_draw(
             return None
 
         contest_id = db.contest_id
-        winners, skipped, pool_size = await _pick(bot, db, contest_id)
+        # Jonli o'yinda shu kunning bir qismi qo'lda tanlangan bo'lishi mumkin — qolganini to'ldiramiz
+        partial = await db.winners(contest_id, round_no)
+        need = max(db.get_int("winners_count"), 1) - len(partial)
+        winners, skipped, pool_size = await _pick(bot, db, contest_id, need)
         for uid in skipped:
             log.info("Nomzod %s kanallardan chiqib ketgan — o'tkazib yuborildi", uid)
 
         await db.add_winners(contest_id, round_no, winners)
-        await db.set("round_done", round_no)
-        await db.set("last_pool_size", pool_size)
-        if round_no >= rounds_total(db):
-            await db.set("contest_drawn", True)
-            await db.set("contest_active", False)
-        else:
-            # Keyingi o'yin — ertasi kuni shu vaqtda
-            when = draw_at(db, config)
-            if when is not None:
-                await db.set("draw_at", (when + timedelta(days=1)).strftime(DATE_FORMAT))
+        pool_size += len(partial)
+        winners = [r["user_id"] for r in partial] + winners
+        await _close_round(db, config, round_no, pool_size)
 
     log.info(
         "Konkurs #%s, %s-o'yin: qozonda %s, g'oliblar: %s", contest_id, round_no, pool_size, winners
@@ -152,11 +148,30 @@ async def run_draw(
     return winners
 
 
-async def _pick(bot: Bot, db: Database, contest_id: int) -> tuple[list[int], list[int], int]:
+async def _close_round(db: Database, config: Config, round_no: int, pool_size: int) -> None:
+    """O'yin (kun) yopiladi: hisob oshadi, keyingi sana ertaga, oxirgisi bo'lsa konkurs yakunlanadi."""
+    await db.set("round_done", round_no)
+    await db.set("last_pool_size", pool_size)
+    if round_no >= rounds_total(db):
+        await db.set("contest_drawn", True)
+        await db.set("contest_active", False)
+    else:
+        when = draw_at(db, config)
+        if when is not None:
+            # Keyingi o'yin — o'tkazilgan kundan keyingi kun shu vaqtda (jonli o'yin kechiksa ham)
+            nxt = when + timedelta(days=1)
+            while nxt <= datetime.now(config.tz):
+                nxt += timedelta(days=1)
+            await db.set("draw_at", nxt.strftime(DATE_FORMAT))
+
+
+async def _pick(
+    bot: Bot, db: Database, contest_id: int, need: int | None = None
+) -> tuple[list[int], list[int], int]:
     """Navbatdagi o'yin nomzodlarini tasodifiy tanlaydi (bazaga yozmaydi).
     -> (g'oliblar, kanaldan chiqib ketgani uchun o'tkazib yuborilganlar, qozondagi yutmaganlar soni)"""
     required = db.get_int("required_refs")
-    winners_count = max(db.get_int("winners_count"), 1)
+    winners_count = max(db.get_int("winners_count"), 1) if need is None else max(need, 0)
     already = {r["user_id"] for r in await db.winners(contest_id)}
     candidates = [uid for uid in await db.pool(contest_id, required) if uid not in already]
     random.SystemRandom().shuffle(candidates)
@@ -216,6 +231,83 @@ async def test_draw(bot: Bot, db: Database, config: Config, admin_id: int) -> di
                            + f"\n\n🎲 Qozonda: <b>{pool_size}</b> kishi")
     log.info("Sinov o'yini (admin %s): qozonda %s, tanlandi %s", admin_id, pool_size, winners)
     return {"pool": pool_size, "winners": len(winners), "skipped": len(skipped)}
+
+
+# ------------------------------------------------------------- jonli o'yin
+# Admin panelda har bosishda bitta g'olib tanlanadi; kunning oxirgi g'olibidan keyin e'lon ketadi.
+_live_skipped: dict[tuple[int, int], set[int]] = {}
+
+
+def live_mode(db: Database) -> bool:
+    return db.get_bool("live_draw")
+
+
+async def live_state(db: Database) -> dict:
+    """Jonli o'yin ekrani uchun: joriy kun, tanlanganlar va baraban uchun ismlar."""
+    contest_id = db.contest_id
+    round_no = rounds_done(db) + 1
+    all_rows = await db.winners(contest_id)
+    won = {r["user_id"] for r in all_rows}
+    skipped = _live_skipped.get((contest_id, round_no), set())
+    left = [r for r in await db.pool_details(contest_id, db.get_int("required_refs"))
+            if r["user_id"] not in won and r["user_id"] not in skipped]
+    sample = random.sample(left, min(len(left), 80))
+    return {
+        "round": round_no, "rounds": rounds_total(db), "per_round": max(db.get_int("winners_count"), 1),
+        "drawn": db.get_bool("contest_drawn"), "total_picked": len(all_rows),
+        "days": [len([r for r in all_rows if r["round"] == n]) for n in range(1, rounds_total(db) + 1)],
+        "picked": [_person(r, None) for r in all_rows if r["round"] == round_no],
+        "pool_left": len(left), "names": [(r["full_name"] or "")[:40] or str(r["user_id"]) for r in sample],
+    }
+
+
+def _person(row, refs: int | None) -> dict:
+    return {"id": row["user_id"], "name": row["full_name"] or str(row["user_id"]),
+            "username": row["username"], "refs": refs}
+
+
+async def live_pick(bot: Bot, db: Database, config: Config, round_no: int, index: int) -> dict:
+    """Bitta g'olib tanlaydi va saqlaydi. `round_no`/`index` — ikki marta bosilishdan himoya.
+
+    -> {"status": "ok"|"skipped"|"empty"|"stale", "user": {...}, "finished": bool, "pool": int}
+    Kanaldan chiqib ketgan nomzod saqlanmaydi ("skipped") — admin barabanni qayta aylantiradi."""
+    async with _draw_lock:
+        if db.get_bool("contest_drawn") or round_no != rounds_done(db) + 1:
+            return {"status": "stale"}
+        contest_id = db.contest_id
+        per_round = max(db.get_int("winners_count"), 1)
+        current = await db.winners(contest_id, round_no)
+        if index != len(current) + 1 or len(current) >= per_round:
+            return {"status": "stale"}
+        won = {r["user_id"] for r in await db.winners(contest_id)}
+        skipped = _live_skipped.setdefault((contest_id, round_no), set())
+        candidates = [u for u in await db.pool(contest_id, db.get_int("required_refs"))
+                      if u not in won and u not in skipped]
+        if not candidates:
+            return {"status": "empty"}
+        uid = random.SystemRandom().choice(candidates)
+        user = await db.get_user(uid)
+        row = {"user_id": uid, "full_name": user.full_name if user else None, "username": user.username if user else None}
+        person = _person(row, await db.ref_count(uid, contest_id))
+        if db.get_bool("check_sub_on_draw") and await subscription.unsubscribed_channels(bot, db, uid, use_cache=False):
+            skipped.add(uid)
+            log.info("Jonli o'yin: nomzod %s kanaldan chiqib ketgan — qayta aylantiriladi", uid)
+            return {"status": "skipped", "user": person, "pool": len(candidates) - 1}
+        await db.add_winners(contest_id, round_no, [uid])
+        finished = len(current) + 1 >= per_round
+        pool_size = len(candidates) + len(current)  # kun boshidagi qozon
+        if finished:
+            await _close_round(db, config, round_no, pool_size)
+            _live_skipped.pop((contest_id, round_no), None)
+    log.info("Jonli o'yin #%s, %s-kun, %s-g'olib: %s", contest_id, round_no, index, uid)
+    return {"status": "ok", "user": person, "finished": finished, "pool": pool_size, "round": round_no}
+
+
+async def announce_round(bot: Bot, db: Database, config: Config, round_no: int, pool_size: int) -> None:
+    """Jonli o'yin kuni yopilgach: g'oliblarga tabrik, adminlarga ro'yxat, hammaga e'lon."""
+    contest_id = db.contest_id
+    winners = [r["user_id"] for r in await db.winners(contest_id, round_no)]
+    await _announce(bot, db, config, contest_id, round_no, pool_size, winners)
 
 
 def _round_title(db: Database, round_no: int) -> str:
@@ -336,6 +428,7 @@ async def scheduler_loop(bot: Bot, db: Database, config: Config, interval: int =
                 when
                 and db.get_bool("contest_active")
                 and not db.get_bool("contest_drawn")
+                and not live_mode(db)  # jonli o'yinda g'oliblar admin panelda qo'lda tanlanadi
                 and datetime.now(config.tz) >= when
             ):
                 await run_draw(bot, db, config)
