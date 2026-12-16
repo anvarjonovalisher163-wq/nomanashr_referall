@@ -30,7 +30,7 @@ SANTA_NAME = "🎅 Secret Santa"
 # faqat matn bilan to'liq ishlaydigan premium o'yinchoqlar (muallif bilan muloqot kerak bo'lganlari yo'q)
 SANTA_KINDS = ("kristall", "naqsh", "qor", "salyut", "atirgul", "yurak", "yulduz")
 MIN_MEMBERS, MAX_MEMBERS, MAX_OWNED = 3, 60, 5
-TITLE_MAX, MAIL_MAX, GUESS_TRIES = 30, 300, 3
+TITLE_MAX, MAIL_MAX, GUESS_TRIES, WISH_NOTE_MAX = 30, 300, 3, 120
 FALLBACK_TEXT = ("Santangiz yo'lda biroz adashib qoldi, lekin Archam sizni unutmadi! "
                  "Yangi yilingiz quvonch va iliqlikka to'lsin 🎄")
 _rng = random.SystemRandom()
@@ -89,6 +89,19 @@ def gift_title(d: dict) -> str:
         g = logic.GIFT_BY_ID.get(int(d.get("gift", -1)))
         return f"Sovg'a qutisi: {g[1]}" if g else "Sovg'a qutisi"
     return logic.PREMIUM_TITLES.get(d.get("kind"), "Premium o'yinchoq")
+
+
+def wish_view(m) -> dict | None:
+    """A'zo Santasidan nima xohlaydi: {type: toy|box|any, kind, gift, title, note} yoki None."""
+    if not m:
+        return None
+    kind, gift, note = m["w_kind"], m["w_gift"], m["w_note"] or ""
+    if kind in SANTA_KINDS:
+        return {"type": "toy", "kind": kind, "title": logic.PREMIUM_TITLES.get(kind, ""), "note": note}
+    if gift is not None and logic.GIFT_BY_ID.get(gift):
+        g = logic.GIFT_BY_ID[gift]
+        return {"type": "box", "gift": gift, "tier": g[2], "title": g[1], "note": note}
+    return {"type": "any", "title": "", "note": note} if note else None
 
 
 # ------------------------------------------------------------------ xizmat
@@ -273,6 +286,7 @@ class SantaApi:
         r.add_post("/api/santa/mail", self.mail)
         r.add_post("/api/santa/guess", self.guess)
         r.add_post("/api/santa/world", self.world)
+        r.add_post("/api/santa/wish", self.wish)
 
     # yordamchilar
     async def _auth(self, request):
@@ -340,12 +354,14 @@ class SantaApi:
                **self._times()}
         if not me:
             return out
+        out["myWish"] = wish_view(me)
         if me["target_id"]:
             t = by.get(me["target_id"])
             tree = await self.db.get_tree(me["target_id"])
             want = tree["want"] if tree and tree["want"] in SANTA_KINDS else None
             out["target"] = {"id": me["target_id"], "name": t["name"] if t else "", "hasTree": bool(tree),
-                             "want": want, "wantTitle": logic.PREMIUM_TITLES.get(want, "") if want else ""}
+                             "want": want, "wantTitle": logic.PREMIUM_TITLES.get(want, "") if want else "",
+                             "wish": wish_view(t)}
             out["sent"] = {"title": me["gift_title"], "bot": (me["sent"] or "").startswith("bot")} if me["sent"] else None
             out["mailOut"] = [{"mine": bool(x["from_santa"]), "text": x["text"], "at": x["created_at"]}
                               for x in await self.db.santa_thread(g["id"], user_id)]
@@ -502,6 +518,46 @@ class SantaApi:
             await self.db.santa_mark_sent(g["id"], user.id, f"wish:{wish_id}", gift_title(draft))
             return ok(done=True, group=await self._view(g, user.id), credits=await self.db.credits(user.id))
         return await self.w._premium(user, target, tree["title"], kind, draft)
+
+    async def wish(self, request: web.Request) -> web.Response:
+        """Santamdan nima xohlayman: o'yinchoq turi yoki sovg'a qutisi va qisqa izoh. Santa ko'radi."""
+        from archa.web import fail, ok
+        user, err = await self._auth(request)
+        if err:
+            return err
+        body = await self.w._body(request)
+        g = await self._code_group(body.get("code"))
+        me = await self.db.santa_member(g["id"], user.id) if g else None
+        if not me:
+            return fail("group", "Avval davraga qo'shiling.")
+        if self.svc.opened():
+            return fail("closed", "Niqob tushdi — sovg'alar allaqachon archada 🎄")
+        kind, gift = None, None
+        if body.get("type") == "toy":
+            kind = str(body.get("kind") or "")
+            if kind not in SANTA_KINDS:
+                return fail("kind", "O'yinchoqni tanlang.")
+        elif body.get("type") == "box":
+            gft = logic.box_gift(body.get("gift"))
+            if not gft:
+                return fail("gift", "Bu sovg'a hozircha yo'q — boshqasini tanlang.")
+            gift = gft[0]
+        note = logic.clean_text(body.get("note"), WISH_NOTE_MAX)
+        if logic.has_bad_words(note):
+            return fail("bad", "Matnda nojo'ya so'z bor.")
+        if self.w._limited(user.id):
+            return fail("rate", "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.", status=429)
+        old = wish_view(me)
+        await self.db.santa_set_wish(g["id"], user.id, kind, gift, note)
+        new = wish_view(await self.db.santa_member(g["id"], user.id))
+        santa = await self.db.santa_santa_of(g["id"], user.id) if g["drawn_at"] else None
+        if new and new != old and santa and not santa["sent"]:   # Santa hali sovg'a qo'ymagan — xabar beramiz
+            what = new["title"] + (f" — «{html.escape(new['note'])}»" if new["note"] else "") if new["title"] \
+                else f"«{html.escape(new['note'])}»"
+            await self.svc.send(santa["user_id"], f"⭐ <b>{html.escape(me['name'])}</b> Santasidan nima xohlashini "
+                                f"belgiladi («{html.escape(g['title'])}»):\n\n{what}",
+                                _kb(self.svc, "🎁 Sovg'a tanlash", g["code"]))
+        return ok(group=await self._view(g, user.id))
 
     async def mail(self, request: web.Request) -> web.Response:
         from archa.web import fail, ok

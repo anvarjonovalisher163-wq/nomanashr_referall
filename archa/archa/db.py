@@ -296,6 +296,9 @@ CREATE TABLE IF NOT EXISTS santa_members (
     g_tries    INTEGER NOT NULL DEFAULT 0,
     g_wrong    TEXT NOT NULL DEFAULT '',
     g_found    INTEGER NOT NULL DEFAULT 0,
+    w_kind     TEXT,
+    w_gift     INTEGER,
+    w_note     TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (group_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_santa_user ON santa_members (user_id);
@@ -371,6 +374,11 @@ class Database:
         for col in ("audio", "photo", "call", "tiny", "sign", "big"):   # ovoz / surat (fayl nomi); «Kattalashtir»: murojaat, mitti xat, imzo
             if col not in ccols:
                 await self._conn.execute(f"ALTER TABLE cards ADD COLUMN {col} TEXT")
+        scols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(santa_members)")).fetchall()}
+        if scols and "w_kind" not in scols:   # Santadan istak (o'yinchoq yoki quti + izoh)
+            await self._conn.execute("ALTER TABLE santa_members ADD COLUMN w_kind TEXT")
+            await self._conn.execute("ALTER TABLE santa_members ADD COLUMN w_gift INTEGER")
+            await self._conn.execute("ALTER TABLE santa_members ADD COLUMN w_note TEXT NOT NULL DEFAULT ''")
         ucols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(users)")).fetchall()}
         if "region" not in ucols:   # viloyatlar bellashuvi (logic.REGIONS kaliti)
             await self._conn.execute("ALTER TABLE users ADD COLUMN region TEXT")
@@ -1593,6 +1601,11 @@ class Database:
         return await self._all(
             "SELECT m.*, g.title AS group_title FROM santa_members m JOIN santa_groups g ON g.id = m.group_id "
             "WHERE g.drawn_at IS NOT NULL AND m.target_id IS NOT NULL AND m.sent IS NULL")
+
+    async def santa_set_wish(self, gid: int, user_id: int, kind: str | None, gift: int | None, note: str) -> None:
+        await self.conn.execute("UPDATE santa_members SET w_kind = ?, w_gift = ?, w_note = ? WHERE group_id = ? AND user_id = ?",
+                                (kind, gift, note, gid, user_id))
+        await self.conn.commit()
 
     async def santa_guess(self, gid: int, user_id: int, wrong: str | None) -> None:
         if wrong is None:
