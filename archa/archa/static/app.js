@@ -607,6 +607,7 @@
     chev: '<path d="m9 6 6 6-6 6"/>',
     pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
     tree: '<path d="M12 3 6 11h3l-4 6h14l-4-6h3z"/><path d="M12 17v4"/>',
+    santa: '<path d="M5.5 10.5C5.5 6.4 8.4 3.5 12 3.5c2.6 0 4.6 1.4 5.7 3.6"/><circle cx="19" cy="8.6" r="1.4"/><rect x="4.5" y="10.5" width="15" height="3" rx="1.5"/><path d="M5.8 13.5v1.7c0 1.6.6 3 1.6 3.9.6 1.2 1.6 1.9 2.6 1.9.6.5 1.3.7 2 .7s1.4-.2 2-.7c1 0 2-.7 2.6-1.9 1-.9 1.6-2.3 1.6-3.9v-1.7"/><path d="M9.6 15.4h.01M14.4 15.4h.01" stroke-width="2.3"/><path d="M9.4 17.6c1 .6 1.9.5 2.6-.3.7.8 1.6.9 2.6.3"/>',
     trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
@@ -754,10 +755,10 @@
   }
 
   // ------------------------------------------------------------------ pastki menyu: Archam · Sovg'alar · Bellashuv · Yana
-  const TABS = [['tree', 'tree', 'Archam'], ['shop', 'gift', "Sovg'alar"], ['contest', 'trophy', 'Konkurs'], ['more', 'grid', 'Yana']];
+  const TABS = [['tree', 'tree', 'Archam'], ['shop', 'gift', "Sovg'alar"], ['santa', 'santa', 'Santa'], ['contest', 'trophy', 'Konkurs'], ['more', 'grid', 'Yana']];
   // do'st archasida faqat kerakligi: o'z archasi, sovg'alar, yana
   function tabNav(active, fixed, only) {
-    const dots = { shop: !!(S.me.ref && S.me.ref.avail), more: !S.opened && newsUnseen() };
+    const dots = { shop: !!(S.me.ref && S.me.ref.avail), more: !S.opened && newsUnseen(), santa: !localStorage.getItem('archa-santa-seen') };
     return `<nav class="tabbar${fixed ? ' fixed' : ''}">${TABS.filter(([k]) => !only || only.includes(k)).map(([k, ic, t]) =>
       `<button class="tb${k === active ? ' on' : ''}" data-tab="${k}" aria-label="${t}">${icon(ic)}<em>${t}</em>${dots[k] ? '<i class="nd"></i>' : ''}</button>`).join('')}</nav>`;
   }
@@ -766,7 +767,7 @@
     return `<nav class="tabbar back-bar"><button class="tb" data-back><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><em>${S.myTree ? 'Mening archam' : "O'z archamni yaratish"}</em></button></nav>`;
   }
   function bindNav(el) {
-    const go = { tree: () => (target ? goMine() : myTreeScreen()), shop: shopScreen, contest: contestScreen, more: moreScreen };
+    const go = { tree: () => (target ? goMine() : myTreeScreen()), shop: shopScreen, santa: santaHub, contest: contestScreen, more: moreScreen };
     // archasi yo'q odam (do'st archasidan kelgan) — avval o'z archasini yaratadi
     el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { if (b.classList.contains('on')) return; haptic(); (S.myTree ? go[b.dataset.tab] : goMine)(); }));
   }
@@ -984,7 +985,6 @@
   function moreScreen() {
     const t = S.myTree, opened = S.opened, L = S.me.letter;
     const items = [
-      ['santa', 'gift', '🎅 Secret Santa', opened ? 'Niqob tushdi — kim kimning Santasi edi?' : "Taqdir tanlagan odamga yashirin sovg'a"],
       ...(S.me.channel ? [['channel', 'mega', 'Kanalimiz', '@' + S.me.channel + ' · yangiliklar']] : []),
       ...(opened ? [] : [['news', 'spark', 'Yangiliklar', "Ilovadagi so'nggi o'zgarishlar"]]),
       ['letter', 'envelope', "O'zimga maktub", L ? (L.sent ? 'Xat yetib bordi ✉️' : 'Muhrlangan · ' + daysLeft(L.at) + ' kun qoldi') : "Kelasi yilgi o'zingizga xat · bepul"],
@@ -999,7 +999,7 @@
       ...(S.me.admin ? [['admin', 'gear', 'Admin panel', 'Cheklar, statistika, sozlamalar']] : []),
       ...(S.me.poster ? [['admin', 'mega', 'Kanal postlari', 'Postlarni tahrirlash va kanalga joylash']] : []),
     ];
-    const tag = (k) => ((k === 'news' && newsUnseen()) || (k === 'santa' && !localStorage.getItem('archa-santa-seen')) || isNew(k) ? '<span class="new-tag">YANGI</span>' : '');
+    const tag = (k) => ((k === 'news' && newsUnseen()) || isNew(k) ? '<span class="new-tag">YANGI</span>' : '');
     const el = tabScreen('more', `<div class="eyebrow">Sozlamalar va boshqalar</div>
       <h1 class="h1">Yana</h1>
       <div class="menu more-list">${items.map(([k, ic, title, sub]) => rowHtml(k, ic, title, sub, tag(k))).join('')}</div>`);
@@ -1013,7 +1013,6 @@
       name: () => renameSheet(moreScreen),
       reset: resetSheet,
       cards: () => cardCreateSheet(),
-      santa: santaHub,
     };
     el.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => act[b.dataset.m]()));
   }
@@ -4241,7 +4240,6 @@
     window.scrollTo(0, 0);
     return el;
   }
-  const ssBackHome = () => (S.myTree ? moreScreen() : goMine());
 
   async function santaHub() {
     haptic();
@@ -4257,7 +4255,7 @@
     const w = r.world;
     const wsub = w.sentTo ? `Sovg'angiz ${esc(w.sentTo.title)} archasiga uchdi` : w.mine ? `Sovg'angiz qopda · ${r.drawDay} kechasi ochiladi`
       : w.done ? 'Bu yilgi qop ochildi' : `Butun O'zbekiston · ${w.count} Santa yozildi`;
-    const el = ssShell(`<div class="eyebrow center">Yangi yil o'yini</div><h1 class="h1 center">Secret Santa</h1>
+    const el = tabScreen('santa', `<div class="eyebrow center">Yangi yil o'yini</div><h1 class="h1 center">Secret Santa</h1>
       ${ssWreath('<span class="ss-q">?</span>', 'hero')}
       <p class="ss-lead center">Kimga sovg'a berishingizni <b>taqdir tanlaydi</b>. Siz uning Santasisiz — u esa 1-yanvargacha kimligingizni bilmaydi.</p>
       ${r.hasTree ? '' : '<div class="nudge" style="margin:10px 0">🎄 Avval archangizni yarating — Santangizning sovg\'asi unga tushadi.</div>'}
@@ -4265,7 +4263,8 @@
         ${r.opened ? '' : `<button class="menu-item" data-new><span class="mi ss-mi">👨‍👩‍👧</span><span class="mt"><b>Do'stlar bilan</b><small>Davra oching: do'stlar, ofis, sinf</small></span>${icon('chev')}</button>`}
         <button class="menu-item" data-world><span class="mi ss-mi">🌍</span><span class="mt"><b>Notanish bilan</b><small>${wsub}</small></span>${icon('chev')}</button>
       </div>
-      ${groups ? `<div class="ss-h">Mening davralarim</div><div class="menu more-list">${groups}</div>` : ''}`, 'Yana', ssBackHome);
+      ${groups ? `<div class="ss-h">Mening davralarim</div><div class="menu more-list">${groups}</div>` : ''}`);
+    window.scrollTo(0, 0);
     const nb = el.querySelector('[data-new]');
     if (nb) nb.onclick = () => (r.hasTree ? santaCreateSheet() : goMine());
     el.querySelector('[data-world]').onclick = () => santaWorld(r);
