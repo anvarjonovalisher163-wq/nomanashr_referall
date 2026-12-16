@@ -131,7 +131,7 @@
   }
 
   // Tilak yozishdan oldin: bot foydalanuvchiga xabar yoza olishi shart (ruxsat yoki /start)
-  async function ensureWrite(owner) {
+  async function ensureWrite(owner, after, why) {
     const r = await api('POST', '/api/write-access', { owner });
     if (r.ok || r.code !== 'start') return true;
     const granted = await new Promise((res) => {
@@ -146,20 +146,21 @@
       const r2 = await api('POST', '/api/write-access', { owner, fresh: true });
       if (r2.ok) return true;
     }
-    startSheet(owner, r.link);
+    startSheet(owner, r.link, after, why);
     return false;
   }
 
-  function startSheet(owner, link) {
+  const SANTA_WHY = "Secret Santa uchun bot sizga xabar yubora olishi kerak — taqdir tanlaganda, Santangiz yozganda va sovg'a kelganda shu yerdan xabar beramiz.";
+  function startSheet(owner, link, after, why) {
     const bg = sheet(`<div class="center" style="font-size:44px">🤖</div>
       <h3 class="center" style="margin:6px 0 8px">Botga ruxsat bering</h3>
-      <p class="muted center" style="margin:0 0 16px">Tilak yozish uchun bot sizga xabar yubora olishi kerak — archa ochilganda va tilagingiz haqida shu yerdan xabar beramiz.</p>
+      <p class="muted center" style="margin:0 0 16px">${why || "Tilak yozish uchun bot sizga xabar yubora olishi kerak — archa ochilganda va tilagingiz haqida shu yerdan xabar beramiz."}</p>
       <button class="btn ruby" data-allow>✅ Ruxsat berish</button>
       ${link ? '<button class="btn ghost" data-bot style="margin-top:8px">🤖 Botni ochib, Start bosish</button>' : ''}
       <button class="link" data-again style="margin-top:6px">Start bosdim — davom etish</button>`);
     const go = async () => {
       const r = await api('POST', '/api/write-access', { owner, fresh: true });
-      if (r.ok) { bg.remove(); wishForm(); } else toast('Hali ruxsat yo\'q — «Ruxsat berish» yoki botda Start bosing');
+      if (r.ok) { bg.remove(); (after || wishForm)(); } else toast('Hali ruxsat yo\'q — «Ruxsat berish» yoki botda Start bosing');
     };
     bg.querySelector('[data-allow]').onclick = () => {
       try {
@@ -4282,6 +4283,7 @@
     setTimeout(() => inp.focus(), 250);
     bg.querySelector('[data-go]').onclick = async (e) => {
       const btn = e.currentTarget;
+      if (!(await ensureWrite(0, () => btn.click(), SANTA_WHY))) return;
       btn.disabled = true;
       const r = await api('POST', '/api/santa/group', { title: inp.value });
       btn.disabled = false;
@@ -4322,6 +4324,7 @@
     const jb = el.querySelector('[data-join]');
     if (jb) jb.onclick = async () => {
       haptic();
+      if (!(await ensureWrite(0, () => jb.click(), SANTA_WHY))) return;
       jb.disabled = true;
       const r = await api('POST', '/api/santa/join', { code: g.code });
       jb.disabled = false;
@@ -4549,6 +4552,7 @@
       err.textContent = '';
       const payload = mode === 'toy' ? { type: 'toy', kind, text } : { type: 'box', gift, note };
       if (!world) { payload.code = g.code; if (mode === 'toy' && credit()) payload.pay = 'credit'; }
+      if (world && !(await ensureWrite(0, () => buy.click(), SANTA_WHY))) return;
       buy.disabled = true;
       const r = await api('POST', world ? '/api/santa/world' : '/api/santa/gift', payload);
       buy.disabled = false;
