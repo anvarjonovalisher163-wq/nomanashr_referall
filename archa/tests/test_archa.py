@@ -8,7 +8,7 @@ import aiohttp  # noqa: E402
 from aiohttp import FormData  # noqa: E402
 from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
 
-from archa import logic  # noqa: E402
+from archa import channel_posts, logic  # noqa: E402
 from archa.config import load_config  # noqa: E402
 from archa.db import Database  # noqa: E402
 from archa.service import Service  # noqa: E402
@@ -1068,7 +1068,7 @@ def test_sales_features(tmp_path, monkeypatch):
                 assert (await (await c.get("/api/state", headers=H(5))).json())["me"]["channel"] == "yangi_kanal"
                 # tayyor kanal postlari: ro'yxat, qo'lda joylash, avtomatik rejim
                 n = await (await c.get("/api/admin/news", headers=H(1))).json()
-                assert len(n["items"]) == 10 and not any(x["sent"] for x in n["items"]) and n["auto"] is False
+                assert len(n["items"]) == len(channel_posts.POSTS) and not any(x["sent"] for x in n["items"]) and n["auto"] is False
                 assert (await c.get("/api/admin/news", headers=H(6))).status == 403
                 assert (await (await c.post("/api/admin/news/askadmin", headers=H(1))).json())["ok"] is True
                 # post yozuvchi: faqat kanal postlari ochiq, qolgan hamma narsa yopiq

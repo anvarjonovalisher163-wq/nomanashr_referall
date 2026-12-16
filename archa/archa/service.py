@@ -392,9 +392,9 @@ class Service:
             edits[str(post_id)] = {"text": text, "button": button}
         await self.db.set_setting("news_texts", json.dumps(edits, ensure_ascii=False))
 
-    def news_link(self) -> str:
+    def news_link(self, open_: str = "") -> str:
         if self.config.app_name:
-            return f"https://t.me/{self.bot_username}/{self.config.app_name}"
+            return f"https://t.me/{self.bot_username}/{self.config.app_name}" + (f"?startapp=o_{open_}" if open_ else "")
         return f"https://t.me/{self.bot_username}?start=kanal"
 
     async def news_post(self, post_id: int) -> str:
@@ -405,7 +405,7 @@ class Service:
         if not self.news_channel:
             return "nochannel"
         chat = "@" + self.news_channel
-        kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=post["button"], url=self.news_link())]])
+        kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=post["button"], url=self.news_link(post.get("open", "")))]])
         if self.bot is None:
             log.info("[dev] news post %s -> %s", post_id, chat)
         else:

@@ -61,6 +61,17 @@ POSTS: list[dict] = [
         "🏆 <b>Bellashuv</b> — do'stlar va viloyatlar\n"
         "▦ <b>Yana</b> — maktub, kanal, yordam\n\n"
         "Ilovani oching 👇")},
+    {"id": 11, "title": "Secret Santa", "button": "🎅 Secret Santa o'ynash", "open": "santa", "text": (
+        "🎅 <b>Secret Santa — Archam'da!</b>\n\n"
+        "Do'stlar, ofis yoki sinf bilan davra oching. Taqdir har kimga bitta odamni tanlaydi — "
+        "siz uning yashirin Santasisiz.\n\n"
+        "❄️ Gulchambardagi qorni artib, kimga sovg'a berishingizni bilib olasiz\n"
+        "🎁 Premium o'yinchoq yoki sovg'a qutisi uning archasiga «Secret Santa» nomi bilan tushadi\n"
+        "✉️ Anonim xat yozishingiz mumkin, u esa Santasini topishga urinadi\n"
+        "🎭 1-yanvar 00:00 da niqob tushadi\n\n"
+        "🌍 Do'stlar yo'qmi? <b>Notanish Santa</b> qopiga sovg'a soling — 25-dekabr kechasi "
+        "notanish odamga uchadi, sizga esa boshqa Santaning sovg'asi keladi.\n\n"
+        "Davrangizni oching 👇")},
 ]
 
 BY_ID = {p["id"]: p for p in POSTS}
