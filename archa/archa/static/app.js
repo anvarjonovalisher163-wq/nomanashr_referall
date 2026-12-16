@@ -4254,7 +4254,7 @@
     }).join('');
     const w = r.world;
     const wsub = w.sentTo ? `Sovg'angiz ${esc(w.sentTo.title)} archasiga uchdi` : w.mine ? `Sovg'angiz qopda · ${r.drawDay} kechasi ochiladi`
-      : w.done ? 'Bu yilgi qop ochildi' : `Butun O'zbekiston · ${w.count} Santa yozildi`;
+      : w.done ? 'Bu yilgi qop ochildi' : w.count >= 10 ? `Butun O'zbekiston · ${w.count} Santa yozildi` : "Butun O'zbekiston bo'ylab sovg'a almashish";
     const el = tabScreen('santa', `<div class="eyebrow center">Yangi yil o'yini</div><h1 class="h1 center">Secret Santa</h1>
       ${ssWreath('<span class="ss-q">?</span>', 'hero')}
       <p class="ss-lead center">Kimga sovg'a berishingizni <b>taqdir tanlaydi</b>. Siz uning Santasisiz — u esa 1-yanvargacha kimligingizni bilmaydi.</p>
@@ -4664,7 +4664,7 @@
       const el0 = ssShell(`<div class="eyebrow center">Butun O'zbekiston bo'ylab</div><h1 class="h1 center">Notanish Santa</h1>
         <div class="ss-sack"><img src="${IMG}box/box-shar.webp${BOXV}" alt=""><img class="b" src="${IMG}box/box-quti.webp${BOXV}" alt=""><img src="${IMG}box/box-konvert.webp${BOXV}" alt=""></div>
         <p class="ss-lead center">Sovg'angizni Santa qopiga solasiz. <b>${esc(hub.drawDay)}</b> kechasi qop ochiladi: sovg'angiz notanish odamga uchadi, sizga esa boshqa Santaning sovg'asi keladi.</p>
-        <div class="ss-count"><div><b>${w.count}</b><span>Santa</span></div><div><b data-dd>–</b><span>kun</span></div><div><b data-hh>–</b><span>soat</span></div></div>
+        <div class="ss-count">${w.count >= 10 ? `<div><b>${w.count}</b><span>Santa</span></div>` : ""}<div><b data-dd>–</b><span>kun</span></div><div><b data-hh>–</b><span>soat</span></div></div>
         <div class="ss-rules"><div>Qopga sovg'a solgan har kim albatta sovg'a oladi</div><div>O'yinchoq ham, quti ham bo'ladi — narxi yaqinlar almashadi</div><div>Kimga ketganini ko'rasiz, kimdan kelgani 1-yanvarda ochiladi</div></div>
         <div class="ss-foot"><button class="btn gold" data-join>🎅 Qopga sovg'a solish</button></div>`, 'Secret Santa', santaHub);
       const ms = Math.max(0, new Date(hub.drawAt).getTime() - Date.now() - clockSkew);
