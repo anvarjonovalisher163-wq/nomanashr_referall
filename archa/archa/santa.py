@@ -475,6 +475,8 @@ class SantaApi:
             n = len(await self.db.santa_members(g["id"]))
             await self.svc.send(g["owner_id"], f"🎅 <b>{html.escape(self._name(user))}</b> «{html.escape(g['title'])}» "
                                 f"davrasiga qo'shildi — endi {n} kishi", _kb(self.svc, "🎅 Davrani ochish", g["code"]))
+            await self.svc.log(f"🎅 <b>Santa davrasiga qo'shildi:</b> {await self.svc.who(user.id)} → «{html.escape(g['title'])}» "
+                               f"({await self.svc.who(g['owner_id'])} davrasi) — endi {n} kishi")
         return ok(group=await self._view(g, user.id))
 
     async def leave(self, request: web.Request) -> web.Response:
@@ -489,8 +491,10 @@ class SantaApi:
             return fail("drawn", "Taqdir tanlagandan keyin davradan chiqib bo'lmaydi.")
         if g["owner_id"] == user.id:
             await self.db.santa_delete(g["id"])
+            await self.svc.log(f"🎅 <b>Santa davrasi o'chirildi:</b> {await self.svc.who(user.id)} — «{html.escape(g['title'])}»")
         else:
             await self.db.santa_leave(g["id"], user.id)
+            await self.svc.log(f"🎅 <b>Santa davrasidan chiqdi:</b> {await self.svc.who(user.id)} ← «{html.escape(g['title'])}»")
         return ok()
 
     async def draw(self, request: web.Request) -> web.Response:
