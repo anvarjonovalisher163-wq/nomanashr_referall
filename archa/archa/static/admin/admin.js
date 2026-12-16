@@ -350,19 +350,24 @@
     var body = '';
     var bots = g.members.filter(function (m) { return m.bot; }).length;
     if (open) {
+      var byId = {};
+      g.members.forEach(function (x) { byId[x.id] = x; });
       body = '<div class="list" style="margin-top:4px">' + g.members.map(function (m) {
-        var gi = m.giftInfo, line;
+        var gi = m.giftInfo, line, tw = m.targetId && byId[m.targetId] ? byId[m.targetId].wish : null;
+        var match = tw && gi && ((tw.type === 'toy' && gi.title === tw.title) || (tw.type === 'box' && gi.title.indexOf(tw.title) >= 0));
+        var want = m.target ? '<div class="small" style="margin-top:4px;background:#fff7df;border-radius:12px;padding:6px 10px">' + esc(m.target) + ' xohlagan: ' +
+          (tw ? '<b>' + santaWish(tw) + '</b>' : '<span class="muted">belgilamagan</span>') + '</div>' : '';
         if (!g.drawn) line = '<span class="tiny muted">taqdir hali tanlanmagan</span>';
         else if (m.bot) line = '<div class="small" style="background:var(--pink);border-radius:12px;padding:6px 10px;margin-top:4px">🤖 <b>Bot qo\'ydi</b> — ' + esc(m.name) + ' sovg\'a qo\'ymadi' +
           (gi && gi.text ? '<br><span class="tiny">«' + esc(gi.text) + '»</span>' : '') + '</div>';
         else if (m.sent) line = '<div class="small" style="background:var(--mint);border-radius:12px;padding:6px 10px;margin-top:4px">🎁 <b>' + esc(gi ? gi.title : (m.gift || "Sovg'a")) + '</b>' +
-          (gi && gi.when ? ' <span class="tiny muted">· ' + esc(when(gi.when)) + '</span>' : '') +
+          (gi && gi.when ? ' <span class="tiny muted">· ' + esc(when(gi.when)) + '</span>' : '') + (match ? ' ✅ xohlaganini berdi' : '') +
           (gi && gi.text ? '<br><span class="tiny">«' + esc(gi.text) + '»</span>' : '') + '</div>';
         else line = '<div class="small" style="background:var(--bg);border-radius:12px;padding:6px 10px;margin-top:4px">⏳ hali sovg\'a qo\'ymagan</div>';
         return '<div style="padding:10px 0;border-top:1px solid var(--line, rgba(0,0,0,.06))">' +
           '<div style="font-weight:600">' + esc(m.name) + (m.owner ? ' 👑' : '') + (m.user ? ' <span class="muted" style="font-weight:500">@' + esc(m.user) + '</span>' : '') +
           (m.target ? ' <span class="muted" style="font-weight:500">🎅→</span> ' + esc(m.target) : '') + '</div>' +
-          line + (m.wish ? '<div class="tiny muted" style="margin-top:4px">O\'zi xohlagani: ' + santaWish(m.wish) + '</div>' : '') +
+          want + line +
           (m.found ? '<div class="tiny muted">🔍 o\'z Santasini topdi</div>' : '') + '</div>';
       }).join('') + '</div>' +
       (!g.drawn && g.n >= 3 ? '<button class="soft-btn" data-a="santa-draw" data-code="' + esc(g.code) + '">🎲 Taqdirni hozir aylantirish</button>' : '');

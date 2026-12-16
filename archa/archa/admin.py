@@ -423,6 +423,7 @@ class AdminApi:
                     "id": m["user_id"], "name": names[(g["id"], m["user_id"])], "user": m["username"],
                     "owner": m["user_id"] == g["owner_id"],
                     "target": names.get((g["id"], m["target_id"])) if m["target_id"] else None,
+                    "targetId": m["target_id"],
                     "sent": m["sent"], "gift": m["gift_title"], "bot": bool(m["sent"] and m["sent"].startswith("bot:")),
                     "wish": sm.wish_view(m), "found": bool(m["g_found"]), "giftInfo": gift_of(m["sent"]),
                 } for m in ms],
