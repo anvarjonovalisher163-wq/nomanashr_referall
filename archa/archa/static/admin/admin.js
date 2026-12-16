@@ -342,6 +342,17 @@
     var t = w.type === 'any' ? "Farqi yo'q" : w.title;
     return '⭐ ' + esc(t) + (w.note ? ' — «' + esc(w.note) + '»' : '');
   }
+  function santaMail(m) {
+    if (!m.mail || !m.mail.length) return '';
+    var key = A.santaMailOpen || {}, k = m.id + ':' + m.targetId, on = !!key[k];
+    var head = '<button data-a="santa-mail" data-k="' + k + '" class="chip lilac" style="border:0;cursor:pointer;margin-top:6px">💌 ' + m.mail.length + ' ta xat' + (on ? ' ▲' : ' ▼') + '</button>';
+    if (!on) return head;
+    return head + '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">' + m.mail.map(function (x) {
+      var who = x.fromSanta ? '🎅 ' + esc(m.name) + ' (Santa)' : esc(m.target);
+      return '<div style="align-self:' + (x.fromSanta ? 'flex-start' : 'flex-end') + ';max-width:86%;background:' + (x.fromSanta ? 'var(--lilac)' : '#fff7df') + ';border-radius:14px;padding:6px 10px">' +
+        '<div class="tiny muted">' + who + ' · ' + esc(when(x.when)) + '</div><div class="small" style="white-space:pre-wrap;word-break:break-word">' + esc(x.text) + '</div></div>';
+    }).join('') + '</div>';
+  }
   function santaGroupCard(g) {
     var open = A.santaAll || A.santaOpen === g.id;
     var chip = g.revealed ? '<span class="chip mint">Ochildi</span>'
@@ -367,7 +378,7 @@
         return '<div style="padding:10px 0;border-top:1px solid var(--line, rgba(0,0,0,.06))">' +
           '<div style="font-weight:600">' + esc(m.name) + (m.owner ? ' 👑' : '') + (m.user ? ' <span class="muted" style="font-weight:500">@' + esc(m.user) + '</span>' : '') +
           (m.target ? ' <span class="muted" style="font-weight:500">🎅→</span> ' + esc(m.target) : '') + '</div>' +
-          want + line +
+          want + line + santaMail(m) +
           (m.found ? '<div class="tiny muted">🔍 o\'z Santasini topdi</div>' : '') + '</div>';
       }).join('') + '</div>' +
       (!g.drawn && g.n >= 3 ? '<button class="soft-btn" data-a="santa-draw" data-code="' + esc(g.code) + '">🎲 Taqdirni hozir aylantirish</button>' : '');
@@ -375,7 +386,7 @@
     return '<div class="card white" style="gap:8px"><button data-a="santa-open" data-id="' + g.id + '" style="all:unset;display:block;cursor:pointer">' +
       '<div class="between"><span style="font-weight:600;font-size:16px">' + esc(g.title) + '</span><span class="tiny muted">' + g.n + ' kishi</span></div>' +
       '<div class="tiny muted" style="margin:4px 0 8px">Tashkilotchi: ' + esc(g.owner) + ' · kod ' + esc(g.code) + ' · ' + esc(when(g.created)) + '</div>' +
-      chip + (bots ? ' <span class="chip pink">🤖 ' + bots + ' tasini bot qo\'ydi</span>' : '') + '</button>' + body + '</div>';
+      chip + (g.mailN ? ' <span class="chip lilac">💌 ' + g.mailN + ' xat</span>' : '') + (bots ? ' <span class="chip pink">🤖 ' + bots + ' tasini bot qo\'ydi</span>' : '') + '</button>' + body + '</div>';
   }
   function santaSackCard(e) {
     var st = e.target ? (e.bot ? '<span class="chip pink">🤖 bot juft bo\'ldi</span>' : '<span class="chip mint">uchdi</span>') : '<span class="chip yellow">qopda</span>';
@@ -395,7 +406,7 @@
     }
     var grid = '<div class="grid2">' +
       stat('mint', 'Davralar', num(st.groups), num(st.drawn) + ' tasida taqdir tanlangan' + (st.ready ? ' · ' + num(st.ready) + ' tayyor' : '')) +
-      stat('peach', 'Santalar', num(st.members), num(st.people) + ' xil odam') +
+      stat('peach', 'Santalar', num(st.members), num(st.people) + ' xil odam · 💌 ' + num(st.mail) + ' xat') +
       stat('lilac', 'Sovg\'a qo\'yildi', num(st.sent) + '/' + num(st.paired), num(st.bot) + ' tasini bot qo\'ydi') +
       stat('yellow', 'Santa qopi', num(st.sack), num(st.sack_done) + ' uchdi · ' + num(st.sack_bot) + ' bot · ' + som(st.sack_uzs)) +
       '</div>';
@@ -1855,6 +1866,7 @@
       case 'back': back(); break;
       case 'go-wishes': open('wishes'); break;
       case 'go-santa': A.santaQ = ''; A.santaTab = 'groups'; open('santa'); break;
+      case 'santa-mail': A.santaMailOpen = A.santaMailOpen || {}; A.santaMailOpen[el.dataset.k] = !A.santaMailOpen[el.dataset.k]; rerender(); break;
       case 'santa-all': A.santaAll = !A.santaAll; A.santaOpen = 0; rerender(); break;
       case 'santa-tab': A.santaTab = el.dataset.t; rerender(); break;
       case 'santa-open': A.santaOpen = A.santaOpen === +el.dataset.id ? 0 : +el.dataset.id; rerender(); break;

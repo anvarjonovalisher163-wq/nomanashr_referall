@@ -412,11 +412,16 @@ class AdminApi:
                 g = logic.GIFT_BY_ID.get(d["gift"])
                 return {"title": f"Sovg'a qutisi: {g[1]}" if g else "Sovg'a qutisi", "text": d["text"], "when": d["when"]}
             return {"title": logic.PREMIUM_TITLES.get(d["kind"], d["kind"]), "text": d["text"], "when": d["when"]}
+        mail: dict[tuple[int, int], list] = {}
+        for x in await self.db.santa_mail_of([g["id"] for g in groups]):
+            mail.setdefault((x["group_id"], x["santa_id"]), []).append(
+                {"fromSanta": bool(x["from_santa"]), "text": x["text"], "when": x["created_at"]})
         out = []
         for g in groups:
             ms = by_g.get(g["id"], [])
             out.append({
                 "id": g["id"], "code": g["code"], "title": g["title"], "created": g["created_at"],
+                "mailN": sum(len(mail.get((g["id"], m["user_id"]), [])) for m in ms),
                 "drawn": g["drawn_at"], "revealed": bool(g["revealed"]), "n": g["n"], "sent": g["sent_n"],
                 "owner": names.get((g["id"], g["owner_id"]), str(g["owner_id"])),
                 "members": [{
@@ -424,6 +429,7 @@ class AdminApi:
                     "owner": m["user_id"] == g["owner_id"],
                     "target": names.get((g["id"], m["target_id"])) if m["target_id"] else None,
                     "targetId": m["target_id"],
+                    "mail": mail.get((g["id"], m["user_id"]), []),
                     "sent": m["sent"], "gift": m["gift_title"], "bot": bool(m["sent"] and m["sent"].startswith("bot:")),
                     "wish": sm.wish_view(m), "found": bool(m["g_found"]), "giftInfo": gift_of(m["sent"]),
                 } for m in ms],

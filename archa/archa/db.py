@@ -1660,6 +1660,12 @@ class Database:
             f"WHERE m.group_id IN ({','.join('?' * len(ids))}) ORDER BY m.joined_at, m.user_id", *ids) if ids else []
         return groups, members
 
+    async def santa_mail_of(self, gids: list[int]) -> list[aiosqlite.Row]:
+        """Admin: davralardagi Santa xatlari (eskisi oldin)."""
+        if not gids:
+            return []
+        return await self._all(f"SELECT * FROM santa_mail WHERE group_id IN ({','.join('?' * len(gids))}) ORDER BY id", *gids)
+
     async def santa_stats(self) -> dict:
         one = await self._one(
             "SELECT (SELECT COUNT(*) FROM santa_groups) AS groups, "
@@ -1674,7 +1680,8 @@ class Database:
             "(SELECT COUNT(*) FROM santa_sack) AS sack, "
             "(SELECT COUNT(*) FROM santa_sack WHERE delivered_at IS NOT NULL) AS sack_done, "
             "(SELECT COUNT(*) FROM santa_sack WHERE bot_ref IS NOT NULL) AS sack_bot, "
-            "(SELECT COALESCE(SUM(amount), 0) FROM santa_sack) AS sack_uzs")
+            "(SELECT COALESCE(SUM(amount), 0) FROM santa_sack) AS sack_uzs, "
+            "(SELECT COUNT(*) FROM santa_mail) AS mail")
         return dict(one) if one else {}
 
     async def gift_refs(self, refs: list[str]) -> dict[str, dict]:
