@@ -1677,6 +1677,22 @@ class Database:
             "(SELECT COALESCE(SUM(amount), 0) FROM santa_sack) AS sack_uzs")
         return dict(one) if one else {}
 
+    async def gift_refs(self, refs: list[str]) -> dict[str, dict]:
+        """Admin: «wish:ID» / «bot:ID» / «box:ID» -> {kind, text, gift, when}."""
+        out: dict[str, dict] = {}
+        wids = sorted({int(r.split(":")[1]) for r in refs if r and r.split(":")[0] in ("wish", "bot") and r.split(":")[1].isdigit()})
+        bids = sorted({int(r.split(":")[1]) for r in refs if r and r.startswith("box:") and r.split(":")[1].isdigit()})
+        for i in range(0, len(wids), 500):
+            part = wids[i:i + 500]
+            for w in await self._all(f"SELECT id, kind, text, created_at FROM wishes WHERE id IN ({','.join('?' * len(part))})", *part):
+                d = {"kind": w["kind"], "text": w["text"], "when": w["created_at"]}
+                out[f"wish:{w['id']}"] = out[f"bot:{w['id']}"] = d
+        for i in range(0, len(bids), 500):
+            part = bids[i:i + 500]
+            for x in await self._all(f"SELECT id, gift, note, created_at FROM boxes WHERE id IN ({','.join('?' * len(part))})", *part):
+                out[f"box:{x['id']}"] = {"gift": x["gift"], "text": x["note"], "when": x["created_at"]}
+        return out
+
     async def sack_admin(self) -> list[aiosqlite.Row]:
         return await self._all(
             "SELECT s.*, u.username, u.full_name, t.full_name AS target_name, t.username AS target_user "

@@ -400,6 +400,18 @@ class AdminApi:
         for m in members:
             by_g.setdefault(m["group_id"], []).append(m)
             names[(m["group_id"], m["user_id"])] = m["name"] or m["full_name"] or str(m["user_id"])
+        sack_rows = await self.db.sack_admin()
+        refs = await self.db.gift_refs([m["sent"] for m in members if m["sent"]]
+                                       + [e["ref"] for e in sack_rows if e["ref"]] + [e["bot_ref"] for e in sack_rows if e["bot_ref"]])
+
+        def gift_of(ref):
+            d = refs.get(ref or "")
+            if not d:
+                return None
+            if "gift" in d:
+                g = logic.GIFT_BY_ID.get(d["gift"])
+                return {"title": f"Sovg'a qutisi: {g[1]}" if g else "Sovg'a qutisi", "text": d["text"], "when": d["when"]}
+            return {"title": logic.PREMIUM_TITLES.get(d["kind"], d["kind"]), "text": d["text"], "when": d["when"]}
         out = []
         for g in groups:
             ms = by_g.get(g["id"], [])
@@ -412,7 +424,7 @@ class AdminApi:
                     "owner": m["user_id"] == g["owner_id"],
                     "target": names.get((g["id"], m["target_id"])) if m["target_id"] else None,
                     "sent": m["sent"], "gift": m["gift_title"], "bot": bool(m["sent"] and m["sent"].startswith("bot:")),
-                    "wish": sm.wish_view(m), "found": bool(m["g_found"]),
+                    "wish": sm.wish_view(m), "found": bool(m["g_found"]), "giftInfo": gift_of(m["sent"]),
                 } for m in ms],
             })
         sack = [{
@@ -420,8 +432,8 @@ class AdminApi:
             "gift": sm.gift_title(json.loads(e["gift"])), "raw": json.loads(e["gift"]),
             "amount": e["amount"], "order": e["order_id"], "created": e["created_at"],
             "target": (e["target_name"] or str(e["target_id"])) if e["target_id"] else None, "targetUser": e["target_user"],
-            "delivered": e["delivered_at"], "bot": bool(e["bot_ref"]),
-        } for e in await self.db.sack_admin()]
+            "delivered": e["delivered_at"], "bot": bool(e["bot_ref"]), "botGift": gift_of(e["bot_ref"]),
+        } for e in sack_rows]
         tz = self.svc.config.tz
         return ok(stats=await self.db.santa_stats(), groups=out, sack=sack, q=q,
                   drawAt=sm.draw_at(self.svc).astimezone(tz).strftime("%d.%m %H:%M"),

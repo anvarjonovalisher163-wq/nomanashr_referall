@@ -343,33 +343,41 @@
     return '⭐ ' + esc(t) + (w.note ? ' — «' + esc(w.note) + '»' : '');
   }
   function santaGroupCard(g) {
-    var open = A.santaOpen === g.id;
+    var open = A.santaAll || A.santaOpen === g.id;
     var chip = g.revealed ? '<span class="chip mint">Ochildi</span>'
       : g.drawn ? '<span class="chip yellow">Taqdir tanlangan · ' + g.sent + '/' + g.n + ' sovg\'a</span>'
       : g.n >= 3 ? '<span class="chip peach">Tayyor · aylantirilmagan</span>' : '<span class="chip bg">Yig\'ilmoqda</span>';
     var body = '';
+    var bots = g.members.filter(function (m) { return m.bot; }).length;
     if (open) {
       body = '<div class="list" style="margin-top:4px">' + g.members.map(function (m) {
-        var right = m.sent ? (m.bot ? '<span class="chip pink">🤖 bot qo\'ydi</span>' : '<span class="chip mint">🎁 ' + esc(m.gift || 'qo\'ydi') + '</span>')
-          : (g.drawn ? '<span class="chip bg">kutilmoqda</span>' : '');
-        return '<div class="lrow" style="padding:8px 0;align-items:flex-start;gap:10px"><span class="grow" style="min-width:0">' +
-          '<span style="display:block;font-weight:600">' + esc(m.name) + (m.owner ? ' 👑' : '') + (m.user ? ' <span class="muted" style="font-weight:500">@' + esc(m.user) + '</span>' : '') + '</span>' +
-          (m.target ? '<span class="tiny muted" style="display:block">🎅 → ' + esc(m.target) + (m.found ? ' · o\'z Santasini topdi' : '') + '</span>' : '') +
-          (m.wish ? '<span class="tiny muted" style="display:block">' + santaWish(m.wish) + '</span>' : '') +
-          '</span>' + right + '</div>';
+        var gi = m.giftInfo, line;
+        if (!g.drawn) line = '<span class="tiny muted">taqdir hali tanlanmagan</span>';
+        else if (m.bot) line = '<div class="small" style="background:var(--pink);border-radius:12px;padding:6px 10px;margin-top:4px">🤖 <b>Bot qo\'ydi</b> — ' + esc(m.name) + ' sovg\'a qo\'ymadi' +
+          (gi && gi.text ? '<br><span class="tiny">«' + esc(gi.text) + '»</span>' : '') + '</div>';
+        else if (m.sent) line = '<div class="small" style="background:var(--mint);border-radius:12px;padding:6px 10px;margin-top:4px">🎁 <b>' + esc(gi ? gi.title : (m.gift || "Sovg'a")) + '</b>' +
+          (gi && gi.when ? ' <span class="tiny muted">· ' + esc(when(gi.when)) + '</span>' : '') +
+          (gi && gi.text ? '<br><span class="tiny">«' + esc(gi.text) + '»</span>' : '') + '</div>';
+        else line = '<div class="small" style="background:var(--bg);border-radius:12px;padding:6px 10px;margin-top:4px">⏳ hali sovg\'a qo\'ymagan</div>';
+        return '<div style="padding:10px 0;border-top:1px solid var(--line, rgba(0,0,0,.06))">' +
+          '<div style="font-weight:600">' + esc(m.name) + (m.owner ? ' 👑' : '') + (m.user ? ' <span class="muted" style="font-weight:500">@' + esc(m.user) + '</span>' : '') +
+          (m.target ? ' <span class="muted" style="font-weight:500">🎅→</span> ' + esc(m.target) : '') + '</div>' +
+          line + (m.wish ? '<div class="tiny muted" style="margin-top:4px">O\'zi xohlagani: ' + santaWish(m.wish) + '</div>' : '') +
+          (m.found ? '<div class="tiny muted">🔍 o\'z Santasini topdi</div>' : '') + '</div>';
       }).join('') + '</div>' +
       (!g.drawn && g.n >= 3 ? '<button class="soft-btn" data-a="santa-draw" data-code="' + esc(g.code) + '">🎲 Taqdirni hozir aylantirish</button>' : '');
     }
     return '<div class="card white" style="gap:8px"><button data-a="santa-open" data-id="' + g.id + '" style="all:unset;display:block;cursor:pointer">' +
       '<div class="between"><span style="font-weight:600;font-size:16px">' + esc(g.title) + '</span><span class="tiny muted">' + g.n + ' kishi</span></div>' +
       '<div class="tiny muted" style="margin:4px 0 8px">Tashkilotchi: ' + esc(g.owner) + ' · kod ' + esc(g.code) + ' · ' + esc(when(g.created)) + '</div>' +
-      chip + '</button>' + body + '</div>';
+      chip + (bots ? ' <span class="chip pink">🤖 ' + bots + ' tasini bot qo\'ydi</span>' : '') + '</button>' + body + '</div>';
   }
   function santaSackCard(e) {
     var st = e.target ? (e.bot ? '<span class="chip pink">🤖 bot juft bo\'ldi</span>' : '<span class="chip mint">uchdi</span>') : '<span class="chip yellow">qopda</span>';
     return '<div class="card white" style="gap:6px"><div class="between"><span style="font-weight:600">' + esc(e.name) + (e.user ? ' <span class="muted" style="font-weight:500">@' + esc(e.user) + '</span>' : '') + '</span>' + st + '</div>' +
       '<div class="small">' + esc(e.gift) + ' · ' + som(e.amount) + (e.order ? ' · chek #' + e.order : '') + '</div>' +
       (e.target ? '<div class="tiny muted">🎅 → ' + esc(e.target) + (e.targetUser ? ' @' + esc(e.targetUser) : '') + '</div>' : '') +
+      (e.bot ? '<div class="tiny muted">🤖 Bot unga qaytardi: ' + esc(e.botGift ? e.botGift.title : '') + '</div>' : '') +
       ((e.raw.text || e.raw.note) ? '<div class="tiny muted">«' + esc(e.raw.text || e.raw.note) + '»</div>' : '') + '</div>';
   }
   function screenSanta() {
@@ -395,7 +403,7 @@
     if (tab === 'groups') {
       list = '<div class="answer-box"><input id="santa-q" placeholder="Davra nomi, kodi yoki tashkilotchi" value="' + esc(A.santaQ || '') + '">' +
         '<button class="send" data-a="santa-find" aria-label="Qidirish">' + I.search + '</button></div>' +
-        (D.groups.length ? D.groups.map(santaGroupCard).join('') : '<div class="small muted">' + (D.q ? 'Davra topilmadi.' : 'Hali hech kim davra ochmagan.') + '</div>');
+        (D.groups.length ? '<button class="soft-btn" data-a="santa-all">' + (A.santaAll ? 'Hammasini yopish' : 'Hammasini ochish — kim kimga nima berdi') + '</button>' + D.groups.map(santaGroupCard).join('') : '<div class="small muted">' + (D.q ? 'Davra topilmadi.' : 'Hali hech kim davra ochmagan.') + '</div>');
     } else {
       list = D.sack.length ? D.sack.map(santaSackCard).join('') : '<div class="small muted">Qopga hali hech kim sovg\'a solmagan.</div>';
     }
@@ -1724,7 +1732,7 @@
     if (screen === 'send') { loadAudiences(); loadCountdown(); pollJob(); }
     if (screen === 'settings') { loadSettings(); }
     if (screen === 'wishes') { A.wishes = null; loadWishes(); }
-    if (screen === 'santa') { A.santa = null; A.santaOpen = 0; loadSanta(); }
+    if (screen === 'santa') { A.santa = null; A.santaOpen = 0; A.santaAll = false; loadSanta(); }
     if (screen === 'admins') { loadAdmins(); }
     if (screen === 'users') { A.users = null; A.userQ = ''; A.userRef = 0; A.userSrc = A.nextUserSrc || 0; A.nextUserSrc = 0; A.userTab = A.nextUserTab || 'new'; A.nextUserTab = ''; loadUsers(); }
     if ((screen === 'texts' || screen === 'balls' || screen === 'sales') && !A.set) { loadSettings(); }
@@ -1842,6 +1850,7 @@
       case 'back': back(); break;
       case 'go-wishes': open('wishes'); break;
       case 'go-santa': A.santaQ = ''; A.santaTab = 'groups'; open('santa'); break;
+      case 'santa-all': A.santaAll = !A.santaAll; A.santaOpen = 0; rerender(); break;
       case 'santa-tab': A.santaTab = el.dataset.t; rerender(); break;
       case 'santa-open': A.santaOpen = A.santaOpen === +el.dataset.id ? 0 : +el.dataset.id; rerender(); break;
       case 'santa-find': A.santaQ = (app.querySelector('#santa-q') || {}).value || ''; A.santa = null; rerender(); loadSanta(); break;
