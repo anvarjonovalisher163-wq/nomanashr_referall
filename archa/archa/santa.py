@@ -74,6 +74,17 @@ def deadline(svc) -> datetime:
     return svc.open_at - timedelta(hours=1)
 
 
+def last_call(svc) -> datetime:
+    """25-dekabrdan keyin ochilgan davralar: tashkilotchi aylantiradi; aylantirmasa — muddatdan 24 soat oldin
+    (30-dekabr 23:00) taqdir o'zi tanlaydi, sovg'a uchun bir kun qoladi."""
+    return deadline(svc) - timedelta(hours=24)
+
+
+def group_auto_at(svc) -> datetime:
+    """Davrada taqdir o'zi tanlaydigan payt: 25-dekabr 20:00 gacha — o'sha payt, keyin — so'nggi chaqiriq."""
+    return draw_at(svc) if _now() < draw_at(svc) else last_call(svc)
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -140,6 +151,27 @@ async def _deliver_sack(svc, entry, target_id: int) -> str:
     return f"wish:{wish_id}"
 
 
+async def bot_pair(svc, e) -> None:
+    """Qopda juft topilmadi — bot juft bo'ladi: uning sovg'asini tasodifiy archaga yetkazadi va o'ziga xuddi
+    shunday sovg'a qo'yadi. Pul qaytarilmaydi, hech kim sovg'asiz qolmaydi."""
+    d = json.loads(e["gift"])
+    rid = await svc.db.random_tree_owner(e["user_id"])
+    if rid:
+        await svc.db.sack_set_target(e["id"], rid)
+        await svc.db.sack_delivered(e["id"], await _deliver_sack(svc, e, rid))
+    if await svc.db.get_tree(e["user_id"]):
+        if d.get("type") == "box":
+            g = logic.GIFT_BY_ID[int(d["gift"])]
+            ref = f"box:{await svc.db.add_box(e['user_id'], 0, SANTA_NAME, g[0], g[2], 'Santa qopidan 🎅')}"
+            svc._people = None
+        else:
+            ref = "wish:%d" % await svc.db.add_wish(e["user_id"], 0, {"kind": d["kind"], "premium": True,
+                                                                     "text": FALLBACK_TEXT, "author_name": SANTA_NAME})
+        await svc.db.sack_bot(e["id"], ref)
+    await svc.send(e["user_id"], "🛷 Santa qopi ochildi! Sovg'angiz notanish do'stning archasiga uchdi 🎁\n"
+                   "Sizga ham Secret Santa sovg'asi keldi — 1-yanvar 00:00 da ochasiz ✨", svc.app_kb("🎄 Archamni ko'rish"))
+
+
 async def world_draw(svc) -> None:
     """Notanish Santa: qopni ochadi — narxi yaqinlar halqa bo'lib almashadi."""
     entries = [e for e in await svc.db.sack_all() if e["target_id"] is None]
@@ -170,11 +202,12 @@ async def world_draw(svc) -> None:
             await asyncio.sleep(1.1)
     left = [e for e in entries if e["id"] not in paired]
     for e in left:
-        await svc.send(e["user_id"], "🎅 Santa qopida sovg'angizga juft topilmadi — admin pulingizni qaytaradi. "
-                       "Uzr so'raymiz!", None)
+        try:
+            await bot_pair(svc, e)
+        except Exception:  # noqa: BLE001
+            log.exception("Qop: bot juftligi bo'lmadi: %s", e["id"])
     await svc.log(f"🛷 <b>Notanish Santa:</b> qop ochildi — {len(paired)} ta sovg'a tarqatildi"
-                  + (f", ⚠️ {len(left)} tasiga juft topilmadi (pulini qaytaring): "
-                     + ", ".join(f"#{e['order_id']}" for e in left) if left else ""))
+                  + (f", {len(left)} tasiga bot juft bo'ldi" if left else ""))
 
 
 async def fallback(svc) -> None:
@@ -216,9 +249,14 @@ async def reveal(svc) -> None:
 async def tick(svc) -> None:
     """opener_loop har 15 soniyada chaqiradi: tarqatish, muddat, ochilish."""
     now = _now()
+    # davralar bir marta 25-dekabr 20:00 da, keyin ochilganlari bir marta 30-dekabr 23:00 da o'zi tanlanadi —
+    # oradagi kunlarda 3-odam qo'shilishi bilan darhol tanlanib, do'stlar yig'ilolmay qolmasin
+    for key, at in (("santa_groups_auto", draw_at(svc)), ("santa_groups_last", last_call(svc))):
+        if at <= now < deadline(svc) and await svc.db.get_setting(key) != "1":
+            await svc.db.set_setting(key, "1")
+            for g in await svc.db.santa_undrawn():
+                await draw_group(svc, g)
     if now >= draw_at(svc) and now < deadline(svc):
-        for g in await svc.db.santa_undrawn():
-            await draw_group(svc, g)
         if await svc.db.get_setting("santa_world_done") != "1":
             await svc.db.set_setting("santa_world_done", "1")
             await world_draw(svc)
@@ -240,6 +278,9 @@ async def sack_paid(svc, order) -> None:
     d = json.loads(order["draft"] or "{}")
     gift = {k: d[k] for k in ("type", "kind", "text", "gift", "note") if k in d}
     if await svc.db.sack_add(order["buyer_id"], d.get("name") or "", order["id"], gift, order["amount"]):
+        if await svc.db.get_setting("santa_world_done") == "1":   # chek qop ochilgandan keyin tasdiqlandi
+            await bot_pair(svc, await svc.db.sack_entry(order["buyer_id"]))
+            return
         await svc.send(order["buyer_id"], "✅ To'lov tasdiqlandi! Sovg'angiz <b>Santa qopida</b> 🛷\n"
                        f"{_fmt_day(draw_at(svc), svc)} kechasi qop ochiladi: sovg'angiz notanish odamga uchadi, "
                        "sizga esa boshqa Santaning sovg'asi keladi 🎁", _kb(svc, "🎅 Secret Santa"))
@@ -307,7 +348,9 @@ class SantaApi:
 
     def _times(self) -> dict:
         return {"drawAt": draw_at(self.svc).isoformat(), "deadline": deadline(self.svc).isoformat(),
-                "drawDay": _fmt_day(draw_at(self.svc), self.svc), "opened": self.svc.opened()}
+                "drawDay": _fmt_day(draw_at(self.svc), self.svc), "opened": self.svc.opened(),
+                "groupDrawDay": _fmt_day(group_auto_at(self.svc), self.svc) + ("" if _now() < draw_at(self.svc) else " 23:00"),
+                "late": _now() >= draw_at(self.svc)}
 
     async def _code_group(self, code):
         code = str(code or "")
@@ -335,6 +378,10 @@ class SantaApi:
                 tree = await self.db.get_tree(entry["target_id"])
                 world["sentTo"] = {"id": entry["target_id"], "title": tree["title"] if tree else ""}
         got = await self.db.sack_received(user.id)
+        if entry and entry["bot_ref"] and not got:
+            world["got"] = True
+            if self.svc.opened():
+                world["gotFrom"] = "Secret Santa"
         if got:
             world["got"] = True
             if self.svc.opened():

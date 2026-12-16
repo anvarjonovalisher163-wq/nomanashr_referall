@@ -4248,7 +4248,7 @@
     if (!r.ok) return toast(r.message || 'Xatolik');
     const groups = r.groups.map((g) => {
       const sub = r.opened && g.drawn ? 'Niqob tushdi — kim kimning Santasi edi?'
-        : !g.drawn ? `${g.n} Santa · ${r.drawDay} taqdir tanlaydi`
+        : !g.drawn ? `${g.n} Santa · ${r.groupDrawDay || r.drawDay} taqdir tanlaydi`
         : g.sent ? `Siz ${esc(g.target || '')}ning Santasisiz · sovg'a qo'yildi ✓` : `Siz ${esc(g.target || '')}ning Santasisiz · sovg'a kutilmoqda`;
       return `<button class="menu-item" data-g="${g.code}"><span class="mi ss-mi">🎄</span><span class="mt"><b>${esc(g.title)}</b><small>${sub}</small></span>${icon('chev')}</button>`;
     }).join('');
@@ -4318,7 +4318,7 @@
       <p class="ss-lead center">Sizni <b>${esc(g.members[0] ? g.members[0].name : '')}</b> davraga chaqirdi. Qo'shiling — taqdir sizga kimni tanlashini bilib oling.</p>
       ${g.drawn ? '<div class="nudge">Bu davrada taqdir allaqachon tanlagan — yangi odam qo\'shilmaydi.</div>' : ''}
       <div class="ss-foot">${g.drawn ? '' : '<button class="btn gold" data-join>🎅 Davraga qo\'shilish</button>'}
-      <div class="ss-small">${g.members.length} Santa · ${esc(g.drawDay)} taqdir tanlaydi</div></div>`, S.myTree ? 'Secret Santa' : "O'z archamni yaratish", () => (S.myTree ? santaHub() : goMine()));
+      <div class="ss-small">${g.members.length} Santa · ${esc(g.groupDrawDay || g.drawDay)} taqdir tanlaydi</div></div>`, S.myTree ? 'Secret Santa' : "O'z archamni yaratish", () => (S.myTree ? santaHub() : goMine()));
     const jb = el.querySelector('[data-join]');
     if (jb) jb.onclick = async () => {
       haptic();
@@ -4341,7 +4341,7 @@
     const few = g.members.length < g.min;
     const el = ssShell(`<div class="eyebrow">Secret Santa · davra</div><h1 class="h1">${esc(g.title)}</h1>
       ${ssRing(g, `<span class="ss-q sm">${g.members.length}</span>`)}
-      <p class="ss-lead center"><b>${g.members.length} Santa</b> davra qurdi. Taqdir <b>${esc(g.drawDay)}</b>${g.isOwner ? ' yoki siz «Taqdirni aylantirish»ni bosganingizda' : ''} tanlaydi.</p>
+      <p class="ss-lead center"><b>${g.members.length} Santa</b> davra qurdi. Taqdir <b>${esc(g.groupDrawDay || g.drawDay)}</b>${g.isOwner ? ' yoki siz «Taqdirni aylantirish»ni bosganingizda' : ''} tanlaydi.</p>
       ${ssMyWishCard(g)}
       <div class="menu more-list ss-list">${g.members.map((m) => `<div class="menu-item">${ssAv(m)}<span class="mt"><b>${esc(m.name)}</b>${m.me ? '<small>Siz</small>' : ''}</span></div>`).join('')}</div>
       <div class="ss-foot">

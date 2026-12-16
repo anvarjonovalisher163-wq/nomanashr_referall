@@ -323,6 +323,7 @@ CREATE TABLE IF NOT EXISTS santa_sack (
     amount       INTEGER NOT NULL,
     target_id    INTEGER,
     ref          TEXT,
+    bot_ref      TEXT,                   -- juft topilmadi: bot unga xuddi shunday sovg'a qo'ydi (wish:ID | box:ID)
     created_at   TEXT NOT NULL,
     delivered_at TEXT
 );
@@ -374,6 +375,9 @@ class Database:
         for col in ("audio", "photo", "call", "tiny", "sign", "big"):   # ovoz / surat (fayl nomi); «Kattalashtir»: murojaat, mitti xat, imzo
             if col not in ccols:
                 await self._conn.execute(f"ALTER TABLE cards ADD COLUMN {col} TEXT")
+        kcols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(santa_sack)")).fetchall()}
+        if kcols and "bot_ref" not in kcols:
+            await self._conn.execute("ALTER TABLE santa_sack ADD COLUMN bot_ref TEXT")
         scols = {r[1] for r in await (await self._conn.execute("PRAGMA table_info(santa_members)")).fetchall()}
         if scols and "w_kind" not in scols:   # Santadan istak (o'yinchoq yoki quti + izoh)
             await self._conn.execute("ALTER TABLE santa_members ADD COLUMN w_kind TEXT")
@@ -1651,6 +1655,13 @@ class Database:
 
     async def sack_received(self, user_id: int) -> aiosqlite.Row | None:
         return await self._one("SELECT * FROM santa_sack WHERE target_id = ?", user_id)
+
+    async def sack_bot(self, sack_id: int, ref: str) -> None:
+        await self.conn.execute("UPDATE santa_sack SET bot_ref = ? WHERE id = ?", (ref, sack_id))
+        await self.conn.commit()
+
+    async def random_tree_owner(self, exclude: int) -> int | None:
+        return await self._scalar("SELECT owner_id FROM trees WHERE owner_id != ? AND owner_id > 0 ORDER BY RANDOM() LIMIT 1", exclude)
 
     async def sack_set_target(self, sack_id: int, target_id: int) -> None:
         await self.conn.execute("UPDATE santa_sack SET target_id = ? WHERE id = ?", (target_id, sack_id))
