@@ -90,6 +90,8 @@ class AdminApi:
         r.add_get("/api/admin/growth", self.growth)
         r.add_get("/api/admin/orders", self.orders)
         r.add_get("/api/admin/wishes", self.wishes)
+        r.add_get("/api/admin/santa", self.santa)
+        r.add_post("/api/admin/santa/draw", self.santa_draw)
         r.add_get("/api/admin/settings", self.settings)
         r.add_post("/api/admin/settings", self.save_settings)
         r.add_post("/api/admin/channel", self.add_channel)
@@ -347,7 +349,7 @@ class AdminApi:
             for k in ("uzs", "stars", "packs", "review"):
                 st[k] = 0
         st["langs"] = await self.db.lang_counts()
-        return ok(stats=st, boss=boss, expense=await self.db.expense_total() if boss else 0, openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
+        return ok(stats=st, boss=boss, santa=await self.db._scalar("SELECT COUNT(*) FROM santa_groups"), expense=await self.db.expense_total() if boss else 0, openAt=self.svc.open_at.isoformat(), opened=self.svc.opened(),
                   now=datetime.now(timezone.utc).isoformat(), accepting=self.svc.accepting,
                   card=self.web.can_pay(), top=top, bot=self.svc.bot_username,
                   online=self.svc.online_now())
@@ -385,6 +387,60 @@ class AdminApi:
             "anon": not w["author_name"], "tree": w["tree_title"], "created": w["created_at"],
             "audio": bool(w["audio"]), "photo": bool(w["photo"]),
         } for w in rows])
+
+    # ------------------------------------------------------------ Secret Santa
+    async def santa(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        from archa import santa as sm
+        q = request.query.get("q", "").strip()[:60]
+        groups, members = await self.db.santa_admin(q)
+        by_g: dict[int, list] = {}
+        names = {}
+        for m in members:
+            by_g.setdefault(m["group_id"], []).append(m)
+            names[(m["group_id"], m["user_id"])] = m["name"] or m["full_name"] or str(m["user_id"])
+        out = []
+        for g in groups:
+            ms = by_g.get(g["id"], [])
+            out.append({
+                "id": g["id"], "code": g["code"], "title": g["title"], "created": g["created_at"],
+                "drawn": g["drawn_at"], "revealed": bool(g["revealed"]), "n": g["n"], "sent": g["sent_n"],
+                "owner": names.get((g["id"], g["owner_id"]), str(g["owner_id"])),
+                "members": [{
+                    "id": m["user_id"], "name": names[(g["id"], m["user_id"])], "user": m["username"],
+                    "owner": m["user_id"] == g["owner_id"],
+                    "target": names.get((g["id"], m["target_id"])) if m["target_id"] else None,
+                    "sent": m["sent"], "gift": m["gift_title"], "bot": bool(m["sent"] and m["sent"].startswith("bot:")),
+                    "wish": sm.wish_view(m), "found": bool(m["g_found"]),
+                } for m in ms],
+            })
+        sack = [{
+            "id": e["id"], "name": e["name"] or e["full_name"] or str(e["user_id"]), "user": e["username"],
+            "gift": sm.gift_title(json.loads(e["gift"])), "raw": json.loads(e["gift"]),
+            "amount": e["amount"], "order": e["order_id"], "created": e["created_at"],
+            "target": (e["target_name"] or str(e["target_id"])) if e["target_id"] else None, "targetUser": e["target_user"],
+            "delivered": e["delivered_at"], "bot": bool(e["bot_ref"]),
+        } for e in await self.db.sack_admin()]
+        tz = self.svc.config.tz
+        return ok(stats=await self.db.santa_stats(), groups=out, sack=sack, q=q,
+                  drawAt=sm.draw_at(self.svc).astimezone(tz).strftime("%d.%m %H:%M"),
+                  lastCall=sm.last_call(self.svc).astimezone(tz).strftime("%d.%m %H:%M"),
+                  deadline=sm.deadline(self.svc).astimezone(tz).strftime("%d.%m %H:%M"),
+                  worldDone=await self.db.get_setting("santa_world_done") == "1")
+
+    async def santa_draw(self, request: web.Request) -> web.Response:
+        """Admin davrada taqdirni o'zi aylantiradi (3+ a'zo, hali tanlanmagan)."""
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        from archa import santa as sm
+        body = await request.json()
+        g = await self.db.santa_group(str(body.get("code", "")).strip().lower())
+        if not g or g["drawn_at"]:
+            return fail("Davra topilmadi yoki taqdir allaqachon tanlangan.")
+        if not await sm.draw_group(self.svc, g):
+            return fail("Kamida 3 kishi kerak.")
+        return ok()
 
     # ------------------------------------------------------------ sozlamalar
     async def settings(self, request: web.Request) -> web.Response:

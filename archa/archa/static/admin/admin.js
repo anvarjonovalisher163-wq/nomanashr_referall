@@ -50,7 +50,8 @@
     speaker: svg('<path d="M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6"></path>'),
     coins: svg('<ellipse cx="9" cy="7" rx="6" ry="3"></ellipse><path d="M3 7v4c0 1.7 2.7 3 6 3s6-1.3 6-3V7M3 11v4c0 1.7 2.7 3 6 3 1 0 2-.1 2.8-.4M15 13.5c0-1.4 2.7-2.5 6-2.5M15 13.5V17c0 1.4 2.7 2.5 6 2.5"></path>', 20),
     copy: svg('<rect x="9" y="9" width="12" height="12" rx="3"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path>'),
-    search: svg('<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>')
+    search: svg('<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>'),
+    santa: svg('<path d="M5.5 10.5C5.5 6.4 8.4 3.5 12 3.5c2.6 0 4.6 1.4 5.7 3.6"/><circle cx="19" cy="8.6" r="1.4"/><rect x="4.5" y="10.5" width="15" height="3" rx="1.5"/><path d="M5.8 13.5v1.7c0 1.6.6 3 1.6 3.9.6 1.2 1.6 1.9 2.6 1.9.6.5 1.3.7 2 .7s1.4-.2 2-.7c1 0 2-.7 2.6-1.9 1-.9 1.6-2.3 1.6-3.9v-1.7"/>', 20)
   };
 
   // ------------------------------------------------------------- yordamchi
@@ -128,6 +129,7 @@
       case 'send': html = screenSend(); break;
       case 'settings': html = screenSettings(); break;
       case 'wishes': html = screenWishes(); break;
+      case 'santa': html = screenSanta(); break;
       case 'texts': html = screenTexts(); break;
       case 'text': html = screenText(); break;
       case 'admins': html = screenAdmins(); break;
@@ -146,7 +148,7 @@
     loadReceipts();
     loadWishMedia();
     if (tg && tg.BackButton) {
-      if (['wishes', 'texts', 'text', 'admins', 'users', 'gifts', 'finance', 'growth'].indexOf(S.screen) >= 0 || (S.screen === 'posts' && !S.poster)) tg.BackButton.show(); else tg.BackButton.hide();
+      if (['wishes', 'santa', 'texts', 'text', 'admins', 'users', 'gifts', 'finance', 'growth'].indexOf(S.screen) >= 0 || (S.screen === 'posts' && !S.poster)) tg.BackButton.show(); else tg.BackButton.hide();
     }
   }
   function loading() { return '<div class="loader" style="min-height:50vh"><span></span></div>'; }
@@ -257,6 +259,7 @@
       '<div class="card white list">' +
       (st.review ? action('yellow', I.receipt, 'Cheklarni tekshirish', 'To\'lov cheklari tasdiq kutmoqda', 'data-a="tab" data-to="orders"', num(st.review)) : '') +
       (o.boss ? action('pink', I.receipt, 'Savdo', 'Kim qayerda to\'xtayapti, chegirma va taymer', 'data-a="go-sales"') : '') +
+      action('mint', I.santa, 'Secret Santa', 'Davralar, kim kimga sovg\'a qiladi, Santa qopi', 'data-a="go-santa"', o.santa ? num(o.santa) : '') +
       action('yellow', I.ball, "O'yinchoqlar", 'Har birining funksiyasi va animatsiyasi', 'data-a="go-balls"') +
       action('peach', I.gift, 'Premium sovg\'a', 'Bloggerlarga o\'yinchoq berish — ular video qiladi', 'data-a="go-gifts"') +
       '</div>' +
@@ -331,6 +334,75 @@
       '<div class="small muted" style="line-height:1.4">Archa egalari tilaklarni 1-yanvargacha ko\'rmaydi, siz esa shikoyat bo\'lsa shu yerda tekshirib yashira olasiz.</div>' +
       '<div class="answer-box"><input id="wish-q" inputmode="numeric" placeholder="Tilak raqami (masalan 125)" value="' + esc(A.wishQuery) + '">' +
       '<button class="send" data-a="wish-find" aria-label="Qidirish">' + I.search + '</button></div>' + list + '</div>';
+  }
+
+  // =================================================== SECRET SANTA
+  function santaWish(w) {
+    if (!w) return '';
+    var t = w.type === 'any' ? "Farqi yo'q" : w.title;
+    return '⭐ ' + esc(t) + (w.note ? ' — «' + esc(w.note) + '»' : '');
+  }
+  function santaGroupCard(g) {
+    var open = A.santaOpen === g.id;
+    var chip = g.revealed ? '<span class="chip mint">Ochildi</span>'
+      : g.drawn ? '<span class="chip yellow">Taqdir tanlangan · ' + g.sent + '/' + g.n + ' sovg\'a</span>'
+      : g.n >= 3 ? '<span class="chip peach">Tayyor · aylantirilmagan</span>' : '<span class="chip bg">Yig\'ilmoqda</span>';
+    var body = '';
+    if (open) {
+      body = '<div class="list" style="margin-top:4px">' + g.members.map(function (m) {
+        var right = m.sent ? (m.bot ? '<span class="chip pink">🤖 bot qo\'ydi</span>' : '<span class="chip mint">🎁 ' + esc(m.gift || 'qo\'ydi') + '</span>')
+          : (g.drawn ? '<span class="chip bg">kutilmoqda</span>' : '');
+        return '<div class="lrow" style="padding:8px 0;align-items:flex-start;gap:10px"><span class="grow" style="min-width:0">' +
+          '<span style="display:block;font-weight:600">' + esc(m.name) + (m.owner ? ' 👑' : '') + (m.user ? ' <span class="muted" style="font-weight:500">@' + esc(m.user) + '</span>' : '') + '</span>' +
+          (m.target ? '<span class="tiny muted" style="display:block">🎅 → ' + esc(m.target) + (m.found ? ' · o\'z Santasini topdi' : '') + '</span>' : '') +
+          (m.wish ? '<span class="tiny muted" style="display:block">' + santaWish(m.wish) + '</span>' : '') +
+          '</span>' + right + '</div>';
+      }).join('') + '</div>' +
+      (!g.drawn && g.n >= 3 ? '<button class="soft-btn" data-a="santa-draw" data-code="' + esc(g.code) + '">🎲 Taqdirni hozir aylantirish</button>' : '');
+    }
+    return '<div class="card white" style="gap:8px"><button data-a="santa-open" data-id="' + g.id + '" style="all:unset;display:block;cursor:pointer">' +
+      '<div class="between"><span style="font-weight:600;font-size:16px">' + esc(g.title) + '</span><span class="tiny muted">' + g.n + ' kishi</span></div>' +
+      '<div class="tiny muted" style="margin:4px 0 8px">Tashkilotchi: ' + esc(g.owner) + ' · kod ' + esc(g.code) + ' · ' + esc(when(g.created)) + '</div>' +
+      chip + '</button>' + body + '</div>';
+  }
+  function santaSackCard(e) {
+    var st = e.target ? (e.bot ? '<span class="chip pink">🤖 bot juft bo\'ldi</span>' : '<span class="chip mint">uchdi</span>') : '<span class="chip yellow">qopda</span>';
+    return '<div class="card white" style="gap:6px"><div class="between"><span style="font-weight:600">' + esc(e.name) + (e.user ? ' <span class="muted" style="font-weight:500">@' + esc(e.user) + '</span>' : '') + '</span>' + st + '</div>' +
+      '<div class="small">' + esc(e.gift) + ' · ' + som(e.amount) + (e.order ? ' · chek #' + e.order : '') + '</div>' +
+      (e.target ? '<div class="tiny muted">🎅 → ' + esc(e.target) + (e.targetUser ? ' @' + esc(e.targetUser) : '') + '</div>' : '') +
+      ((e.raw.text || e.raw.note) ? '<div class="tiny muted">«' + esc(e.raw.text || e.raw.note) + '»</div>' : '') + '</div>';
+  }
+  function screenSanta() {
+    var D = A.santa;
+    if (!D) return '<div class="screen">' + backRow() + '<h1 class="h-light">Secret Santa</h1>' + loading() + '</div>';
+    var st = D.stats;
+    function stat(color, label, value, sub) {
+      return '<div class="card ' + color + '" style="gap:8px"><div class="small sub" style="font-weight:500">' + label + '</div>' +
+        '<div class="num-light" style="font-size:28px">' + value + '</div><div class="tiny sub">' + sub + '</div></div>';
+    }
+    var grid = '<div class="grid2">' +
+      stat('mint', 'Davralar', num(st.groups), num(st.drawn) + ' tasida taqdir tanlangan' + (st.ready ? ' · ' + num(st.ready) + ' tayyor' : '')) +
+      stat('peach', 'Santalar', num(st.members), num(st.people) + ' xil odam') +
+      stat('lilac', 'Sovg\'a qo\'yildi', num(st.sent) + '/' + num(st.paired), num(st.bot) + ' tasini bot qo\'ydi') +
+      stat('yellow', 'Santa qopi', num(st.sack), num(st.sack_done) + ' uchdi · ' + num(st.sack_bot) + ' bot · ' + som(st.sack_uzs)) +
+      '</div>';
+    var times = '<div class="small muted" style="line-height:1.5">Davralar o\'zi tanlanadi: <b>' + esc(D.drawAt) + '</b>, kech ochilganlari <b>' + esc(D.lastCall) + '</b>. ' +
+      'Sovg\'a qo\'ymaganlarga bot <b>' + esc(D.deadline) + '</b> da tilak osadi. Santa qopi ' + (D.worldDone ? '<b>ochilgan</b>.' : '<b>' + esc(D.drawAt) + '</b> da ochiladi.') + '</div>';
+    var tab = A.santaTab || 'groups';
+    var tabs = '<div class="row"><button class="tab' + (tab === 'groups' ? ' on' : '') + '" data-a="santa-tab" data-t="groups">Davralar · ' + num(st.groups) + '</button>' +
+      '<button class="tab' + (tab === 'sack' ? ' on' : '') + '" data-a="santa-tab" data-t="sack">Santa qopi · ' + num(st.sack) + '</button></div>';
+    var list;
+    if (tab === 'groups') {
+      list = '<div class="answer-box"><input id="santa-q" placeholder="Davra nomi, kodi yoki tashkilotchi" value="' + esc(A.santaQ || '') + '">' +
+        '<button class="send" data-a="santa-find" aria-label="Qidirish">' + I.search + '</button></div>' +
+        (D.groups.length ? D.groups.map(santaGroupCard).join('') : '<div class="small muted">' + (D.q ? 'Davra topilmadi.' : 'Hali hech kim davra ochmagan.') + '</div>');
+    } else {
+      list = D.sack.length ? D.sack.map(santaSackCard).join('') : '<div class="small muted">Qopga hali hech kim sovg\'a solmagan.</div>';
+    }
+    return '<div class="screen">' + backRow() + '<h1 class="h-light">Secret Santa</h1>' + grid + times + tabs + list + '</div>';
+  }
+  function loadSanta() {
+    api('/api/admin/santa' + (A.santaQ ? '?q=' + encodeURIComponent(A.santaQ) : '')).then(function (r) { if (r.ok) { A.santa = r; rerender(); } else toast(r.message); });
   }
 
   // =================================================== E'LON
@@ -1652,6 +1724,7 @@
     if (screen === 'send') { loadAudiences(); loadCountdown(); pollJob(); }
     if (screen === 'settings') { loadSettings(); }
     if (screen === 'wishes') { A.wishes = null; loadWishes(); }
+    if (screen === 'santa') { A.santa = null; A.santaOpen = 0; loadSanta(); }
     if (screen === 'admins') { loadAdmins(); }
     if (screen === 'users') { A.users = null; A.userQ = ''; A.userRef = 0; A.userSrc = A.nextUserSrc || 0; A.nextUserSrc = 0; A.userTab = A.nextUserTab || 'new'; A.nextUserTab = ''; loadUsers(); }
     if ((screen === 'texts' || screen === 'balls' || screen === 'sales') && !A.set) { loadSettings(); }
@@ -1750,6 +1823,7 @@
   });
   app.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.dataset.g === 'user') { e.preventDefault(); giftFind(); return; }
+    if (e.key === 'Enter' && e.target.id === 'santa-q') { e.preventDefault(); A.santaQ = e.target.value; A.santa = null; rerender(); loadSanta(); return; }
     if (e.key === 'Enter' && e.target.id === 'wish-q') { e.preventDefault(); A.wishes = null; rerender(); loadWishes(); }
   });
   app.addEventListener('focusin', function (e) { if (/INPUT|TEXTAREA/.test(e.target.tagName)) document.body.classList.add('typing'); });
@@ -1767,6 +1841,16 @@
       case 'tab': stopPreview(); open(el.dataset.to); break;
       case 'back': back(); break;
       case 'go-wishes': open('wishes'); break;
+      case 'go-santa': A.santaQ = ''; A.santaTab = 'groups'; open('santa'); break;
+      case 'santa-tab': A.santaTab = el.dataset.t; rerender(); break;
+      case 'santa-open': A.santaOpen = A.santaOpen === +el.dataset.id ? 0 : +el.dataset.id; rerender(); break;
+      case 'santa-find': A.santaQ = (app.querySelector('#santa-q') || {}).value || ''; A.santa = null; rerender(); loadSanta(); break;
+      case 'santa-draw':
+        confirmBox('Shu davrada taqdirni hozir aylantiraymi? Hammaga bot xabar yuboradi.').then(function (yes) {
+          if (!yes) return;
+          api('/api/admin/santa/draw', { code: el.dataset.code }).then(function (r) { if (!r.ok) { toast(r.message); return; } haptic('success'); toast('Taqdir tanlandi'); loadSanta(); });
+        });
+        break;
       case 'go-texts': open('texts'); break;
       case 'go-admins': open('admins'); break;
       case 'go-users': open('users'); break;

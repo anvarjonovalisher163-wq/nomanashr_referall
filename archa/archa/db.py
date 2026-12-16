@@ -1644,6 +1644,45 @@ class Database:
         await self.conn.commit()
         return cur.rowcount > 0
 
+    async def santa_admin(self, q: str = "", limit: int = 300) -> tuple[list[aiosqlite.Row], list[aiosqlite.Row]]:
+        """Admin: davralar (yangisi oldin) va ularning a'zolari (ism, username bilan)."""
+        where, args = "", []
+        if q:
+            where = "WHERE g.code = ? OR g.title LIKE ? OR g.owner_id IN (SELECT user_id FROM users WHERE username = ? OR full_name LIKE ?)"
+            args = [q.lower(), f"%{q}%", q.lstrip("@"), f"%{q}%"]
+        groups = await self._all(
+            "SELECT g.*, (SELECT COUNT(*) FROM santa_members x WHERE x.group_id = g.id) AS n, "
+            "(SELECT COUNT(*) FROM santa_members x WHERE x.group_id = g.id AND x.sent IS NOT NULL) AS sent_n "
+            f"FROM santa_groups g {where} ORDER BY g.id DESC LIMIT ?", *args, limit)
+        ids = [g["id"] for g in groups]
+        members = await self._all(
+            "SELECT m.*, u.username, u.full_name FROM santa_members m LEFT JOIN users u ON u.user_id = m.user_id "
+            f"WHERE m.group_id IN ({','.join('?' * len(ids))}) ORDER BY m.joined_at, m.user_id", *ids) if ids else []
+        return groups, members
+
+    async def santa_stats(self) -> dict:
+        one = await self._one(
+            "SELECT (SELECT COUNT(*) FROM santa_groups) AS groups, "
+            "(SELECT COUNT(*) FROM santa_groups WHERE drawn_at IS NOT NULL) AS drawn, "
+            "(SELECT COUNT(*) FROM santa_groups WHERE drawn_at IS NULL AND "
+            " (SELECT COUNT(*) FROM santa_members x WHERE x.group_id = santa_groups.id) >= 3) AS ready, "
+            "(SELECT COUNT(*) FROM santa_members) AS members, "
+            "(SELECT COUNT(DISTINCT user_id) FROM santa_members) AS people, "
+            "(SELECT COUNT(*) FROM santa_members WHERE sent IS NOT NULL) AS sent, "
+            "(SELECT COUNT(*) FROM santa_members WHERE sent LIKE 'bot:%') AS bot, "
+            "(SELECT COUNT(*) FROM santa_members WHERE target_id IS NOT NULL) AS paired, "
+            "(SELECT COUNT(*) FROM santa_sack) AS sack, "
+            "(SELECT COUNT(*) FROM santa_sack WHERE delivered_at IS NOT NULL) AS sack_done, "
+            "(SELECT COUNT(*) FROM santa_sack WHERE bot_ref IS NOT NULL) AS sack_bot, "
+            "(SELECT COALESCE(SUM(amount), 0) FROM santa_sack) AS sack_uzs")
+        return dict(one) if one else {}
+
+    async def sack_admin(self) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT s.*, u.username, u.full_name, t.full_name AS target_name, t.username AS target_user "
+            "FROM santa_sack s LEFT JOIN users u ON u.user_id = s.user_id LEFT JOIN users t ON t.user_id = s.target_id "
+            "ORDER BY s.id DESC LIMIT 500")
+
     async def sack_entry(self, user_id: int) -> aiosqlite.Row | None:
         return await self._one("SELECT * FROM santa_sack WHERE user_id = ?", user_id)
 
