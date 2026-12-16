@@ -527,6 +527,7 @@
       groupCode = '';
       toast("Jamoaviy tilak topilmadi — muallif uni o'chirgan bo'lishi mumkin");
     }
+    if (santaCode && S.myTree !== undefined) { const c = santaCode; santaCode = null; return santaGroup(c); }
     if (S.view) return friendScreen();
     if (target && String(S.me.id) !== target) toast("Bu archa topilmadi — o'zingiznikini oching");
     if (!S.myTree) return createScreen();
@@ -541,7 +542,7 @@
     const k = openWant;
     openWant = '';
     if (k) openDone = true;
-    const act = { gift: startGift, letter: letterSheet, ref: refSheet, regions: regionsSheet, quiz: () => (S.myTree.quiz ? quizOwnerScreen() : quizThemes()) };
+    const act = { gift: startGift, letter: letterSheet, ref: refSheet, regions: regionsSheet, quiz: () => (S.myTree.quiz ? quizOwnerScreen() : quizThemes()), santa: santaHub };
     if (act[k]) setTimeout(() => act[k](), 350);
   }
 
@@ -983,6 +984,7 @@
   function moreScreen() {
     const t = S.myTree, opened = S.opened, L = S.me.letter;
     const items = [
+      ['santa', 'gift', '🎅 Secret Santa', opened ? 'Niqob tushdi — kim kimning Santasi edi?' : "Taqdir tanlagan odamga yashirin sovg'a"],
       ...(S.me.channel ? [['channel', 'mega', 'Kanalimiz', '@' + S.me.channel + ' · yangiliklar']] : []),
       ...(opened ? [] : [['news', 'spark', 'Yangiliklar', "Ilovadagi so'nggi o'zgarishlar"]]),
       ['letter', 'envelope', "O'zimga maktub", L ? (L.sent ? 'Xat yetib bordi ✉️' : 'Muhrlangan · ' + daysLeft(L.at) + ' kun qoldi') : "Kelasi yilgi o'zingizga xat · bepul"],
@@ -997,7 +999,7 @@
       ...(S.me.admin ? [['admin', 'gear', 'Admin panel', 'Cheklar, statistika, sozlamalar']] : []),
       ...(S.me.poster ? [['admin', 'mega', 'Kanal postlari', 'Postlarni tahrirlash va kanalga joylash']] : []),
     ];
-    const tag = (k) => ((k === 'news' && newsUnseen()) || isNew(k) ? '<span class="new-tag">YANGI</span>' : '');
+    const tag = (k) => ((k === 'news' && newsUnseen()) || (k === 'santa' && !localStorage.getItem('archa-santa-seen')) || isNew(k) ? '<span class="new-tag">YANGI</span>' : '');
     const el = tabScreen('more', `<div class="eyebrow">Sozlamalar va boshqalar</div>
       <h1 class="h1">Yana</h1>
       <div class="menu more-list">${items.map(([k, ic, title, sub]) => rowHtml(k, ic, title, sub, tag(k))).join('')}</div>`);
@@ -1011,6 +1013,7 @@
       name: () => renameSheet(moreScreen),
       reset: resetSheet,
       cards: () => cardCreateSheet(),
+      santa: santaHub,
     };
     el.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => act[b.dataset.m]()));
   }
@@ -4200,6 +4203,418 @@
       requestAnimationFrame(frame);
     };
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) frame();
+  }
+
+  // ------------------------------------------------------------------ Secret Santa
+  // Davra: guruh ochiladi → do'stlar qo'shiladi → taqdir tanlaydi → qorni artib, kimning Santasi ekanini bilasiz →
+  // premium o'yinchoq yoki quti archasiga «🎅 Secret Santa» nomi bilan tushadi → 1-yanvarda niqob tushadi.
+  // Notanish Santa: sovg'a oldindan qopga solinadi, tarqatish kuni notanish odamga uchadi.
+  const SS_WREATH = IMG + 'frames/f01.webp';
+  const SS_COLORS = ['#e9c98a', '#9fd3b4', '#f2a7a0', '#b9c6f0', '#f3d9a2', '#c9b0ec', '#a9dce6', '#f0b98a'];
+  const ssColor = (id) => SS_COLORS[Math.abs(Number(id) || 0) % SS_COLORS.length];
+  const ssInitial = (name) => esc((String(name || '?').trim()[0] || '?').toUpperCase());
+  function santaParam() {
+    const q = qs.get('s');
+    if (q && /^[0-9a-f]{10}$/.test(q)) return q;
+    const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    return sp && /^s[0-9a-f]{10}$/.test(sp) ? sp.slice(1) : null;
+  }
+  let santaCode = santaParam();
+  const ssWreath = (inner, cls = '', style = '') => `<div class="ss-wr ${cls}" style="${style}"><div class="in">${inner}</div><img src="${SS_WREATH}" alt=""></div>`;
+  const ssFace = (name, id, gold) => `<div class="ss-face${gold ? ' gold' : ''}" style="${gold ? '' : `--c:${ssColor(id)}`}"><b>${ssInitial(name)}</b><span>${esc(name || '')}</span></div>`;
+  const ssAv = (m, extra = '') => `<span class="ss-av" style="background:${ssColor(m.id)}${extra}">${ssInitial(m.name)}</span>`;
+
+  function ssShell(html, back, onBack) {
+    const el = setMain(`<div class="screen tabscreen ss-screen">${html}
+      <nav class="tabbar back-bar fixed"><button class="tb" data-ssback><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><em>${esc(back)}</em></button></nav></div>`);
+    document.body.classList.add('tabs-on');
+    el.querySelector('[data-ssback]').onclick = () => { haptic(); onBack(); };
+    window.scrollTo(0, 0);
+    return el;
+  }
+  const ssBackHome = () => (S.myTree ? moreScreen() : goMine());
+
+  async function santaHub() {
+    haptic();
+    localStorage.setItem('archa-santa-seen', '1');
+    const r = await api('GET', '/api/santa');
+    if (!r.ok) return toast(r.message || 'Xatolik');
+    const groups = r.groups.map((g) => {
+      const sub = r.opened && g.drawn ? 'Niqob tushdi — kim kimning Santasi edi?'
+        : !g.drawn ? `${g.n} Santa · ${r.drawDay} taqdir tanlaydi`
+        : g.sent ? `Siz ${esc(g.target || '')}ning Santasisiz · sovg'a qo'yildi ✓` : `Siz ${esc(g.target || '')}ning Santasisiz · sovg'a kutilmoqda`;
+      return `<button class="menu-item" data-g="${g.code}"><span class="mi ss-mi">🎄</span><span class="mt"><b>${esc(g.title)}</b><small>${sub}</small></span>${icon('chev')}</button>`;
+    }).join('');
+    const w = r.world;
+    const wsub = w.sentTo ? `Sovg'angiz ${esc(w.sentTo.title)} archasiga uchdi` : w.mine ? `Sovg'angiz qopda · ${r.drawDay} kechasi ochiladi`
+      : w.done ? 'Bu yilgi qop ochildi' : `Butun O'zbekiston · ${w.count} Santa yozildi`;
+    const el = ssShell(`<div class="eyebrow center">Yangi yil o'yini</div><h1 class="h1 center">Secret Santa</h1>
+      ${ssWreath('<span class="ss-q">?</span>', 'hero')}
+      <p class="ss-lead center">Kimga sovg'a berishingizni <b>taqdir tanlaydi</b>. Siz uning Santasisiz — u esa 1-yanvargacha kimligingizni bilmaydi.</p>
+      ${r.hasTree ? '' : '<div class="nudge" style="margin:10px 0">🎄 Avval archangizni yarating — Santangizning sovg\'asi unga tushadi.</div>'}
+      <div class="menu more-list">
+        ${r.opened ? '' : `<button class="menu-item" data-new><span class="mi ss-mi">👨‍👩‍👧</span><span class="mt"><b>Do'stlar bilan</b><small>Davra oching: do'stlar, ofis, sinf</small></span>${icon('chev')}</button>`}
+        <button class="menu-item" data-world><span class="mi ss-mi">🌍</span><span class="mt"><b>Notanish bilan</b><small>${wsub}</small></span>${icon('chev')}</button>
+      </div>
+      ${groups ? `<div class="ss-h">Mening davralarim</div><div class="menu more-list">${groups}</div>` : ''}`, 'Yana', ssBackHome);
+    const nb = el.querySelector('[data-new]');
+    if (nb) nb.onclick = () => (r.hasTree ? santaCreateSheet() : goMine());
+    el.querySelector('[data-world]').onclick = () => santaWorld(r);
+    el.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => santaGroup(b.dataset.g)));
+  }
+
+  function santaCreateSheet() {
+    haptic();
+    const bg = sheet(`<div class="eyebrow">Secret Santa</div><h2 class="h2" style="margin:4px 0 6px">Davraga nom bering</h2>
+      <p class="muted" style="margin:0 0 12px">Masalan: «Ofis», «Sinfdoshlar», «Oila». Keyin havolani do'stlaringizga yuborasiz.</p>
+      <input class="dark-input" data-title maxlength="30" placeholder="Davra nomi">
+      <div class="err" data-err></div>
+      <button class="btn gold" style="margin-top:12px" data-go>🎅 Davra ochish</button>`);
+    const inp = bg.querySelector('[data-title]');
+    setTimeout(() => inp.focus(), 250);
+    bg.querySelector('[data-go]').onclick = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const r = await api('POST', '/api/santa/group', { title: inp.value });
+      btn.disabled = false;
+      if (!r.ok) { bg.querySelector('[data-err]').textContent = r.message; notify('error'); return; }
+      bg.remove();
+      notify('success');
+      santaGroup(r.code, true);
+    };
+  }
+
+  async function santaGroup(code, fresh) {
+    const r = await api('GET', '/api/santa/g/' + code);
+    if (!r.ok) { toast(r.message || 'Davra topilmadi'); return santaHub(); }
+    const g = r.group;
+    if (!g.joined) return santaInvite(g);
+    if (!g.drawn) return santaCircle(g, fresh);
+    if (g.target && !g.opened && !localStorage.getItem('archa-ss-scr-' + code)) return santaScratch(g, r.toys);
+    return santaPanel(g, r.toys);
+  }
+
+  function ssRing(g, center) {
+    const n = g.members.length, R = n > 10 ? 132 : 126;
+    const shown = g.members.slice(0, 16);
+    const avs = shown.map((m, i) => {
+      const a = -Math.PI / 2 + i / shown.length * Math.PI * 2;
+      return `<span class="ss-av ring" style="background:${ssColor(m.id)};left:calc(50% + ${(Math.cos(a) * R).toFixed(1)}px - 20px);top:calc(50% + ${(Math.sin(a) * R).toFixed(1)}px - 20px)">${ssInitial(m.name)}</span>`;
+    }).join('');
+    return `<div class="ss-ring">${avs}${ssWreath(center, 'small')}</div>`;
+  }
+
+  function santaInvite(g) {
+    const el = ssShell(`<div class="eyebrow center">Secret Santa davrasi</div><h1 class="h1 center">${esc(g.title)}</h1>
+      ${ssRing(g, `<span class="ss-q sm">${g.members.length}</span>`)}
+      <p class="ss-lead center">Sizni <b>${esc(g.members[0] ? g.members[0].name : '')}</b> davraga chaqirdi. Qo'shiling — taqdir sizga kimni tanlashini bilib oling.</p>
+      ${g.drawn ? '<div class="nudge">Bu davrada taqdir allaqachon tanlagan — yangi odam qo\'shilmaydi.</div>' : ''}
+      <div class="ss-foot">${g.drawn ? '' : '<button class="btn gold" data-join>🎅 Davraga qo\'shilish</button>'}
+      <div class="ss-small">${g.members.length} Santa · ${esc(g.drawDay)} taqdir tanlaydi</div></div>`, S.myTree ? 'Secret Santa' : "O'z archamni yaratish", () => (S.myTree ? santaHub() : goMine()));
+    const jb = el.querySelector('[data-join]');
+    if (jb) jb.onclick = async () => {
+      haptic();
+      jb.disabled = true;
+      const r = await api('POST', '/api/santa/join', { code: g.code });
+      jb.disabled = false;
+      if (!r.ok) {
+        notify('error');
+        toast(r.message);
+        if (r.code === 'tree') setTimeout(goMine, 900);
+        return;
+      }
+      notify('success');
+      toast("Siz davradasiz! Taqdir tanlaganda bot xabar beradi 🎅");
+      santaCircle(r.group);
+    };
+  }
+
+  function santaCircle(g, fresh) {
+    const few = g.members.length < g.min;
+    const el = ssShell(`<div class="eyebrow">Secret Santa · davra</div><h1 class="h1">${esc(g.title)}</h1>
+      ${ssRing(g, `<span class="ss-q sm">${g.members.length}</span>`)}
+      <p class="ss-lead center"><b>${g.members.length} Santa</b> davra qurdi. Taqdir <b>${esc(g.drawDay)}</b>${g.isOwner ? ' yoki siz «Taqdirni aylantirish»ni bosganingizda' : ''} tanlaydi.</p>
+      <div class="menu more-list ss-list">${g.members.map((m) => `<div class="menu-item">${ssAv(m)}<span class="mt"><b>${esc(m.name)}</b>${m.me ? '<small>Siz</small>' : ''}</span></div>`).join('')}</div>
+      <div class="ss-foot">
+        <button class="btn ${g.isOwner && !few ? 'ghost' : 'gold'}" data-share>🔗 Do'stlarni davraga chaqirish</button>
+        ${g.isOwner ? `<button class="btn ${few ? 'ghost' : 'gold'}" data-draw ${few ? 'disabled' : ''}>🎲 Taqdirni aylantirish</button>` : ''}
+        <div class="ss-small">${few ? `Kamida ${g.min} kishi kerak · ` : ''}Hech kimga o'zi tushmaydi · tanlangach davra yopiladi</div>
+        <button class="ss-link" data-leave>${g.isOwner ? "Davrani o'chirish" : 'Davradan chiqish'}</button>
+      </div>`, 'Secret Santa', santaHub);
+    const share = () => shareLink(g.link, `🎅 «${g.title}» Secret Santa davrasiga qo'shiling! Taqdir har kimga bitta odamni tanlaydi — kimning Santasi bo'lishingizni bilib oling 🎁`);
+    el.querySelector('[data-share]').onclick = () => { haptic(); share(); };
+    if (fresh) setTimeout(share, 500);
+    const db = el.querySelector('[data-draw]');
+    if (db) db.onclick = () => santaDrawConfirm(g);
+    el.querySelector('[data-leave]').onclick = () => {
+      const bg = sheet(`<h2 class="h2" style="margin:0 0 8px">${g.isOwner ? "Davrani o'chirasizmi?" : 'Davradan chiqasizmi?'}</h2>
+        <p class="muted" style="margin:0 0 14px">${g.isOwner ? "Davra butunlay o'chadi, a'zolar ham chiqib ketadi." : "Keyin havola orqali qayta qo'shilishingiz mumkin."}</p>
+        <button class="btn danger" data-yes>${g.isOwner ? "O'chirish" : 'Chiqish'}</button>`);
+      bg.querySelector('[data-yes]').onclick = async () => {
+        const r = await api('POST', '/api/santa/leave', { code: g.code });
+        bg.remove();
+        if (!r.ok) return toast(r.message);
+        santaHub();
+      };
+    };
+  }
+
+  function santaDrawConfirm(g) {
+    haptic('medium');
+    const bg = sheet(`<div class="eyebrow center">${esc(g.title)}</div><h2 class="h2 center" style="margin:4px 0 6px">Taqdirni aylantiramizmi?</h2>
+      <p class="muted center" style="margin:0 0 14px">${g.members.length} kishiga bittadan odam tanlanadi. Shundan keyin davraga yangi odam qo'shilmaydi.</p>
+      <button class="btn gold" data-yes>🎲 Aylantirish</button>`);
+    bg.querySelector('[data-yes]').onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      const r = await api('POST', '/api/santa/draw', { code: g.code });
+      bg.remove();
+      if (!r.ok) { notify('error'); return toast(r.message); }
+      notify('success');
+      santaGroup(g.code);
+    };
+  }
+
+  // Qorni artish: gulchambar ichi qirov bilan qoplangan, barmoq bilan artiladi — ostidan ism chiqadi
+  function santaScratch(g, toys) {
+    const t = g.target;
+    const el = ssShell(`<div class="eyebrow center">${esc(g.title)} · taqdir tanladi</div><h1 class="h1 center">Siz kimning Santasisiz?</h1>
+      <div class="ss-scr-wrap">${ssWreath(`${ssFace(t.name, t.id)}<canvas class="ss-frost"></canvas>`, 'big')}<span class="ss-finger">☝️</span></div>
+      <p class="ss-lead center">Gulchambar ichidagi <b>qorni barmog'ingiz bilan arting</b> — ism ostida yashiringan.</p>
+      <div class="ss-foot"><div class="ss-small">Bu sir faqat sizda. Hech kimga aytmang 🤫</div>
+      <button class="ss-link" data-skip>Artmasdan ochish</button></div>`, g.title, santaHub);
+    const cv = el.querySelector('.ss-frost'), box = cv.parentElement;
+    const size = box.offsetWidth || 150, dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = cv.height = Math.round(size * dpr);
+    const c = cv.getContext('2d');
+    c.scale(dpr, dpr);
+    const gr = c.createRadialGradient(size * .35, size * .3, 4, size / 2, size / 2, size * .7);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(.55, '#e4eef4'); gr.addColorStop(1, '#bcd3e2');
+    c.fillStyle = gr; c.fillRect(0, 0, size, size);
+    for (let i = 0; i < 160; i++) {   // qor uchqunlari va qirov naqshi
+      c.fillStyle = `rgba(255,255,255,${0.4 + Math.random() * 0.6})`;
+      c.beginPath(); c.arc(Math.random() * size, Math.random() * size, Math.random() * 1.8 + 0.3, 0, 6.283); c.fill();
+    }
+    c.strokeStyle = 'rgba(150,180,200,.35)'; c.lineWidth = 1;
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * 6.283; c.beginPath(); c.moveTo(size / 2, size / 2); c.lineTo(size / 2 + Math.cos(a) * size * .45, size / 2 + Math.sin(a) * size * .45); c.stroke();
+    }
+    c.globalCompositeOperation = 'destination-out';
+    let done = false, moves = 0;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      localStorage.setItem('archa-ss-scr-' + g.code, '1');
+      cv.classList.add('gone');
+      el.querySelector('.ss-finger').remove();
+      notify('success');
+      setTimeout(() => santaRevealSheet(g, toys), 650);
+    };
+    const cleared = () => {
+      const d = c.getImageData(0, 0, cv.width, cv.height).data;
+      let n = 0, all = 0;
+      for (let i = 3; i < d.length; i += 64) { all++; if (d[i] < 40) n++; }
+      return n / all;
+    };
+    const rub = (e) => {
+      if (done) return;
+      e.preventDefault();
+      const rc = cv.getBoundingClientRect();
+      const p = e.touches ? e.touches[0] : e;
+      const x = (p.clientX - rc.left) * size / rc.width, y = (p.clientY - rc.top) * size / rc.height;
+      c.beginPath(); c.arc(x, y, size * 0.11, 0, 6.283); c.fill();
+      el.querySelector('.ss-finger') && (el.querySelector('.ss-finger').style.opacity = '0');
+      if (++moves % 6 === 0) { haptic(); if (cleared() > 0.55) finish(); }
+    };
+    let down = false;
+    cv.addEventListener('pointerdown', (e) => { down = true; cv.setPointerCapture && cv.setPointerCapture(e.pointerId); rub(e); });
+    cv.addEventListener('pointermove', (e) => { if (down) rub(e); });
+    cv.addEventListener('pointerup', () => { down = false; });
+    cv.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    el.querySelector('[data-skip]').onclick = finish;
+  }
+
+  function santaRevealSheet(g, toys) {
+    const t = g.target;
+    const bg = sheet(`${ssWreath(ssFace(t.name, t.id), 'mid')}
+      <h2 class="h2 center" style="margin:6px 0 4px">Siz ${esc(t.name)}ning Santasisiz!</h2>
+      <p class="muted center" style="margin:0 0 14px">${t.want ? `U xohlagan o'yinchoq: <b style="color:var(--gold)">${esc(t.wantTitle)}</b> ✨ · ` : ''}${esc(t.name)} buni bilmaydi 🤫</p>
+      <button class="btn gold" data-gift>🎁 Sovg'a tanlash</button><div style="height:10px"></div>
+      <button class="btn ghost" data-ok>Davraga qaytish</button>`);
+    bg.querySelector('[data-gift]').onclick = () => { bg.remove(); santaGift(g, toys); };
+    bg.querySelector('[data-ok]').onclick = () => { bg.remove(); santaPanel(g, toys); };
+    bg.addEventListener('click', (e) => { if (e.target === bg) santaPanel(g, toys); });
+  }
+
+  function santaPanel(g, toys) {
+    const t = g.target, me = g.me, opened = g.opened;
+    const sentLine = g.sent ? (g.sent.bot ? "⏰ Ulgurmadingiz — bot o'rningizga tilak osdi" : `🎁 ${esc(g.sent.title)} — qo'yildi ✓`) : '';
+    let top = '';
+    if (opened && me && me.santa) {
+      top = `${ssWreath(ssFace(me.santa.name, me.santa.id, true), 'mid')}
+        <div class="eyebrow center" style="margin-top:6px">1-yanvar · niqob tushdi</div>
+        <h2 class="h2 center" style="margin:4px 0 6px">Santangiz — ${esc(me.santa.name)}!</h2>
+        ${me.santa.gift ? `<div class="ss-gift"><span class="ss-gift-ic">🎁</span><div><b>${esc(me.santa.gift)}</b><span>Archangizda ochib ko'ring</span></div></div>` : ''}
+        ${me.found ? '<p class="ss-small" style="margin-top:8px">🕵️ Siz uni topgan edingiz — «Sherlok» nishoni sizniki!</p>' : ''}`;
+    } else if (t) {
+      top = `<div class="ss-target">${ssWreath(ssFace(t.name, t.id), 'tiny')}<div><small>Siz Santasiz:</small><b>${esc(t.name)}</b>
+        <span>${t.want ? `Xohlagani: ${esc(t.wantTitle)} ✨` : 'Archasiga qarab, nima yoqishini toping'}</span></div></div>
+        ${sentLine ? `<div class="ss-sent">${sentLine}</div>` : ''}`;
+    }
+    const sentN = g.members.filter((m) => m.sent).length;
+    const statusList = `<div class="ss-h">${opened ? 'Davra' : `Sovg'alar: ${sentN} / ${g.members.length}`}</div>
+      ${opened ? '' : `<div class="ss-prog"><i style="width:${Math.round(sentN / Math.max(1, g.members.length) * 100)}%"></i></div>`}
+      <div class="menu more-list ss-list">${g.members.map((m) => `<div class="menu-item">${ssAv(m)}<span class="mt"><b>${esc(m.name)}</b>${m.me ? '<small>Siz</small>' : ''}</span>
+        ${opened ? '' : `<span class="ss-st${m.sent ? ' ok' : ''}">${m.sent ? "Qo'ydi ✓" : 'Kutilmoqda'}</span>`}</div>`).join('')}</div>
+      ${opened ? '' : '<div class="ss-gift" style="margin-top:10px"><span class="ss-gift-ic">🤖</span><div><b>Hech kim sovg\'asiz qolmaydi</b><span>Santa muddatgacha ulgurmasa, bot o\'sha odamga tilak o\'yinchog\'ini osib qo\'yadi</span></div></div>'}`;
+    const pairs = opened && g.pairs ? `<div class="ss-h">Kim kimning Santasi edi</div><div class="menu more-list ss-list">${g.pairs.map((p) =>
+      `<div class="menu-item"><span class="mt"><b>🎅 ${esc(p.santa)} → ${esc(p.target)}</b></span></div>`).join('')}</div>` : '';
+    const actions = opened ? '' : `
+      ${t && !g.sent ? '<button class="btn gold" data-gift>🎁 Sovg\'a tanlash</button>' : ''}
+      ${t ? `<button class="btn ghost" data-mailout>✉️ ${esc(t.name)}ga anonim xat${g.mailOut && g.mailOut.length ? ` · ${g.mailOut.length}` : ''}</button>` : ''}
+      ${me ? `<div class="ss-me"><div class="ss-h" style="margin-top:4px">Sizning Santangiz</div>
+        <p class="ss-small" style="text-align:left;margin:2px 2px 8px">${me.got ? '🎅 Santangiz sovg\'asini qo\'ydi — 1-yanvarda ochasiz!' : 'Santangiz hali sovg\'a tanlayapti…'}</p>
+        <div class="ss-row2"><button class="btn ghost" data-guess>🕵️ Santangiz kim?${me.found ? ' ✓' : ` · ${me.left}`}</button>
+        <button class="btn ghost" data-mailin>✉️ Santaga xat</button></div></div>` : ''}`;
+    const el = ssShell(`<div class="eyebrow">Secret Santa · davra</div><h1 class="h1">${esc(g.title)}</h1>
+      ${top}<div class="ss-actions">${actions}</div>${pairs}${statusList}`, 'Secret Santa', santaHub);
+    const on = (sel, fn) => { const b = el.querySelector(sel); if (b) b.onclick = () => { haptic(); fn(); }; };
+    on('[data-gift]', () => santaGift(g, toys));
+    on('[data-mailout]', () => santaMail(g, 'target'));
+    on('[data-mailin]', () => santaMail(g, 'santa'));
+    on('[data-guess]', () => santaGuess(g, toys));
+  }
+
+  // Sovg'a tanlash: premium o'yinchoq (tilak bilan) yoki sovg'a qutisi. world=true — Notanish Santa qopi
+  function santaGift(g, toys, world) {
+    const cat = boxCat();
+    const name = world ? 'notanish do\'stingiz' : g.target.name;
+    let mode = 'toy', kind = (!world && g.target.want && toys.some((x) => x.kind === g.target.want)) ? g.target.want : (toys[0] || {}).kind;
+    let tier = 't1', gift = null, text = '', note = '';
+    const back = () => (world ? santaHub() : santaGroup(g.code));
+    const el = ssShell(`<div class="eyebrow">🎅 Secret Santa · ${world ? 'Santa qopi' : esc(name) + 'ga'}</div><h1 class="h1">Sovg'a tanlang</h1>
+      <p class="ss-lead">${world ? `Sovg'angiz qopga solinadi va <b>${esc(g.drawDay)}</b> kechasi notanish odamning archasiga <b>«🎅 Secret Santa»</b> nomi bilan uchadi.`
+        : `Sovg'angiz ${esc(name)}ning archasiga <b>«🎅 Secret Santa»</b> nomi bilan tushadi. Kimligingiz 1-yanvarda ochiladi.`}</p>
+      <div class="ss-seg"><button data-mode="toy">✨ Premium o'yinchoq</button>${cat ? '<button data-mode="box">🎁 Sovg\'a qutisi</button>' : ''}</div>
+      <div data-body></div><div class="err" data-err></div>
+      <div class="ss-foot"><button class="btn gold" data-buy></button><div class="ss-small" data-hint></div></div>`, world ? 'Secret Santa' : g.title, back);
+    const body = el.querySelector('[data-body]'), buy = el.querySelector('[data-buy]'), hint = el.querySelector('[data-hint]');
+    const credit = () => (S.me.credits || {})[kind] || 0;
+    const paint = () => {
+      el.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+      if (mode === 'toy') {
+        body.innerHTML = `<div class="toy-grid ss-toys">${toys.map((p) => `<button class="toy${p.kind === kind ? ' sel' : ''}" data-k="${p.kind}">
+          <span class="ti"><img src="${IMG}ball-${p.kind}.png?v=3" alt=""></span><b>${esc(p.title)}</b>
+          <em${(S.me.credits || {})[p.kind] ? ' class="own"' : ''}>${(S.me.credits || {})[p.kind] ? 'Paketda bor' : money(p.uzs) + " so'm"}</em></button>`).join('')}</div>
+          <textarea class="dark-input" data-text rows="3" maxlength="700" placeholder="${world ? 'Notanish do\'stingizga tilak — 1-yanvarda o\'qiydi' : esc(name) + 'ga tilak — 1-yanvarda ochiladi'}">${esc(text)}</textarea>
+          ${!world && g.target.want ? `<p class="ss-small" style="margin-top:8px">⭐ ${esc(name)} aynan <b>${esc(g.target.wantTitle)}</b>ni xohlagan</p>` : ''}`;
+        const p = toys.find((x) => x.kind === kind) || { uzs: 0 };
+        buy.textContent = credit() && !world ? `Paketdan osish · qolgan ${credit()} ta` : `${world ? 'Qopga solish' : 'Osib qo\'yish'} · ${money(p.uzs)} so'm`;
+        hint.textContent = '';
+        body.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { haptic(); kind = b.dataset.k; paint(); }));
+        body.querySelector('[data-text]').oninput = (e) => { text = e.target.value; };
+      } else {
+        const ti = cat.tiers.find((x) => x.id === tier) || cat.tiers[0];
+        body.innerHTML = `<div class="bx-tiers">${cat.tiers.map((x) => `<button class="${x.id === tier ? 'on' : ''}" data-t="${x.id}"><img src="${boxImg(x.id)}" alt=""><b>${money(x.uzs)}</b></button>`).join('')}</div>
+          <div class="bx-grid">${cat.gifts.filter((x) => x.tier === tier).map((x) => x.ok
+            ? `<button class="bx-g${gift === x.id ? ' on' : ''}" data-gg="${x.id}"><img src="${giftImg(x.id)}" alt="" loading="lazy"><b>${esc(x.title)}</b></button>`
+            : `<div class="bx-g soon"><span>🎁</span><b>${esc(x.title)}</b><em>tez kunda</em></div>`).join('')}</div>
+          <textarea class="dark-input bx-note" data-note maxlength="200" rows="2" placeholder="Qisqa tabrik (ixtiyoriy) — sovg'a bilan birga ochiladi">${esc(note)}</textarea>`;
+        buy.textContent = gift == null ? "Sovg'ani tanlang" : `${world ? 'Qopga solish' : 'Qutini qo\'yish'} · ${money(ti.uzs)} so'm`;
+        hint.textContent = ti.look || '';
+        body.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { haptic(); tier = b.dataset.t; gift = null; paint(); }));
+        body.querySelectorAll('[data-gg]').forEach((b) => (b.onclick = () => { haptic(); gift = Number(b.dataset.gg); paint(); }));
+        body.querySelector('[data-note]').oninput = (e) => { note = e.target.value; };
+      }
+      buy.disabled = mode === 'box' && gift == null;
+    };
+    el.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { if (b.dataset.mode === mode) return; haptic(); mode = b.dataset.mode; paint(); }));
+    paint();
+    buy.onclick = async () => {
+      const err = el.querySelector('[data-err]');
+      err.textContent = '';
+      const payload = mode === 'toy' ? { type: 'toy', kind, text } : { type: 'box', gift, note };
+      if (!world) { payload.code = g.code; if (mode === 'toy' && credit()) payload.pay = 'credit'; }
+      buy.disabled = true;
+      const r = await api('POST', world ? '/api/santa/world' : '/api/santa/gift', payload);
+      buy.disabled = false;
+      if (!r.ok) { err.textContent = r.message; notify('error'); return; }
+      notify('success');
+      if (r.credits) S.me.credits = r.credits;
+      if (r.done) { toast(world ? "Sovg'angiz qopda 🛷" : `🎁 Sovg'a ${name}ning archasida!`); return back(); }
+      paySheet({ ...r, box: mode === 'box' });
+    };
+  }
+
+  // Santa pochtasi: bot xatni yetkazadi; target Santani faqat «🎅 Santa» deb ko'radi
+  function santaMail(g, to) {
+    const outgoing = to === 'target';
+    const list = (outgoing ? g.mailOut : g.mailIn) || [];
+    const other = outgoing ? g.target.name : '🎅 Santangiz';
+    const el = ssShell(`<div class="eyebrow">Santa pochtasi</div><h1 class="h1">${outgoing ? `🎅 → ${esc(g.target.name)}` : `${esc(S.me.name || 'Siz')} → 🎅`}</h1>
+      <p class="ss-lead">${outgoing ? `Bot xatni yetkazadi — ${esc(g.target.name)} sizni ko'rmaydi, faqat <b>🎅 Santa</b> deb biladi.` : 'Santangizga yozing: u kimligini aytmaydi, lekin nima yoqishini bilib oladi 😉'}</p>
+      <div class="ss-chat">${list.length ? list.map((m) => `<div class="ss-bub ${m.mine ? 'me' : 'sa'}"><small>${m.mine ? 'Siz' : esc(other)}</small>${esc(m.text)}</div>`).join('')
+        : `<div class="ss-small" style="margin:20px 0">${outgoing ? 'Masalan: «Qaysi rangni yaxshi ko\'rasiz?»' : 'Masalan: «Menga nima sovg\'a qilasan?» 😄'}</div>`}</div>
+      <div class="ss-foot"><textarea class="dark-input" data-text rows="2" maxlength="300" placeholder="${outgoing ? esc(g.target.name) + 'ga yozing…' : 'Santaga yozing…'}"></textarea>
+      <button class="btn gold" data-send>Yuborish</button></div>`, g.title, () => santaGroup(g.code));
+    const ta = el.querySelector('[data-text]');
+    el.querySelector('[data-send]').onclick = async (e) => {
+      const btn = e.currentTarget;
+      if (!ta.value.trim()) return;
+      btn.disabled = true;
+      const r = await api('POST', '/api/santa/mail', { code: g.code, to, text: ta.value });
+      btn.disabled = false;
+      if (!r.ok) { notify('error'); return toast(r.message); }
+      notify('success');
+      santaMail(r.group, to);
+    };
+  }
+
+  function santaGuess(g, toys) {
+    const me = g.me;
+    const pool = g.members.filter((m) => !m.me);
+    const bg = sheet(`<div class="eyebrow center">Archangizda 🎅 Secret Santa sovg'asi</div><h2 class="h2 center" style="margin:4px 0 4px">Santangiz kim?</h2>
+      <p class="muted center" style="margin:0">${me.found ? 'Siz uni topdingiz! 1-yanvarda «Sherlok» 🕵️ nishoni bilan ochiladi.' : `${me.left} ta urinish. Topsangiz — 1-yanvarda <b style="color:var(--gold)">«Sherlok»</b> nishoni 🕵️`}</p>
+      <div class="ss-guess">${pool.map((m) => `<button data-who="${m.id}" class="${me.wrong.includes(m.id) ? 'x' : ''}" ${me.found || !me.left || me.wrong.includes(m.id) ? 'disabled' : ''}>${ssAv(m)}<span>${esc(m.name)}</span></button>`).join('')}</div>
+      <div class="ss-tries">${Array.from({ length: 3 }, (_, i) => (me.found && i === me.tries - 1 ? '✅' : i < me.wrong.length ? '❌' : '🎄')).join(' ')}</div>`);
+    bg.querySelectorAll('[data-who]').forEach((b) => (b.onclick = async () => {
+      haptic();
+      const r = await api('POST', '/api/santa/guess', { code: g.code, who: Number(b.dataset.who) });
+      if (!r.ok) return toast(r.message);
+      bg.remove();
+      if (r.right) { notify('success'); toast('🕵️ Topdingiz! 1-yanvargacha sir saqlang 😉'); }
+      else { notify('error'); toast(r.group.me.left ? `Yo'q, u emas! Yana ${r.group.me.left} ta urinish` : 'Urinishlar tugadi — 1-yanvarni kuting 🎅'); }
+      santaPanel(r.group, toys);
+    }));
+  }
+
+  // Notanish Santa: qop
+  function santaWorld(hub) {
+    haptic();
+    const w = hub.world;
+    if (!w.mine && !w.done && !hub.opened) {
+      const el0 = ssShell(`<div class="eyebrow center">Butun O'zbekiston bo'ylab</div><h1 class="h1 center">Notanish Santa</h1>
+        <div class="ss-sack"><img src="${IMG}box/box-shar.webp${BOXV}" alt=""><img class="b" src="${IMG}box/box-quti.webp${BOXV}" alt=""><img src="${IMG}box/box-konvert.webp${BOXV}" alt=""></div>
+        <p class="ss-lead center">Sovg'angizni Santa qopiga solasiz. <b>${esc(hub.drawDay)}</b> kechasi qop ochiladi: sovg'angiz notanish odamga uchadi, sizga esa boshqa Santaning sovg'asi keladi.</p>
+        <div class="ss-count"><div><b>${w.count}</b><span>Santa</span></div><div><b data-dd>–</b><span>kun</span></div><div><b data-hh>–</b><span>soat</span></div></div>
+        <div class="ss-rules"><div>Qopga sovg'a solgan har kim albatta sovg'a oladi</div><div>O'yinchoq ham, quti ham bo'ladi — narxi yaqinlar almashadi</div><div>Kimga ketganini ko'rasiz, kimdan kelgani 1-yanvarda ochiladi</div></div>
+        <div class="ss-foot"><button class="btn gold" data-join>🎅 Qopga sovg'a solish</button></div>`, 'Secret Santa', santaHub);
+      const ms = Math.max(0, new Date(hub.drawAt).getTime() - Date.now() - clockSkew);
+      el0.querySelector('[data-dd]').textContent = Math.floor(ms / 86400000);
+      el0.querySelector('[data-hh]').textContent = Math.floor(ms / 3600000) % 24;
+      el0.querySelector('[data-join]').onclick = () => { haptic(); if (hub.hasTree) santaGift(hub, hub.toys, true); else goMine(); };
+      return;
+    }
+    const mineImg = w.mine && w.mine.type === 'box' ? boxImg('t2') : w.mine ? `${IMG}ball-${w.mine.kind}.png?v=3` : '';
+    const el = ssShell(`<div class="eyebrow">${w.done ? 'Qop ochildi' : 'Santa qopi'}</div><h1 class="h1">${w.sentTo ? "Sovg'angiz yo'lga chiqdi" : w.mine ? "Sovg'angiz qopda 🛷" : 'Notanish Santa'}</h1>
+      ${w.mine ? `<div class="ss-h">Siz yubordingiz</div><div class="ss-gift"><img src="${mineImg}" alt=""><div><b>${w.sentTo ? esc(w.sentTo.title) : esc(w.mine.title)}</b>
+        <span>${w.sentTo ? 'Sovg\'angiz uning archasida turibdi' : `${esc(hub.drawDay)} kechasi notanish odamga uchadi`}</span></div></div>` : ''}
+      ${w.got ? `<div class="ss-h">Sizga keldi</div><div class="ss-gift"><span class="ss-gift-ic">🎁</span><div><b>${w.gotFrom ? '🎅 ' + esc(w.gotFrom) : '🎅 Secret Santa'}</b>
+        <span>${w.gotFrom ? 'Sizning notanish Santangiz' : 'Archangizda · 1-yanvarda ochasiz'}</span></div></div>` : ''}
+      ${!w.mine && !w.got ? '<p class="ss-lead">Bu yilgi qop ochilib bo\'ldi. Keyingi yil albatta qatnashing! 🎄</p>' : ''}
+      <div class="ss-foot">${w.sentTo ? '<button class="btn ghost" data-tree>🎄 Archasini ko\'rish</button>' : ''}<button class="btn gold" data-mine>Archamga qaytish</button></div>`, 'Secret Santa', santaHub);
+    const tb = el.querySelector('[data-tree]');
+    if (tb) tb.onclick = () => openTree(w.sentTo.id);
+    el.querySelector('[data-mine]').onclick = goMine;
   }
 
   // ------------------------------------------------------------------ start

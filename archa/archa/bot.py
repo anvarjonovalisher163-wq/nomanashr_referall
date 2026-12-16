@@ -125,6 +125,13 @@ async def start(message: Message, command: CommandObject, svc: Service, state: F
     if len(gift) == 13 and gift.startswith("g"):   # botda yo'q do'stga oldindan yozilgan tilak
         await svc.send(user.id, i18n.t(lang, "gift_in"), svc.app_kb(i18n.t(lang, "gift_btn"), gift=gift))
         return
+    if len(gift) == 11 and gift.startswith("s"):   # Secret Santa davrasiga taklif
+        g = await svc.db.santa_group(gift[1:])
+        if g:
+            await svc.send(user.id, f"🎅 Sizni <b>«{html.escape(g['title'])}»</b> Secret Santa davrasiga chaqirishdi!\n"
+                           "Qo'shiling — taqdir sizga kimni tanlashini bilib oling.",
+                           InlineKeyboardMarkup(inline_keyboard=[[svc.app_button("🎅 Davraga qo'shilish", gift)]]))
+            return
     if len(gift) == 13 and gift.startswith("j"):   # jamoaviy tilakka qo'shilish
         await svc.send(user.id, i18n.t(lang, "group_in"), svc.app_kb(i18n.t(lang, "group_btn"), gift=gift))
         return

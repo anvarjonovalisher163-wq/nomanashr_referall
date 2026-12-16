@@ -22,6 +22,7 @@ from archa import i18n, logic, quiz
 from archa.auth import WebAppUser, validate_init_data
 from archa.admin import AdminApi
 from archa.payments import Payments
+from archa.santa import SantaApi
 from archa.service import Service
 
 log = logging.getLogger(__name__)
@@ -193,6 +194,7 @@ class Api:
         app.router.add_post("/api/profile/frame", self.profile_frame)
         app.router.add_get("/framed/{name}", self.framed_file)
         AdminApi(self).routes(app)
+        SantaApi(self).routes(app)
         self.pay.routes(app)
         app.on_startup.append(self._load)
         return app

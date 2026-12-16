@@ -24,7 +24,7 @@ from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboar
 
 from archa.config import Config, Pack, Price, _packs
 from archa.db import Database, now_iso as _now
-from archa import channel_posts, i18n, logic
+from archa import channel_posts, i18n, logic, santa
 from archa.logic import PERKS, PREMIUM_TITLES, format_uzs, theme_item
 
 OLD_CONTEST_PRIZES = "1-o'rin — barcha bezaklar, 2–3-o'rin — premium o'yinchoq"
@@ -805,6 +805,8 @@ class Service:
             url = base + f"/?q={param}"
         elif param[:1] == "m" and param[1:].isdigit():
             url = base + f"/?m={param[1:]}"
+        elif param[:1] == "s" and len(param) == 11:   # Secret Santa davrasi
+            url = base + f"/?s={param[1:]}"
         else:
             url = base + "/"
         return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=url), style=style)
@@ -1632,7 +1634,8 @@ class Service:
         order = await self.db.order(order_id)
         try:
             what = PREMIUM_TITLES.get(order["kind"]) or {"tbundle": "Bezaklar to'plami", "bundle": "To'plam",
-                                                          "box": "Sovg'a qutisi", "tq": "Tabrik qutisi"}.get(
+                                                          "box": "Sovg'a qutisi", "tq": "Tabrik qutisi",
+                                                          "santa": "Secret Santa qopi"}.get(
                 order["kind"], order["kind"])
             amount = f"{order['amount']} ⭐" if order["method"] == "stars" else f"{format_uzs(order['amount'])} so'm"
             await self.log(f"💰 <b>To'lov:</b> {await self.who(order['buyer_id'])} · {html.escape(str(what))} · "
@@ -1682,7 +1685,11 @@ class Service:
                             self.app_kb("🎄 Archamni ko'rish"))
             return
         if order["kind"] == "box":
-            await self.place_box(order)
+            box_id = await self.place_box(order)
+            await santa.after_paid(self, order, f"box:{box_id}")
+            return
+        if order["kind"] == "santa":   # Notanish Santa qopi
+            await santa.sack_paid(self, order)
             return
         if order["kind"] == "tq":
             code = await self.make_card(order["buyer_id"], json.loads(order["draft"] or "{}"))
@@ -1702,6 +1709,7 @@ class Service:
             return
         wish_id = await self.hang_wish(order["owner_id"], order["buyer_id"], json.loads(order["draft"]))
         await self.db.set_order(order_id, wish_id=wish_id)
+        await santa.after_paid(self, order, f"wish:{wish_id}")
         await self.send(order["buyer_id"], "✅ To'lovingiz tasdiqlandi! O'yinchog'ingiz archaga osildi 🎄",
                         self.app_kb("🎄 Archani ko'rish", order["owner_id"]))
 
@@ -1756,6 +1764,10 @@ class Service:
             return None
         if not await self.db.claim_order(order_id, ("paid",), status="rejected", reject_reason="revoked"):
             return None
+        try:
+            await santa.before_revoke(self, order)
+        except Exception:  # noqa: BLE001
+            log.exception("Santa belgisi qaytarilmadi")
         took = await self.db.revoke_effects(order)
         self._people = None
         title = PREMIUM_TITLES.get(order["kind"]) or {"tbundle": "Bezaklar to'plami", "bundle": "To'plam",
@@ -1884,6 +1896,7 @@ class Service:
                 if self.opened():
                     await self._send_letters()
                 await self._send_self_letters()
+                await santa.tick(self)
             except Exception:  # noqa: BLE001
                 log.exception("Ochilish xabarida xato")
             await asyncio.sleep(15)

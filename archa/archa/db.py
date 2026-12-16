@@ -272,6 +272,57 @@ CREATE TABLE IF NOT EXISTS quiz_plays (
     done_at    TEXT,
     PRIMARY KEY (owner_id, player_id)
 );
+
+-- Secret Santa: do'stlar guruhi (davra). Taqdir tanlagach har kimga bitta odam (target) tushadi
+CREATE TABLE IF NOT EXISTS santa_groups (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    code       TEXT NOT NULL UNIQUE,
+    title      TEXT NOT NULL,
+    owner_id   INTEGER NOT NULL,
+    drawn_at   TEXT,
+    revealed   INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+-- a'zo: target — kimning Santasi; sent — sovg'a (wish:ID | box:ID | bot:ID);
+-- g_* — shu odam o'z Santasini topish o'yini (urinishlar, xato ismlar, topdimi)
+CREATE TABLE IF NOT EXISTS santa_members (
+    group_id   INTEGER NOT NULL,
+    user_id    INTEGER NOT NULL,
+    name       TEXT NOT NULL DEFAULT '',
+    joined_at  TEXT NOT NULL,
+    target_id  INTEGER,
+    sent       TEXT,
+    gift_title TEXT NOT NULL DEFAULT '',
+    g_tries    INTEGER NOT NULL DEFAULT 0,
+    g_wrong    TEXT NOT NULL DEFAULT '',
+    g_found    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (group_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_santa_user ON santa_members (user_id);
+-- Santa pochtasi: Santa va u sovg'a qiladigan odam o'rtasida anonim xatlar (bot yetkazadi)
+CREATE TABLE IF NOT EXISTS santa_mail (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id   INTEGER NOT NULL,
+    santa_id   INTEGER NOT NULL,
+    target_id  INTEGER NOT NULL,
+    from_santa INTEGER NOT NULL,
+    text       TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_santa_mail ON santa_mail (group_id, santa_id);
+-- Notanish Santa qopi: to'langan sovg'a; tarqatish kuni target tanlanib, archasiga qo'yiladi
+CREATE TABLE IF NOT EXISTS santa_sack (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL UNIQUE,
+    name         TEXT NOT NULL DEFAULT '',
+    order_id     INTEGER,
+    gift         TEXT NOT NULL,          -- JSON: {"type": "toy"|"box", "kind"|"gift", "text"|"note"}
+    amount       INTEGER NOT NULL,
+    target_id    INTEGER,
+    ref          TEXT,
+    created_at   TEXT NOT NULL,
+    delivered_at TEXT
+);
 """
 
 
@@ -1455,3 +1506,149 @@ class Database:
             "WHERE r.subscribed = 1 GROUP BY r.referrer_id ORDER BY n DESC LIMIT ?",
             limit,
         )
+
+    # ------------------------------------------------------------ Secret Santa
+    async def santa_create(self, code: str, title: str, owner_id: int, name: str) -> int:
+        cur = await self.conn.execute("INSERT INTO santa_groups (code, title, owner_id, created_at) VALUES (?, ?, ?, ?)",
+                                      (code, title, owner_id, now_iso()))
+        gid = int(cur.lastrowid)
+        await self.conn.execute("INSERT INTO santa_members (group_id, user_id, name, joined_at) VALUES (?, ?, ?, ?)",
+                                (gid, owner_id, name, now_iso()))
+        await self.conn.commit()
+        return gid
+
+    async def santa_group(self, code: str) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM santa_groups WHERE code = ?", code)
+
+    async def santa_group_by_id(self, gid: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM santa_groups WHERE id = ?", gid)
+
+    async def santa_owned(self, owner_id: int) -> int:
+        return await self._scalar("SELECT COUNT(*) FROM santa_groups WHERE owner_id = ?", owner_id)
+
+    async def santa_groups_of(self, user_id: int) -> list[aiosqlite.Row]:
+        return await self._all(
+            "SELECT g.*, m.target_id, m.sent, (SELECT COUNT(*) FROM santa_members x WHERE x.group_id = g.id) AS n "
+            "FROM santa_members m JOIN santa_groups g ON g.id = m.group_id WHERE m.user_id = ? ORDER BY g.id DESC", user_id)
+
+    async def santa_members(self, gid: int) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM santa_members WHERE group_id = ? ORDER BY joined_at, user_id", gid)
+
+    async def santa_member(self, gid: int, user_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM santa_members WHERE group_id = ? AND user_id = ?", gid, user_id)
+
+    async def santa_santa_of(self, gid: int, target_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM santa_members WHERE group_id = ? AND target_id = ?", gid, target_id)
+
+    async def santa_join(self, gid: int, user_id: int, name: str) -> bool:
+        cur = await self.conn.execute(
+            "INSERT OR IGNORE INTO santa_members (group_id, user_id, name, joined_at) "
+            "SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM santa_groups WHERE id = ? AND drawn_at IS NULL)",
+            (gid, user_id, name, now_iso(), gid))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def santa_leave(self, gid: int, user_id: int) -> None:
+        await self.conn.execute("DELETE FROM santa_members WHERE group_id = ? AND user_id = ? AND "
+                                "(SELECT drawn_at FROM santa_groups WHERE id = ?) IS NULL", (gid, user_id, gid))
+        await self.conn.commit()
+
+    async def santa_delete(self, gid: int) -> None:
+        for t in ("santa_members", "santa_mail"):
+            await self.conn.execute(f"DELETE FROM {t} WHERE group_id = ?", (gid,))
+        await self.conn.execute("DELETE FROM santa_groups WHERE id = ?", (gid,))
+        await self.conn.commit()
+
+    async def santa_set_targets(self, gid: int, pairs: dict[int, int]) -> bool:
+        """Taqdir: bir marta (drawn_at bo'sh bo'lsa) — hammaga target yoziladi."""
+        cur = await self.conn.execute("UPDATE santa_groups SET drawn_at = ? WHERE id = ? AND drawn_at IS NULL",
+                                      (now_iso(), gid))
+        if cur.rowcount == 0:
+            await self.conn.commit()
+            return False
+        for santa, target in pairs.items():
+            await self.conn.execute("UPDATE santa_members SET target_id = ? WHERE group_id = ? AND user_id = ?",
+                                    (target, gid, santa))
+        await self.conn.commit()
+        return True
+
+    async def santa_undrawn(self) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM santa_groups WHERE drawn_at IS NULL")
+
+    async def santa_mark_sent(self, gid: int, santa_id: int, ref: str, title: str, only_empty: bool = False) -> bool:
+        sql = "UPDATE santa_members SET sent = ?, gift_title = ? WHERE group_id = ? AND user_id = ?"
+        if only_empty:
+            sql += " AND sent IS NULL"
+        cur = await self.conn.execute(sql, (ref, title, gid, santa_id))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def santa_unsend(self, refs: list[str]) -> None:
+        for ref in refs:
+            await self.conn.execute("UPDATE santa_members SET sent = NULL, gift_title = '' WHERE sent = ?", (ref,))
+        await self.conn.commit()
+
+    async def santa_late(self) -> list[aiosqlite.Row]:
+        """Taqdir tanlagan, lekin sovg'a qo'ymagan Santalar."""
+        return await self._all(
+            "SELECT m.*, g.title AS group_title FROM santa_members m JOIN santa_groups g ON g.id = m.group_id "
+            "WHERE g.drawn_at IS NOT NULL AND m.target_id IS NOT NULL AND m.sent IS NULL")
+
+    async def santa_guess(self, gid: int, user_id: int, wrong: str | None) -> None:
+        if wrong is None:
+            await self.conn.execute("UPDATE santa_members SET g_tries = g_tries + 1, g_found = 1 "
+                                    "WHERE group_id = ? AND user_id = ?", (gid, user_id))
+        else:
+            await self.conn.execute("UPDATE santa_members SET g_tries = g_tries + 1, "
+                                    "g_wrong = CASE g_wrong WHEN '' THEN ? ELSE g_wrong || ',' || ? END "
+                                    "WHERE group_id = ? AND user_id = ?", (wrong, wrong, gid, user_id))
+        await self.conn.commit()
+
+    async def santa_unrevealed(self) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM santa_groups WHERE drawn_at IS NOT NULL AND revealed = 0")
+
+    async def santa_set_revealed(self, gid: int) -> None:
+        await self.conn.execute("UPDATE santa_groups SET revealed = 1 WHERE id = ?", (gid,))
+        await self.conn.commit()
+
+    async def santa_add_mail(self, gid: int, santa_id: int, target_id: int, from_santa: bool, text: str) -> None:
+        await self.conn.execute("INSERT INTO santa_mail (group_id, santa_id, target_id, from_santa, text, created_at) "
+                                "VALUES (?, ?, ?, ?, ?, ?)", (gid, santa_id, target_id, int(from_santa), text, now_iso()))
+        await self.conn.commit()
+
+    async def santa_thread(self, gid: int, santa_id: int) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM santa_mail WHERE group_id = ? AND santa_id = ? ORDER BY id", gid, santa_id)
+
+    # Notanish Santa qopi
+    async def sack_add(self, user_id: int, name: str, order_id: int | None, gift: dict, amount: int) -> bool:
+        cur = await self.conn.execute(
+            "INSERT OR IGNORE INTO santa_sack (user_id, name, order_id, gift, amount, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, name, order_id, json.dumps(gift, ensure_ascii=False), amount, now_iso()))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def sack_entry(self, user_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM santa_sack WHERE user_id = ?", user_id)
+
+    async def sack_count(self) -> int:
+        return await self._scalar("SELECT COUNT(*) FROM santa_sack")
+
+    async def sack_all(self) -> list[aiosqlite.Row]:
+        return await self._all("SELECT * FROM santa_sack ORDER BY id")
+
+    async def sack_received(self, user_id: int) -> aiosqlite.Row | None:
+        return await self._one("SELECT * FROM santa_sack WHERE target_id = ?", user_id)
+
+    async def sack_set_target(self, sack_id: int, target_id: int) -> None:
+        await self.conn.execute("UPDATE santa_sack SET target_id = ? WHERE id = ?", (target_id, sack_id))
+        await self.conn.commit()
+
+    async def sack_delivered(self, sack_id: int, ref: str) -> None:
+        await self.conn.execute("UPDATE santa_sack SET ref = ?, delivered_at = ? WHERE id = ?", (ref, now_iso(), sack_id))
+        await self.conn.commit()
+
+    async def sack_remove_order(self, order_id: int) -> int:
+        cur = await self.conn.execute("DELETE FROM santa_sack WHERE order_id = ? AND target_id IS NULL", (order_id,))
+        await self.conn.commit()
+        return cur.rowcount
+
