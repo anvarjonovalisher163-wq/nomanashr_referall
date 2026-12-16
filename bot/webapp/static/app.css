@@ -231,9 +231,11 @@ details { box-shadow: 0 1px 2px rgba(29,36,51,0.04); }
 .lv-badge { position: absolute; left: 78px; top: 50%; margin-top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--mint-ink); color: #fff; border: 3px solid #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; z-index: 5; opacity: 0; transform: scale(.6); transition: all .3s .1s; }
 .lv-badge.on { opacity: 1; transform: none; } .lv-badge.bad { background: var(--ember); }
 .lv-bottom { display: flex; flex-direction: column; gap: 12px; margin-top: auto; }
-.lv-slots { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 24px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(60,60,110,.07); font-size: 13px; color: var(--muted); }
-.lv-slots b { display: block; color: var(--ink); font-size: 15px; }
-.lv-slots .grow { min-width: 0; line-height: 1.25; }
+.lv-slots { display: flex; flex-direction: column; gap: 10px; background: #fff; border-radius: 24px; padding: 12px 14px 14px; box-shadow: 0 8px 24px rgba(60,60,110,.07); font-size: 13px; color: var(--muted); }
+.lv-sh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lv-sh b { color: var(--ink); font-size: 15px; white-space: nowrap; }
+.lv-grid { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.lv-grid.many { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; }
 .lv-sl { width: 42px; height: 42px; border-radius: 50%; border: 1.5px dashed #CDD1DB; display: inline-flex; align-items: center; justify-content: center; color: #C2C6D0; font-size: 13px; font-weight: 600; flex-shrink: 0; }
 .lv-av.lv-sl { width: 42px; height: 42px; font-size: 14px; border: 0; box-shadow: 0 4px 10px rgba(40,40,80,.18), inset 0 0 0 2px #fff; color: #fff; }
 .lv-av.lv-sl.img { color: transparent; }
@@ -258,7 +260,8 @@ details { box-shadow: 0 1px 2px rgba(29,36,51,0.04); }
 .lv-stats b { display: block; font-size: 19px; color: var(--ink); }
 @media (max-width: 360px) {
   .lv-sl, .lv-av.lv-sl { width: 36px; height: 36px; }
-  .lv-slots { gap: 6px; padding: 10px 12px; font-size: 12px; }
+  .lv-slots { padding: 10px 12px 12px; font-size: 12px; }
+  .lv-grid { gap: 6px; }
   .lv-h { font-size: 26px; }
   .lv-big { font-size: 24px; }
   .lv-av.big { width: 96px; height: 96px; font-size: 32px; }

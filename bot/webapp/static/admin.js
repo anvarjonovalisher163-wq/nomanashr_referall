@@ -432,7 +432,7 @@
       ? '<button class="pill-btn tall" data-a="live-retest" style="justify-content:center">🧪 Yana sinab ko\'rish</button>'
       : full || finished
       ? (L.round < L.rounds && !finished ? '<button class="pill-btn tall" data-a="live-next" style="justify-content:center">' + (L.round + 1) + '-kunga o\'tish ›</button>' : '<div class="lv-ok">🏆 Konkurs yakunlandi.</div>')
-      : '<div class="lv-slots"><span class="grow"><b>' + n + ' / ' + per + '</b>bugungi g\'oliblar</span>' + slots + '</div>' +
+      : '<div class="lv-slots"><div class="lv-sh"><span>Bugungi g\'oliblar</span><b>' + n + ' / ' + per + '</b></div><div class="lv-grid' + (per > 5 ? ' many' : '') + '">' + slots + '</div></div>' +
         '<button class="pill-btn tall lv-go" data-a="live-spin" style="justify-content:center"' + (L.pool_left ? '' : ' disabled') + '>🎰 ' + (n + 1) + '-g\'olibni tanlash</button>' +
         '<div class="tiny muted center">' + (L.pool_left ? per + '-g\'olibdan keyin e\'lon hammaga avtomatik ketadi' : 'Tanlash uchun ishtirokchi qolmadi') + '</div>';
     if (L.test && !full) foot = foot.replace(/<div class="tiny muted center">[^<]*<\/div>$/, '<div class="tiny muted center">Sinov: hech narsa saqlanmaydi, g\'olib va foydalanuvchilarga hech narsa ketmaydi</div>');
