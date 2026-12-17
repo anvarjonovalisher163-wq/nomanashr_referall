@@ -18,6 +18,7 @@ from bot.middlewares import AccessMiddleware
 from bot import keyboards
 from bot.services import rich
 from bot.services.notifier import notifier_loop
+from bot.services.actlog import actlog_loop
 from bot.services.export import export_loop
 from bot.webapp.server import start_webapp
 
@@ -62,6 +63,7 @@ async def main() -> None:
                 pass  # admin hali botga /start bosmagan
 
     notifier = asyncio.create_task(notifier_loop(bot, db, config))
+    actlogger = asyncio.create_task(actlog_loop(bot, db, config))
     exporter = asyncio.create_task(export_loop(bot, db, config))
     logging.info("Bot ishga tushdi: @%s", me.username)
     try:
@@ -70,6 +72,7 @@ async def main() -> None:
     finally:
         notifier.cancel()
         exporter.cancel()
+        actlogger.cancel()
         await runner.cleanup()
         await db.close()
         await bot.session.close()

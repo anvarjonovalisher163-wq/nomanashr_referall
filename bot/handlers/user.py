@@ -14,7 +14,7 @@ from bot import texts
 from bot.config import Config
 from bot.db import Database
 from bot.keyboards import main_menu, subscribe_kb
-from bot.services import subscription
+from bot.services import actlog, subscription
 from bot.services.buttons import ref_link, share_url
 from bot.services.rich import send_rich
 from bot.services.contest import has_results, on_user_verified, schedule_text, total_winners, winners_text
@@ -67,6 +67,8 @@ async def check_sub(call: CallbackQuery, bot: Bot, db: Database, is_admin: bool)
     missing = await subscription.unsubscribed_channels(bot, db, call.from_user.id, use_cache=False)
     if not is_admin:
         await db.track_subscriptions(call.from_user.id, {ch.chat_id for ch in missing})
+        actlog.act(db, call.from_user, "🔎 «Tekshirish» — " + ("hali obuna emas: " + ", ".join(html.escape(ch.title) for ch in missing)
+                                                              if missing else "✅ hamma kanalga obuna"))
     if missing:
         await call.answer(texts.get(db, "sub_alert_not_subscribed"), show_alert=True)
         try:
@@ -147,11 +149,19 @@ async def join_request(req: ChatJoinRequest, db: Database) -> None:
     if any(ch.chat_id == req.chat.id for ch in await db.channels()):
         await db.add_join_request(req.from_user.id, req.chat.id)
         subscription.invalidate(req.from_user.id)
+        actlog.act(db, req.from_user, f"📨 yopiq kanalga so'rov yubordi: {html.escape(req.chat.title or '')}")
 
 
 @router.my_chat_member()
 async def bot_added(upd: ChatMemberUpdated, bot: Bot, db: Database, config: Config) -> None:
-    """Bot kanalga admin qilinganda — adminlarga kanal ID sini yuboradi (yopiq kanalni qo'shish oson bo'lsin)."""
+    """Bot kanalga admin qilinganda — adminlarga kanal ID sini yuboradi (yopiq kanalni qo'shish oson bo'lsin).
+    Shaxsiy chatda: foydalanuvchi botni bloklagan / qayta yoqqan."""
+    if upd.chat.type == ChatType.PRIVATE:
+        if upd.new_chat_member.status == ChatMemberStatus.KICKED:
+            actlog.act(db, upd.from_user, "⛔️ botni blokladi")
+        elif upd.old_chat_member.status == ChatMemberStatus.KICKED:
+            actlog.act(db, upd.from_user, "🔓 botni qayta yoqdi")
+        return
     if upd.chat.type not in (ChatType.CHANNEL, ChatType.SUPERGROUP):
         return
     if upd.new_chat_member.status != ChatMemberStatus.ADMINISTRATOR or upd.old_chat_member.status == ChatMemberStatus.ADMINISTRATOR:
@@ -170,3 +180,21 @@ async def bot_added(upd: ChatMemberUpdated, bot: Bot, db: Database, config: Conf
             await bot.send_message(admin_id, text)
         except TelegramAPIError:
             pass
+
+
+@router.chat_member()
+async def channel_member(upd: ChatMemberUpdated, db: Database, config: Config) -> None:
+    """Majburiy kanalga qo'shildi / kanaldan chiqdi (bot kanalda admin bo'lsa keladi)."""
+    if not any(ch.chat_id == upd.chat.id for ch in await db.channels()):
+        return
+    u = upd.new_chat_member.user
+    if u.is_bot or u.id in config.admin_ids or not await db.get_user(u.id):
+        return   # faqat bot foydalanuvchilari
+    out = (ChatMemberStatus.LEFT, ChatMemberStatus.KICKED)
+    old, new = upd.old_chat_member.status, upd.new_chat_member.status
+    title = html.escape(upd.chat.title or "")
+    if new in out and old not in out:
+        subscription.invalidate(u.id)
+        actlog.act(db, u, f"🚪 kanaldan chiqdi: {title}")
+    elif old in out and new not in out:
+        actlog.act(db, u, f"➕ kanalga qo'shildi: {title}")

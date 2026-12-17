@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 ALLOWED_TAGS = {"b", "strong", "i", "em", "u", "ins", "s", "strike", "del", "a", "code", "pre",
                 "tg-spoiler", "span", "blockquote"}
-TOGGLES = ("bot_enabled", "ref_requires_sub", "check_sub_on_draw", "announce_results", "notify_new_users")
+TOGGLES = ("bot_enabled", "ref_requires_sub", "check_sub_on_draw", "announce_results", "notify_new_users", "log_actions")
 GROUPS = (
     ("Asosiy xabarlar", ("welcome_text", "menu_hint", "bot_disabled", "about_text")),
     ("Obuna", ("sub_prompt", "sub_alert_required", "sub_alert_not_subscribed", "sub_alert_confirmed")),

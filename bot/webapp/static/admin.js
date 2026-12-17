@@ -718,6 +718,7 @@
       row('G\'olibda obunani tekshirish', toggle(B.toggles.check_sub_on_draw, 'tg-check_sub_on_draw'), 'kanaldan chiqqanlar yutmaydi') +
       row('Natijani hammaga e\'lon qilish', toggle(B.toggles.announce_results, 'tg-announce_results'), 'g\'oliblar aniqlanganda') +
       row('Yangi foydalanuvchi xabari', toggle(B.toggles.notify_new_users, 'tg-notify_new_users'), 'log kanalga yoki adminlarga') +
+      row('Harakatlar logi', toggle(B.toggles.log_actions, 'tg-log_actions'), 'obunachilarning barcha harakatlari log kanalga') +
       linkRow('go-log', 'Log kanal', B.log_chat ? (B.log_title || B.log_chat) : 'ulanmagan', 'yangi foydalanuvchilar xabari shu yerga') +
       linkRow('go-interval', 'Excel avtomatik', intervalLabel(B), 'foydalanuvchilar ro\'yxati') +
       linkRow('go-texts', 'Bot matnlari', '', 'start xabari, qoidalar, g\'oliblar, tugmalar…') +
@@ -1105,6 +1106,7 @@
       case 'tg-check_sub_on_draw':
       case 'tg-announce_results':
       case 'tg-notify_new_users':
+      case 'tg-log_actions':
         var tk = a.slice(3), tv = {};
         tv[tk] = !A.bot.toggles[tk];
         var apply = function () { A.bot.toggles[tk] = tv[tk]; rerender(); saveBot(tv, 'Saqlandi'); };

@@ -103,6 +103,11 @@ async def on_user_verified(bot: Bot, db: Database, user_id: int) -> None:
     user = await db.get_user(user_id)
     name = html.escape(user.full_name) if user else str(user_id)
 
+    if user:
+        from bot.services import actlog
+        ref = await db.get_user(referrer_id)
+        actlog.act(db, user, f"🤝 taklif tasdiqlandi → {actlog.who(referrer_id, ref.full_name if ref else None, ref.username if ref else None)} "
+                             f"({count}/{required})")
     text = texts.render(db, "ref_new", name=name, count=count, required=required)
     if contest_open and count == required:
         text += "\n\n" + texts.get(db, "ref_pool_joined")

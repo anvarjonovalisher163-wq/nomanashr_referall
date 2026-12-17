@@ -95,6 +95,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "bot_enabled": "1",
     "check_sub_on_draw": "1",
     "notify_new_users": "1",
+    "log_actions": "1",  # log kanalga foydalanuvchilarning barcha harakatlari
     "log_chat_id": "",
     "export_interval": "30",  # daqiqa; 0 — avtomatik eksport o'chiq
     "export_last_at": "",
@@ -502,7 +503,7 @@ class Database:
         await self.conn.execute("UPDATE users SET sub_ok = ? WHERE user_id = ?", (int(ok), user_id))
         await self.conn.commit()
 
-    async def track_subscriptions(self, user_id: int, missing: set[int]) -> None:
+    async def track_subscriptions(self, user_id: int, missing: set[int]) -> set[int]:
         """Bot so'ragan kanallardan qaysilariga foydalanuvchi obuna bo'lganini yozib boradi."""
         await self.set_sub_ok(user_id, not missing)
         async with self.conn.execute("SELECT chat_id FROM sub_pending WHERE user_id = ?", (user_id,)) as cur:
@@ -510,7 +511,7 @@ class Database:
         joined = pending - missing
         new_pending = missing - pending
         if not joined and not new_pending:
-            return
+            return set()
         now = now_iso()
         for chat_id in joined:
             await self.conn.execute(
@@ -525,6 +526,7 @@ class Database:
                 "INSERT OR IGNORE INTO sub_pending (user_id, chat_id) VALUES (?, ?)", (user_id, chat_id)
             )
         await self.conn.commit()
+        return joined
 
     async def add_join_request(self, user_id: int, chat_id: int) -> None:
         await self.conn.execute("INSERT OR IGNORE INTO join_requests (user_id, chat_id, created_at) VALUES (?, ?, ?)",
