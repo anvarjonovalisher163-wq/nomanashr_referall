@@ -59,6 +59,14 @@ CREATE TABLE IF NOT EXISTS sub_pending (
     PRIMARY KEY (user_id, chat_id)
 );
 
+-- Yopiq kanalga qo'shilish so'rovi yuborganlar (so'rov bilan qo'shiladigan kanal) — obuna deb hisoblanadi
+CREATE TABLE IF NOT EXISTS join_requests (
+    user_id    INTEGER NOT NULL,
+    chat_id    INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, chat_id)
+);
+
 -- Bot orqali kanalga obuna bo'lganlar
 CREATE TABLE IF NOT EXISTS channel_joins (
     user_id   INTEGER NOT NULL,
@@ -517,6 +525,15 @@ class Database:
                 "INSERT OR IGNORE INTO sub_pending (user_id, chat_id) VALUES (?, ?)", (user_id, chat_id)
             )
         await self.conn.commit()
+
+    async def add_join_request(self, user_id: int, chat_id: int) -> None:
+        await self.conn.execute("INSERT OR IGNORE INTO join_requests (user_id, chat_id, created_at) VALUES (?, ?, ?)",
+                                (user_id, chat_id, now_iso()))
+        await self.conn.commit()
+
+    async def requested_chat_ids(self, user_id: int) -> set[int]:
+        async with self.conn.execute("SELECT chat_id FROM join_requests WHERE user_id = ?", (user_id,)) as cur:
+            return {row[0] async for row in cur}
 
     async def joined_chat_ids(self, user_id: int) -> set[int]:
         async with self.conn.execute("SELECT chat_id FROM channel_joins WHERE user_id = ?", (user_id,)) as cur:

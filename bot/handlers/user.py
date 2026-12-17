@@ -6,7 +6,9 @@ from typing import Any
 
 from aiogram import Bot, F, Router
 from aiogram.filters import CommandStart, Filter
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, ChatJoinRequest, ChatMemberUpdated, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.enums import ChatMemberStatus, ChatType
+from aiogram.exceptions import TelegramAPIError
 
 from bot import texts
 from bot.config import Config
@@ -135,3 +137,36 @@ async def winners(message: Message, bot: Bot, db: Database, is_admin: bool) -> N
 async def fallback(message: Message, bot: Bot, db: Database, is_admin: bool) -> None:
     """Noma'lum xabar: menyuni (yangilangan tugma yozuvlari bilan) qayta yuboradi."""
     await send_rich(bot, message.chat.id, db, "menu_hint", reply_markup=main_menu(db, is_admin))
+
+
+# ------------------------------------------------------------ yopiq kanallar
+@router.chat_join_request()
+async def join_request(req: ChatJoinRequest, db: Database) -> None:
+    """Majburiy kanal «so'rov bilan qo'shilish» bo'lsa: so'rov yuborgan odam obuna bo'lgan hisoblanadi
+    (so'rovni admin keyin o'zi qabul qiladi yoki qilmaydi)."""
+    if any(ch.chat_id == req.chat.id for ch in await db.channels()):
+        await db.add_join_request(req.from_user.id, req.chat.id)
+        subscription.invalidate(req.from_user.id)
+
+
+@router.my_chat_member()
+async def bot_added(upd: ChatMemberUpdated, bot: Bot, db: Database, config: Config) -> None:
+    """Bot kanalga admin qilinganda — adminlarga kanal ID sini yuboradi (yopiq kanalni qo'shish oson bo'lsin)."""
+    if upd.chat.type not in (ChatType.CHANNEL, ChatType.SUPERGROUP):
+        return
+    if upd.new_chat_member.status != ChatMemberStatus.ADMINISTRATOR or upd.old_chat_member.status == ChatMemberStatus.ADMINISTRATOR:
+        return
+    if any(ch.chat_id == upd.chat.id for ch in await db.channels()):
+        return
+    kind = "ochiq" if upd.chat.username else "yopiq"
+    text = (f"📢 Bot <b>{html.escape(upd.chat.title or '')}</b> ({kind}) kanalga admin qilindi.\n\n"
+            f"Majburiy obunaga qo'shish uchun admin panel → Kanallar bo'limiga shuni yozing:\n"
+            f"<code>{upd.chat.id}</code>")
+    if not upd.chat.username:
+        text += ("\n\nYopiq kanal uchun ID dan keyin o'z taklif havolangizni ham yozish mumkin:\n"
+                 f"<code>{upd.chat.id} https://t.me/+...</code>")
+    for admin_id in set(config.admin_ids) | db.db_admins:
+        try:
+            await bot.send_message(admin_id, text)
+        except TelegramAPIError:
+            pass

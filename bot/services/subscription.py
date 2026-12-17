@@ -53,11 +53,16 @@ async def unsubscribed_channels(
     # Instagram obunasini Telegram orqali tekshirib bo'lmaydi: foydalanuvchi obuna oynasida
     # «✅ Tekshirish» ni bosgach, sahifa bajarilgan hisoblanadi (channel_joins jadvalida).
     done = await db.joined_chat_ids(user_id) if any(ch.is_instagram for ch in channels) else set()
+    requested: set[int] | None = None
     result = []
     for channel in channels:
         if channel.is_instagram:
             if channel.chat_id not in done:
                 result.append(channel)
         elif not await is_member(bot, channel.chat_id, user_id, use_cache):
-            result.append(channel)
+            # Yopiq kanal «so'rov bilan qo'shilish» bo'lsa: so'rov yuborgan odam obuna bo'lgan hisoblanadi
+            if requested is None:
+                requested = await db.requested_chat_ids(user_id)
+            if channel.chat_id not in requested:
+                result.append(channel)
     return result

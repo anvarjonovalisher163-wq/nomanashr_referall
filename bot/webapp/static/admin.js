@@ -1088,7 +1088,7 @@
           });
         }, {
           button: 'Qo\'shish', second: 'Nomi (faqat Instagram uchun, ixtiyoriy)',
-          help: '<b>Telegram:</b> avval botni kanalga admin qiling, so\'ng @username yoki ID (-100…) yozing. Yopiq kanal uchun: <i>-100… https://t.me/+havola</i><br>' +
+          help: '<b>Telegram:</b> avval botni kanalga admin qiling, so\'ng @username yoki ID (-100…) yozing. Yopiq kanal: botni admin qilsangiz, bot sizga kanal ID sini yuboradi — shuni yozing, xohlasangiz havola bilan: <i>-100… https://t.me/+havola</i>. «So\'rov bilan qo\'shilish» havolasi bo\'lsa, so\'rov yuborgan odam obuna bo\'lgan hisoblanadi (botda «Qo\'shilish so\'rovlarini boshqarish» huquqi yoqilgan bo\'lsin).<br>' +
             '<b>Instagram:</b> sahifa havolasini yozing. Obunani bot tekshira olmaydi — foydalanuvchi havolani ochib «Tekshirish»ni bosgach o\'tadi.'
         });
         break;

@@ -409,6 +409,12 @@ class AdminAPI:
         if "instagram.com" in raw.lower() or "instagr.am" in raw.lower():
             return _fail("Instagram sahifa havolasi noto'g'ri. Misol: https://instagram.com/sahifa")
 
+        # «https://t.me/+… -100…» tartibida yozilsa ham qabul qilamiz
+        if raw.startswith("https://") and extra.lstrip("-").isdigit():
+            raw, extra = extra, raw
+        if re.match(r"^(https?://)?t\.me/(\+|joinchat/)", raw):
+            return _fail("Yopiq kanalni faqat havola bilan topib bo'lmaydi. Botni kanalga admin qiling — bot sizga "
+                         "kanal ID sini yuboradi. Keyin shunday yozing: -1001234567890 " + raw)
         custom_link = extra if extra.startswith("https://") else None
         if raw.startswith("https://t.me/") and "+" not in raw:
             raw = "@" + raw.removeprefix("https://t.me/").strip("/")
