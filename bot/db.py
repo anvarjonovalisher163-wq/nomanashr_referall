@@ -110,6 +110,13 @@ CREATE TABLE IF NOT EXISTS broadcast_clicks (
     PRIMARY KEY (bid, user_id, btn)
 );
 CREATE INDEX IF NOT EXISTS idx_bclicks ON broadcast_clicks (bid, clicked_at);
+-- bot foydalanuvchisi kanalga qo'shildi (bot admin bo'lgan har qanday kanal; e'lon samarasini sanash uchun)
+CREATE TABLE IF NOT EXISTS chan_joins (
+    user_id   INTEGER NOT NULL,
+    chat_id   INTEGER NOT NULL,
+    joined_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chan_joins ON chan_joins (chat_id, user_id);
 
 -- E'lon ostidagi "alert" tugmalari matni (callback_data 64 baytdan oshmasligi uchun).
 CREATE TABLE IF NOT EXISTS alerts (
@@ -665,6 +672,23 @@ class Database:
             "SELECT s.user_id, u.full_name, u.username FROM broadcast_sends s LEFT JOIN users u ON u.user_id = s.user_id "
             "WHERE s.bid = ? AND s.status = ? LIMIT ?", (bid, status, limit)) as cur:
             return await cur.fetchall()
+
+    async def chan_join(self, user_id: int, chat_id: int) -> None:
+        await self.conn.execute("INSERT INTO chan_joins (user_id, chat_id, joined_at) VALUES (?, ?, ?)",
+                                (user_id, chat_id, now_iso()))
+        await self.conn.commit()
+
+    _JOINED = ("SELECT user_id, chat_id, joined_at AS at FROM chan_joins UNION ALL "
+               "SELECT user_id, chat_id, joined_at FROM channel_joins UNION ALL "
+               "SELECT user_id, chat_id, created_at FROM join_requests")
+
+    async def bc_joined(self, bid: int, chat_id: int, since: str) -> tuple[set[int], int]:
+        """E'londan keyin kanalga qo'shilganlar: (tugmani bosib qo'shilganlar, e'lon yetgan jami qo'shilganlar)."""
+        async with self.conn.execute(
+            f"SELECT DISTINCT j.user_id FROM ({self._JOINED}) j JOIN broadcast_sends s ON s.user_id = j.user_id AND s.bid = ? "
+            "WHERE j.chat_id = ? AND j.at >= ?", (bid, chat_id, since)) as cur:
+            all_ids = {r[0] async for r in cur}
+        return all_ids, len(all_ids)
 
     async def bc_left_after(self, bid: int) -> int:
         """E'lon yetib borganlardan keyin botni bloklaganlar."""

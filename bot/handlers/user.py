@@ -187,14 +187,17 @@ async def bot_added(upd: ChatMemberUpdated, bot: Bot, db: Database, config: Conf
 
 @router.chat_member()
 async def channel_member(upd: ChatMemberUpdated, db: Database, config: Config) -> None:
-    """Majburiy kanalga qo'shildi / kanaldan chiqdi (bot kanalda admin bo'lsa keladi)."""
-    if not any(ch.chat_id == upd.chat.id for ch in await db.channels()):
-        return
+    """Kanalga qo'shildi / kanaldan chiqdi (bot kanalda admin bo'lsa keladi). Har qanday kanalga qo'shilish
+    e'lon statistikasi uchun yoziladi; logga — faqat majburiy kanallar."""
     u = upd.new_chat_member.user
     if u.is_bot or u.id in config.admin_ids or not await db.get_user(u.id):
         return   # faqat bot foydalanuvchilari
     out = (ChatMemberStatus.LEFT, ChatMemberStatus.KICKED)
     old, new = upd.old_chat_member.status, upd.new_chat_member.status
+    if old in out and new not in out:
+        await db.chan_join(u.id, upd.chat.id)
+    if not any(ch.chat_id == upd.chat.id for ch in await db.channels()):
+        return
     title = html.escape(upd.chat.title or "")
     if new in out and old not in out:
         subscription.invalidate(u.id)

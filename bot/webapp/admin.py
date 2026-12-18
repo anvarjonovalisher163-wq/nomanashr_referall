@@ -544,7 +544,7 @@ class AdminAPI:
         if not test:
             kind = (draft or {}).get("kind", "text") if draft else ("photo" if image else "text")
             preview = (draft or {}).get("preview", "") if draft else re.sub(r"<[^>]+>", "", text)
-            flat = [{"text": b.text, "kind": b.kind, "value": b.value} for row in (rows or []) for b in row]
+            flat = [{"text": b.text, "kind": b.kind, "value": b.value, **await self._btn_chat(b)} for row in (rows or []) for b in row]
             bid = await self.db.bc_create(self._label(segment), kind, preview, flat, len(ids))
         self.job["bid"] = bid
         self._spawn(self._run(ids, text, image, rows, recheck, draft, bid))
@@ -573,6 +573,26 @@ class AdminAPI:
         return _ok()
 
     # ------------------------------------------------------------ e'lon statistikasi
+    async def _btn_chat(self, b) -> dict:
+        """Tugma Telegram kanaliga olib borsa — kanal ID si (qo'shilganlarni sanash uchun)."""
+        if b.kind != "url":
+            return {}
+        v = b.value.strip()
+        m = re.match(r"^https?://t\.me/([A-Za-z0-9_]{4,})/?$", v)
+        for ch in await self.db.channels():
+            if not ch.is_instagram and ch.invite_link.rstrip("/") == v.rstrip("/"):
+                return {"chat": ch.chat_id, "chatTitle": ch.title}
+        if m:
+            try:
+                chat = await self.bot.get_chat("@" + m.group(1))
+                if chat.type in ("channel", "supergroup"):
+                    me = await self.bot.get_chat_member(chat.id, self.bot.id)
+                    return {"chat": chat.id, "chatTitle": chat.title or "",
+                            "chatAdmin": me.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR)}
+            except TelegramAPIError:
+                pass
+        return {}
+
     async def bc_redirect(self, request: web.Request) -> web.Response:
         """E'lon tugmasi: bosishni sanaydi va asl manzilga yo'naltiradi."""
         bid, btn, uid = (int(request.match_info[k]) for k in ("bid", "btn", "uid"))
@@ -599,7 +619,11 @@ class AdminAPI:
             return err
         out = []
         for b in await self.db.bc_list():
-            out.append({"id": b["id"], "segment": b["segment"], "kind": b["kind"], "preview": b["preview"][:160],
+            chats = {sp["chat"] for sp in json.loads(b["buttons"] or "[]") if sp.get("chat")}
+            joined_ids: set[int] = set()
+            for c in chats:
+                joined_ids |= (await self.db.bc_joined(b["id"], c, b["started_at"]))[0]
+            out.append({"joined": len(joined_ids) if chats else None,"id": b["id"], "segment": b["segment"], "kind": b["kind"], "preview": b["preview"][:160],
                         "total": b["total"], "sent": b["sent"], "blocked": b["blocked"], "failed": b["failed"],
                         "skipped": b["skipped"], "stopped": bool(b["stopped"]), "started": b["started_at"],
                         "finished": b["finished_at"], "buttons": len(json.loads(b["buttons"] or "[]")),
@@ -617,16 +641,33 @@ class AdminAPI:
         specs = json.loads(b["buttons"] or "[]")
         st = {r["btn"]: (r["users"], r["clicks"]) for r in await self.db.bc_btn_stats(bid)}
         names = {i: sp["text"] for i, sp in enumerate(specs)}
+        raw_clicks = await self.db.bc_clickers(bid)
+        by_btn: dict[int, set[int]] = {}
+        for r in raw_clicks:
+            by_btn.setdefault(r["btn"], set()).add(r["user_id"])
+        joined: dict[int, dict] = {}       # tugma -> {all, clicked, ids}
+        joined_by_chat: dict[int, set[int]] = {}
+        for i, sp in enumerate(specs):
+            if sp.get("chat"):
+                if sp["chat"] not in joined_by_chat:
+                    joined_by_chat[sp["chat"]] = (await self.db.bc_joined(bid, sp["chat"], b["started_at"]))[0]
+                ids = joined_by_chat[sp["chat"]]
+                joined[i] = {"all": len(ids), "clicked": len(ids & by_btn.get(i, set()))}
+        joined_any = set().union(*joined_by_chat.values()) if joined_by_chat else set()
         def person(r):
             return {"id": r["user_id"], "name": r["full_name"] or str(r["user_id"]), "user": r["username"]}
-        clickers = [{**person(r), "btn": names.get(r["btn"], f"#{r['btn'] + 1}"), "n": r["n"], "when": r["clicked_at"]}
-                    for r in await self.db.bc_clickers(bid)]
+        clickers = [{**person(r), "btn": names.get(r["btn"], f"#{r['btn'] + 1}"), "n": r["n"], "when": r["clicked_at"],
+                     "joined": r["user_id"] in joined_by_chat.get(specs[r["btn"]].get("chat") if r["btn"] < len(specs) else None, set())}
+                    for r in raw_clicks]
         return _ok(
             item={"id": bid, "segment": b["segment"], "kind": b["kind"], "preview": b["preview"], "total": b["total"],
                   "sent": b["sent"], "blocked": b["blocked"], "failed": b["failed"], "skipped": b["skipped"],
                   "stopped": bool(b["stopped"]), "started": b["started_at"], "finished": b["finished_at"],
-                  "leftAfter": await self.db.bc_left_after(bid)},
-            buttons=[{"text": sp["text"], "kind": sp["kind"], "users": st.get(i, (0, 0))[0], "clicks": st.get(i, (0, 0))[1]}
+                  "leftAfter": await self.db.bc_left_after(bid), "joined": len(joined_any),
+                  "hasChannels": bool(joined_by_chat)},
+            buttons=[{"text": sp["text"], "kind": sp["kind"], "users": st.get(i, (0, 0))[0], "clicks": st.get(i, (0, 0))[1],
+                      "chat": sp.get("chatTitle") if sp.get("chat") else None, "chatAdmin": sp.get("chatAdmin", True),
+                      "joined": joined.get(i, {}).get("all"), "joinedClick": joined.get(i, {}).get("clicked")}
                      for i, sp in enumerate(specs)],
             clickers=clickers,
             blockedUsers=[person(r) for r in await self.db.bc_by_status(bid, "blocked")],
