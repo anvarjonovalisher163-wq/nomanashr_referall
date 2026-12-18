@@ -25,7 +25,7 @@ from aiohttp import web
 from bot import texts
 from bot.services import subscription
 from bot.services.broadcast import BroadcastResult, _send_one
-from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons
+from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons, spec_target, track_sig
 from bot.services.contest import (
     DATE_FORMAT, draw_at, draw_at_text, has_results, parse_date, results_text, rounds_done, rounds_total,
     announce_round, live_pick, live_state, live_test_pick, schedule_text, test_draw, total_winners,
@@ -106,6 +106,9 @@ class AdminAPI:
         r.add_post("/api/admin/broadcast", self.broadcast)
         r.add_post("/api/admin/broadcast/stop", self.broadcast_stop)
         r.add_get("/api/admin/ad-draft", self.ad_draft)
+        r.add_get("/api/admin/broadcasts", self.bc_list)
+        r.add_get("/api/admin/broadcasts/{id:\\d+}", self.bc_detail)
+        r.add_get("/r/{bid:\\d+}/{btn:\\d+}/{uid:\\d+}/{sig:[0-9a-f]+}", self.bc_redirect)
         r.add_post("/api/admin/ad-draft/delete", self.ad_draft_delete)
         BotSettingsAPI(self).routes(app)
 
@@ -537,7 +540,14 @@ class AdminAPI:
         self.job = {"segment": self._label(segment), "total": len(ids), "sent": 0, "failed": 0, "blocked": 0,
                     "skipped": 0, "done": False, "test": test, "started": datetime.now().isoformat()}
         recheck = segment == "unsub" and not test
-        self._spawn(self._run(ids, text, image, rows, recheck, draft))
+        bid = None
+        if not test:
+            kind = (draft or {}).get("kind", "text") if draft else ("photo" if image else "text")
+            preview = (draft or {}).get("preview", "") if draft else re.sub(r"<[^>]+>", "", text)
+            flat = [{"text": b.text, "kind": b.kind, "value": b.value} for row in (rows or []) for b in row]
+            bid = await self.db.bc_create(self._label(segment), kind, preview, flat, len(ids))
+        self.job["bid"] = bid
+        self._spawn(self._run(ids, text, image, rows, recheck, draft, bid))
         return _ok(job=self._job_view())
 
     def _draft(self) -> dict | None:
@@ -562,6 +572,66 @@ class AdminAPI:
         await self.db.set("ad_draft", "")
         return _ok()
 
+    # ------------------------------------------------------------ e'lon statistikasi
+    async def bc_redirect(self, request: web.Request) -> web.Response:
+        """E'lon tugmasi: bosishni sanaydi va asl manzilga yo'naltiradi."""
+        bid, btn, uid = (int(request.match_info[k]) for k in ("bid", "btn", "uid"))
+        if not secrets.compare_digest(request.match_info["sig"], track_sig(self.config.bot_token, bid, btn, uid)):
+            raise web.HTTPNotFound()
+        b = await self.db.bc_get(bid)
+        specs = json.loads(b["buttons"]) if b else []
+        if not (0 <= btn < len(specs)):
+            raise web.HTTPNotFound()
+        sp = specs[btn]
+        from bot.services.buttons import ButtonSpec
+        target = spec_target(ButtonSpec(sp["text"], sp["kind"], sp.get("value", "")), self.w.bot_username, uid)
+        if not target.startswith(("https://", "http://", "tg://")):
+            raise web.HTTPNotFound()
+        try:
+            await self.db.bc_click(bid, uid, btn)
+        except Exception:  # noqa: BLE001
+            log.exception("Bosish saqlanmadi")
+        raise web.HTTPFound(target)
+
+    async def bc_list(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        out = []
+        for b in await self.db.bc_list():
+            out.append({"id": b["id"], "segment": b["segment"], "kind": b["kind"], "preview": b["preview"][:160],
+                        "total": b["total"], "sent": b["sent"], "blocked": b["blocked"], "failed": b["failed"],
+                        "skipped": b["skipped"], "stopped": bool(b["stopped"]), "started": b["started_at"],
+                        "finished": b["finished_at"], "buttons": len(json.loads(b["buttons"] or "[]")),
+                        "clickers": b["clickers"], "clicks": b["clicks"]})
+        return _ok(items=out, tracking=bool(self._track_base()))
+
+    async def bc_detail(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        bid = int(request.match_info["id"])
+        b = await self.db.bc_get(bid)
+        if not b:
+            return _fail("E'lon topilmadi.", 404)
+        specs = json.loads(b["buttons"] or "[]")
+        st = {r["btn"]: (r["users"], r["clicks"]) for r in await self.db.bc_btn_stats(bid)}
+        names = {i: sp["text"] for i, sp in enumerate(specs)}
+        def person(r):
+            return {"id": r["user_id"], "name": r["full_name"] or str(r["user_id"]), "user": r["username"]}
+        clickers = [{**person(r), "btn": names.get(r["btn"], f"#{r['btn'] + 1}"), "n": r["n"], "when": r["clicked_at"]}
+                    for r in await self.db.bc_clickers(bid)]
+        return _ok(
+            item={"id": bid, "segment": b["segment"], "kind": b["kind"], "preview": b["preview"], "total": b["total"],
+                  "sent": b["sent"], "blocked": b["blocked"], "failed": b["failed"], "skipped": b["skipped"],
+                  "stopped": bool(b["stopped"]), "started": b["started_at"], "finished": b["finished_at"],
+                  "leftAfter": await self.db.bc_left_after(bid)},
+            buttons=[{"text": sp["text"], "kind": sp["kind"], "users": st.get(i, (0, 0))[0], "clicks": st.get(i, (0, 0))[1]}
+                     for i, sp in enumerate(specs)],
+            clickers=clickers,
+            blockedUsers=[person(r) for r in await self.db.bc_by_status(bid, "blocked")],
+        )
+
     async def broadcast_stop(self, request: web.Request) -> web.Response:
         """Yuborilayotgan e'lonni to'xtatish: navbatdagi odamdan oldin to'xtaydi, yuborilganlar qoladi."""
         _, err = await self._admin(request)
@@ -573,16 +643,21 @@ class AdminAPI:
         self.job["stopping"] = True
         return _ok(job=self._job_view())
 
+    def _track_base(self) -> str:
+        return (self.config.webapp_url or "").split("#")[0].rstrip("/")
+
     async def _run(self, ids: list[int], text: str, image: Path | None, rows, recheck: bool,
-                   draft: dict | None = None) -> None:
+                   draft: dict | None = None, bid: int | None = None) -> None:
         result, job = BroadcastResult(total=len(ids)), self.job
         file_id: list[str] = []
         fixed: InlineKeyboardMarkup | None = None
-        if rows and not needs_personal_markup(rows):
+        track = (bid, self._track_base(), self.config.bot_token) if bid and rows and self._track_base() else None
+        if rows and not track and not needs_personal_markup(rows):
             fixed = build_markup(rows, self.w.bot_username)
+        log_rows: list[tuple[int, str]] = []
 
         async def send(uid: int):
-            markup = fixed if fixed or not rows else build_markup(rows, self.w.bot_username, uid)
+            markup = fixed if fixed or not rows else build_markup(rows, self.w.bot_username, uid, track)
             if draft:   # botga yozilgan xabar — shrift, emoji, media bilan aynan nusxa
                 await self.bot.copy_message(uid, draft["chat_id"], draft["message_id"], reply_markup=markup)
             elif image:
@@ -606,10 +681,22 @@ class AdminAPI:
                         result.skipped += 1
                         job.update(skipped=result.skipped)
                         continue
+                before = (result.sent, result.blocked)
                 await _send_one(self.bot, send, uid, self.db, result)
+                if bid:
+                    log_rows.append((uid, "sent" if result.sent > before[0] else "blocked" if result.blocked > before[1] else "failed"))
+                    if len(log_rows) >= 300:
+                        await self.db.bc_sends(bid, log_rows)
+                        log_rows = []
                 job.update(sent=result.sent, failed=result.failed, blocked=result.blocked)
                 await asyncio.sleep(1 / 25)
         except Exception:  # noqa: BLE001
             log.exception("E'lon yuborishda xatolik")
         finally:
             job["done"] = True
+            if bid:
+                try:
+                    await self.db.bc_sends(bid, log_rows)
+                    await self.db.bc_finish(bid, result.sent, result.blocked, result.failed, result.skipped, bool(job.get("stopped")))
+                except Exception:  # noqa: BLE001
+                    log.exception("E'lon statistikasi saqlanmadi")

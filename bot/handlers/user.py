@@ -88,8 +88,11 @@ async def check_sub(call: CallbackQuery, bot: Bot, db: Database, is_admin: bool)
 
 @router.callback_query(F.data.startswith("alert:"))
 async def alert_button(call: CallbackQuery, db: Database) -> None:
-    alert_id = call.data.split(":", 1)[1]
+    parts = call.data.split(":")
+    alert_id = parts[1] if len(parts) > 1 else ""
     text = await db.get_alert(int(alert_id)) if alert_id.isdigit() else None
+    if len(parts) == 4 and parts[2].isdigit() and parts[3].isdigit():   # e'lon tugmasi — statistika
+        await db.bc_click(int(parts[2]), call.from_user.id, int(parts[3]))
     await call.answer(text or "—", show_alert=True)
 
 

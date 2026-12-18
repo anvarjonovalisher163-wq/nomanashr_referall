@@ -1,6 +1,8 @@
 """SQLite (aiosqlite) ustidagi ma'lumotlar qatlami."""
 from __future__ import annotations
 
+import json
+
 import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -75,6 +77,39 @@ CREATE TABLE IF NOT EXISTS channel_joins (
     PRIMARY KEY (user_id, chat_id)
 );
 CREATE INDEX IF NOT EXISTS idx_joins_chat ON channel_joins (chat_id, joined_at);
+
+-- Yuborilgan e'lonlar statistikasi
+CREATE TABLE IF NOT EXISTS broadcasts (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    segment    TEXT NOT NULL DEFAULT '',
+    kind       TEXT NOT NULL DEFAULT 'text',
+    preview    TEXT NOT NULL DEFAULT '',
+    buttons    TEXT NOT NULL DEFAULT '[]',   -- [{text, kind, value}] (tekis ro'yxat, indeks = tugma raqami)
+    total      INTEGER NOT NULL DEFAULT 0,
+    sent       INTEGER NOT NULL DEFAULT 0,
+    blocked    INTEGER NOT NULL DEFAULT 0,
+    failed     INTEGER NOT NULL DEFAULT 0,
+    skipped    INTEGER NOT NULL DEFAULT 0,
+    stopped    INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT NOT NULL,
+    finished_at TEXT
+);
+-- kimga yetdi / kim bloklagan (status: sent | blocked | failed)
+CREATE TABLE IF NOT EXISTS broadcast_sends (
+    bid     INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    status  TEXT NOT NULL,
+    PRIMARY KEY (bid, user_id)
+);
+CREATE TABLE IF NOT EXISTS broadcast_clicks (
+    bid        INTEGER NOT NULL,
+    user_id    INTEGER NOT NULL,
+    btn        INTEGER NOT NULL,
+    n          INTEGER NOT NULL DEFAULT 1,
+    clicked_at TEXT NOT NULL,
+    PRIMARY KEY (bid, user_id, btn)
+);
+CREATE INDEX IF NOT EXISTS idx_bclicks ON broadcast_clicks (bid, clicked_at);
 
 -- E'lon ostidagi "alert" tugmalari matni (callback_data 64 baytdan oshmasligi uchun).
 CREATE TABLE IF NOT EXISTS alerts (
@@ -572,6 +607,72 @@ class Database:
         cur = await self.conn.execute("INSERT INTO alerts (text) VALUES (?)", (text,))
         await self.conn.commit()
         return int(cur.lastrowid)
+
+    # ------------------------------------------------------------ e'lon statistikasi
+    async def bc_create(self, segment: str, kind: str, preview: str, buttons: list, total: int) -> int:
+        cur = await self.conn.execute(
+            "INSERT INTO broadcasts (segment, kind, preview, buttons, total, started_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (segment, kind, preview[:400], json.dumps(buttons, ensure_ascii=False), total, now_iso()))
+        await self.conn.commit()
+        return int(cur.lastrowid)
+
+    async def bc_sends(self, bid: int, rows: list[tuple[int, str]]) -> None:
+        if rows:
+            await self.conn.executemany("INSERT OR REPLACE INTO broadcast_sends (bid, user_id, status) VALUES (?, ?, ?)",
+                                        [(bid, u, s) for u, s in rows])
+            await self.conn.commit()
+
+    async def bc_finish(self, bid: int, sent: int, blocked: int, failed: int, skipped: int, stopped: bool) -> None:
+        await self.conn.execute("UPDATE broadcasts SET sent = ?, blocked = ?, failed = ?, skipped = ?, stopped = ?, "
+                                "finished_at = ? WHERE id = ?", (sent, blocked, failed, skipped, int(stopped), now_iso(), bid))
+        await self.conn.commit()
+
+    async def bc_get(self, bid: int):
+        async with self.conn.execute("SELECT * FROM broadcasts WHERE id = ?", (bid,)) as cur:
+            return await cur.fetchone()
+
+    async def bc_click(self, bid: int, user_id: int, btn: int) -> bool:
+        """Tugma bosildi. -> birinchi marta bosdimi."""
+        cur = await self.conn.execute("UPDATE broadcast_clicks SET n = n + 1 WHERE bid = ? AND user_id = ? AND btn = ?",
+                                      (bid, user_id, btn))
+        first = cur.rowcount == 0
+        if first:
+            await self.conn.execute("INSERT OR IGNORE INTO broadcast_clicks (bid, user_id, btn, clicked_at) VALUES (?, ?, ?, ?)",
+                                    (bid, user_id, btn, now_iso()))
+        await self.conn.commit()
+        return first
+
+    async def bc_list(self, limit: int = 50) -> list:
+        async with self.conn.execute(
+            "SELECT b.*, (SELECT COUNT(DISTINCT user_id) FROM broadcast_clicks c WHERE c.bid = b.id) AS clickers, "
+            "(SELECT COALESCE(SUM(n), 0) FROM broadcast_clicks c WHERE c.bid = b.id) AS clicks "
+            "FROM broadcasts b ORDER BY b.id DESC LIMIT ?", (limit,)) as cur:
+            return await cur.fetchall()
+
+    async def bc_btn_stats(self, bid: int) -> list:
+        async with self.conn.execute("SELECT btn, COUNT(*) AS users, SUM(n) AS clicks FROM broadcast_clicks WHERE bid = ? "
+                                     "GROUP BY btn", (bid,)) as cur:
+            return await cur.fetchall()
+
+    async def bc_clickers(self, bid: int, limit: int = 1000) -> list:
+        async with self.conn.execute(
+            "SELECT c.*, u.full_name, u.username FROM broadcast_clicks c LEFT JOIN users u ON u.user_id = c.user_id "
+            "WHERE c.bid = ? ORDER BY c.clicked_at DESC LIMIT ?", (bid, limit)) as cur:
+            return await cur.fetchall()
+
+    async def bc_by_status(self, bid: int, status: str, limit: int = 300) -> list:
+        async with self.conn.execute(
+            "SELECT s.user_id, u.full_name, u.username FROM broadcast_sends s LEFT JOIN users u ON u.user_id = s.user_id "
+            "WHERE s.bid = ? AND s.status = ? LIMIT ?", (bid, status, limit)) as cur:
+            return await cur.fetchall()
+
+    async def bc_left_after(self, bid: int) -> int:
+        """E'lon yetib borganlardan keyin botni bloklaganlar."""
+        async with self.conn.execute(
+            "SELECT COUNT(*) FROM broadcast_sends s JOIN users u ON u.user_id = s.user_id "
+            "WHERE s.bid = ? AND s.status = 'sent' AND u.is_blocked = 1", (bid,)) as cur:
+            row = await cur.fetchone()
+        return int(row[0] or 0)
 
     async def get_alert(self, alert_id: int) -> str | None:
         async with self.conn.execute("SELECT text FROM alerts WHERE id = ?", (alert_id,)) as cur:

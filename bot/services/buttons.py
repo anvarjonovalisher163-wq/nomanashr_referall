@@ -11,6 +11,8 @@ Format (har bir qator — klaviaturaning bitta qatori, bir qatordagi tugmalar " 
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 from dataclasses import dataclass
 from urllib.parse import quote
 
@@ -88,11 +90,48 @@ def needs_personal_markup(rows: list[list[ButtonSpec]]) -> bool:
     return any(b.kind == "ref" for row in rows for b in row)
 
 
+def track_sig(secret: str, bid: int, btn: int, uid: int) -> str:
+    return hmac.new(secret.encode(), f"{bid}.{btn}.{uid}".encode(), hashlib.sha256).hexdigest()[:12]
+
+
+def spec_target(spec: ButtonSpec, bot_username: str, user_id: int | None) -> str:
+    """Tugmaning asl manzili (kuzatuv havolasi shu yerga yo'naltiradi)."""
+    bot_link = f"https://t.me/{bot_username}"
+    if spec.kind in ("url", "webapp"):
+        return spec.value
+    if spec.kind == "share":
+        return share_url(bot_link, spec.value)
+    if spec.kind == "bot":
+        return bot_link
+    if spec.kind == "ref":
+        return share_url(ref_link(bot_username, user_id) if user_id else bot_link)
+    return ""
+
+
 def build_markup(
-    rows: list[list[ButtonSpec]] | None, bot_username: str, user_id: int | None = None
+    rows: list[list[ButtonSpec]] | None, bot_username: str, user_id: int | None = None,
+    track: tuple[int, str, str] | None = None,
 ) -> InlineKeyboardMarkup | None:
+    """track = (e'lon id, Mini App manzili, maxfiy kalit): tugma bosilishi shu manzil orqali sanaladi."""
     if not rows:
         return None
+    if track and user_id:
+        bid, base, secret = track
+        keyboard_t: list[list[InlineKeyboardButton]] = []
+        idx = 0
+        for row in rows:
+            kb_row = []
+            for spec in row:
+                link = f"{base}/r/{bid}/{idx}/{user_id}/{track_sig(secret, bid, idx, user_id)}"
+                if spec.kind == "alert":
+                    kb_row.append(InlineKeyboardButton(text=spec.text, callback_data=f"alert:{spec.value}:{bid}:{idx}"))
+                elif spec.kind == "webapp":
+                    kb_row.append(InlineKeyboardButton(text=spec.text, web_app=WebAppInfo(url=link)))
+                else:
+                    kb_row.append(InlineKeyboardButton(text=spec.text, url=link))
+                idx += 1
+            keyboard_t.append(kb_row)
+        return InlineKeyboardMarkup(inline_keyboard=keyboard_t)
     keyboard: list[list[InlineKeyboardButton]] = []
     bot_link = f"https://t.me/{bot_username}"
     for row in rows:

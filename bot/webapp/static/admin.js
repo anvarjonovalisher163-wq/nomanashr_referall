@@ -656,6 +656,7 @@
     var busy = job && !job.done;
     return '<div class="screen with-nav">' + top() +
       '<h1 class="h-light" style="margin-top:6px">E\'lon</h1>' + progress +
+      '<button class="soft-btn" data-a="bcs-open" style="background:#fff">📊 Yuborilgan e\'lonlar statistikasi</button>' +
       '<div class="label">Kimga? <span class="tiny">— varonkada qayerda qolganiga qarab</span></div>' +
       (A.aud ? '<div class="grid2">' + aud + '</div>' : loading()) +
       (approx ? '<div class="tiny muted" style="padding:0 6px">«Obuna bo\'lmaganlar»ning obunasi yuborishdan oldin qayta tekshiriladi — obuna bo\'lganlarga bormaydi.</div>' : '') +
@@ -670,6 +671,66 @@
       '<button class="soft-btn" data-a="send-test"' + (busy ? ' disabled' : '') + '>Avval o\'zimga sinab ko\'rish</button>' +
       '</div>' + nav('send');
   }
+  // ================================================= E'LONLAR STATISTIKASI
+  function dtm(iso) {
+    if (!iso) return '';
+    var d = new Date(iso.length <= 19 ? iso + 'Z' : iso);
+    if (isNaN(d)) return esc(iso);
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function bcNums(b) {
+    function box(color, v, l) { return '<div class="card ' + color + '" style="gap:4px;padding:12px 14px"><div class="num-light" style="font-size:24px">' + v + '</div><div class="tiny sub">' + l + '</div></div>'; }
+    return '<div class="grid2">' + box('mint', num(b.sent), 'yetib bordi (' + pct(b.sent, b.total) + '%)') +
+      box('lilac', num(b.clickers || 0), 'kishi tugma bosdi' + (b.sent ? ' (' + pct(b.clickers || 0, b.sent) + '%)' : '')) +
+      box('peach', num(b.blocked), 'botni bloklagan') + box('white', num(b.failed) + (b.skipped ? ' · ' + num(b.skipped) : ''), 'xato' + (b.skipped ? ' · o\'tkazildi' : '')) + '</div>';
+  }
+  function screenBcs() {
+    var D = A.bcs;
+    var list = !D ? loading() : !D.items.length ? '<div class="card white"><span class="small muted">Hali e\'lon yuborilmagan. Bundan keyin yuborilgan har bir e\'lon shu yerda ko\'rinadi.</span></div>'
+      : D.items.map(function (b) {
+        return '<button class="card white" data-a="bc-open" data-id="' + b.id + '" style="gap:8px;cursor:pointer;text-align:left;border:0;width:100%">' +
+          '<div class="between" style="width:100%"><span class="chip ' + (b.finished ? (b.stopped ? 'peach' : 'mint') : 'yellow') + '">' + (b.finished ? (b.stopped ? 'To\'xtatilgan' : 'Yuborildi') : 'Yuborilmoqda…') + '</span>' +
+          '<span class="tiny muted">' + dtm(b.started) + '</span></div>' +
+          '<div class="small" style="line-height:1.4;max-height:58px;overflow:hidden;white-space:pre-wrap">' + (b.preview ? esc(b.preview) : '<span class="muted">' + esc(KIND[b.kind] || b.kind) + '</span>') + '</div>' +
+          '<div class="tiny muted">' + esc(b.segment) + ' · ' + num(b.sent) + '/' + num(b.total) + ' yetdi · ' + num(b.blocked) + ' bloklagan' +
+          (b.buttons ? ' · 👆 ' + num(b.clickers) + ' kishi bosdi' : '') + '</div></button>';
+      }).join('');
+    return '<div class="screen">' + backRow() + '<h1 class="h-light">E\'lonlar statistikasi</h1>' +
+      (D && !D.tracking ? '<div class="small muted">Mini App manzili (WEBAPP_URL) sozlanmagan — havola tugmalari bosilishi sanalmaydi.</div>' : '') +
+      '<div class="small muted" style="line-height:1.45">Telegram xabarni kim o\'qiganini botga bildirmaydi. Shuning uchun qancha odamga yetib borgani, kim botni bloklagani va kim e\'lon tugmasini bosgani ko\'rsatiladi.</div>' +
+      list + '</div>';
+  }
+  function screenBc() {
+    var D = A.bc;
+    if (!D) return '<div class="screen">' + backRow() + loading() + '</div>';
+    var b = D.item;
+    var maxU = 1; D.buttons.forEach(function (x) { if (x.users > maxU) maxU = x.users; });
+    var btns = D.buttons.length ? '<div class="card white" style="gap:10px"><span style="font-weight:600">Tugmalar</span>' + D.buttons.map(function (x) {
+      return '<div><div class="between small"><span>' + esc(x.text) + '</span><b>' + num(x.users) + ' kishi' + (x.clicks > x.users ? ' · ' + num(x.clicks) + ' marta' : '') + '</b></div>' +
+        '<div class="progress" style="margin-top:6px"><div style="background:var(--accent);width:' + pct(x.users, maxU) + '%"></div></div></div>';
+    }).join('') + '</div>' : '<div class="small muted">Bu e\'londa tugma bo\'lmagan — bosishlarni sanab bo\'lmaydi.</div>';
+    function plist(arr, extra) {
+      return arr.map(function (u) {
+        return '<div class="lrow" style="padding:8px 0;gap:8px"><span class="grow" style="min-width:0"><span style="display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
+          '<a href="tg://user?id=' + u.id + '" style="color:inherit;text-decoration:none">' + esc(u.name) + '</a>' + (u.user ? ' <span class="muted" style="font-weight:500">@' + esc(u.user) + '</span>' : '') + '</span>' +
+          (extra ? '<span class="tiny muted">' + extra(u) + '</span>' : '') + '</span></div>';
+      }).join('');
+    }
+    var tab = A.bcTab || 'click';
+    var tabs = '<div class="row"><button class="tab' + (tab === 'click' ? ' on' : '') + '" data-a="bc-tab" data-t="click">Bosganlar · ' + num(D.clickers.length) + '</button>' +
+      '<button class="tab' + (tab === 'blocked' ? ' on' : '') + '" data-a="bc-tab" data-t="blocked">Bloklaganlar · ' + num(b.blocked) + '</button></div>';
+    var list = tab === 'click'
+      ? (D.clickers.length ? '<div class="card white list">' + plist(D.clickers, function (u) { return '👆 ' + esc(u.btn) + (u.n > 1 ? ' · ' + u.n + ' marta' : '') + ' · ' + dtm(u.when); }) + '</div>' : '<div class="small muted">Hali hech kim tugma bosmagan.</div>')
+      : (D.blockedUsers.length ? '<div class="card white list">' + plist(D.blockedUsers) + '</div>' : '<div class="small muted">Hech kim bloklamagan.</div>');
+    return '<div class="screen">' + backRow() + '<h1 class="h-light" style="font-size:26px">E\'lon · ' + dtm(b.started) + '</h1>' +
+      '<div class="card white" style="gap:6px"><span class="chip bg" style="align-self:flex-start">' + esc(b.segment) + ' · ' + esc(KIND[b.kind] || b.kind) + '</span>' +
+      (b.preview ? '<div class="small" style="white-space:pre-wrap;line-height:1.45;max-height:160px;overflow:auto">' + esc(b.preview) + '</div>' : '') + '</div>' +
+      bcNums({ total: b.total, sent: b.sent, blocked: b.blocked, failed: b.failed, skipped: b.skipped, clickers: D.clickers.length }) +
+      (b.leftAfter ? '<div class="small muted">Shu e\'lon yetib borgan ' + num(b.leftAfter) + ' kishi hozir botni bloklagan.</div>' : '') +
+      btns + tabs + list + '</div>';
+  }
+
   var KIND = { text: 'Matn', photo: 'Rasm', video: 'Video', animation: 'GIF', document: 'Fayl', audio: 'Audio', voice: 'Ovozli xabar', video_note: 'Dumaloq video', sticker: 'Stiker', poll: 'So\'rovnoma' };
   function draftCard() {
     var d = A.draft;
@@ -892,6 +953,8 @@
     if (screen === 'settings') { load('/api/admin/channels', 'ch'); load('/api/admin/bot', 'bot'); }
     if (screen === 'texts') { load('/api/admin/texts', 'texts'); }
     if (screen === 'admins') { load('/api/admin/bot', 'bot'); }
+    if (screen === 'bcs') { A.bcs = null; load('/api/admin/broadcasts', 'bcs'); }
+    if (screen === 'bc') { A.bc = null; load('/api/admin/broadcasts/' + A.bcId, 'bc'); }
     show(screen);
   }
 
@@ -911,6 +974,8 @@
     if (S.screen === 'text') { open(A.textBack || 'texts'); return; }
     if (S.screen === 'texts' || S.screen === 'admins') { open('settings'); return; }
     if (S.screen === 'live') { if (!WH.spin) open('contest'); return; }
+    if (S.screen === 'bc') { open('bcs'); return; }
+    if (S.screen === 'bcs') { open('send'); return; }
     if (tg) tg.close();
   }
 
@@ -1061,6 +1126,9 @@
       case 'msg-img': uploadImage(function (url) { A.msg.image = url; rerender(); }); break;
       case 'msg-img-del': A.msg.image = ''; rerender(); break;
       case 'send': sendBroadcast(false); break;
+      case 'bcs-open': open('bcs'); break;
+      case 'bc-open': A.bcId = el.dataset.id; A.bcTab = 'click'; open('bc'); break;
+      case 'bc-tab': A.bcTab = el.dataset.t; rerender(); break;
       case 'send-test': sendBroadcast(true); break;
       case 'src': A.msg.source = el.dataset.s; if (A.msg.source === 'bot') loadDraft(); rerender(); break;
       case 'draft-reload': A.draft = undefined; rerender(); loadDraft(); break;
@@ -1204,12 +1272,14 @@
       case 'texts': html = screenTexts(); break;
       case 'text': html = screenText(); break;
       case 'admins': html = screenAdmins(); break;
+      case 'bcs': html = screenBcs(); break;
+      case 'bc': html = screenBc(); break;
       default: html = screenHome();
     }
     app.innerHTML = html;
     if (S.screen === 'live') wheelInit();
     if (tg && tg.BackButton) {
-      if (['texts', 'text', 'admins', 'live'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
+      if (['texts', 'text', 'admins', 'live', 'bcs', 'bc'].indexOf(S.screen) >= 0) tg.BackButton.show(); else tg.BackButton.hide();
     }
   }
 
