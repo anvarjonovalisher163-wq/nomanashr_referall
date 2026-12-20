@@ -94,6 +94,19 @@ def track_sig(secret: str, bid: int, btn: int, uid: int) -> str:
     return hmac.new(secret.encode(), f"{bid}.{btn}.{uid}".encode(), hashlib.sha256).hexdigest()[:12]
 
 
+def is_tg_link(url: str) -> bool:
+    """Telegram ichidagi havola (kanal, bot, ulashish) — Telegram uni so'ramasdan ochadi."""
+    u = url.lower()
+    return u.startswith(("tg://", "https://t.me/", "http://t.me/", "https://telegram.me/", "http://telegram.me/", "t.me/"))
+
+
+def tracked_spec(spec: ButtonSpec, bot_username: str) -> bool:
+    """Bosilishi sanaladimi: Telegram havolalari kuzatuv manzilisiz, to'g'ridan yuboriladi."""
+    if spec.kind in ("alert", "webapp"):
+        return True
+    return not is_tg_link(spec_target(spec, bot_username, 1))
+
+
 def spec_target(spec: ButtonSpec, bot_username: str, user_id: int | None) -> str:
     """Tugmaning asl manzili (kuzatuv havolasi shu yerga yo'naltiradi)."""
     bot_link = f"https://t.me/{bot_username}"
@@ -123,7 +136,10 @@ def build_markup(
             kb_row = []
             for spec in row:
                 link = f"{base}/r/{bid}/{idx}/{user_id}/{track_sig(secret, bid, idx, user_id)}"
-                if spec.kind == "alert":
+                if not tracked_spec(spec, bot_username):
+                    # t.me havolasi orqali o'tkazilsa Telegram «Havolani ochish?» deb so'raydi — to'g'ridan beriladi
+                    kb_row.append(InlineKeyboardButton(text=spec.text, url=spec_target(spec, bot_username, user_id)))
+                elif spec.kind == "alert":
                     kb_row.append(InlineKeyboardButton(text=spec.text, callback_data=f"alert:{spec.value}:{bid}:{idx}"))
                 elif spec.kind == "webapp":
                     kb_row.append(InlineKeyboardButton(text=spec.text, web_app=WebAppInfo(url=link)))

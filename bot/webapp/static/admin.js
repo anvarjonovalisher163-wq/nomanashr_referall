@@ -707,12 +707,14 @@
     var b = D.item;
     var maxU = 1; D.buttons.forEach(function (x) { if (x.users > maxU) maxU = x.users; });
     var btns = D.buttons.length ? '<div class="card white" style="gap:10px"><span style="font-weight:600">Tugmalar</span>' + D.buttons.map(function (x) {
-      return '<div><div class="between small"><span>' + esc(x.text) + '</span><b>👆 ' + num(x.users) + ' kishi bosdi' + (x.clicks > x.users ? ' · ' + num(x.clicks) + ' marta' : '') + '</b></div>' +
-        '<div class="progress" style="margin-top:6px"><div style="background:var(--accent);width:' + pct(x.users, maxU) + '%"></div></div>' +
+      var tr = x.tracked !== false;
+      return '<div><div class="between small"><span>' + esc(x.text) + '</span>' + (tr ? '<b>👆 ' + num(x.users) + ' kishi bosdi' + (x.clicks > x.users ? ' · ' + num(x.clicks) + ' marta' : '') + '</b>' : '<span class="tiny muted">Telegram havolasi</span>') + '</div>' +
+        (tr ? '<div class="progress" style="margin-top:6px"><div style="background:var(--accent);width:' + pct(x.users, maxU) + '%"></div></div>'
+            : '<div class="tiny muted" style="margin-top:4px">To\'g\'ridan ochiladi, shuning uchun bosishlar sanalmaydi. Kanalga kim qo\'shilgani pastda ko\'rinadi.</div>') +
         (x.chat ? (x.chatAdmin === false
           ? '<div class="tiny muted" style="margin-top:4px">«' + esc(x.chat) + '» — bot kanalda admin emas, qo\'shilganlar sanalmaydi</div>'
           : '<div class="small" style="margin-top:6px;background:var(--bg);border-radius:12px;padding:6px 10px">➕ <b>' + num(x.joined || 0) + ' kishi</b> «' + esc(x.chat) + '» ga qo\'shildi' +
-            ' <span class="tiny muted">· ' + num(x.joinedClick || 0) + ' tasi shu tugmani bosib' + (x.users ? ' (' + pct(x.joinedClick || 0, x.users) + '% bosganlardan)' : '') + '</span></div>') : '') + '</div>';
+            (tr ? ' <span class="tiny muted">· ' + num(x.joinedClick || 0) + ' tasi shu tugmani bosib' + (x.users ? ' (' + pct(x.joinedClick || 0, x.users) + '% bosganlardan)' : '') + '</span>' : '') + '</div>') : '') + '</div>';
     }).join('') + '</div>' : '<div class="small muted">Bu e\'londa tugma bo\'lmagan — bosishlarni sanab bo\'lmaydi.</div>';
     function plist(arr, extra) {
       return arr.map(function (u) {

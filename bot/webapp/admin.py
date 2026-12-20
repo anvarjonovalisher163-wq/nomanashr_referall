@@ -25,7 +25,7 @@ from aiohttp import web
 from bot import texts
 from bot.services import subscription
 from bot.services.broadcast import BroadcastResult, Pacer, _send_one, run_parallel
-from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons, spec_target, track_sig
+from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons, spec_target, track_sig, tracked_spec
 from bot.services.contest import (
     DATE_FORMAT, draw_at, draw_at_text, has_results, parse_date, results_text, rounds_done, rounds_total,
     announce_round, live_pick, live_state, live_test_pick, schedule_text, test_draw, total_winners,
@@ -639,6 +639,7 @@ class AdminAPI:
         if not b:
             return _fail("E'lon topilmadi.", 404)
         specs = json.loads(b["buttons"] or "[]")
+        from bot.services.buttons import ButtonSpec
         st = {r["btn"]: (r["users"], r["clicks"]) for r in await self.db.bc_btn_stats(bid)}
         names = {i: sp["text"] for i, sp in enumerate(specs)}
         raw_clicks = await self.db.bc_clickers(bid)
@@ -665,7 +666,9 @@ class AdminAPI:
                   "stopped": bool(b["stopped"]), "started": b["started_at"], "finished": b["finished_at"],
                   "leftAfter": await self.db.bc_left_after(bid), "joined": len(joined_any),
                   "hasChannels": bool(joined_by_chat)},
-            buttons=[{"text": sp["text"], "kind": sp["kind"], "users": st.get(i, (0, 0))[0], "clicks": st.get(i, (0, 0))[1],
+            buttons=[{"text": sp["text"], "kind": sp["kind"],
+                      "tracked": tracked_spec(ButtonSpec(sp["text"], sp["kind"], sp.get("value", "")), self.w.bot_username),
+                      "users": st.get(i, (0, 0))[0], "clicks": st.get(i, (0, 0))[1],
                       "chat": sp.get("chatTitle") if sp.get("chat") else None, "chatAdmin": sp.get("chatAdmin", True),
                       "joined": joined.get(i, {}).get("all"), "joinedClick": joined.get(i, {}).get("clicked")}
                      for i, sp in enumerate(specs)],
