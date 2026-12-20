@@ -15,7 +15,7 @@ from bot.services.rich import send_rich
 log = logging.getLogger(__name__)
 
 SEND_DELAY = 1 / 25  # ~25 xabar/soniya
-RATE = 25      # Telegram: bir botdan ~30 xabar/soniya — biroz zaxira bilan
+RATE = 29      # Telegram: bir botdan ~30 xabar/soniya — undan oshsa Telegram botni kutishga majburlaydi
 WORKERS = 20   # bir vaqtda kutilayotgan so'rovlar (javobni kutib turib bo'sh turmaslik uchun)
 
 
