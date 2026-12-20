@@ -24,7 +24,7 @@ from aiohttp import web
 
 from bot import texts
 from bot.services import subscription
-from bot.services.broadcast import BroadcastResult, _send_one
+from bot.services.broadcast import BroadcastResult, Pacer, _send_one, run_parallel
 from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons, spec_target, track_sig
 from bot.services.contest import (
     DATE_FORMAT, draw_at, draw_at_text, has_results, parse_date, results_text, rounds_done, rounds_total,
@@ -696,48 +696,62 @@ class AdminAPI:
         if rows and not track and not needs_personal_markup(rows):
             fixed = build_markup(rows, self.w.bot_username)
         log_rows: list[tuple[int, str]] = []
+        up_lock = asyncio.Lock()
+        pacer = Pacer()
 
         async def send(uid: int):
             markup = fixed if fixed or not rows else build_markup(rows, self.w.bot_username, uid, track)
             if draft:   # botga yozilgan xabar — shrift, emoji, media bilan aynan nusxa
                 await self.bot.copy_message(uid, draft["chat_id"], draft["message_id"], reply_markup=markup)
             elif image:
-                photo = file_id[0] if file_id else FSInputFile(image)
-                msg = await self.bot.send_photo(uid, photo, caption=text or None, reply_markup=markup)
-                if not file_id and msg.photo:
-                    file_id.append(msg.photo[-1].file_id)
+                if not file_id:   # rasm bir marta yuklanadi, qolganlarga file_id bilan ketadi
+                    async with up_lock:
+                        if not file_id:
+                            msg = await self.bot.send_photo(uid, FSInputFile(image), caption=text or None, reply_markup=markup)
+                            if msg.photo:
+                                file_id.append(msg.photo[-1].file_id)
+                            return
+                await self.bot.send_photo(uid, file_id[0], caption=text or None, reply_markup=markup)
             else:
                 await self.bot.send_message(uid, text, reply_markup=markup, disable_web_page_preview=True)
 
+        async def flush():
+            nonlocal log_rows
+            chunk, log_rows = log_rows, []
+            if chunk:
+                await self.db.bc_sends(bid, chunk)
+
+        async def handle(uid: int):
+            if recheck:
+                # «Obuna bo'lmaganlar»: yuborishdan oldin qayta tekshiriladi
+                missing = await subscription.unsubscribed_channels(self.bot, self.db, uid, use_cache=False)
+                await self.db.set_sub_ok(uid, not missing)
+                if not missing:
+                    result.skipped += 1
+                    job.update(skipped=result.skipped)
+                    return
+            status = await _send_one(self.bot, send, uid, self.db, result, pacer)
+            if bid:
+                log_rows.append((uid, status))
+                if len(log_rows) >= 300:
+                    await flush()
+            job.update(sent=result.sent, failed=result.failed, blocked=result.blocked)
+
+        def stop() -> bool:
+            if job.get("_stop"):
+                job["stopped"] = True
+                return True
+            return False
+
         try:
-            for uid in ids:
-                if job.get("_stop"):
-                    job["stopped"] = True
-                    break
-                if recheck:
-                    # «Obuna bo'lmaganlar»: yuborishdan oldin qayta tekshiriladi
-                    missing = await subscription.unsubscribed_channels(self.bot, self.db, uid, use_cache=False)
-                    await self.db.set_sub_ok(uid, not missing)
-                    if not missing:
-                        result.skipped += 1
-                        job.update(skipped=result.skipped)
-                        continue
-                before = (result.sent, result.blocked)
-                await _send_one(self.bot, send, uid, self.db, result)
-                if bid:
-                    log_rows.append((uid, "sent" if result.sent > before[0] else "blocked" if result.blocked > before[1] else "failed"))
-                    if len(log_rows) >= 300:
-                        await self.db.bc_sends(bid, log_rows)
-                        log_rows = []
-                job.update(sent=result.sent, failed=result.failed, blocked=result.blocked)
-                await asyncio.sleep(1 / 25)
+            await run_parallel(ids, handle, stop)
         except Exception:  # noqa: BLE001
             log.exception("E'lon yuborishda xatolik")
         finally:
             job["done"] = True
             if bid:
                 try:
-                    await self.db.bc_sends(bid, log_rows)
+                    await flush()
                     await self.db.bc_finish(bid, result.sent, result.blocked, result.failed, result.skipped, bool(job.get("stopped")))
                 except Exception:  # noqa: BLE001
                     log.exception("E'lon statistikasi saqlanmadi")

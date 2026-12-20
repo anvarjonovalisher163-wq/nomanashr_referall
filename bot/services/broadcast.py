@@ -15,6 +15,46 @@ from bot.services.rich import send_rich
 log = logging.getLogger(__name__)
 
 SEND_DELAY = 1 / 25  # ~25 xabar/soniya
+RATE = 25      # Telegram: bir botdan ~30 xabar/soniya — biroz zaxira bilan
+WORKERS = 20   # bir vaqtda kutilayotgan so'rovlar (javobni kutib turib bo'sh turmaslik uchun)
+
+
+class Pacer:
+    """Yuborishlarni soniyasiga RATE tadan oshirmaydi; Telegram «kut» desa hammasi birga kutadi."""
+
+    def __init__(self, rate: int = RATE) -> None:
+        self.gap = 1 / rate
+        self.next = 0.0
+        self.until = 0.0
+        self.lock = asyncio.Lock()
+
+    async def wait(self) -> None:
+        loop = asyncio.get_running_loop()
+        async with self.lock:
+            now = loop.time()
+            at = max(now, self.next, self.until)
+            self.next = at + self.gap
+        if at > now:
+            await asyncio.sleep(at - now)
+
+    def pause(self, seconds: float) -> None:
+        self.until = max(self.until, asyncio.get_running_loop().time() + seconds)
+
+
+async def run_parallel(ids, handle, stop=None, workers: int = WORKERS) -> None:
+    """`handle(uid)` ni bir nechta ishchi bilan parallel chaqiradi; `stop()` True bo'lsa yangisini olmaydi."""
+    it = iter(ids)
+
+    async def worker():
+        for uid in it:   # bitta iterator — har bir uid faqat bir marta olinadi
+            if stop and stop():
+                return
+            try:
+                await handle(uid)
+            except Exception:  # noqa: BLE001
+                log.exception("E'lon: %s ga yuborishda kutilmagan xato", uid)
+
+    await asyncio.gather(*(worker() for _ in range(max(1, workers))))
 
 
 @dataclass
@@ -26,23 +66,31 @@ class BroadcastResult:
     skipped: int = 0
 
 
-async def _send_one(bot: Bot, send, user_id: int, db: Database, result: BroadcastResult) -> None:
-    for _ in range(3):
+async def _send_one(bot: Bot, send, user_id: int, db: Database, result: BroadcastResult,
+                    pacer: Pacer | None = None) -> str:
+    """Natija: "sent" / "blocked" / "failed"."""
+    for _ in range(4):
+        if pacer:
+            await pacer.wait()
         try:
             await send(user_id)
             result.sent += 1
-            return
+            return "sent"
         except TelegramRetryAfter as exc:
-            await asyncio.sleep(exc.retry_after + 1)
+            if pacer:
+                pacer.pause(exc.retry_after + 1)
+            else:
+                await asyncio.sleep(exc.retry_after + 1)
         except TelegramForbiddenError:
             await db.set_blocked(user_id)
             result.blocked += 1
-            return
+            return "blocked"
         except TelegramAPIError as exc:
             log.info("Xabar yuborilmadi %s: %s", user_id, exc)
             result.failed += 1
-            return
+            return "failed"
     result.failed += 1
+    return "failed"
 
 
 async def broadcast_copy(
@@ -70,14 +118,18 @@ async def broadcast_copy(
         markup = build_markup(buttons, bot_username, uid) if personal else common_markup
         await bot.copy_message(uid, from_chat_id, message_id, reply_markup=markup)
 
-    for index, uid in enumerate(user_ids, start=1):
+    pacer, done = Pacer(), [0]
+
+    async def handle(uid: int):
         if should_send is not None and not await should_send(uid):
             result.skipped += 1
         else:
-            await _send_one(bot, send, uid, db, result)
-            await asyncio.sleep(SEND_DELAY)
-        if progress and index % 200 == 0:
-            await progress(result, index)
+            await _send_one(bot, send, uid, db, result, pacer)
+        done[0] += 1
+        if progress and done[0] % 200 == 0:
+            await progress(result, done[0])
+
+    await run_parallel(user_ids, handle)
     return result
 
 
@@ -91,7 +143,6 @@ async def broadcast_text(
     async def send(uid: int):
         await send_rich(bot, uid, db, key, text=text, reply_markup=reply_markup)
 
-    for uid in user_ids:
-        await _send_one(bot, send, uid, db, result)
-        await asyncio.sleep(SEND_DELAY)
+    pacer = Pacer()
+    await run_parallel(user_ids, lambda uid: _send_one(bot, send, uid, db, result, pacer))
     return result
