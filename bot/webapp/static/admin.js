@@ -203,7 +203,8 @@
       '<div class="card white list">' +
       action('yellow', J.plus, "Jumboq qo'shish", o.puzzles + ' ta jumboq yuklangan', 'data-a="new"') +
       action('mint', J.mega, "E'lon yuborish", "Obunachilarga xabar", 'data-a="tab" data-to="adm-send"') +
-      action('peach', J.trophy, 'Top ' + o.top + " ro'yxati", 'CSV fayl botga yuboriladi', 'data-a="export"') +
+      action('yellow', J.trophy, "G'oliblar va manzillar", (o.status === 'finished' ? 'Kitob oladigan ' : 'Hozirgi top ') + o.top + ' kishi', 'data-a="go-winners"') +
+      action('peach', J.file, 'Top ' + o.top + " ro'yxati", 'CSV fayl botga yuboriladi', 'data-a="export"') +
       action('lilac', J.file, "Foydalanuvchilar (Excel)", 'Hamma obunachilar ro\'yxati botga yuboriladi', 'data-a="export-users"') +
       '</div>' + activityCard() + '</div>' + nav('adm-home');
   }
@@ -536,6 +537,39 @@
         : 'Adminlarni faqat asosiy adminlar qo\'sha oladi.') + ' Asosiy adminlar serverdagi .env faylida (ADMIN_IDS).</div></div>';
   }
 
+  // ================================================= G'OLIBLAR
+  function screenWinners() {
+    var W = A.win;
+    if (!W) return '<div class="screen">' + backRow() + '<h1 class="h-light">G\'oliblar</h1>' + loading() + '</div>';
+    var f = A.winFilter || 'all';
+    var list = W.items.filter(function (w) { return f === 'all' || (f === 'no' ? !w.address : !!w.address); });
+    var noAddr = W.items.length - W.with_address;
+    function tab(k, label) {
+      var on = f === k;
+      return '<button class="chip" data-a="win-f" data-f="' + k + '" style="border:0;cursor:pointer;padding:8px 14px;font-size:13px;font-weight:600;background:' + (on ? 'var(--ink);color:#fff' : '#fff') + '">' + label + '</button>';
+    }
+    var cards = list.map(function (w) {
+      var medal = w.place <= 3 ? ['var(--yellow)', '#E6E3DE', '#F1D3B0'][w.place - 1] : 'var(--bg)';
+      return '<div class="card white" style="gap:10px;padding:14px 16px">' +
+        '<div class="row" style="gap:12px"><span class="avatar" style="background:' + medal + ';font-weight:700">' + w.place + '</span>' +
+        '<span class="grow" style="min-width:0"><a href="tg://user?id=' + w.id + '" style="display:block;font-weight:600;color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(w.name) + '</a>' +
+        '<span class="tiny muted">' + (w.username ? '@' + esc(w.username) + ' · ' : '') + w.points + ' ball · ' + w.solved + ' ish</span></span></div>' +
+        (w.phone ? '<a href="tel:' + esc(w.phone.replace(/[^+\d]/g, '')) + '" class="small" style="color:inherit;text-decoration:none;font-weight:600">📞 ' + esc(w.phone) + '</a>' : '<span class="small muted">📞 Raqam yo\'q</span>') +
+        (w.address
+          ? '<div class="small" style="background:var(--bg);border-radius:14px;padding:10px 12px;line-height:1.4;white-space:pre-wrap;user-select:text">📍 ' + esc(w.address) + '</div>'
+          : '<div class="small" style="background:#F6C9CB;border-radius:14px;padding:10px 12px">📍 Manzil hali yuborilmagan</div>') +
+        '</div>';
+    }).join('');
+    return '<div class="screen">' + backRow() + '<h1 class="h-light">G\'oliblar</h1>' +
+      '<div class="grid2">' +
+      '<div class="card mint" style="gap:6px"><div class="num-light" style="font-size:30px">' + W.with_address + '<span style="color:#7d8f84;font-size:20px"> / ' + W.items.length + '</span></div><div class="tiny sub">manzil yuborgan</div></div>' +
+      '<div class="card pink" style="gap:6px"><div class="num-light" style="font-size:30px">' + noAddr + '</div><div class="tiny sub">manzil kutilmoqda</div></div></div>' +
+      (W.status !== 'finished' ? '<div class="tiny muted" style="padding:0 6px">Turnir hali tugamagan — bu hozirgi top ' + W.top + ' kishi, ro\'yxat o\'zgarishi mumkin.</div>' : '') +
+      '<div class="row" style="gap:6px;flex-wrap:wrap">' + tab('all', 'Hammasi · ' + W.items.length) + tab('no', 'Manzilsiz · ' + noAddr) + tab('yes', 'Manzilli · ' + W.with_address) + '</div>' +
+      (cards || '<div class="card white small muted">' + (W.items.length ? 'Bu bo\'limda hech kim yo\'q.' : 'Hali ball to\'plagan o\'yinchi yo\'q.') + '</div>') +
+      '</div>';
+  }
+
   // ================================================= FAOLLIK (Boshqaruv)
   function activityCard() {
     var a = A.act;
@@ -610,6 +644,7 @@
   function open(screen) {
     if (screen === 'adm-home') { A.ov = null; loadOverview(); api('/api/admin/activity').then(function (r) { if (r.ok) { A.act = r; rerender(); } }); }
     if (screen === 'adm-texts') { loadTexts(); }
+    if (screen === 'adm-winners') { A.win = null; api('/api/admin/winners').then(function (r) { if (r.ok) { A.win = r; rerender(); } else toast(r.message); }); }
     if (screen === 'adm-admins') { loadBot(); }
     if (screen === 'adm-puzzles') { loadList(); }
     if (screen === 'adm-send') { loadAudiences(); pollJob(); }
@@ -641,6 +676,7 @@
     if (S.screen === 'adm-stat') { open('adm-puzzles'); return; }
     if (S.screen === 'adm-text') { open('adm-texts'); return; }
     if (S.screen === 'adm-texts' || S.screen === 'adm-admins') { open('adm-settings'); return; }
+    if (S.screen === 'adm-winners') { open('adm-home'); return; }
     Q.go('home');
   }
 
@@ -901,6 +937,8 @@
         api('/api/admin/export-users', {}).then(function (r) { toast(r.ok ? 'Fayl botga yuborildi (' + num(r.total) + ' kishi)' : r.message); });
         break;
       case 'go-texts': open('adm-texts'); break;
+      case 'go-winners': open('adm-winners'); break;
+      case 'win-f': A.winFilter = el.dataset.f; rerender(); break;
       case 'go-admins': open('adm-admins'); break;
       case 'text': openText(el.dataset.k); break;
       case 'tg-ref_requires_sub':
@@ -1025,7 +1063,7 @@
   window.AqlAdmin = {
     open: open,
     back: back,
-    inner: function () { return ['adm-form', 'adm-stat', 'adm-texts', 'adm-text', 'adm-admins'].indexOf(S.screen) >= 0; },
+    inner: function () { return ['adm-form', 'adm-stat', 'adm-texts', 'adm-text', 'adm-admins', 'adm-winners'].indexOf(S.screen) >= 0; },
     render: function () {
       switch (S.screen) {
         case 'adm-puzzles': return screenPuzzles();
@@ -1036,6 +1074,7 @@
         case 'adm-texts': return screenTexts();
         case 'adm-text': return screenText();
         case 'adm-admins': return screenAdmins();
+        case 'adm-winners': return screenWinners();
         default: return screenHome();
       }
     }

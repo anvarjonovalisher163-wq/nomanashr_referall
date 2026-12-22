@@ -83,6 +83,7 @@ class AdminAPI:
         r.add_post("/api/admin/channel", self.add_channel)
         r.add_post("/api/admin/channel/{id:\\d+}/delete", self.delete_channel)
         r.add_post("/api/admin/export", self.export_top)
+        r.add_get("/api/admin/winners", self.winners)
         BotSettingsAPI(self).routes(app)
 
     # ------------------------------------------------------------------ himoya
@@ -463,6 +464,24 @@ class AdminAPI:
         return _ok()
 
     # ----------------------------------------------------------------- eksport
+    async def winners(self, request: web.Request) -> web.Response:
+        """G'oliblar (kitob oladiganlar) — ism, telefon, manzil bilan."""
+        _, err = await self._admin(request)
+        if err:
+            return err
+        items = []
+        for row in await self.game.standings():
+            if not row["prize"]:
+                continue
+            pl = await self.game.player(row["user_id"])
+            items.append({
+                "place": row["place"], "id": row["user_id"], "name": row["name"] or str(row["user_id"]),
+                "username": pl["username"] or "", "phone": pl["phone"] or "", "address": (pl["address"] or "").strip(),
+                "points": row["points"] or 0, "solved": row["solved"] or 0,
+            })
+        return _ok(items=items, top=self.game.top, status=self.game.status(),
+                   with_address=sum(1 for i in items if i["address"]))
+
     async def export_top(self, request: web.Request) -> web.Response:
         user, err = await self._admin(request)
         if err:
