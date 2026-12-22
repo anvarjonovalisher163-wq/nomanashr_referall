@@ -107,6 +107,18 @@ CREATE TABLE IF NOT EXISTS hint_opens (
     opened_at TEXT NOT NULL,
     PRIMARY KEY (user_id, puzzle_id)
 );
+
+-- G'oliblar bilan yozishma (admin <-> g'olib)
+CREATE TABLE IF NOT EXISTS winner_msgs (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL,
+    from_admin INTEGER NOT NULL,
+    admin_id   INTEGER,
+    text       TEXT NOT NULL,
+    seen       INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_winner_msgs_user ON winner_msgs (user_id, id);
 """
 
 DEFAULT_SETTINGS: dict[str, str] = {
@@ -214,6 +226,42 @@ class Database:
             self._settings = {row["key"]: row["value"] async for row in cur}
         async with self._conn.execute("SELECT user_id FROM admins") as cur:
             self._admins = {row["user_id"] async for row in cur}
+
+    # ------------------------------------------------- g'oliblar bilan yozishma
+    async def wm_add(self, user_id: int, from_admin: bool, text: str, admin_id: int | None = None) -> None:
+        await self.conn.execute(
+            "INSERT INTO winner_msgs (user_id, from_admin, admin_id, text, seen) VALUES (?, ?, ?, ?, ?)",
+            (user_id, int(from_admin), admin_id, text, int(from_admin)),
+        )
+        await self.conn.commit()
+
+    async def wm_thread(self, user_id: int, limit: int = 200) -> list[dict]:
+        async with self.conn.execute(
+            "SELECT * FROM (SELECT id, from_admin, admin_id, text, created_at FROM winner_msgs WHERE user_id = ? "
+            "ORDER BY id DESC LIMIT ?) ORDER BY id", (user_id, limit),
+        ) as cur:
+            return [dict(r) async for r in cur]
+
+    async def wm_seen(self, user_id: int) -> None:
+        await self.conn.execute("UPDATE winner_msgs SET seen = 1 WHERE user_id = ? AND seen = 0", (user_id,))
+        await self.conn.commit()
+
+    async def wm_summary(self) -> dict[int, dict]:
+        """user_id -> {unread, total, last}"""
+        async with self.conn.execute(
+            "SELECT user_id, SUM(CASE WHEN seen = 0 THEN 1 ELSE 0 END) AS unread, COUNT(*) AS total, MAX(id) AS last_id "
+            "FROM winner_msgs GROUP BY user_id"
+        ) as cur:
+            rows = {r["user_id"]: dict(r) async for r in cur}
+        for uid, r in rows.items():
+            async with self.conn.execute("SELECT text, from_admin, created_at FROM winner_msgs WHERE id = ?", (r["last_id"],)) as cur:
+                last = await cur.fetchone()
+            r["last"] = dict(last) if last else None
+        return rows
+
+    async def wm_has_admin_msg(self, user_id: int) -> bool:
+        async with self.conn.execute("SELECT 1 FROM winner_msgs WHERE user_id = ? AND from_admin = 1 LIMIT 1", (user_id,)) as cur:
+            return await cur.fetchone() is not None
 
     async def close(self) -> None:
         if self._conn:

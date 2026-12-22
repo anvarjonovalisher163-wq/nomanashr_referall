@@ -558,6 +558,11 @@
         (w.address
           ? '<div class="small" style="background:var(--bg);border-radius:14px;padding:10px 12px;line-height:1.4;white-space:pre-wrap;user-select:text">📍 ' + esc(w.address) + '</div>'
           : '<div class="small" style="background:#F6C9CB;border-radius:14px;padding:10px 12px">📍 Manzil hali yuborilmagan</div>') +
+        '<button class="lrow tapable" data-a="wchat" data-id="' + w.id + '" style="width:100%;background:none;border:0;padding:4px 0 0;text-align:left;gap:10px">' +
+        '<span class="ico ' + (w.unread ? 'yellow' : 'lilac') + '" style="width:34px;height:34px;font-size:15px">💬</span>' +
+        '<span class="grow" style="min-width:0"><span style="display:block;font-weight:600;font-size:14px">' + (w.unread ? w.unread + ' ta yangi xabar' : (w.msgs ? 'Yozishma' : 'Xabar yozish')) + '</span>' +
+        (w.last ? '<span class="tiny muted" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (w.last.from_admin ? 'Siz: ' : '') + esc(w.last.text) + '</span>' : '') +
+        '</span>' + I.arrow + '</button>' +
         '</div>';
     }).join('');
     return '<div class="screen">' + backRow() + '<h1 class="h-light">G\'oliblar</h1>' +
@@ -565,9 +570,45 @@
       '<div class="card mint" style="gap:6px"><div class="num-light" style="font-size:30px">' + W.with_address + '<span style="color:#7d8f84;font-size:20px"> / ' + W.items.length + '</span></div><div class="tiny sub">manzil yuborgan</div></div>' +
       '<div class="card pink" style="gap:6px"><div class="num-light" style="font-size:30px">' + noAddr + '</div><div class="tiny sub">manzil kutilmoqda</div></div></div>' +
       (W.status !== 'finished' ? '<div class="tiny muted" style="padding:0 6px">Turnir hali tugamagan — bu hozirgi top ' + W.top + ' kishi, ro\'yxat o\'zgarishi mumkin.</div>' : '') +
+      (A.wbulk
+        ? '<div class="card white" style="gap:10px"><div style="font-weight:600">Xabar: ' + list.length + ' kishiga</div>' +
+          '<textarea id="wbulk" rows="4" maxlength="2000" placeholder="Masalan: Kitobingizni yetkazishimiz uchun manzilingizni yuboring" style="' + fieldCss + ';background:var(--bg)"></textarea>' +
+          '<div class="row" style="gap:8px"><button class="pill-btn grow" data-a="wbulk-send">Yuborish<span class="arrow">' + I.arrow + '</span></button>' +
+          '<button class="soft-btn" data-a="wbulk-toggle" style="width:auto;padding:0 18px">Bekor</button></div>' +
+          '<div class="tiny muted">Xabar bot orqali boradi, g\'olib «Javob yozish» tugmasi bilan javob qaytaradi.</div></div>'
+        : (list.length ? '<button class="soft-btn" data-a="wbulk-toggle" style="background:#fff;gap:6px">📣 ' + (f === 'no' ? 'Manzil yubormaganlarga' : f === 'yes' ? 'Manzil yuborganlarga' : 'Hamma g\'oliblarga') + ' yozish · ' + list.length + '</button>' : '')) +
       '<div class="row" style="gap:6px;flex-wrap:wrap">' + tab('all', 'Hammasi · ' + W.items.length) + tab('no', 'Manzilsiz · ' + noAddr) + tab('yes', 'Manzilli · ' + W.with_address) + '</div>' +
       (cards || '<div class="card white small muted">' + (W.items.length ? 'Bu bo\'limda hech kim yo\'q.' : 'Hali ball to\'plagan o\'yinchi yo\'q.') + '</div>') +
       '</div>';
+  }
+
+  function screenWChat() {
+    var C = A.wc;
+    if (!C) return '<div class="screen">' + backRow() + loading() + '</div>';
+    var u = C.user;
+    var bubbles = C.items.map(function (m) {
+      var me = !!m.from_admin;
+      return '<div style="display:flex;justify-content:' + (me ? 'flex-end' : 'flex-start') + '">' +
+        '<div style="max-width:82%;padding:10px 14px;border-radius:18px;' + (me ? 'border-bottom-right-radius:6px;background:var(--ink);color:#fff' : 'border-bottom-left-radius:6px;background:#fff') + '">' +
+        '<div class="small" style="white-space:pre-wrap;line-height:1.4;user-select:text">' + esc(m.text) + '</div>' +
+        '<div class="tiny" style="opacity:.55;margin-top:4px;text-align:right">' + esc((m.created_at || '').slice(5, 16).replace('T', ' ')) + '</div></div></div>';
+    }).join('');
+    return '<div class="screen" style="gap:12px">' + backRow() +
+      '<div class="row" style="gap:12px"><span class="avatar" style="background:var(--yellow);font-weight:700">' + (u.place || '?') + '</span>' +
+      '<span class="grow" style="min-width:0"><a href="tg://user?id=' + u.id + '" style="display:block;font-size:20px;font-weight:600;color:inherit;text-decoration:none">' + esc(u.name) + '</a>' +
+      '<span class="tiny muted">' + (u.username ? '@' + esc(u.username) + ' · ' : '') + esc(u.phone || 'raqam yo\'q') + '</span></span></div>' +
+      (u.address ? '<div class="small" style="background:#fff;border-radius:14px;padding:10px 12px;line-height:1.4">📍 ' + esc(u.address) + '</div>' : '') +
+      '<div style="display:flex;flex-direction:column;gap:8px">' + (bubbles || '<div class="small muted" style="text-align:center;padding:20px 0">Hali yozishma yo\'q. Birinchi xabarni yozing — u bot orqali boradi.</div>') + '</div>' +
+      '<div class="card white" style="gap:10px;position:sticky;bottom:10px"><textarea id="wmsg" rows="3" maxlength="2000" placeholder="Xabar yozing…" style="' + fieldCss + ';background:var(--bg)"></textarea>' +
+      '<button class="pill-btn" data-a="wchat-send">Yuborish<span class="arrow">' + I.arrow + '</span></button></div></div>';
+  }
+
+  function openWChat(id) {
+    A.wc = null; A.wcId = id; show('adm-wchat');
+    api('/api/admin/wchat/' + id).then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      A.wc = r; rerender(); window.scrollTo(0, document.body.scrollHeight);
+    });
   }
 
   // ================================================= FAOLLIK (Boshqaruv)
@@ -677,6 +718,7 @@
     if (S.screen === 'adm-text') { open('adm-texts'); return; }
     if (S.screen === 'adm-texts' || S.screen === 'adm-admins') { open('adm-settings'); return; }
     if (S.screen === 'adm-winners') { open('adm-home'); return; }
+    if (S.screen === 'adm-wchat') { open('adm-winners'); return; }
     Q.go('home');
   }
 
@@ -939,6 +981,33 @@
       case 'go-texts': open('adm-texts'); break;
       case 'go-winners': open('adm-winners'); break;
       case 'win-f': A.winFilter = el.dataset.f; rerender(); break;
+      case 'wchat': openWChat(+el.dataset.id); break;
+      case 'wchat-send': (function () {
+        var t = document.getElementById('wmsg'), v = t ? t.value.trim() : '';
+        if (!v) { toast('Xabarni yozing'); return; }
+        el.disabled = true;
+        api('/api/admin/wchat/' + A.wcId, { text: v }).then(function (r) {
+          el.disabled = false;
+          if (!r.ok) { toast(r.message); return; }
+          A.wc.items = r.items; rerender(); toast('Yuborildi'); window.scrollTo(0, document.body.scrollHeight);
+        });
+      })(); break;
+      case 'wbulk-toggle': A.wbulk = !A.wbulk; rerender(); break;
+      case 'wbulk-send': (function () {
+        var t = document.getElementById('wbulk'), v = t ? t.value.trim() : '';
+        if (!v) { toast('Xabarni yozing'); return; }
+        var f = A.winFilter || 'all';
+        var ids = A.win.items.filter(function (w) { return f === 'all' || (f === 'no' ? !w.address : !!w.address); }).map(function (w) { return w.id; });
+        Q.confirmBox(ids.length + ' kishiga yuborilsinmi?').then(function (ok) {
+          if (!ok) return;
+          el.disabled = true;
+          api('/api/admin/wsend', { ids: ids, text: v }).then(function (r) {
+            el.disabled = false;
+            if (!r.ok) { toast(r.message); return; }
+            toast(r.sent + ' / ' + r.total + ' kishiga yetdi'); A.wbulk = false; open('adm-winners');
+          });
+        });
+      })(); break;
       case 'go-admins': open('adm-admins'); break;
       case 'text': openText(el.dataset.k); break;
       case 'tg-ref_requires_sub':
@@ -1063,7 +1132,7 @@
   window.AqlAdmin = {
     open: open,
     back: back,
-    inner: function () { return ['adm-form', 'adm-stat', 'adm-texts', 'adm-text', 'adm-admins', 'adm-winners'].indexOf(S.screen) >= 0; },
+    inner: function () { return ['adm-form', 'adm-stat', 'adm-texts', 'adm-text', 'adm-admins', 'adm-winners', 'adm-wchat'].indexOf(S.screen) >= 0; },
     render: function () {
       switch (S.screen) {
         case 'adm-puzzles': return screenPuzzles();
@@ -1075,6 +1144,7 @@
         case 'adm-text': return screenText();
         case 'adm-admins': return screenAdmins();
         case 'adm-winners': return screenWinners();
+        case 'adm-wchat': return screenWChat();
         default: return screenHome();
       }
     }

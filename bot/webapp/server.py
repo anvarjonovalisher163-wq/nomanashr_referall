@@ -13,7 +13,7 @@ from aiohttp import web
 
 from bot.config import Config
 from bot.db import Database
-from bot.services import subscription
+from bot.services import subscription, winner_chat
 from bot.services.buttons import ref_link
 from bot.services.referrals import on_user_verified
 from bot.services.game import SLOT_TITLES, Game, Puzzle
@@ -25,6 +25,8 @@ log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
 ERRORS = {
     "unauthorized": "Mini App'ni Telegram ichidan oching.",
+    "only_winners": "Adminga yozish faqat g'oliblar uchun.",
+    "empty_msg": "Xabarni yozing.",
     "not_registered": "Avval ro'yxatdan o'ting.",
     "not_found": "Jumboq topilmadi.",
     "closed": "Bu jumboq hozir yopiq.",
@@ -70,6 +72,8 @@ class WebApp:
         app.router.add_post("/api/name", self.name)
         app.router.add_post("/api/check-sub", self.check_sub)
         app.router.add_post("/api/address", self.address)
+        app.router.add_get("/api/wchat", self.wchat)
+        app.router.add_post("/api/wchat", self.wchat_send)
         AdminAPI(self).routes(app)
         return app
 
@@ -379,6 +383,29 @@ class WebApp:
             except TelegramAPIError:
                 pass
         return web.json_response({"ok": True})
+
+
+    async def wchat(self, request: web.Request) -> web.Response:
+        """G'olibning admin bilan yozishmasi (Mini App yakuniy ekrani)."""
+        user, _, err = await self._guard(request, need_registered=False)
+        if err:
+            return err
+        if not await winner_chat.can_write(self.game, self.db, user.id):
+            return _error("only_winners", 403)
+        items = await self.db.wm_thread(user.id, 50)
+        return web.json_response({"ok": True, "items": [{"mine": not m["from_admin"], "text": m["text"], "at": m["created_at"]} for m in items]})
+
+    async def wchat_send(self, request: web.Request) -> web.Response:
+        user, _, err = await self._guard(request, need_registered=False)
+        if err:
+            return err
+        if not await winner_chat.can_write(self.game, self.db, user.id):
+            return _error("only_winners", 403)
+        text = str((await self._json(request)).get("text", "")).strip()
+        if len(text) < 2:
+            return _error("empty_msg")
+        await winner_chat.from_winner(self.bot, self.db, self.game, user.id, text)
+        return await self.wchat(request)
 
 
 async def start_webapp(bot: Bot, db: Database, config: Config, bot_username: str) -> web.AppRunner:

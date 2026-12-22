@@ -565,24 +565,36 @@
         (me.address ? '<button class="soft-btn" style="background:#F6EEE2" data-act="address">Manzilni o\'zgartirish</button>'
           : '<button class="pill-btn" data-act="address">Manzilni yuborish<span class="arrow">' + I.arrow + '</span></button>') + '</div>';
     }
+    var chat = '';
+    if (win) {
+      if (S.wc === undefined) { S.wc = null; api('/api/wchat').then(function (r) { S.wc = r.ok ? r.items : []; if (S.screen === 'home') render(); }); }
+      var last = (S.wc || []).slice(-4).map(function (m) {
+        return '<div style="display:flex;justify-content:' + (m.mine ? 'flex-end' : 'flex-start') + '"><div class="small" style="max-width:85%;padding:8px 12px;border-radius:16px;white-space:pre-wrap;line-height:1.35;' +
+          (m.mine ? 'background:#18100A;color:#fff;border-bottom-right-radius:5px' : 'background:#F6EEE2;border-bottom-left-radius:5px') + '">' + esc(m.text) + '</div></div>';
+      }).join('');
+      chat = '<div class="card white" style="gap:10px"><div class="row" style="gap:10px"><span class="ico lilac">💬</span>' +
+        '<span class="grow" style="font-size:14px;line-height:1.35">' + (last ? 'Admin bilan yozishma' : 'Savolingiz bormi? Adminga yozing — javob shu yerga va botga keladi.') + '</span></div>' +
+        (last ? '<div style="display:flex;flex-direction:column;gap:6px">' + last + '</div>' : '') +
+        '<button class="soft-btn" style="background:#F6EEE2" data-act="wchat">Adminga yozish</button></div>';
+    }
     return '<div class="screen with-nav" style="gap:10px">' + head +
       '<div class="grid3">' +
       '<div class="card white" style="gap:0;padding:12px;border-radius:20px"><div class="num-light" style="font-size:26px">' + solved + '</div><div class="tiny muted">ish topildi</div></div>' +
       '<div class="card mint" style="gap:0;padding:12px;border-radius:20px"><div class="num-light" style="font-size:26px">' + me.points + '</div><div class="tiny sub">jami ball</div></div>' +
       '<div class="card lilac" style="gap:0;padding:12px;border-radius:20px"><div class="num-light" style="font-size:26px">' + me.hints_earned + '</div><div class="tiny sub">do\'st keldi</div></div></div>' +
-      delivery + '<div class="grow"></div>' +
+      delivery + chat + '<div class="grow"></div>' +
       '<div class="card pink" style="flex-direction:row;align-items:center;gap:12px"><span class="ico">' + I.cal + '</span>' +
       '<span class="grow"><span style="display:block;font-size:15px;font-weight:600">Jumboqlar davom etadi</span><span class="small sub">Har shanba yangi ish · har oy mini-turnir</span></span></div>' +
       '</div>' + nav('home');
   }
 
   // ------------------------------------------------------------------ oyna
-  function sheet(title, field, placeholder, value, onSave) {
+  function sheet(title, field, placeholder, value, onSave, max) {
     var bg = document.createElement('div');
     bg.className = 'sheet-bg';
     bg.innerHTML = '<div class="sheet pop"><div style="font-size:22px;font-weight:500">' + esc(title) + '</div>' +
       (field === 'textarea'
-        ? '<textarea rows="3" maxlength="300" placeholder="' + esc(placeholder) + '">' + esc(value) + '</textarea>'
+        ? '<textarea rows="3" maxlength="' + (max || 300) + '" placeholder="' + esc(placeholder) + '">' + esc(value) + '</textarea>'
         : '<input maxlength="32" placeholder="' + esc(placeholder) + '" value="' + esc(value) + '">') +
       '<button class="pill-btn" data-save>Saqlash<span class="arrow">' + I.check + '</span></button>' +
       '<button class="soft-btn" data-cancel>Bekor qilish</button></div>';
@@ -714,6 +726,14 @@
             S.state.me.name = r.name; close(); render();
           });
         });
+        break;
+      case 'wchat':
+        sheet('Adminga xabar', 'textarea', 'Savolingiz yoki xabaringiz', '', function (v, close) {
+          api('/api/wchat', { text: v }).then(function (r) {
+            if (!r.ok) { toast(r.message); return; }
+            S.wc = r.items; close(); haptic('success'); toast('Xabar yuborildi'); render();
+          });
+        }, 1000);
         break;
       case 'address':
         sheet('Yetkazish manzili', 'textarea', S.state.me.phone ? 'Shahar, ko\'cha, uy, mo\'ljal' : 'Shahar, ko\'cha, uy, mo\'ljal va telefon raqamingiz', '', function (v, close) {

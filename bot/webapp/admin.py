@@ -22,6 +22,7 @@ from bot.keyboards import play_kb
 from bot.services.buttons import ButtonParseError, build_markup, needs_personal_markup, parse_buttons
 from bot.webapp.admin_bot import BotSettingsAPI
 from bot.services.broadcast import BroadcastResult, _send_one
+from bot.services import winner_chat
 from bot.services.game import SLOT_TITLES, Game, _hm
 
 if TYPE_CHECKING:
@@ -84,6 +85,9 @@ class AdminAPI:
         r.add_post("/api/admin/channel/{id:\\d+}/delete", self.delete_channel)
         r.add_post("/api/admin/export", self.export_top)
         r.add_get("/api/admin/winners", self.winners)
+        r.add_get("/api/admin/wchat/{uid:\\d+}", self.wchat)
+        r.add_post("/api/admin/wchat/{uid:\\d+}", self.wchat_send)
+        r.add_post("/api/admin/wsend", self.wsend)
         BotSettingsAPI(self).routes(app)
 
     # ------------------------------------------------------------------ himoya
@@ -470,17 +474,63 @@ class AdminAPI:
         if err:
             return err
         items = []
+        summary = await self.db.wm_summary()
         for row in await self.game.standings():
             if not row["prize"]:
                 continue
+            sm = summary.get(row["user_id"]) or {}
             pl = await self.game.player(row["user_id"])
             items.append({
                 "place": row["place"], "id": row["user_id"], "name": row["name"] or str(row["user_id"]),
                 "username": pl["username"] or "", "phone": pl["phone"] or "", "address": (pl["address"] or "").strip(),
                 "points": row["points"] or 0, "solved": row["solved"] or 0,
+                "unread": sm.get("unread") or 0, "msgs": sm.get("total") or 0, "last": sm.get("last"),
             })
         return _ok(items=items, top=self.game.top, status=self.game.status(),
                    with_address=sum(1 for i in items if i["address"]))
+
+    async def wchat(self, request: web.Request) -> web.Response:
+        _, err = await self._admin(request)
+        if err:
+            return err
+        uid = int(request.match_info["uid"])
+        pl = await self.game.player(uid)
+        if not pl:
+            return _fail("Foydalanuvchi topilmadi.", 404)
+        msgs = await self.db.wm_thread(uid)
+        await self.db.wm_seen(uid)
+        row = await winner_chat.winner_row(self.game, uid)
+        return _ok(user={"id": uid, "name": pl["game_name"] or pl["full_name"] or str(uid), "username": pl["username"] or "",
+                         "phone": pl["phone"] or "", "address": pl["address"] or "", "place": row["place"] if row else None},
+                   items=msgs)
+
+    async def wchat_send(self, request: web.Request) -> web.Response:
+        user, err = await self._admin(request)
+        if err:
+            return err
+        uid = int(request.match_info["uid"])
+        text = str((await request.json()).get("text", "")).strip()
+        if not text:
+            return _fail("Xabar bo'sh.")
+        if not await winner_chat.to_winner(self.bot, self.db, uid, text, user.id):
+            return _fail("Xabar yetib bormadi — foydalanuvchi botni bloklagan bo'lishi mumkin.")
+        return _ok(items=await self.db.wm_thread(uid))
+
+    async def wsend(self, request: web.Request) -> web.Response:
+        """Bir nechta g'olibga birdaniga (masalan, manzil yubormaganlarga)."""
+        user, err = await self._admin(request)
+        if err:
+            return err
+        data = await request.json()
+        text = str(data.get("text", "")).strip()
+        ids = [int(x) for x in data.get("ids", []) if str(x).lstrip("-").isdigit()][:500]
+        if not text or not ids:
+            return _fail("Xabar yoki qabul qiluvchilar bo'sh.")
+        sent = 0
+        for uid in ids:
+            sent += await winner_chat.to_winner(self.bot, self.db, uid, text, user.id)
+            await asyncio.sleep(0.05)
+        return _ok(sent=sent, total=len(ids))
 
     async def export_top(self, request: web.Request) -> web.Response:
         user, err = await self._admin(request)
