@@ -72,3 +72,18 @@ async def to_winner(bot: Bot, db: Database, user_id: int, text: str, admin_id: i
         return False
     await db.wm_add(user_id, True, text, admin_id)
     return True
+
+
+async def media_to_winner(bot: Bot, db: Database, user_id: int, src: Message, admin_id: int | None) -> bool:
+    """Admin botda rasm/fayl bilan javob berdi: nusxasi g'olibga boradi (izoh bilan)."""
+    try:
+        await bot.send_message(user_id, "✉️ <b>Aql chempionati jamoasidan</b>")
+        await bot.copy_message(user_id, src.chat.id, src.message_id, reply_markup=reply_kb())
+    except TelegramAPIError as exc:
+        log.info("G'olibga fayl bormadi %s: %s", user_id, exc)
+        return False
+    label = {"photo": "🖼 Rasm", "video": "🎬 Video", "document": "📎 Fayl", "voice": "🎤 Ovozli xabar",
+             "audio": "🎵 Audio", "video_note": "🎥 Video xabar", "sticker": "Stiker", "animation": "GIF"}.get(src.content_type, "📎 Fayl")
+    caption = (src.caption or "").strip()
+    await db.wm_add(user_id, True, f"{label}" + (f": {caption}" if caption else ""), admin_id)
+    return True

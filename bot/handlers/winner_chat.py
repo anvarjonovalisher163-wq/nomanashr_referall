@@ -48,7 +48,7 @@ async def admin_start(call: CallbackQuery, state: FSMContext, is_admin: bool, db
     await state.set_state(Chat.admin)
     await state.update_data(to=uid)
     await call.answer()
-    await call.message.answer("↩️ G'olibga javobingizni yozing (matn).\n\nBekor qilish: /cancel")
+    await call.message.answer("↩️ G'olibga javobingizni yozing — matn, rasm (izohi bilan), video yoki fayl.\n\nBekor qilish: /cancel")
 
 
 @router.message(StateFilter(Chat.winner, Chat.admin), F.text == "/cancel")
@@ -70,8 +70,8 @@ async def admin_send(message: Message, state: FSMContext, bot: Bot, db: Database
     await state.clear()
     if not is_admin or not uid:
         return
-    if not message.text:
-        await message.answer("Hozircha faqat matn yuborish mumkin. Qaytadan «Javob yozish» ni bosing.")
-        return
-    ok = await wc.to_winner(bot, db, uid, message.text, message.from_user.id)
+    if message.text:
+        ok = await wc.to_winner(bot, db, uid, message.text, message.from_user.id)
+    else:   # rasm, video, fayl, ovozli xabar — izohi bilan nusxalanadi
+        ok = await wc.media_to_winner(bot, db, uid, message, message.from_user.id)
     await message.answer("✅ Yuborildi." if ok else "⚠️ Yetib bormadi — g'olib botni bloklagan bo'lishi mumkin.")
