@@ -550,12 +550,12 @@
     var solved = st.cases.filter(function (c) { return c === 'correct'; }).length;
     var head = win
       ? '<section class="card xl ring-deco yellow" style="gap:14px">' +
-        '<div class="row"><span class="chip dark">Turnir yopildi</span><span class="chip">Top ' + st.top + '</span></div>' +
+        '<div class="row"><span class="chip dark">Turnir yopildi</span><span class="chip">Top ' + st.top + '</span><span class="grow"></span>' + adminDot() + '</div>' +
         '<div class="row" style="gap:14px;align-items:flex-end"><div class="grow"><h1 class="h-light" style="font-size:40px;letter-spacing:-1.2px;line-height:1.02">Kitob<br>sizniki!</h1>' +
         '<div style="margin-top:10px;font-size:14px;font-weight:500">' + me.rank + '-o\'rin · ' + me.points + ' ball</div></div>' +
         '<div class="book"><img src="/static/cover.jpg" alt="«Tanasiz aql» muqovasi"></div></div></section>'
       : '<section class="card xl ring-deco lilac" style="gap:14px">' +
-        '<div class="row"><span class="chip dark">Turnir yopildi</span></div>' +
+        '<div class="row"><span class="chip dark">Turnir yopildi</span><span class="grow"></span>' + adminDot() + '</div>' +
         '<h1 class="h-light" style="font-size:40px;letter-spacing:-1.2px;line-height:1.02">Rahmat,<br>' + esc(me.name) + '!</h1>' +
         '<div style="font-size:14px;font-weight:500">' + (me.points > 0 ? me.rank + '-o\'rin · ' + me.points + ' ball' : 'Keyingi turnirda kutamiz') + '</div></section>';
     var delivery = '';
