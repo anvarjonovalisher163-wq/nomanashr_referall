@@ -29,8 +29,8 @@ POSTS: list[dict] = [
     {"id": 4, "title": "10 do'st — 1 o'yinchoq bepul", "button": "👥 Do'stlarni chaqirish", "text": (
         "👥 <b>10 do'st — 1 premium o'yinchoq bepul</b>\n\n"
         "Havolangiz orqali kirib archa ochgan har 10 do'stingiz uchun istalgan premium o'yinchoq sizga sovg'a.\n\n"
-        "Ilovada «Bellashuv» bo'limida nechta do'st qolganini ko'rasiz 👇")},
-    {"id": 5, "title": "Viloyatlar bellashuvi", "button": "🏆 Bellashuvga qo'shilish", "text": (
+        "Ilovada «Sovg'alar» bo'limida nechta do'st qolganini ko'rasiz 👇")},
+    {"id": 5, "contest": True, "title": "Viloyatlar bellashuvi", "button": "🏆 Bellashuvga qo'shilish", "text": (
         "🏆 <b>Qaysi viloyat archalari yorqinroq?</b>\n\n"
         "Viloyatingizni tanlang — archangizga osilgan har bir o'yinchoq viloyatingizga ochko keltiradi. "
         "Premium o'yinchoq — ko'proq ochko.\n\n"
@@ -58,7 +58,7 @@ POSTS: list[dict] = [
         "✨ <b>Yangilanish: hammasi endi bir menyuda</b>\n\n"
         "🎄 <b>Archam</b> — archangiz va tilaklar\n"
         "🎁 <b>Sovg'alar</b> — barcha o'yinchoqlar narxi bilan, bezaklar, to'plamlar\n"
-        "🏆 <b>Bellashuv</b> — do'stlar va viloyatlar\n"
+        "🎅 <b>Santa</b> — Secret Santa davralari\n"
         "▦ <b>Yana</b> — maktub, kanal, yordam\n\n"
         "Ilovani oching 👇")},
     {"id": 11, "title": "Secret Santa", "button": "🎅 Secret Santa o'ynash", "open": "santa", "text": (

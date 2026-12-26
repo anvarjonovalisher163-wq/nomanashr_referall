@@ -760,7 +760,7 @@
   // do'st archasida faqat kerakligi: o'z archasi, sovg'alar, yana
   function tabNav(active, fixed, only) {
     const dots = { shop: !!(S.me.ref && S.me.ref.avail), more: !S.opened && newsUnseen(), santa: !localStorage.getItem('archa-santa-seen') };
-    return `<nav class="tabbar${fixed ? ' fixed' : ''}">${TABS.filter(([k]) => !only || only.includes(k)).map(([k, ic, t]) =>
+    return `<nav class="tabbar${fixed ? ' fixed' : ''}">${TABS.filter(([k]) => (!only || only.includes(k)) && (k !== 'contest' || S.me.contest)).map(([k, ic, t]) =>
       `<button class="tb${k === active ? ' on' : ''}" data-tab="${k}" aria-label="${t}">${icon(ic)}<em>${t}</em>${dots[k] ? '<i class="nd"></i>' : ''}</button>`).join('')}</nav>`;
   }
   // Do'st archasida: menyu o'rniga bitta tugma — o'z archasiga (archasi yo'q bo'lsa — yaratishga)
@@ -3789,7 +3789,7 @@
       const buy = bg.querySelector('[data-buy]');
       buy.disabled = !g;
       buy.textContent = g ? `Qutiga solib yuborish · ${money(ti.uzs)} so'm` : "Sovg'ani tanlang";
-      bg.querySelector('[data-pts]').textContent = `Konkursda ${v.title}ga +${ti.pts} ochko`;
+      bg.querySelector('[data-pts]').textContent = S.me.contest ? `Konkursda ${v.title}ga +${ti.pts} ochko` : '';
       bg.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { if (b.dataset.t === t) return; haptic(); t = b.dataset.t; sel = null; paint(); }));
       bg.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { haptic(); sel = Number(b.dataset.g); paint(); }));
     };
@@ -3891,7 +3891,7 @@
         ? `<div class="sl"><small>${esc((b.from || '').split(' ')[0])}dan</small><img src="${giftImg(b.gift)}" alt=""></div>`
         : `<div class="sl wrap"><small>${esc((b.from || '').split(' ')[0])}dan</small><img src="${boxImg(b.tier)}" alt=""></div>`).join('')}
         ${Array.from({ length: Math.max(0, 6 - list.length) }, () => '<div class="sl lock">🔒</div>').join('')}</div>
-      ${pts ? `<div class="bx-pts-card">🏆<span><b>Konkursda +${pts} ochko</b><small>Qimmat quti — ko'p ochko</small></span></div>` : ''}
+      ${pts && S.me.contest ? `<div class="bx-pts-card">🏆<span><b>Konkursda +${pts} ochko</b><small>Qimmat quti — ko'p ochko</small></span></div>` : ''}
       <button class="btn gold" data-ask>🎁 Do'stlarim quti qo'ysin</button>`);
     bg.querySelector('[data-ask]').onclick = () => { bg.remove(); shareTree(S.myTree); };
   }

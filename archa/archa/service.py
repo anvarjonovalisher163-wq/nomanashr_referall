@@ -169,7 +169,7 @@ class Service:
         self.music_volume = 40      # foiz
         self._job_task: asyncio.Task | None = None
         self.ref_goal = logic.REF_GOAL     # do'st chaqirish: shuncha do'st — 1 premium o'yinchoq (0 — o'chiq)
-        self.regions_on = True              # viloyatlar bellashuvi
+        self.regions_on = False             # konkurs (bellashuv) — bekor qilingan, admin paneldan yoqiladi
         self.total_on = True                # archa tepasida «jami N ta tilak yozildi»
         self._board: tuple[float, list[dict]] | None = None   # reyting keshi (vaqt, qatorlar)
         self._people: tuple | None = None   # shaxslar reytingi keshi (vaqt, qatorlar, o'rinlar)
@@ -236,7 +236,11 @@ class Service:
         self.music_on = (await g("music_on", "0")) == "1" and bool(self.music_tracks)
         self.music_volume = int(await g("music_volume", "40") or 40)
         self.ref_goal = int(await g("ref_goal", str(logic.REF_GOAL)) or 0)
-        self.regions_on = (await g("regions_on", "1")) != "0"
+        self.regions_on = (await g("regions_on", "0")) != "0"
+        if (await g("mig_contest_off", "")) != "1":   # bir martalik: konkurs bekor qilindi (2026-12)
+            await self.db.set_setting("regions_on", "0")
+            await self.db.set_setting("mig_contest_off", "1")
+            self.regions_on = False
         self.contest_prizes = await g("contest_prizes", self.contest_prizes)
         if self.contest_prizes == OLD_CONTEST_PRIZES:   # eski standart matn — yangisiga
             self.contest_prizes = CONTEST_PRIZES
@@ -440,7 +444,8 @@ class Service:
         if local.hour != self.news_hour or await self.db.get_setting("news_auto_day", "") == today:
             return
         sent = await self.news_sent()
-        nxt = next((p["id"] for p in channel_posts.POSTS if str(p["id"]) not in sent), None)
+        nxt = next((p["id"] for p in channel_posts.POSTS if str(p["id"]) not in sent
+                    and (self.regions_on or not p.get("contest"))), None)
         await self.db.set_setting("news_auto_day", today)
         if nxt is None:
             return
@@ -827,16 +832,17 @@ class Service:
         t = lambda k: i18n.t(lang, k)  # noqa: E731
         def app(text: str, open_: str = "", style: str | None = None) -> list[InlineKeyboardButton]:
             return [self.app_button(text, f"o_{open_}" if open_ else "", style)]
-        return InlineKeyboardMarkup(inline_keyboard=[
+        rows = [
             app(t("m_open") if mine else t("m_create"), style="success"),
             [InlineKeyboardButton(text=t("m_tab"), callback_data="tab:new", style="primary")],
             app(t("m_gift"), "gift"),
             [InlineKeyboardButton(text=t("m_ch"), callback_data="menu:ch", style="danger")],
             app(t("m_letter"), "letter"),
             app(t("m_ref"), "ref"),
-            app(t("m_regions"), "regions"),
+            app(t("m_regions"), "regions") if self.regions_on else None,
             [InlineKeyboardButton(text=f"🌐 {i18n.LANGS[lang]}", callback_data="lang:menu")],
-        ])
+        ]
+        return InlineKeyboardMarkup(inline_keyboard=[r for r in rows if r])
 
     async def can_write(self, user_id: int) -> bool:
         """Bot bu foydalanuvchiga yoza oladimi (botga /start bosgan yoki ilovada ruxsat bergan)."""

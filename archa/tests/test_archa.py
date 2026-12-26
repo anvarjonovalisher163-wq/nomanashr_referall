@@ -1460,6 +1460,9 @@ def test_referral_regions_letter(tmp_path, monkeypatch):
         db = Database(config.db_path)
         await db.connect()
         svc = Service(None, db, config, "archam_bot")
+        await svc.load_settings()
+        assert svc.regions_on is False   # konkurs bekor qilingan — standart holatda o'chiq
+        await svc.set_regions_on(True)   # admin paneldan qayta yoqilgan holat
         try:
             async with TestClient(TestServer(Api(svc).app())) as c:
                 await c.post("/api/tree", json={"title": "Malika"}, headers=H(1))
