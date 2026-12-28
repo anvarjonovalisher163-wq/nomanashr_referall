@@ -553,7 +553,8 @@
       '<button class="soft-btn" data-a="post-reload" style="background:#fff">Yangilash</button></div>';
     var btns = (P.kb || []).map(function (row) {
       return '<div class="row" style="gap:6px">' + row.map(function (b) {
-        return '<span class="chip" style="flex:1;justify-content:center;background:#fff;font-weight:600">' + esc(b.text) + '</span>';
+        var bgc = { success: '#3FA55B;color:#fff', danger: '#E0524B;color:#fff', primary: '#3E86E8;color:#fff' }[b.style] || '#fff';
+        return '<span class="chip" style="flex:1;justify-content:center;background:' + bgc + ';font-weight:600">' + esc(b.text) + '</span>';
       }).join('') + '</div>';
     }).join('');
     return '<div class="card white" style="gap:10px">' +

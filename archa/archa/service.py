@@ -904,8 +904,13 @@ class Service:
         for row in (message.reply_markup.inline_keyboard if message.reply_markup else []):
             out = []
             for b in row:
-                if b.url:
-                    out.append({"text": b.text, "url": b.url})
+                if b.url:   # rang (style) va emoji-belgi ham saqlanadi — tugma postdagidek chiqadi
+                    item = {"text": b.text, "url": b.url}
+                    if getattr(b, "style", None):
+                        item["style"] = b.style
+                    if getattr(b, "icon_custom_emoji_id", None):
+                        item["icon"] = b.icon_custom_emoji_id
+                    out.append(item)
                 else:
                     lost += 1   # callback / reaksiya tugmalari boshqa botniki — ishlamaydi
             if out:
@@ -962,7 +967,9 @@ class Service:
         self.job = job
         kbs: dict[str, InlineKeyboardMarkup] = {}
 
-        post_rows = [[InlineKeyboardButton(text=b["text"], url=b["url"]) for b in row] for row in (post or {}).get("kb", [])]
+        post_rows = [[InlineKeyboardButton(text=b["text"], url=b["url"], style=b.get("style"),
+                                           icon_custom_emoji_id=b.get("icon")) for b in row]
+                     for row in (post or {}).get("kb", [])]
 
         def markup(lg: str) -> InlineKeyboardMarkup | None:
             if not button and not post_rows:

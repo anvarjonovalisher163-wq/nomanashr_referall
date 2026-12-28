@@ -2740,9 +2740,9 @@ def test_postbot_post_broadcast(tmp_path, monkeypatch):
                     chat=types.SimpleNamespace(id=1), message_id=77, content_type="photo", text=None,
                     caption="Rek", html_text="<b>Rek</b>", via_bot=types.SimpleNamespace(username="PostBot"),
                     from_user=types.SimpleNamespace(id=1),
-                    reply_markup=KM(inline_keyboard=[[KB(text="Kanal", url="https://t.me/kanal"), KB(text="👍", callback_data="like")]]))
+                    reply_markup=KM(inline_keyboard=[[KB(text="Kanal", url="https://t.me/kanal", style="success"), KB(text="👍", callback_data="like")]]))
                 d = await svc.save_post_draft(msg)
-                assert d["kb"] == [[{"text": "Kanal", "url": "https://t.me/kanal"}]] and d["lost"] == 1
+                assert d["kb"] == [[{"text": "Kanal", "url": "https://t.me/kanal", "style": "success"}]] and d["lost"] == 1
                 p = await (await c.get("/api/admin/post", headers=H(1))).json()
                 assert p["post"]["via"] == "PostBot" and p["post"]["preview"] == "Rek"
                 svc.bot = FakeBot()
@@ -2756,7 +2756,7 @@ def test_postbot_post_broadcast(tmp_path, monkeypatch):
                 copies = svc.bot.copies
                 assert sorted(x[0] for x in copies) == [1, 2, 3] and all(x[1:3] == (1, 77) for x in copies)
                 rows = copies[0][3].inline_keyboard
-                assert rows[0][0].url == "https://t.me/kanal" and len(rows) == 2   # post tugmasi + «Archani ochish»
+                assert rows[0][0].url == "https://t.me/kanal" and rows[0][0].style == "success" and len(rows) == 2   # post tugmasi + «Archani ochish»
                 await c.post("/api/admin/post/delete", json={}, headers=H(1))
                 form = FormData()
                 form.add_field("post", "1")
