@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import BufferedInputFile, FSInputFile, InlineKeyboardMarkup
+from aiogram.types import BufferedInputFile, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup
 from aiohttp import web
 
 from bot import texts
@@ -563,7 +563,8 @@ class AdminAPI:
         if err:
             return err
         d = self._draft()
-        return _ok(draft={"kind": d.get("kind", "text"), "preview": d.get("preview", "")} if d else None)
+        return _ok(draft={"kind": d.get("kind", "text"), "preview": d.get("preview", ""), "kb": d.get("kb", []),
+                          "lost": d.get("lost", 0), "via": d.get("via", "")} if d else None)
 
     async def ad_draft_delete(self, request: web.Request) -> web.Response:
         _, err = await self._admin(request)
@@ -702,9 +703,15 @@ class AdminAPI:
         up_lock = asyncio.Lock()
         pacer = Pacer()
 
+        post_rows = [[InlineKeyboardButton(text=b["text"], url=b["url"], style=b.get("style"),
+                                           icon_custom_emoji_id=b.get("icon")) for b in row]
+                     for row in (draft or {}).get("kb", [])]
+
         async def send(uid: int):
             markup = fixed if fixed or not rows else build_markup(rows, self.w.bot_username, uid, track)
             if draft:   # botga yozilgan xabar — shrift, emoji, media bilan aynan nusxa
+                if post_rows:   # PostBot posti: o'z tugmalari (ranglari bilan) + panelda qo'shilganlari ostidan
+                    markup = InlineKeyboardMarkup(inline_keyboard=post_rows + (markup.inline_keyboard if markup else []))
                 await self.bot.copy_message(uid, draft["chat_id"], draft["message_id"], reply_markup=markup)
             elif image:
                 if not file_id:   # rasm bir marta yuklanadi, qolganlarga file_id bilan ketadi

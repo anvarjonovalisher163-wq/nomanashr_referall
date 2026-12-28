@@ -742,13 +742,21 @@
   function draftCard() {
     var d = A.draft;
     var how = '<div class="small" style="line-height:1.55">1. Botga <b>/elon</b> deb yozing.<br>2. E\'lonni oddiy xabar qilib yuboring — qalin, qiya, havola, spoiler, emoji, rasm yoki video bilan.<br>' +
-      '3. Shu yerga qayting: xabar <b>aynan siz yozgandek</b> boradi.</div>';
+      '3. Shu yerga qayting: xabar <b>aynan siz yozgandek</b> boradi.</div>' +
+      '<div class="small" style="line-height:1.55"><b>PostBot posti:</b> botdagi yozish maydoniga <b>@PostBot kod</b> ni yozing, <b>yubormang</b> — tepada chiqqan postni bosing. Tugmalari ranglari bilan saqlanadi. Kanaldan forward qilsangiz ham bo\'ladi.</div>';
     if (d === undefined) return '<div class="card white">' + loading() + '</div>';
     if (!d) return '<div class="card yellow" style="gap:10px"><span style="font-weight:600">Hali e\'lon yozilmagan</span>' + how +
       '<button class="soft-btn" data-a="draft-reload" style="background:#fff">Yozib bo\'ldim — yangilash</button></div>';
     return '<div class="card white" style="gap:10px"><div class="between"><span class="chip mint">' + esc(KIND[d.kind] || d.kind) + ' · tayyor</span>' +
       '<button class="chip" data-a="draft-del" style="border:0;cursor:pointer;color:#B3261E">O\'chirish</button></div>' +
       (d.preview ? '<div class="small" style="white-space:pre-wrap;line-height:1.45;max-height:180px;overflow:hidden">' + esc(d.preview) + (d.preview.length >= 300 ? '…' : '') + '</div>' : '') +
+      ((d.kb || []).length ? '<div style="display:flex;flex-direction:column;gap:6px">' + d.kb.map(function (row) {
+        return '<div class="row" style="gap:6px">' + row.map(function (b) {
+          var bg = { success: '#3FA55B;color:#fff', danger: '#E0524B;color:#fff', primary: '#3E86E8;color:#fff' }[b.style] || 'var(--bg)';
+          return '<span class="chip" style="flex:1;justify-content:center;font-weight:600;background:' + bg + '">' + esc(b.text) + '</span>';
+        }).join('') + '</div>';
+      }).join('') + '</div>' : '') +
+      (d.lost ? '<div class="tiny" style="background:#F6C9CB;border-radius:12px;padding:8px 10px">' + d.lost + ' ta tugma (reaksiya/bosiladigan) ko\'chmaydi — faqat havolali tugmalar ishlaydi.</div>' : '') +
       '<div class="tiny muted" style="line-height:1.5">Bu faqat qisqa ko\'rinish. Haqiqiy ko\'rinishini «O\'zimga sinab ko\'rish» bilan tekshiring. Boshqa e\'lon uchun botga yana <b>/elon</b> deb yozing.</div>' +
       '<button class="soft-btn" data-a="draft-reload">Yangilash</button></div>';
   }
