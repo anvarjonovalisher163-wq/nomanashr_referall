@@ -539,6 +539,35 @@
       '<div class="tiny muted" style="padding:0 6px">' + (fb ? 'Bo\'sh qolsa, bu tilga o\'zbekcha matn ketadi.' : 'Matni bo\'sh tilga o\'zbekcha matn ketadi. Tugma ham har kimga o\'z tilida.') + '</div>';
   }
 
+  function modeChip(k, label) {
+    var on = (A.msg.mode || 'text') === k;
+    return '<button class="chip lg" data-a="msg-mode" data-k="' + k + '" style="border:0;cursor:pointer;' + (on ? 'background:var(--ink);color:#fff' : 'background:#fff') + '">' + label + '</button>';
+  }
+  var POST_KIND = { text: 'Matn', photo: 'Rasm', video: 'Video', animation: 'GIF', document: 'Fayl', audio: 'Audio', voice: 'Ovozli xabar' };
+  function postCard() {
+    var P = A.post;
+    var how = '<div class="tiny sub" style="line-height:1.5">1) Botga kiring. 2) Yozish maydoniga <b>@PostBot kod</b> ni yozing (masalan <b>@PostBot 40599u1my7extx1</b>) va <b>yubormang</b>. ' +
+      '3) Tepada postning o\'zi chiqadi — <b>o\'shani bosing</b>. Bot postni saqlaydi, u shu yerda paydo bo\'ladi. Kanaldagi postni botga forward qilsangiz ham bo\'ladi.</div>';
+    if (A.post === undefined) return loading();
+    if (!P) return '<div class="card peach" style="gap:10px"><div style="font-weight:700">Post hali yo\'q</div>' + how +
+      '<button class="soft-btn" data-a="post-reload" style="background:#fff">Yangilash</button></div>';
+    var btns = (P.kb || []).map(function (row) {
+      return '<div class="row" style="gap:6px">' + row.map(function (b) {
+        return '<span class="chip" style="flex:1;justify-content:center;background:#fff;font-weight:600">' + esc(b.text) + '</span>';
+      }).join('') + '</div>';
+    }).join('');
+    return '<div class="card white" style="gap:10px">' +
+      '<div class="between"><span style="font-weight:700">📮 Saqlangan post</span><span class="tiny muted">' + esc(POST_KIND[P.kind] || P.kind) + (P.via ? ' · @' + esc(P.via) : ' · forward') + '</span></div>' +
+      (P.preview ? '<div class="small" style="background:var(--bg);border-radius:14px;padding:10px 12px;white-space:pre-wrap;line-height:1.4;max-height:160px;overflow:hidden">' + esc(P.preview) + '</div>' : '') +
+      (btns ? '<div style="display:flex;flex-direction:column;gap:6px">' + btns + '</div>' : '<div class="tiny muted">Tugmasiz post</div>') +
+      (P.lost ? '<div class="tiny" style="background:#F6C9CB;border-radius:12px;padding:8px 10px">' + P.lost + ' ta tugma (reaksiya/bosiladigan) ko\'chmaydi — faqat havolali tugmalar ishlaydi.</div>' : '') +
+      '<div class="tiny muted">Matn, rasm va shriftlar aynan shunday nusxalanadi. Avval «O\'zimga sinab ko\'rish» ni bosing.</div>' +
+      '<div class="row" style="gap:8px"><button class="soft-btn" data-a="post-reload" style="background:var(--bg)">Yangilash</button>' +
+      '<button class="soft-btn" data-a="post-del" style="background:var(--bg)">O\'chirish</button></div>' +
+      '<details><summary class="tiny muted" style="cursor:pointer">Boshqa post qo\'yish</summary>' + how + '</details></div>';
+  }
+  function loadPost() { api('/api/admin/post').then(function (r) { A.post = r.ok ? r.post : null; if (S.screen === 'send') rerender(); }); }
+
   function screenSend() {
     var m = A.msg, job = A.job;
     var aud = A.aud ? A.aud.map(function (a) {
@@ -568,13 +597,16 @@
       '<div class="label">Kimga?</div>' + (A.aud ? '<div class="grid2">' + aud + '</div>' : loading()) +
       langPicker() +
       appWishCard(m) +
-      '<div class="label">Xabar</div>' + textEditor() +
+      '<div class="label">Xabar</div>' +
+      '<div class="row" style="gap:6px">' + modeChip('text', '✍️ Oddiy xabar') + modeChip('post', '📮 Postbot posti') + '</div>' +
+      (m.mode === 'post' ? postCard() :
+      textEditor() +
       '<div class="tiny muted" style="padding:0 6px">**qalin** va _qiya_ yozish mumkin.</div>' +
       (m.preview ? '<div style="position:relative"><img class="puzzle-img" src="' + esc(m.preview) + '" alt="">' +
-        '<button class="round-btn" data-a="msg-img-del" aria-label="Rasmni olib tashlash" style="position:absolute;right:10px;top:10px;width:36px;height:36px">' + I.cross + '</button></div>' : '') +
+        '<button class="round-btn" data-a="msg-img-del" aria-label="Rasmni olib tashlash" style="position:absolute;right:10px;top:10px;width:36px;height:36px">' + I.cross + '</button></div>' : '')) +
       '<div class="between" style="flex-wrap:wrap">' +
-      '<span class="row" style="gap:10px">' + toggle(m.button, 'msg-btn') + '<span class="small" style="font-weight:500">«🎄 Archani ochish» tugmasi</span></span>' +
-      (m.preview ? '' : '<button class="chip lg" data-a="msg-img" style="border:0;cursor:pointer;gap:6px">' + I.image.replace(/20/g, '16') + 'Rasm qo\'shish</button>') + '</div>' +
+      '<span class="row" style="gap:10px">' + toggle(m.button, 'msg-btn') + '<span class="small" style="font-weight:500">«🎄 Archani ochish» tugmasi' + (m.mode === 'post' ? ' (post tugmalari ostiga)' : '') + '</span></span>' +
+      (m.preview || m.mode === 'post' ? '' : '<button class="chip lg" data-a="msg-img" style="border:0;cursor:pointer;gap:6px">' + I.image.replace(/20/g, '16') + 'Rasm qo\'shish</button>') + '</div>' +
       (count ? '<div class="card lilac" style="padding:12px 16px"><div class="small sub">' + num(count) + ' kishiga taxminan ' + minutes + ' daqiqada yetib boradi</div></div>' : '') +
       '<button class="pill-btn tall" data-a="send"' + (busy || !count ? ' disabled' : '') + '>' + num(count) + ' kishiga yuborish<span class="arrow">' + I.arrow + '</span></button>' +
       '<button class="soft-btn" data-a="send-test"' + (busy ? ' disabled' : '') + '>Avval o\'zimga sinab ko\'rish</button>' +
@@ -1745,7 +1777,7 @@
   function open(screen) {
     if (screen === 'home') { loadOverview(); }
     if (screen === 'orders') { loadOrders(); }
-    if (screen === 'send') { loadAudiences(); loadCountdown(); pollJob(); }
+    if (screen === 'send') { loadAudiences(); loadCountdown(); pollJob(); loadPost(); }
     if (screen === 'settings') { loadSettings(); }
     if (screen === 'wishes') { A.wishes = null; loadWishes(); }
     if (screen === 'santa') { A.santa = null; A.santaOpen = 0; A.santaAll = false; loadSanta(); }
@@ -1797,6 +1829,26 @@
   // ---------------------------------------------------------------- e'lon
   function sendBroadcast(test) {
     var m = A.msg;
+    if (m.mode === 'post') {
+      if (!A.post) { toast("Avval postni botga yuboring."); return; }
+      var goPost = function () {
+        var fd = new FormData();
+        fd.append('segment', m.segment); fd.append('lang', m.lang || ''); fd.append('post', '1');
+        fd.append('button', m.button ? '1' : '0'); fd.append('test', test ? '1' : '0');
+        if (m.appWish && m.segment !== 'no_tree') {
+          if ((m.appText || '').trim().length < 3) { toast('Tilak matnini yozing.'); return; }
+          fd.append('app_wish', '1'); fd.append('app_kind', m.appKind); fd.append('app_text', m.appText);
+        }
+        upload('/api/admin/broadcast', fd).then(function (r) {
+          if (!r.ok) { haptic('error'); toast(r.message); return; }
+          A.job = r.job; if (r.hung) toast(num(r.hung) + ' ta archaga tilak osildi');
+          haptic('success'); rerender(); pollJob();
+        });
+      };
+      if (test) { goPost(); return; }
+      confirmBox(num(audCount()) + " kishiga post yuborilsinmi?").then(function (ok) { if (ok) goPost(); });
+      return;
+    }
     var split = !m.lang && m.split;
     var hasText = split ? LANG_ORDER.some(function (c) { return (m.texts[c] || '').trim(); }) : m.text.trim();
     if (!hasText && !m.file) { toast('Xabar matnini yozing.'); return; }
@@ -2005,6 +2057,9 @@
         break;
       case 'msg-img-del': A.msg.file = null; A.msg.preview = ''; rerender(); break;
       case 'send': sendBroadcast(false); break;
+      case 'msg-mode': A.msg.mode = el.dataset.k; if (A.msg.mode === 'post') loadPost(); rerender(); break;
+      case 'post-reload': A.post = undefined; rerender(); loadPost(); break;
+      case 'post-del': confirmBox("Saqlangan post o'chirilsinmi?").then(function (ok) { if (ok) api('/api/admin/post/delete', {}).then(function () { A.post = null; rerender(); }); }); break;
       case 'send-test': sendBroadcast(true); break;
 
       // sozlamalar

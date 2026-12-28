@@ -9,7 +9,7 @@ import re
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramAPIError
-from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.filters import Command, CommandObject, CommandStart, Filter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     CallbackQuery,
@@ -263,6 +263,48 @@ def _after(order) -> str:
     if order["pack_qty"]:
         return "paketingiz faollashadi"
     return "o'yinchoq archaga osiladi"
+
+
+class AdminPost(Filter):
+    """Admin botga PostBot (yoki boshqa inline bot) orqali post qo'ydi yoki kanaldan post forward qildi."""
+
+    async def __call__(self, message: Message, svc: Service) -> bool:
+        return bool(message.from_user and svc.is_admin(message.from_user.id)
+                    and (message.via_bot or message.forward_origin))
+
+
+class PostCodeText(Filter):
+    """Admin PostBot kodini oddiy matn qilib yuborib qo'ydi (masalan «@PostBot 40599u1my7extx1»)."""
+
+    async def __call__(self, message: Message, svc: Service) -> bool:
+        return bool(message.text and not message.via_bot and message.from_user and svc.is_admin(message.from_user.id)
+                    and re.search(r"@\w*post\w*bot\s+\S{6,}", message.text, re.I))
+
+
+@router.message(PostCodeText())
+async def post_code_hint(message: Message) -> None:
+    m = re.search(r"(@\w+)\s+(\S{6,})", message.text)
+    code = f"{m.group(1)} {m.group(2)}" if m else "@PostBot KOD"
+    await message.reply(
+        "ℹ️ Kod matn bo'lib keldi — post emas.\n\n"
+        f"Yozish maydoniga <code>{html.escape(code)}</code> ni yozing va <b>yubormang</b>: "
+        "bir soniyada tepada postning o'zi (rasm va tugmalari bilan) chiqadi — <b>o'shani bosing</b>. "
+        "Post shu chatga tushadi va bot uni e'lon uchun saqlaydi.")
+
+
+@router.message(AdminPost())
+async def admin_post(message: Message, svc: Service) -> None:
+    """Post e'lon uchun saqlanadi: keyin admin paneldan aynan shu ko'rinishda (matn, rasm, tugmalar) yuboriladi."""
+    draft = await svc.save_post_draft(message)
+    btns = sum(len(r) for r in draft["kb"])
+    lost = draft["lost"]
+    await message.reply(
+        "✅ <b>Post e'lon uchun saqlandi</b>\n\n"
+        + (f"Tugmalar: {btns} ta" + (f" ({lost} tasi ko'chmaydi — faqat havolali tugmalar ishlaydi)" if lost else "") + "\n" if btns or lost else "Tugmasiz post\n")
+        + "\nAdmin panel → <b>E'lon</b> → «Postbot posti» ni tanlab, auditoriyaga yuboring.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[svc.app_button("📣 E'lon bo'limini ochish", "admin")]])
+        if svc.config.webapp_url else None,
+    )
 
 
 @router.message(F.photo | F.document)

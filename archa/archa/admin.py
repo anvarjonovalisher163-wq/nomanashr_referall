@@ -106,6 +106,8 @@ class AdminApi:
         r.add_get("/api/admin/audiences", self.audiences)
         r.add_get("/api/admin/broadcast", self.job)
         r.add_post("/api/admin/broadcast", self.broadcast)
+        r.add_get("/api/admin/post", self.post_draft)
+        r.add_post("/api/admin/post/delete", self.post_delete)
         r.add_post("/api/admin/export", self.export)
         r.add_post("/api/admin/backup", self.backup)
         r.add_get("/api/admin/news", self.news)
@@ -790,6 +792,17 @@ class AdminApi:
                           "title": logic.PREMIUM_TITLES.get(k) or {"red": "Qizil", "gold": "Oltin", "blue": "Ko'k"}[k]}
                          for k in logic.APP_KINDS], author=logic.APP_AUTHOR)
 
+    async def post_draft(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        return ok(post=await self.svc.post_draft())
+
+    async def post_delete(self, request: web.Request) -> web.Response:
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        await self.db.set_setting("post_draft", "")
+        return ok()
+
     async def job(self, request: web.Request) -> web.Response:
         if not await self._who(request):
             return fail("Faqat adminlar uchun.", 403)
@@ -810,7 +823,13 @@ class AdminApi:
             return fail("Rasm 8 MB dan katta.")
         if photo and not (photo.startswith(b"\xff\xd8") or photo.startswith(b"\x89PNG") or photo[8:12] == b"WEBP"):
             return fail("Rasm JPG, PNG yoki WEBP bo'lsin.")
-        text = _rich(fields.get("text", ""))
+        post = None
+        if fields.get("post") == "1":   # PostBot orqali tayyorlangan post — aynan nusxasi ketadi
+            post = await self.svc.post_draft()
+            if not post:
+                return fail("Avval postni botga yuboring (PostBot orqali yoki kanaldan forward).")
+            photo = None
+        text = _rich(fields.get("text", "")) if not post else ""
         lang = fields.get("lang", "")
         if lang and lang not in i18n.LANGS:
             return fail("Til topilmadi.")
@@ -823,7 +842,9 @@ class AdminApi:
             texts = {c: _rich(str(v)[:4000]) for c, v in (raw or {}).items() if c in i18n.LANGS and str(v).strip()}
             if texts and not text:   # umumiy matn yo'q — o'zbekchasi (yoki birinchisi) umumiy bo'ladi
                 text = texts.get("uz") or next(iter(texts.values()))
-        if not text and not photo:
+        if post:
+            texts = {}
+        elif not text and not photo:
             return fail("Xabar matnini yozing.")
         if photo and max([len(text)] + [len(v) for v in texts.values()]) > 1024:
             return fail("Rasmli xabar matni 1024 belgidan oshmasin.")
@@ -855,7 +876,9 @@ class AdminApi:
         else:
             langs = await self.db.langs_of(ids)
             targets = [(u, lang or langs.get(u, i18n.DEFAULT)) for u in ids]
-        job = self.svc.start_broadcast(targets, text, photo, fields.get("button") == "1", label, test, texts)
+        if post:
+            label += " · post"
+        job = self.svc.start_broadcast(targets, text, photo, fields.get("button") == "1", label, test, texts, post)
         return ok(job=job, hung=hung)
 
     # ---------------------------------------------------------------- eksport

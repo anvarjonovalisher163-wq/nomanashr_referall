@@ -896,9 +896,62 @@ class Service:
                 return "fail"
         return "fail"
 
+    # ----------------------------------------------------------- postbot posti
+    async def save_post_draft(self, message) -> dict:
+        """PostBot orqali yaratilgan (yoki forward qilingan) postni e'lon uchun saqlaydi.
+        Tugmalar alohida saqlanadi: havolali tugmalar ishlaydi, boshqa botning bosiladigan tugmalari ishlamaydi."""
+        kb, lost = [], 0
+        for row in (message.reply_markup.inline_keyboard if message.reply_markup else []):
+            out = []
+            for b in row:
+                if b.url:
+                    out.append({"text": b.text, "url": b.url})
+                else:
+                    lost += 1   # callback / reaksiya tugmalari boshqa botniki — ishlamaydi
+            if out:
+                kb.append(out)
+        kind = message.content_type
+        text = message.html_text if (message.text or message.caption) else ""
+        draft = {"chat": message.chat.id, "msg": message.message_id, "kb": kb, "lost": lost, "kind": str(kind),
+                 "preview": re.sub(r"<[^>]+>", "", text)[:300],
+                 "via": message.via_bot.username if message.via_bot else "",
+                 "at": datetime.now(self.config.tz).isoformat(timespec="minutes"),
+                 "by": message.from_user.id}
+        await self.db.set_setting("post_draft", json.dumps(draft, ensure_ascii=False))
+        return draft
+
+    async def post_draft(self) -> dict | None:
+        raw = await self.db.get_setting("post_draft", "")
+        try:
+            return json.loads(raw) if raw else None
+        except ValueError:
+            return None
+
+    async def copy_post(self, user_id: int, post: dict, markup: InlineKeyboardMarkup | None) -> str:
+        """Saqlangan postni aynan nusxalaydi: ok | blocked | fail."""
+        if self.bot is None:
+            log.info("[dev] post -> %s", user_id)
+            return "ok"
+        for _ in range(3):
+            try:
+                await self.bot.copy_message(user_id, post["chat"], post["msg"], reply_markup=markup)
+                return "ok"
+            except TelegramRetryAfter as exc:
+                await asyncio.sleep(exc.retry_after + 0.5)
+            except TelegramForbiddenError as exc:
+                await self.mark_blocked(user_id, str(exc))
+                self.writable.discard(user_id)
+                self.seen.pop(user_id, None)
+                return "blocked"
+            except TelegramAPIError as exc:
+                log.warning("Post yuborilmadi (%s): %s", user_id, exc)
+                return "fail"
+        return "fail"
+
     # ----------------------------------------------------------------- e'lon
     def start_broadcast(self, targets: list[tuple[int, str]], text: str, photo: bytes | None, button: bool,
-                        label: str, test: bool = False, texts: dict[str, str] | None = None) -> dict:
+                        label: str, test: bool = False, texts: dict[str, str] | None = None,
+                        post: dict | None = None) -> dict:
         """targets — [(user_id, til)]; texts — har tilga alohida matn (yo'q tilga umumiy `text` ketadi).
         Tugma har odamga o'z tilida."""
         texts = texts or {}
@@ -909,11 +962,16 @@ class Service:
         self.job = job
         kbs: dict[str, InlineKeyboardMarkup] = {}
 
+        post_rows = [[InlineKeyboardButton(text=b["text"], url=b["url"]) for b in row] for row in (post or {}).get("kb", [])]
+
         def markup(lg: str) -> InlineKeyboardMarkup | None:
-            if not button:
+            if not button and not post_rows:
                 return None
             if lg not in kbs:
-                kbs[lg] = self.app_kb(i18n.t(lg, "btn_open"))
+                rows = list(post_rows)
+                if button:
+                    rows += self.app_kb(i18n.t(lg, "btn_open")).inline_keyboard
+                kbs[lg] = InlineKeyboardMarkup(inline_keyboard=rows)
             return kbs[lg]
 
         pic: list = [photo]
@@ -921,6 +979,8 @@ class Service:
 
         async def one(target: tuple[int, str]) -> str:
             uid, lg = target
+            if post:
+                return await self.copy_post(uid, post, markup(lg))
             body = texts.get(lg) or text
             if isinstance(pic[0], bytes):   # rasm bir marta yuklanadi, qolganlarga file_id
                 async with lock:

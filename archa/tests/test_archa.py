@@ -2709,3 +2709,59 @@ def test_public_stats(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_postbot_post_broadcast(tmp_path, monkeypatch):
+    """PostBot orqali botga qo'yilgan post saqlanadi va e'londa aynan nusxa (tugmalari bilan) ketadi."""
+    import types
+    from aiogram.types import InlineKeyboardButton as KB, InlineKeyboardMarkup as KM
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "p.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+    monkeypatch.setenv("WEBAPP_URL", "https://archa.example")
+
+    class FakeBot:
+        def __init__(self):
+            self.copies = []
+
+        async def copy_message(self, chat_id, from_chat_id, message_id, reply_markup=None):
+            self.copies.append((chat_id, from_chat_id, message_id, reply_markup))
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "archam_bot")
+        try:
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                for uid in (1, 2, 3):
+                    await c.post("/api/tree", json={"title": f"U{uid}"}, headers=H(uid))
+                msg = types.SimpleNamespace(
+                    chat=types.SimpleNamespace(id=1), message_id=77, content_type="photo", text=None,
+                    caption="Rek", html_text="<b>Rek</b>", via_bot=types.SimpleNamespace(username="PostBot"),
+                    from_user=types.SimpleNamespace(id=1),
+                    reply_markup=KM(inline_keyboard=[[KB(text="Kanal", url="https://t.me/kanal"), KB(text="👍", callback_data="like")]]))
+                d = await svc.save_post_draft(msg)
+                assert d["kb"] == [[{"text": "Kanal", "url": "https://t.me/kanal"}]] and d["lost"] == 1
+                p = await (await c.get("/api/admin/post", headers=H(1))).json()
+                assert p["post"]["via"] == "PostBot" and p["post"]["preview"] == "Rek"
+                svc.bot = FakeBot()
+                form = FormData()
+                for k, v in (("post", "1"), ("segment", "all"), ("button", "1")):
+                    form.add_field(k, v)
+                bc = await (await c.post("/api/admin/broadcast", data=form, headers=H(1))).json()
+                assert bc["ok"], bc
+                while (await (await c.get("/api/admin/broadcast", headers=H(1))).json())["job"]["done"] is False:
+                    await asyncio.sleep(0.05)
+                copies = svc.bot.copies
+                assert sorted(x[0] for x in copies) == [1, 2, 3] and all(x[1:3] == (1, 77) for x in copies)
+                rows = copies[0][3].inline_keyboard
+                assert rows[0][0].url == "https://t.me/kanal" and len(rows) == 2   # post tugmasi + «Archani ochish»
+                await c.post("/api/admin/post/delete", json={}, headers=H(1))
+                form = FormData()
+                form.add_field("post", "1")
+                assert not (await (await c.post("/api/admin/broadcast", data=form, headers=H(1))).json())["ok"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())
