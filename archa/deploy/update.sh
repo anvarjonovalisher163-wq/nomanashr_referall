@@ -18,6 +18,11 @@ PORT="$(grep -s '^PORT=' "$APP_DIR/.env" | cut -d= -f2)"
 cat > /usr/local/bin/archa-watchdog <<WD
 #!/usr/bin/env bash
 URL="http://127.0.0.1:${PORT:-8090}/healthz"
+# yangi ishga tushgan bo'lsa (2 daqiqa ichida) tegmaydi — ishga tushish uchun vaqt kerak
+systemctl is-active --quiet archa || exit 0
+START=\$(systemctl show archa -p ActiveEnterTimestampMonotonic --value)
+NOW=\$(awk '{printf "%d", \$1*1000000}' /proc/uptime)
+[ \$(( (NOW - START) / 1000000 )) -lt 120 ] && exit 0
 curl -fsS -m 20 "\$URL" >/dev/null && exit 0
 sleep 5
 curl -fsS -m 20 "\$URL" >/dev/null && exit 0
@@ -72,5 +77,8 @@ for NGX in /etc/nginx/sites-available/archa.conf /etc/nginx/conf.d/archa.conf; d
     nginx -t -q && systemctl reload nginx
   fi
 done
-sleep 3
-curl -fsS "http://127.0.0.1:${PORT:-8090}/healthz" >/dev/null && echo "Yangilandi ✅" || { echo "Xato: journalctl -u archa -n 50"; exit 1; }
+for i in $(seq 1 30); do   # ishga tushishini 60 soniyagacha kutamiz
+  curl -fsS -m 5 "http://127.0.0.1:${PORT:-8090}/healthz" >/dev/null 2>&1 && { echo "Yangilandi ✅ (${i}-urinishda)"; exit 0; }
+  sleep 2
+done
+echo "Xato: journalctl -u archa -n 50"; exit 1
