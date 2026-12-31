@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archam</title>
+<style>
+html,body{margin:0;height:100%;background:#0F2A22;color:#F3E9DC;font:16px/1.45 -apple-system,system-ui,sans-serif}
+.w{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;box-sizing:border-box}
+.t{font-size:64px}.h{font-size:21px;font-weight:700}.s{opacity:.75;max-width:320px}
+.b{margin-top:8px;border:0;border-radius:999px;padding:14px 26px;background:#F3E9DC;color:#0F2A22;font-weight:700;font-size:16px}
+</style></head><body><div class="w">
+<div class="t">🎄</div>
+<div class="h">Hozir juda ko'p odam kirdi</div>
+<div class="s">Archangiz joyida. Sahifa <b id="n">5</b> soniyada o'zi qayta ochiladi.<br><span style="opacity:.8">Сейчас очень много посетителей — страница откроется сама.</span></div>
+<button class="b" onclick="location.reload()">Qayta ochish</button>
+</div><script>
+var n=5,e=document.getElementById('n');setInterval(function(){n--;if(n<=0){location.reload()}else{e.textContent=n}},1000);
+</script></body></html>

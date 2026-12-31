@@ -59,16 +59,25 @@
     return '';
   }
 
+  // Server bir lahza band bo'lsa (502/503/504 yoki tarmoq uzilishi) so'rov o'zi qayta yuboriladi.
+  // POST faqat 502/503 da qaytariladi — bunda so'rov serverga yetmagan, ikki marta bajarilmaydi.
   async function api(method, path, body) {
-    try {
-      const res = await fetch(path, {
-        method,
-        headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return await res.json();
-    } catch (_) {
-      return { ok: false, code: 'net', message: "Internet bilan aloqa yo'q. Qayta urinib ko'ring." };
+    const waits = path === '/api/ping' ? [] : [800, 1800, 3500, 6000];
+    for (let i = 0; ; i++) {
+      let res = null;
+      try {
+        res = await fetch(path, {
+          method,
+          headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch (_) { res = null; }
+      const busy = !res ? method === 'GET' : (res.status === 502 || res.status === 503 || (res.status === 504 && method === 'GET'));
+      if (busy && i < waits.length) { await new Promise((r) => setTimeout(r, waits[i])); continue; }
+      if (!res) return { ok: false, code: 'net', message: "Internet bilan aloqa yo'q. Qayta urinib ko'ring." };
+      try { return await res.json(); } catch (_) {
+        return { ok: false, code: 'busy', message: "Hozir juda ko'p odam kirdi. Bir necha soniyadan keyin qayta urinib ko'ring." };
+      }
     }
   }
 

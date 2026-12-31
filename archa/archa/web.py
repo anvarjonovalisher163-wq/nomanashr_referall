@@ -27,6 +27,25 @@ from archa.service import Service
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
+_RENDER: asyncio.Semaphore | None = None
+_RENDER_LOCKS: dict[str, asyncio.Lock] = {}
+
+
+async def render_limited(fn, *args):
+    """Og'ir rasm chizish (PIL) bir vaqtda 2 tadan oshmaydi — ko'p odam kirganda CPU/xotira to'lib, server qotmasin."""
+    global _RENDER
+    if _RENDER is None:
+        _RENDER = asyncio.Semaphore(2)
+    async with _RENDER:
+        return await asyncio.to_thread(fn, *args)
+
+
+def render_lock(key: str) -> asyncio.Lock:
+    """Bitta rasmni bir vaqtda bir necha kishi so'rasa, faqat bir marta chiziladi."""
+    if len(_RENDER_LOCKS) > 5000:
+        for k in [k for k, v in _RENDER_LOCKS.items() if not v.locked()]:
+            _RENDER_LOCKS.pop(k, None)
+    return _RENDER_LOCKS.setdefault(key, asyncio.Lock())
 WISHES_PER_HOUR = 30
 AUDIO_MAX = 10 * 1024 * 1024
 PHOTO_MAX = 6 * 1024 * 1024
@@ -238,13 +257,20 @@ class Api:
         path = d / name
         if path.is_file():
             return path
+        async with render_lock(str(path)):
+            if path.is_file():
+                return path
+            return await self._share_render(owner_id, th, kinds, cap, d, path)
+
+    async def _share_render(self, owner_id: int, th: dict, kinds: list[str], cap: int, d: Path, path: Path) -> Path:
+        from archa import share
         custom = self.svc.custom
 
         def src(part: str, tid: str) -> Path:
             return (custom.dir() if custom.catalog_extra(part, tid) else STATIC / "img" / "themes") / f"{part}-{tid}.webp"
         extra = custom.catalog_extra("tree", th["tree"])
         meta = extra.get("meta") or share._builtin_meta()["trees"].get(th["tree"], {"slots": []})
-        data = await asyncio.to_thread(share.render, src("bg", th["bg"]), src("tree", th["tree"]), meta["slots"][:cap], kinds)
+        data = await render_limited(share.render, src("bg", th["bg"]), src("tree", th["tree"]), meta["slots"][:cap], kinds)
         for old in d.glob(f"{owner_id}-*.jpg"):
             old.unlink(missing_ok=True)
         path.write_bytes(data)
@@ -271,7 +297,7 @@ class Api:
         path = d / f"{owner_id}-{tag}.jpg"
         if path.is_file():
             return path
-        data = await asyncio.to_thread(share.render_story, base, tree["title"] or "", count, self.svc.bot_username, year)
+        data = await render_limited(share.render_story, base, tree["title"] or "", count, self.svc.bot_username, year)
         for old in d.glob(f"{owner_id}-*.jpg"):
             old.unlink(missing_ok=True)
         path.write_bytes(data)
@@ -290,7 +316,7 @@ class Api:
         path = d / f"{owner_id}-{tag}.jpg"
         if path.is_file():
             return path
-        data = await asyncio.to_thread(share.render_card, base, count, self.svc.bot_username)
+        data = await render_limited(share.render_card, base, count, self.svc.bot_username)
         for old in d.glob(f"{owner_id}-*.jpg"):
             old.unlink(missing_ok=True)
         path.write_bytes(data)
@@ -2151,6 +2177,7 @@ class Api:
 async def start_web(svc: Service) -> web.AppRunner:
     runner = web.AppRunner(Api(svc).app(), access_log=None)
     await runner.setup()
-    await web.TCPSite(runner, svc.config.host, svc.config.port).start()
+    # backlog: bir vaqtda yuzlab odam kirganda ulanishlar rad etilmasin (nginx 502 bermasin)
+    await web.TCPSite(runner, svc.config.host, svc.config.port, backlog=4096).start()
     log.info("Mini App serveri: http://%s:%s", svc.config.host, svc.config.port)
     return runner
