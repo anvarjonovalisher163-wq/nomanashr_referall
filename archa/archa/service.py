@@ -52,6 +52,7 @@ class Channel:
     ref: str
     title: str
     url: str
+    chat_id: int = 0
 
 
 DEFAULT_TEXTS = {
@@ -1034,18 +1035,45 @@ class Service:
         for ref in self.channel_refs:
             title, url = ref, f"https://t.me/{ref.lstrip('@')}" if ref.startswith("@") else ""
             if self.bot is not None:
+                chat_id = 0
                 try:
                     chat = await self.bot.get_chat(ref)
-                    title = chat.title or title
+                    title, chat_id = chat.title or title, getattr(chat, "id", 0) or 0
                     if chat.username:
                         url = f"https://t.me/{chat.username}"
-                    elif chat.invite_link:
-                        url = chat.invite_link
+                    else:   # yopiq kanal: bot o'zi «zayavka» havolasini yaratadi — so'rov yuborgan a'zo hisoblanadi
+                        url = await self._join_link(ref) or chat.invite_link or ""
                 except TelegramAPIError as exc:
                     log.warning("Kanal ma'lumoti olinmadi (%s): %s", ref, exc)
+                result.append(Channel(ref, title, url, chat_id))
+                continue
             result.append(Channel(ref, title, url))
         self._channels = result
         return result
+
+    async def _join_link(self, ref: str) -> str:
+        """Kanalga qo'shilish so'rovi (zayavka) havolasi — bir marta yaratilib saqlanadi."""
+        meta = self.ch_meta.setdefault(ref, {})
+        if meta.get("jr_link"):
+            return meta["jr_link"]
+        try:
+            link = await self.bot.create_chat_invite_link(ref, name="Archam", creates_join_request=True)
+        except TelegramAPIError as exc:
+            log.warning("Zayavka havolasi yaratilmadi (%s): %s", ref, exc)
+            return ""
+        meta["jr_link"] = link.invite_link
+        await self._save_ch_meta()
+        return link.invite_link
+
+    async def join_requested(self, chat_id: int, username: str | None, user_id: int) -> bool:
+        """Bot kanalga kelgan qo'shilish so'rovini yozib oladi (faqat majburiy kanallar uchun)."""
+        refs = set(self.channel_refs)
+        if str(chat_id) not in refs and not (username and f"@{username}".lower() in {r.lower() for r in refs}):
+            return False
+        await self.db.add_join_request(user_id, chat_id)
+        self._sub_cache.pop((user_id, "app"), None)
+        self._sub_cache.pop((user_id, "read"), None)
+        return True
 
     async def missing_channels(self, user_id: int, fresh: bool = False, scope: str = "app") -> list[Channel]:
         """Foydalanuvchi obuna bo'lmagan kanallar. Bot kanalda admin bo'lmasa — bloklamaymiz.
@@ -1068,9 +1096,11 @@ class Service:
             except TelegramAPIError as exc:
                 log.warning("Obunani tekshirib bo'lmadi (%s): %s", ch.ref, exc)
                 continue
-            if member.status in _NOT_MEMBER or (
-                member.status == ChatMemberStatus.RESTRICTED and not getattr(member, "is_member", True)
-            ):
+            not_member = member.status in _NOT_MEMBER or (
+                member.status == ChatMemberStatus.RESTRICTED and not getattr(member, "is_member", True))
+            if not_member and ch.chat_id and await self.db.has_join_request(user_id, ch.chat_id):
+                not_member = False   # zayavka yuborgan — a'zo hisoblanadi (admin tasdiqlashini kutmaymiz)
+            if not_member:
                 missing.append(ch)
                 await self._gate_missing(ch.ref, user_id)
             else:

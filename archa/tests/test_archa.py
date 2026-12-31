@@ -2821,3 +2821,47 @@ def test_channel_open_only(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_join_request_counts(tmp_path, monkeypatch):
+    """Yopiq kanal: bot zayavka havolasini yaratadi; so'rov yuborgan odam a'zo hisoblanadi."""
+    import types
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "j.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    class FakeBot:
+        links = 0
+
+        async def get_chat(self, ref):
+            return types.SimpleNamespace(title="Yopiq", username=None, invite_link=None, id=-1001234567)
+
+        async def create_chat_invite_link(self, ref, name=None, creates_join_request=False):
+            assert creates_join_request
+            FakeBot.links += 1
+            return types.SimpleNamespace(invite_link="https://t.me/+abc")
+
+        async def get_chat_member(self, ref, uid):
+            return types.SimpleNamespace(status="left")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "archam_bot")
+        try:
+            await svc.load_settings()
+            await svc.set_channels(("-1001234567",))
+            svc.bot = FakeBot()
+            miss = await svc.missing_channels(7, fresh=True)
+            assert [c.url for c in miss] == ["https://t.me/+abc"]
+            assert not await svc.join_requested(-1009999, None, 7)   # begona kanal yozilmaydi
+            assert await svc.join_requested(-1001234567, None, 7)
+            assert await svc.missing_channels(7, fresh=True) == []
+            svc._channels = None
+            await svc.channels()
+            assert FakeBot.links == 1   # havola bir marta yaratiladi
+        finally:
+            await db.close()
+
+    asyncio.run(run())

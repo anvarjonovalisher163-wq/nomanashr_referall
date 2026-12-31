@@ -13,6 +13,7 @@ from aiogram.filters import Command, CommandObject, CommandStart, Filter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     CallbackQuery,
+    ChatJoinRequest,
     ChatMemberUpdated,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -446,6 +447,12 @@ async def fallback(message: Message, svc: Service) -> None:
     user = message.from_user
     await svc.db.upsert_user(user.id, user.full_name, user.username)
     await _welcome(svc, user.id, user.first_name or user.full_name, None)
+
+
+@router.chat_join_request()
+async def join_request(req: ChatJoinRequest, svc: Service) -> None:
+    """Yopiq (zayavkali) majburiy kanalga so'rov yuborildi — a'zo hisoblanadi."""
+    await svc.join_requested(req.chat.id, req.chat.username, req.from_user.id)
 
 
 @router.my_chat_member(F.chat.type == ChatType.PRIVATE)

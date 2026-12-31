@@ -244,6 +244,14 @@ CREATE TABLE IF NOT EXISTS visits (
     PRIMARY KEY (viewer_id, owner_id)
 );
 
+-- Zayavkali (yopiq) kanalga qo'shilish so'rovlari: so'rov yuborgan — a'zo hisoblanadi
+CREATE TABLE IF NOT EXISTS join_requests (
+    user_id    INTEGER NOT NULL,
+    chat_id    INTEGER NOT NULL,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (user_id, chat_id)
+);
+
 -- Majburiy kanal: tekshiruvda a'zo bo'lmagan (passed=0) va keyin a'zo bo'lgan (passed=1) foydalanuvchilar
 CREATE TABLE IF NOT EXISTS gate (
     ref        TEXT NOT NULL,
@@ -567,6 +575,17 @@ class Database:
             "INSERT INTO visits (viewer_id, owner_id, at) VALUES (?, ?, ?) "
             "ON CONFLICT(viewer_id, owner_id) DO UPDATE SET at = excluded.at", (viewer_id, owner_id, now_iso()))
         await self.conn.commit()
+
+    # ------------------------------------------------------- zayavkali kanallar
+    async def add_join_request(self, user_id: int, chat_id: int) -> None:
+        await self.conn.execute("INSERT OR IGNORE INTO join_requests (user_id, chat_id, at) VALUES (?, ?, ?)",
+                                (user_id, chat_id, now_iso()))
+        await self.conn.commit()
+
+    async def has_join_request(self, user_id: int, chat_id: int) -> bool:
+        async with self.conn.execute("SELECT 1 FROM join_requests WHERE user_id = ? AND chat_id = ?",
+                                     (user_id, chat_id)) as cur:
+            return await cur.fetchone() is not None
 
     # ------------------------------------------------------- majburiy kanal hisobi
     async def gate_missing(self, ref: str, user_id: int) -> None:
