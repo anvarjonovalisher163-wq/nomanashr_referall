@@ -2796,9 +2796,27 @@ def test_channel_open_only(tmp_path, monkeypatch):
                 st = await (await c.get("/api/admin/settings", headers=H(1))).json()
                 assert [x["openOnly"] for x in st["channels"]] == [False, True] and st["opened"] is False
             svc.bot = FakeBot()
+            # ilovaga kirish uchun faqat oddiy kanal; tilak o'qish kanali 00:00 gacha so'ralmaydi
             assert [ch.ref for ch in await svc.missing_channels(5)] == ["@doim"]
+            assert await svc.missing_channels(5, scope="read") == []
             svc.open_at = datetime.now(timezone.utc) - timedelta(seconds=1)   # 00:00 bo'ldi
-            assert [ch.ref for ch in await svc.missing_channels(5)] == ["@doim", "@yangi"]
+            assert [ch.ref for ch in await svc.missing_channels(5)] == ["@doim"]   # ilova baribir ochiq
+            assert [ch.ref for ch in await svc.missing_channels(5, scope="read")] == ["@yangi"]
+            # archa egasi: tilak bor, lekin obunasiz matni berilmaydi
+            await svc.set_channels(("@yangi",))
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                svc.open_at = datetime.now(timezone.utc) + timedelta(days=1)
+                svc.bot = None
+                await c.post("/api/tree", json={"title": "Ali"}, headers=H(5))
+                r = await (await c.post("/api/wish", json={"owner": 5, "kind": "red", "text": "Baxtli bo'ling"}, headers=H(6))).json()
+                assert r["ok"], r
+                svc.bot = FakeBot()
+                svc.open_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+                st = await (await c.get("/api/state", headers=H(5))).json()
+                t = st["tree"] if "tree" in st else st["myTree"]
+                assert t["readSub"] and t["readSub"][0]["title"] == "@yangi"
+                o = t["ornaments"][0]
+                assert o["subLock"] and not o["open"] and "text" not in o
         finally:
             await db.close()
 

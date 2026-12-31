@@ -757,6 +757,8 @@
     if (pf) pf.onclick = () => profileSheet();
     el.querySelectorAll('.orn:not(.ghost)').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.id))));
     el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => ornamentTap(t, Number(b.dataset.wish))));
+    const lst = el.querySelector('[data-list]');
+    if (lst && t.readSub && t.readSub.length) bindChannels(lst, load);
     const qzGo = () => { haptic(); return t.quiz ? quizOwnerScreen() : quizThemes(); };
     el.querySelectorAll('[data-quiz]').forEach((b) => (b.onclick = qzGo));
     garlandTags(el, t);
@@ -1097,7 +1099,22 @@
     bg.querySelectorAll('[data-l]').forEach((b) => (b.onclick = () => { if (b.dataset.l !== I.lang) I.set(b.dataset.l); else bg.remove(); }));
   }
 
+  function readSubHtml(t) {
+    return `<div class="glass gate-card" style="margin:0 0 12px">
+      <div style="font-size:40px;text-align:center">🔒🎁</div>
+      <h3 class="h2 center" style="margin:4px 0 6px">Tilaklaringiz ochildi!</h3>
+      <p class="muted center" style="margin:0 0 12px">Ularni o'qish uchun quyidagi kanallarga obuna bo'ling — bu bir soniya 🎄</p>
+      ${t.readSub.map((c) => `<a class="channel glass" data-url="${esc(c.url || '')}"><span>📢 ${esc(c.title)}</span><small>Obuna bo'lish</small></a>`).join('')}
+      <button class="btn gold" data-checksub data-scope="read">✅ Obuna bo'ldim — tilaklarni ochish</button></div>`;
+  }
+
+  function readSubSheet(t) {
+    const bg = sheet(readSubHtml(t));
+    bindChannels(bg, () => { bg.remove(); load(); });
+  }
+
   function openedListHtml(t) {
+    if (t.readSub && t.readSub.length) return readSubHtml(t);
     const rank = (o) => ((o.perks || []).includes('top') ? 0 : o.premium ? 1 : 2);
     const open = t.ornaments.filter((o) => o.open).sort((a, b) => rank(a) - rank(b) || a.id - b.id);
     if (!open.length) return `<p class="muted center">Archangizga hali tilak osilmagan edi.</p>`;
@@ -2287,6 +2304,7 @@
     if (!o || !t.isMine) return;
     haptic();
     if (o.open) return (o.perks || []).includes('shake') ? shakeSheet(t, o) : wishSheet(t, o);
+    if (o.subLock) return readSubSheet(t);
     if (o.openOn && S.opened) return toast(`⏳ Vaqt kapsulasi — ${fmtDay(o.openOn)} kuni ochiladi`);
     if (o.openOn) return toast(`⏳ Vaqt kapsulasi — 1-yanvarda emas, ${fmtDay(o.openOn)} kuni ochiladi`);
     if (o.riddleQ && o.triesLeft > 0) return riddleSheet(t, o);
@@ -4123,7 +4141,7 @@
     if (!btn) return;
     btn.onclick = async () => {
       btn.disabled = true;
-      const r = await api('POST', '/api/check-sub');
+      const r = await api('POST', '/api/check-sub', btn.dataset.scope ? { scope: btn.dataset.scope } : undefined);
       btn.disabled = false;
       if (r.ok && !r.channels.length) { notify('success'); toast('Rahmat! ✅'); onDone(); }
       else toast("Hali obuna bo'lmadingiz");

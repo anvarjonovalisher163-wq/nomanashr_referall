@@ -1047,20 +1047,21 @@ class Service:
         self._channels = result
         return result
 
-    async def missing_channels(self, user_id: int, fresh: bool = False) -> list[Channel]:
-        """Foydalanuvchi obuna bo'lmagan kanallar. Bot kanalda admin bo'lmasa — bloklamaymiz."""
+    async def missing_channels(self, user_id: int, fresh: bool = False, scope: str = "app") -> list[Channel]:
+        """Foydalanuvchi obuna bo'lmagan kanallar. Bot kanalda admin bo'lmasa — bloklamaymiz.
+        scope="app" — ilovaga kirish uchun (oddiy kanallar); scope="read" — tilaklarni ochib o'qish uchun
+        («tilaklar ochilganda majburiy» kanallar, faqat tilaklar ochilgandan keyin)."""
         if self.bot is None or not self.channel_refs or self.is_admin(user_id):
             return []
-        if not fresh and time.monotonic() - self._sub_cache.get(user_id, 0) < _SUB_TTL \
-                and self.opened() == getattr(self, "_sub_opened", None):
+        read = scope == "read"
+        if read and (not self.opened() or not any(self.ch_open_only(r) for r in self.channel_refs)):
             return []
-        opened = self.opened()
-        if opened != getattr(self, "_sub_opened", opened):   # 00:00 da tilaklar ochildi — keshdagilar ham qayta tekshiriladi
-            self._sub_cache.clear()
-        self._sub_opened = opened
+        key = (user_id, scope)
+        if not fresh and time.monotonic() - self._sub_cache.get(key, 0) < _SUB_TTL:
+            return []
         missing = []
         for ch in await self.channels():
-            if not opened and self.ch_open_only(ch.ref):   # bu kanal faqat tilaklar ochilgandan keyin majburiy
+            if self.ch_open_only(ch.ref) != read:   # har kanal o'z joyida: kirishda yoki tilak o'qishda so'raladi
                 continue
             try:
                 member = await self.bot.get_chat_member(ch.ref, user_id)
@@ -1075,11 +1076,13 @@ class Service:
             else:
                 await self._gate_pass(ch, user_id)
         if missing:
-            self._sub_cache.pop(user_id, None)
+            self._sub_cache.pop(key, None)
         else:
-            if len(self._sub_cache) > 50_000:
+            if len(self._sub_cache) > 100_000:
                 self._sub_cache.clear()
-            self._sub_cache[user_id] = time.monotonic()
+            self._sub_cache[key] = time.monotonic()
+            if read:
+                return missing
             user = await self.db.get_user(user_id)
             if user and not user["subscribed"]:
                 await self.db.set_subscribed(user_id, True)

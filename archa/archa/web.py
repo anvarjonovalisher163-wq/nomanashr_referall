@@ -674,15 +674,24 @@ class Api:
             return None
         is_owner = owner_id == viewer_id
         items = []
+        # Tilaklarni ochib o'qish uchun majburiy kanallar (00:00 dan keyin): obuna bo'lmaguncha matn berilmaydi
+        read_sub = await self.svc.missing_channels(viewer_id, scope="read") if is_owner and not preview else []
         for w in await self.db.wishes(owner_id):
             if w["hidden"]:
                 continue
             visible = is_owner and self.svc.wish_open(w, preview)
+            if visible and read_sub:
+                visible = False
+                sub_lock = True
+            else:
+                sub_lock = False
             item = {
                 "id": w["id"], "kind": w["kind"], "premium": bool(w["premium"]),
                 "riddle": bool(w["riddle_q"]) and not w["unlocked_at"], "mine": w["author_id"] == viewer_id,
                 "open": visible, "perks": list(logic.PERKS.get(w["kind"], ())),
             }
+            if sub_lock:
+                item["subLock"] = True
             if w["open_on"]:
                 item["openOn"] = w["open_on"]
             if w["author_id"] == viewer_id and not is_owner:   # muallif o'z tilagini ko'radi va o'chira oladi
@@ -715,6 +724,7 @@ class Api:
         return {
             "reviewing": reviewing,
             "want": tree["want"] if tree["want"] in logic.PREMIUM_KINDS else None, "proof": proof,
+            "readSub": [{"title": c.title, "url": c.url} for c in read_sub],
             "owner": owner_id, "title": tree["title"], "isMine": is_owner, "count": len(items),
             "link": self.svc.tree_link(owner_id), "ornaments": items,
             "theme": self._theme_of(tree), "boxes": boxes,
@@ -966,7 +976,8 @@ class Api:
         user = await self._user(request)
         if not user:
             return fail("auth", "Ilovani Telegram ichidan oching.", status=401)
-        missing = await self.svc.missing_channels(user.id, fresh=True)
+        scope = "read" if (await self._body(request)).get("scope") == "read" else "app"
+        missing = await self.svc.missing_channels(user.id, fresh=True, scope=scope)
         return ok(channels=[{"title": c.title, "url": c.url} for c in missing])
 
     # ------------------------------------------------------------------ tree
@@ -2131,7 +2142,8 @@ class Api:
             name = names[int(i)] if i.isdigit() and int(i) < len(names) else None
         if not name:
             return fail("file", "Topilmadi.", status=404)
-        owner_sees = wish["owner_id"] == user.id and not wish["hidden"] and self.svc.wish_open(wish)
+        owner_sees = wish["owner_id"] == user.id and not wish["hidden"] and self.svc.wish_open(wish) \
+            and not await self.svc.missing_channels(user.id, scope="read")
         if not (owner_sees or wish["author_id"] == user.id or self.svc.is_admin(user.id)):
             return fail("file", "Topilmadi.", status=404)
         path = self._media_dir() / name

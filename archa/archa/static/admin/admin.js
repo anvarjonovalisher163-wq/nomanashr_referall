@@ -655,8 +655,8 @@
         '<span class="tiny muted">bugun <b style="color:var(--ink)">+' + num(c.today || 0) + '</b>' + (since ? ' · ' + since : '') + '</span></div>' +
         '<div><button class="chlim" data-a="ch-limit" data-ref="' + esc(c.ref) + '" data-limit="' + lim + '" data-done="' + done + '">🎯 ' +
         (lim ? 'Limit: ' + num(lim) + ' · ' + num(Math.max(0, lim - done)) + ' qoldi' : "Limit qo'yish") + '</button></div>' +
-        '<div class="between" style="gap:10px;padding-top:4px"><span style="min-width:0"><span class="small" style="display:block;font-weight:600">🎁 Tilaklar ochilganda majburiy</span>' +
-        '<span class="tiny muted">' + (c.openOnly ? (T.opened ? 'Tilaklar ochildi — endi majburiy' : openAtLabel() + ' dan boshlab so\'raladi, hozircha so\'ralmaydi') : 'Hozirdan majburiy') + '</span></span>' +
+        '<div class="between" style="gap:10px;padding-top:4px"><span style="min-width:0"><span class="small" style="display:block;font-weight:600">🎁 Tilaklarni o\'qish uchun</span>' +
+        '<span class="tiny muted">' + (c.openOnly ? (T.opened ? 'Ilova ochiq, tilaklarni o\'qishda so\'raladi' : openAtLabel() + ' dan keyin tilakni ochishda so\'raladi; ilovaga kirishda so\'ralmaydi') : 'Ilovaga kirishda majburiy') + '</span></span>' +
         toggle(c.openOnly, 'ch-open" data-ref="' + esc(c.ref)) + '</div></div>';
     }).join('') : '<div class="small muted" style="padding:10px 0">Majburiy kanal yo\'q — hamma darhol foydalana oladi.</div>';
     if (T.chStopped && T.chStopped.length) {
