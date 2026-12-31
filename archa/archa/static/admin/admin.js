@@ -569,6 +569,12 @@
   }
   function loadPost() { api('/api/admin/post').then(function (r) { A.post = r.ok ? r.post : null; if (S.screen === 'send') rerender(); }); }
 
+  function openAtLabel() {
+    var v = A.set.openAt || '';   // "2027-01-01T00:00"
+    var m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);
+    return m ? (+m[3]) + '-' + MONTHS[+m[2] - 1] + ' ' + m[4] : v;
+  }
+
   function screenSend() {
     var m = A.msg, job = A.job;
     var aud = A.aud ? A.aud.map(function (a) {
@@ -648,7 +654,10 @@
         (lim ? '/ ' + num(lim) + " o'tdi" : "kishi o'tdi") + '</span></span>' +
         '<span class="tiny muted">bugun <b style="color:var(--ink)">+' + num(c.today || 0) + '</b>' + (since ? ' · ' + since : '') + '</span></div>' +
         '<div><button class="chlim" data-a="ch-limit" data-ref="' + esc(c.ref) + '" data-limit="' + lim + '" data-done="' + done + '">🎯 ' +
-        (lim ? 'Limit: ' + num(lim) + ' · ' + num(Math.max(0, lim - done)) + ' qoldi' : "Limit qo'yish") + '</button></div></div>';
+        (lim ? 'Limit: ' + num(lim) + ' · ' + num(Math.max(0, lim - done)) + ' qoldi' : "Limit qo'yish") + '</button></div>' +
+        '<div class="between" style="gap:10px;padding-top:4px"><span style="min-width:0"><span class="small" style="display:block;font-weight:600">🎁 Tilaklar ochilganda majburiy</span>' +
+        '<span class="tiny muted">' + (c.openOnly ? (T.opened ? 'Tilaklar ochildi — endi majburiy' : openAtLabel() + ' dan boshlab so\'raladi, hozircha so\'ralmaydi') : 'Hozirdan majburiy') + '</span></span>' +
+        toggle(c.openOnly, 'ch-open" data-ref="' + esc(c.ref)) + '</div></div>';
     }).join('') : '<div class="small muted" style="padding:10px 0">Majburiy kanal yo\'q — hamma darhol foydalana oladi.</div>';
     if (T.chStopped && T.chStopped.length) {
       channels += '<div style="padding:12px 0 4px"><div class="tiny muted" style="font-weight:700;letter-spacing:.06em;margin-bottom:6px">LIMITGA YETIB TO\'XTAGANLAR</div>' +
@@ -2159,6 +2168,12 @@
         break;
       case 'ch-limit':
         limitSheet(el.dataset.ref, +el.dataset.limit, +el.dataset.done);
+        break;
+      case 'ch-open':
+        api('/api/admin/channel/open', { ref: el.dataset.ref, on: !T.channels.filter(function (c) { return c.ref === el.dataset.ref; })[0].openOnly }).then(function (r) {
+          if (!r.ok) { toast(r.message); return; }
+          haptic('success'); loadSettings();
+        });
         break;
       case 'ch-del':
         confirmBox('Kanal majburiy obunadan olib tashlansinmi?').then(function (y) {

@@ -2765,3 +2765,41 @@ def test_postbot_post_broadcast(tmp_path, monkeypatch):
             await db.close()
 
     asyncio.run(run())
+
+
+def test_channel_open_only(tmp_path, monkeypatch):
+    """«Tilaklar ochilganda majburiy» kanal ochilishgacha so'ralmaydi, ochilgach so'raladi; oddiy kanal doim so'raladi."""
+    import types
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "o.db"))
+    monkeypatch.setenv("OPEN_AT", "2099-01-01T00:00:00")
+    monkeypatch.setenv("ADMIN_IDS", "1")
+
+    class FakeBot:
+        async def get_chat(self, ref):
+            return types.SimpleNamespace(title=ref, username=ref.lstrip("@"), invite_link=None)
+
+        async def get_chat_member(self, ref, uid):
+            return types.SimpleNamespace(status="left")
+
+    async def run():
+        config = load_config()
+        db = Database(config.db_path)
+        await db.connect()
+        svc = Service(None, db, config, "archam_bot")
+        try:
+            await svc.load_settings()
+            await svc.set_channels(("@doim", "@yangi"))
+            async with TestClient(TestServer(Api(svc).app())) as c:
+                r = await (await c.post("/api/admin/channel/open", json={"ref": "@yangi", "on": True}, headers=H(1))).json()
+                assert r["ok"]
+                st = await (await c.get("/api/admin/settings", headers=H(1))).json()
+                assert [x["openOnly"] for x in st["channels"]] == [False, True] and st["opened"] is False
+            svc.bot = FakeBot()
+            assert [ch.ref for ch in await svc.missing_channels(5)] == ["@doim"]
+            svc.open_at = datetime.now(timezone.utc) - timedelta(seconds=1)   # 00:00 bo'ldi
+            assert [ch.ref for ch in await svc.missing_channels(5)] == ["@doim", "@yangi"]
+        finally:
+            await db.close()
+
+    asyncio.run(run())

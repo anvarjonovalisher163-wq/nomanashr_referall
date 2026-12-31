@@ -1051,10 +1051,17 @@ class Service:
         """Foydalanuvchi obuna bo'lmagan kanallar. Bot kanalda admin bo'lmasa — bloklamaymiz."""
         if self.bot is None or not self.channel_refs or self.is_admin(user_id):
             return []
-        if not fresh and time.monotonic() - self._sub_cache.get(user_id, 0) < _SUB_TTL:
+        if not fresh and time.monotonic() - self._sub_cache.get(user_id, 0) < _SUB_TTL \
+                and self.opened() == getattr(self, "_sub_opened", None):
             return []
+        opened = self.opened()
+        if opened != getattr(self, "_sub_opened", opened):   # 00:00 da tilaklar ochildi — keshdagilar ham qayta tekshiriladi
+            self._sub_cache.clear()
+        self._sub_opened = opened
         missing = []
         for ch in await self.channels():
+            if not opened and self.ch_open_only(ch.ref):   # bu kanal faqat tilaklar ochilgandan keyin majburiy
+                continue
             try:
                 member = await self.bot.get_chat_member(ch.ref, user_id)
             except TelegramAPIError as exc:
@@ -1110,6 +1117,15 @@ class Service:
             n = await self.db.gate_count(ch.ref, self.ch_since(ch.ref))
             if n >= limit:
                 await self.stop_channel(ch, n, limit)
+
+    def ch_open_only(self, ref: str) -> bool:
+        """Kanal faqat tilaklar ochilgan paytdan (open_at, odatda 00:00) majburiy bo'ladimi."""
+        return bool(self.ch_meta.get(ref, {}).get("open"))
+
+    async def set_channel_open_only(self, ref: str, on: bool) -> None:
+        self.ch_meta.setdefault(ref, {})["open"] = bool(on)
+        await self._save_ch_meta()
+        self._sub_cache.clear()
 
     def ch_since(self, ref: str) -> str:
         return self.ch_meta.get(ref, {}).get("since") or ""

@@ -97,6 +97,7 @@ class AdminApi:
         r.add_post("/api/admin/channel", self.add_channel)
         r.add_post("/api/admin/channel/delete", self.del_channel)
         r.add_post("/api/admin/channel/limit", self.channel_limit)
+        r.add_post("/api/admin/channel/open", self.channel_open)
         r.add_post("/api/admin/pack", self.add_pack)
         r.add_post("/api/admin/pack/delete", self.del_pack)
         r.add_post("/api/admin/bundles", self.save_bundles)
@@ -471,6 +472,7 @@ class AdminApi:
         channels = []
         for ch in await s.channels():
             channels.append({"ref": ch.ref, "title": ch.title, "url": ch.url, "admin": await self._bot_admin(ch.ref),
+                             "openOnly": s.ch_open_only(ch.ref),
                              **await s.channel_stats(ch.ref)})
         local = s.open_at.astimezone(s.config.tz)
         return ok(
@@ -493,7 +495,7 @@ class AdminApi:
             bundles=[{**b, "full": s.bundle_full(b["items"]),
                       "list": [{"kind": k, "qty": q, "title": logic.PREMIUM_TITLES[k]} for k, q in b["items"].items()]}
                      for b in s.get_bundles()],
-            openAt=local.strftime("%Y-%m-%dT%H:%M"), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel, logChannel=s.log_title if s.log_chat else "", newsAuto=s.news_auto, newsHour=s.news_hour,
+            openAt=local.strftime("%Y-%m-%dT%H:%M"), opened=s.opened(), accepting=s.accepting, stars=False, support=s.support, newsChannel=s.news_channel, logChannel=s.log_title if s.log_chat else "", newsAuto=s.news_auto, newsHour=s.news_hour,
             lastBackup=await self.db.get_setting("last_backup", ""),
             themes=[{"part": p, "id": x["id"], "title": x["title"], "premium": x["premium"],
                      "uzs": s.prices[f"{p}:{x['id']}"].uzs if x["premium"] else 0,
@@ -669,6 +671,9 @@ class AdminApi:
             if not await self._bot_admin(ref):
                 return fail("Bot kanalda admin emas — obunani tekshirib bo'lmaydi. Avval botni admin qiling.")
         await self.svc.channel_added(ref)
+        if (await self.web._body(request)).get("openOnly"):
+            self.svc.ch_meta.setdefault(ref, {})["open"] = True
+            await self.svc._save_ch_meta()
         await self.svc.set_channels(self.svc.channel_refs + (ref,))
         return ok(title=title)
 
@@ -692,6 +697,17 @@ class AdminApi:
             if ch:
                 await self.svc.stop_channel(ch, st["passed"], limit)
                 return ok(stopped=True)
+        return ok()
+
+    async def channel_open(self, request: web.Request) -> web.Response:
+        """Kanalni faqat tilaklar ochilgan paytdan (00:00) majburiy qilish yoki darhol majburiy qilish."""
+        if not await self._who(request):
+            return fail("Faqat adminlar uchun.", 403)
+        b = await self.web._body(request)
+        ref = str(b.get("ref", ""))
+        if ref not in self.svc.channel_refs:
+            return fail("Kanal topilmadi.")
+        await self.svc.set_channel_open_only(ref, bool(b.get("on")))
         return ok()
 
     async def del_channel(self, request: web.Request) -> web.Response:
