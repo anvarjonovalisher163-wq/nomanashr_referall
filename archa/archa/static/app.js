@@ -2588,11 +2588,12 @@
       <div class="center eyebrow">Premium · bu archada${cnt > 1 ? ' ×' + cnt : ''}</div>
       <h2 class="h2 center" style="margin:4px 0 6px">${esc(p.title)}</h2>
       <p class="muted center" style="margin:0 0 12px">${esc(p.about)}</p>
-      <p class="shelf-priv">🔒 Kim osgani va tilak matni — sir. Faqat 1-yanvar 00:00 da ${esc(v.title)} o'qiydi.</p>
+      <p class="shelf-priv">🔒 Kim osgani va tilak matni — sir. ${S.opened ? `Uni faqat ${esc(v.title)} o'qiy oladi.` : `Faqat 1-yanvar 00:00 da ${esc(v.title)} o'qiydi.`}</p>
       ${window.ArchaFX ? `<button class="btn ghost small" data-fx>▶ Qanday ochilishini ko'rish</button>` : ''}
       ${S.opened ? '' : `<button class="btn gold" style="margin-top:8px" data-hang>Men ham shuni osaman · ${cost}</button>`}`);
     const fx = bg.querySelector('[data-fx]');
-    if (fx) fx.onclick = () => { track('preview', p.kind); const stop = ArchaFX.play(p.kind); if (stop) setTimeout(stop, 7000); };
+    // oyna yopiladi — animatsiya matn ustidan emas, archaning o'zida ko'rinadi
+    if (fx) fx.onclick = () => { track('preview', p.kind); bg.remove(); const stop = ArchaFX.play(p.kind); if (stop) setTimeout(stop, 7000); };
     const hb = bg.querySelector('[data-hang]');
     if (hb) hb.onclick = () => { bg.remove(); track('pick', p.kind); go(p.kind); };
   }
